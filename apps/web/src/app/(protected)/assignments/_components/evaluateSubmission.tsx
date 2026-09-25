@@ -243,7 +243,7 @@ const EvaluateSubmission = ({
                     }}
                     min={0}
                     max={10}
-                    className="h-8 w-20 mx-auto text-center"
+                    className="mx-auto h-8 w-20 text-center"
                   />
                 ) : (
                   oValue?.score || "NA"
@@ -264,7 +264,7 @@ const EvaluateSubmission = ({
                     onChange={(e) => {
                       setFeedback(e.target.value);
                     }}
-                    className="min-h-9 min-w-32 my-1 text-start"
+                    className="my-1 min-h-9 min-w-32 text-start"
                   />
                 ) : (
                   submission.overallFeedback || "NA"
