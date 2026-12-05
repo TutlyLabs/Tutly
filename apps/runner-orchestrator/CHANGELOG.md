@@ -1,5 +1,17 @@
 # runner-orchestrator
 
+## 0.3.1
+
+### Patch Changes
+
+- [#168](https://github.com/TutlyLabs/Tutly/pull/168) [`e8863b0`](https://github.com/TutlyLabs/Tutly/commit/e8863b0ca58cfc824d6fb8cfb2258730c1d6d41f) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Harden the test runner: hard per-job deadline with self-restart, work dir moved out of /tmp with a health watchdog, browser image re-pulled if removed, lower CPU priority for test containers, and timed-out `docker run` processes are killed.
+
+- [#172](https://github.com/TutlyLabs/Tutly/pull/172) [`ffd6110`](https://github.com/TutlyLabs/Tutly/commit/ffd6110f8aed404df9d2d357773379c4193ee485) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Make test runs self-healing: the runner now picks up any queued run from the database, retries web calls, and retries interrupted runs once instead of failing them.
+
+- [#171](https://github.com/TutlyLabs/Tutly/pull/171) [`c78e367`](https://github.com/TutlyLabs/Tutly/commit/c78e367be094f75581db666e743b4185743a755c) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Patch security advisories and update dependencies to their latest releases within the current major.
+
+  Upgrades better-auth to 1.6.35 (API keys now come from `@better-auth/api-key`), Next.js to 16.5, simple-git to 4, adm-zip to 0.6, sharp to 0.35 and xlsx to 0.20.3. The git proxy only forwards known smart-HTTP endpoints, and the video worker no longer logs environment-derived values.
+
 ## 0.3.0
 
 ### Minor Changes
