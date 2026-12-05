@@ -21,7 +21,10 @@ export default function AuthLayout({
     key: "github_sign_in",
   });
 
-  if (!isPending && user) return <Navigate to="/dashboard" />;
+  const isOAuthLogin =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).has("sig");
+  if (!isPending && user && !isOAuthLogin) return <Navigate to="/dashboard" />;
 
   return (
     <>

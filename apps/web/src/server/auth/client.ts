@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { apiKeyClient } from "@better-auth/api-key/client";
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import {
   customSessionClient,
   inferAdditionalFields,
@@ -36,5 +37,6 @@ export const authClient = createAuthClient({
     usernameClient(),
     adminClient({ ac, roles: ROLES }),
     apiKeyClient(),
+    oauthProviderClient(),
   ],
 });
