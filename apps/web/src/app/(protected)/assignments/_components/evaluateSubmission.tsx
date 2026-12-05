@@ -4,6 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { UserLink } from "@/components/UserLink";
+import { Input } from "@tutly/ui/input";
+import { Textarea } from "@tutly/ui/textarea";
 import { useRouter } from "next/navigation";
 
 import day from "@tutly/utils/dayjs";
@@ -226,8 +228,8 @@ const EvaluateSubmission = ({
               </td>
               <td className="px-2 py-1 whitespace-nowrap">
                 {isEditing ? (
-                  <input
-                    title="null"
+                  <Input
+                    aria-label="Score"
                     type="number"
                     value={editedScores.other}
                     onChange={(e) => {
@@ -241,7 +243,7 @@ const EvaluateSubmission = ({
                     }}
                     min={0}
                     max={10}
-                    className="text-background w-20 rounded-lg border-2 border-black bg-transparent px-2"
+                    className="text-foreground mx-auto h-8 w-20"
                   />
                 ) : (
                   oValue?.score || "NA"
@@ -257,14 +259,14 @@ const EvaluateSubmission = ({
               </td>
               <td>
                 {isEditing ? (
-                  <textarea
-                    title="null"
+                  <Textarea
+                    aria-label="Feedback"
                     value={feedback || ""}
                     onChange={(e) => {
                       setFeedback(e.target.value);
                     }}
-                    className="text-background m-2 block min-w-16 overflow-y-hidden rounded-lg border-2 border-black bg-transparent px-2 text-start"
-                  ></textarea>
+                    className="text-foreground m-2 w-auto min-w-40 text-start"
+                  />
                 ) : (
                   submission.overallFeedback || "NA"
                 )}
