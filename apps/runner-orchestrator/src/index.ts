@@ -8,6 +8,12 @@ import { db } from "./db.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 import { enqueue, getQueueSnapshot } from "./queue.js";
+import {
+  ensureBrowserImage,
+  exitForRestart,
+  killOrphanRunners,
+  workDirHealthy,
+} from "./workdir.js";
 
 function pullJestImage(): Promise<void> {
   return new Promise((resolve) => {
@@ -44,11 +50,25 @@ function safeEqual(a: string, b: string): boolean {
 
 await rm(env.WORK_DIR, { recursive: true, force: true }).catch(() => undefined);
 await mkdir(env.WORK_DIR, { recursive: true }).catch(() => undefined);
+if (!(await workDirHealthy())) {
+  exitForRestart("work dir unusable at boot");
+}
 logger.info({ workDir: env.WORK_DIR }, "work dir reset");
 
 if (env.USE_DOCKER) {
+  await killOrphanRunners();
   await pullJestImage();
 }
+
+const workDirWatchdog = setInterval(() => {
+  void workDirHealthy().then((ok) => {
+    if (!ok) exitForRestart("work dir disappeared");
+  });
+}, 60 * 1000);
+
+const imageWatchdog = env.USE_DOCKER
+  ? setInterval(() => void ensureBrowserImage(), 10 * 60 * 1000)
+  : undefined;
 
 // Mark abandoned RUNNING rows as ERROR (previous orchestrator crashed mid-job).
 try {
@@ -105,8 +125,9 @@ function checkSecret(
   next();
 }
 
-app.get("/health", (_req, res) => {
-  res.json({ ok: true, ...getQueueSnapshot() });
+app.get("/health", async (_req, res) => {
+  const ok = await workDirHealthy();
+  res.status(ok ? 200 : 503).json({ ok, ...getQueueSnapshot() });
 });
 
 app.post("/enqueue", checkSecret, (req, res) => {
@@ -184,6 +205,8 @@ const reaperInterval = setInterval(
 async function shutdown() {
   logger.info("shutting down…");
   clearInterval(reaperInterval);
+  clearInterval(workDirWatchdog);
+  clearInterval(imageWatchdog);
   server.close();
   await db.$disconnect().catch(() => undefined);
   process.exit(0);

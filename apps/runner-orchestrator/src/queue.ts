@@ -1,6 +1,8 @@
+import { postResults } from "./callback.js";
 import { env } from "./env.js";
 import { processJob } from "./job.js";
 import { logger } from "./logger.js";
+import { ensureBrowserImage, exitForRestart } from "./workdir.js";
 
 type Job = { testRunId: string; enqueuedAt: number };
 
@@ -49,9 +51,30 @@ async function tick() {
 }
 
 async function runJob(testRunId: string) {
+  if (env.USE_DOCKER) await ensureBrowserImage();
+  const deadlineMs = env.JOB_TIMEOUT_MS + env.JOB_SETUP_BUDGET_MS;
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<"deadline">((resolve) => {
+    timer = setTimeout(() => resolve("deadline"), deadlineMs);
+  });
   try {
-    await processJob(testRunId);
+    const result = await Promise.race([
+      processJob(testRunId).then(() => "done" as const),
+      deadline,
+    ]);
+    if (result === "deadline") {
+      logger.error({ testRunId, deadlineMs }, "job exceeded hard deadline");
+      await postResults({
+        testRunId,
+        status: "ERROR",
+        errorMessage: "runner deadline exceeded",
+      }).catch(() => undefined);
+      // A job stuck past its deadline can't be cancelled (blocked in fs/libuv).
+      exitForRestart("job deadline exceeded");
+    }
   } catch (err) {
     logger.error({ err, testRunId }, "job runner crashed");
+  } finally {
+    clearTimeout(timer);
   }
 }

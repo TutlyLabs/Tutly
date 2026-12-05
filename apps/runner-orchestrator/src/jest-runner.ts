@@ -25,6 +25,7 @@ function dockerArgs(hostCwd: string, containerName: string): string[] {
     `--memory=${env.JOB_MEMORY_MB}m`,
     `--memory-swap=${env.JOB_MEMORY_MB}m`,
     `--cpus=${env.JOB_CPU_LIMIT}`,
+    `--cpu-shares=${env.JOB_CPU_SHARES}`,
     `--pids-limit=${env.JOB_PIDS_LIMIT}`,
     "--security-opt=no-new-privileges",
     "--cap-drop=ALL",
@@ -89,6 +90,7 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
       if (resolved) return;
       resolved = true;
       clearTimeout(timeoutTimer);
+      if (child.exitCode === null) child.kill("SIGKILL");
       await killContainer();
       resolve(outcome);
     };

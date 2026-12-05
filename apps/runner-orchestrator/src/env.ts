@@ -11,7 +11,8 @@ const schema = z.object({
 
   WEB_BASE_URL: z.string().url(),
 
-  WORK_DIR: z.string().default("/tmp/tutly-runner"),
+  // Keep out of /tmp: systemd-tmpfiles can delete it under a live bind mount.
+  WORK_DIR: z.string().default("/var/lib/tutly-runner"),
   RUNTIME_DIR: z.string(),
 
   CONCURRENCY: z
@@ -28,7 +29,17 @@ const schema = z.object({
     .transform((s) => Number(s)),
   JOB_CPU_LIMIT: z
     .string()
-    .default("1.0")
+    .default("0.75")
+    .transform((s) => Number(s)),
+  // Below Docker's default 1024 so user-facing services win under contention.
+  JOB_CPU_SHARES: z
+    .string()
+    .default("256")
+    .transform((s) => Number(s)),
+  // Budget for claim + workspace setup + callback, on top of JOB_TIMEOUT_MS.
+  JOB_SETUP_BUDGET_MS: z
+    .string()
+    .default("60000")
     .transform((s) => Number(s)),
   JOB_PIDS_LIMIT: z
     .string()

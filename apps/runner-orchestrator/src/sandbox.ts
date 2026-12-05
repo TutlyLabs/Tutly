@@ -71,7 +71,8 @@ export async function assembleWorkspace(opts: {
 }): Promise<AssembledWorkspace> {
   const runId = path.basename(opts.testRunId).replace(/[^a-zA-Z0-9_-]/g, "");
   const cwd = path.resolve(env.WORK_DIR, `run-${runId}-${Date.now()}`);
-  await mkdir(cwd, { recursive: true });
+  // Non-recursive: recursive mkdir spins forever if WORK_DIR was unlinked underneath us.
+  await mkdir(cwd);
   await chmod(cwd, 0o777);
 
   const template = decodeTemplate(opts.sandboxTemplate);
