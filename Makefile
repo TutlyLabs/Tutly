@@ -1,16 +1,15 @@
 SHELL := /bin/bash
 
-# Configuration & Paths
 COMPOSE_FILE := docker-compose.local.yml
 PNPM := pnpm
 DOCKER := docker
 DOCKER_COMPOSE := $(DOCKER) compose -f $(COMPOSE_FILE)
 
-# Default target
 .DEFAULT_GOAL := help
 
 .PHONY: help setup init up install env build dev start stop down restart logs status clean \
-        db-up db-down db-migrate db-seed db-reset studio db-studio services services-down check-deps check-env check-db
+        db-up db-down db-migrate db-seed db-seed-if-empty db-reset studio db-studio services services-down \
+        check-deps check-env check-db check-local-db prepare-packages prod-deploy
 
 ## help: Display available Make targets and descriptions
 help:
@@ -22,7 +21,7 @@ help:
 	@echo "  Usage: make [target]"
 	@echo ""
 	@echo "  Main Targets:"
-	@echo "    setup       Run full local setup (env, install, db-up, db-migrate, db-seed)"
+	@echo "    setup       Run full local setup (env, install, db-up, db-migrate, seed if empty)"
 	@echo "    dev         Start the development server (Next.js app)"
 	@echo "    start       Start infrastructure services and launch dev server"
 	@echo "    stop        Stop local infrastructure services and dev background tasks"
@@ -32,13 +31,13 @@ help:
 	@echo "    build       Build all monorepo packages and applications"
 	@echo "    install     Install workspace dependencies via pnpm"
 	@echo "    env         Create .env from .env.example if missing"
-	@echo "    clean       Stop containers and clean Docker volumes"
+	@echo "    clean       Stop containers and remove Docker volumes"
 	@echo ""
 	@echo "  Database Targets:"
 	@echo "    db-up       Start PostgreSQL, MinIO, Redis containers"
 	@echo "    db-down     Stop PostgreSQL, MinIO, Redis containers"
 	@echo "    db-migrate  Generate Prisma client and push schema to database"
-	@echo "    db-seed     Load initial dummy data into database"
+	@echo "    db-seed     Replace local data with the dummy seed data"
 	@echo "    db-reset    Reset database schema and re-seed dummy data"
 	@echo "    studio      Open Prisma Studio database management GUI"
 	@echo ""
@@ -53,19 +52,22 @@ check-deps:
 	@command -v node >/dev/null 2>&1 || { echo "Error: Node.js is required but not installed."; exit 1; }
 	@command -v $(PNPM) >/dev/null 2>&1 || { echo "Error: pnpm is required but not installed."; exit 1; }
 	@command -v $(DOCKER) >/dev/null 2>&1 || { echo "Error: Docker is required but not installed."; exit 1; }
-	@$(DOCKER_COMPOSE) version >/dev/null 2>&1 || { echo "Error: Docker Compose is required but not installed."; exit 1; }
+	@$(DOCKER) compose version >/dev/null 2>&1 || { echo "Error: Docker Compose is required but not installed."; exit 1; }
 
 ## env: Copy .env.example to .env if .env does not already exist
 env:
 	@if [ ! -f .env ]; then \
 		echo "Creating .env from .env.example..."; \
 		cp .env.example .env; \
-		echo ".env created successfully."; \
 	else \
 		echo ".env already exists, skipping copy."; \
 	fi
 
 check-env: env
+
+# Seeding wipes data, so only allow it against a local database.
+check-local-db: env
+	@node -e 'require("dotenv").config({ quiet: true }); let h = ""; try { h = new URL(process.env.DATABASE_URL).hostname; } catch {} if (!["localhost", "127.0.0.1", "[::1]"].includes(h)) { console.error("Refusing to continue: DATABASE_URL must point at a local database (got \"" + (h || "unset") + "\")."); process.exit(1); }'
 
 ## install: Install all dependencies using pnpm
 install: check-deps
@@ -75,8 +77,10 @@ install: check-deps
 ## db-up: Start local infrastructure containers (PostgreSQL, MinIO, Redis)
 db-up: check-deps
 	@echo "Starting local infrastructure services..."
-	$(DOCKER_COMPOSE) up -d
-	@echo "All infrastructure services are started."
+	$(DOCKER_COMPOSE) up -d --wait db minio redis
+	$(DOCKER_COMPOSE) up -d minio-setup
+	@$(DOCKER_COMPOSE) wait minio-setup >/dev/null
+	@echo "All infrastructure services are ready."
 
 services: db-up
 
@@ -93,13 +97,21 @@ db-migrate: env check-deps
 	$(PNPM) --filter @tutly/db db:generate
 	$(PNPM) --filter @tutly/db db:push
 
-## db-seed: Seed database with initial dummy data
-db-seed: env check-deps
-	@echo "Loading initial seed data into database..."
+## db-seed: Replace local data with the dummy seed data
+db-seed: check-local-db check-deps
+	@echo "Loading seed data into database..."
 	$(PNPM) --filter @tutly/db db:seed
 
+db-seed-if-empty: check-local-db check-deps
+	@count=$$($(DOCKER_COMPOSE) exec -T db psql -U postgres -d tutly_local -tAc 'SELECT COUNT(*) FROM "User"' 2>/dev/null || echo 0); \
+	if [ "$${count:-0}" = "0" ]; then \
+		$(MAKE) db-seed; \
+	else \
+		echo "Database already has $$count users, skipping seed (run 'make db-seed' to replace them)."; \
+	fi
+
 ## db-reset: Force reset database schema and re-seed data
-db-reset: env check-deps
+db-reset: check-local-db check-deps
 	@echo "Resetting database schema and re-seeding..."
 	$(PNPM) --filter @tutly/db exec prisma db push --force-reset
 	$(PNPM) --filter @tutly/db db:seed
@@ -111,8 +123,11 @@ studio: env check-deps
 
 db-studio: studio
 
+prepare-packages:
+	$(PNPM) --filter @tutly/logger build
+
 ## setup: Perform complete local development environment setup
-setup: check-deps env install db-up db-migrate db-seed
+setup: check-deps env install db-up db-migrate db-seed-if-empty prepare-packages
 	@echo ""
 	@echo "========================================================"
 	@echo "  Tutly local setup completed successfully!"
@@ -126,9 +141,9 @@ init: setup
 up: setup
 
 ## dev: Start the web application in development mode
-dev: check-deps env
+dev: check-deps env prepare-packages
 	@echo "Starting development server..."
-	$(PNPM) run dev:web
+	set -a && . ./.env && set +a && $(PNPM) run dev:web
 
 ## start: Start infrastructure services and launch dev server
 start: db-up dev
@@ -149,7 +164,7 @@ restart: check-deps
 logs: check-deps
 	$(DOCKER_COMPOSE) logs -f
 
-## check-db: Verify database connection and reporting status
+## check-db: Verify database connection
 check-db: env check-deps
 	@echo "Checking database connection..."
 	@if $(PNPM) --filter @tutly/db exec prisma db execute --stdin <<< "SELECT 1" >/dev/null 2>&1; then \
@@ -165,7 +180,7 @@ status: check-deps
 	@$(DOCKER_COMPOSE) ps
 	@echo ""
 	@echo "--- Database Status ---"
-	@$(MAKE) check-db
+	@$(MAKE) --no-print-directory check-db
 
 ## build: Build all monorepo workspace packages
 build: check-deps
@@ -176,5 +191,9 @@ build: check-deps
 clean: check-deps
 	@echo "Cleaning local infrastructure containers and volumes..."
 	$(DOCKER_COMPOSE) down -v
-	@rm -rf data/localstack
 	@echo "Clean completed."
+
+prod-deploy:
+	@echo "Building and deploying production Docker image..."
+	@docker network inspect app_network >/dev/null 2>&1 || docker network create app_network
+	docker compose -f docker-compose.prod.yml up -d --build

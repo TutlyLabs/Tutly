@@ -1,19 +1,19 @@
 import path from "node:path";
-import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
+import bcrypt from "bcryptjs";
+import { config } from "dotenv";
+
 import type { Course, Role, User } from "../generated/client.js";
 import { PrismaClient } from "../generated/client.js";
-import bcrypt from "bcryptjs";
-
-config({ path: path.resolve(import.meta.dirname, "../../../../.env") });
-config();
-
 import {
   courses,
   organization,
-  users,
   userPasswords as rawUserPasswords,
+  users,
 } from "./data/users";
+
+config({ path: path.resolve(import.meta.dirname, "../../../../.env") });
+config();
 
 const userPasswords: Record<string, string> = rawUserPasswords;
 
@@ -47,6 +47,7 @@ async function seedUsers(organizationId: string) {
         organizationId,
         isProfilePublic: true,
         emailVerified: new Date(),
+        isEmailVerified: true,
       },
     });
     // Create Account for credentials
@@ -56,7 +57,7 @@ async function seedUsers(organizationId: string) {
       await prisma.account.create({
         data: {
           id: `${createdUser.id}-credential`,
-          accountId: user.email,
+          accountId: createdUser.id,
           providerId: "credential",
           userId: createdUser.id,
           password: hashedPassword,

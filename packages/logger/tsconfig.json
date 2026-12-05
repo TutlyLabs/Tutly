@@ -1,11 +1,9 @@
 {
   "extends": "@tutly/typescript-config/base.json",
   "compilerOptions": {
-    "lib": ["ES2020", "DOM"],
-    "target": "ES2020",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "noEmit": true,
+    "lib": ["ES2015", "DOM"],
+    "outDir": "./dist",
+    "rootDir": "./src",
     "types": ["jest", "node"]
   },
   "include": ["src"],
