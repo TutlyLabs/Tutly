@@ -74,7 +74,7 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
         ...jestArgs(reportPathLocal),
       ];
 
-  logger.debug({ useDocker }, "spawning jest runner");
+  logger.debug("spawning jest runner");
 
   return await new Promise<RunOutcome>((resolve) => {
     const child = spawn(cmd, cmdArgs, {
