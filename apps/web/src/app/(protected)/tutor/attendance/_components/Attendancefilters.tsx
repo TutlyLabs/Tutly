@@ -27,6 +27,9 @@ import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { api } from "@/trpc/react";
 
 import AttendanceHeader from "./AttendanceHeader";
+import EditAttendanceDialog, {
+  type EditableAttendanceRecord,
+} from "./EditAttendanceDialog";
 import OverallAttendanceTable from "./OverallAttendanceTable";
 
 interface Student {
@@ -73,6 +76,9 @@ export default function AttendanceClient({
   const [currentClass, setCurrentClass] = useState<any>(null);
   const [users, setUsers] = useState<any>([]);
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
+  const [editingRecord, setEditingRecord] =
+    useState<EditableAttendanceRecord | null>(null);
+  const canEditRecords = role === "INSTRUCTOR";
   const [showOverallAttendance, setShowOverallAttendance] = useState(true);
 
   useEffect(() => {
@@ -475,6 +481,7 @@ export default function AttendanceClient({
               username={username}
               setUsername={setUsername}
               handleEditUsername={handleEditUsername}
+              onEditRecord={canEditRecords ? setEditingRecord : undefined}
               flag={true}
             />
           )}
@@ -482,6 +489,12 @@ export default function AttendanceClient({
       ) : (
         <OverallAttendanceTable studentsAttendance={attendance} />
       )}
+
+      <EditAttendanceDialog
+        record={editingRecord}
+        users={Array.isArray(users) ? users : []}
+        onClose={() => setEditingRecord(null)}
+      />
 
       <Dialog
         open={!!selectedStudent}
@@ -565,6 +578,7 @@ const AttendanceTable = ({
   setUsername,
   handleEditUsername,
   maxInstructionDuration,
+  onEditRecord,
   flag,
 }: any) => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -708,7 +722,9 @@ const AttendanceTable = ({
               <TableHead>Duration</TableHead>
               <TableHead className="hidden sm:table-cell">Date</TableHead>
               <TableHead className="hidden sm:table-cell">Times</TableHead>
-              <TableHead className="w-14 sm:w-16">View</TableHead>
+              <TableHead className={onEditRecord ? "w-28" : "w-14 sm:w-16"}>
+                {onEditRecord ? "Actions" : "View"}
+              </TableHead>
               {absentStudents.length > 0 && (
                 <TableHead className="w-14 sm:w-16">Edit</TableHead>
               )}
@@ -787,6 +803,16 @@ const AttendanceTable = ({
                   >
                     View
                   </Button>
+                  {onEditRecord && student.id && !student.isAbsent && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => onEditRecord(student)}
+                    >
+                      Edit
+                    </Button>
+                  )}
                 </TableCell>
                 {absentStudents.length > 0 && (
                   <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">

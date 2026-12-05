@@ -5,9 +5,11 @@ import { z } from "zod";
 import type { Prisma, Role } from "@tutly/db/browser";
 import { db } from "@tutly/db";
 
+import type { TRPCContext } from "../trpc";
 import {
   requireClassManageAccess,
   requireClassReadAccess,
+  requireUsernameInOrganization,
 } from "../lib/authorization";
 import {
   createTRPCRouter,
@@ -29,6 +31,19 @@ export type AttendanceRecord = {
   role: string;
   count: number;
 };
+
+async function requireAttendanceManageAccess(ctx: TRPCContext, id: string) {
+  const record = await ctx.db.attendance.findUnique({
+    where: { id },
+    select: { id: true, classId: true, username: true },
+  });
+  if (!record) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Attendance not found" });
+  }
+  const cls = await requireClassManageAccess(ctx, record.classId);
+  await requireUsernameInOrganization(ctx, record.username);
+  return { record, cls };
+}
 
 export const attendanceRouter = createTRPCRouter({
   postAttendance: permissionProcedure("attendance", "create")
@@ -163,6 +178,56 @@ export const attendanceRouter = createTRPCRouter({
       });
 
       return attendance;
+    }),
+
+  updateAttendanceRecord: permissionProcedure("attendance", "create")
+    .input(
+      z.object({
+        id: z.string(),
+        username: z.string().trim().min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { record, cls } = await requireAttendanceManageAccess(
+        ctx,
+        input.id,
+      );
+      if (record.username === input.username) return record;
+
+      await requireUsernameInOrganization(ctx, input.username);
+      const enrolled = await ctx.db.enrolledUsers.count({
+        where: { courseId: cls.courseId, username: input.username },
+      });
+      if (enrolled === 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "User is not enrolled in this course",
+        });
+      }
+
+      const existing = await ctx.db.attendance.count({
+        where: { classId: record.classId, username: input.username },
+      });
+      if (existing > 0) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Attendance already exists for this user in this class",
+        });
+      }
+
+      return ctx.db.attendance.update({
+        where: { id: record.id },
+        data: { username: input.username },
+        select: { id: true, classId: true, username: true },
+      });
+    }),
+
+  deleteAttendanceRecord: permissionProcedure("attendance", "delete")
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const { record } = await requireAttendanceManageAccess(ctx, input.id);
+      await ctx.db.attendance.delete({ where: { id: record.id } });
+      return { id: record.id };
     }),
 
   getAttendanceOfAllStudents: permissionProcedure("attendance", "list").query(
