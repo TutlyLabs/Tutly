@@ -27,7 +27,7 @@ export async function processJob(testRunId: string): Promise<void> {
     });
     cwd = workspace.cwd;
 
-    log.info({ cwd }, `running ${mode} tests`);
+    log.info(`running ${mode} tests`);
     const outcome = await runTests(workspace);
 
     if (outcome.kind === "spawn-failed") {

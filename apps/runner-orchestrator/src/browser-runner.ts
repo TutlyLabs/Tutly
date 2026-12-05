@@ -59,7 +59,7 @@ export async function runBrowser(cwd: string): Promise<RunOutcome> {
 
   const cmd = "docker";
   const cmdArgs = dockerArgs(hostCwd, containerName);
-  logger.debug({ cmd, cmdArgs, hostCwd }, "spawning browser runner");
+  logger.debug("spawning browser runner");
 
   return await new Promise<RunOutcome>((resolve) => {
     const child = spawn(cmd, cmdArgs, {
@@ -128,7 +128,7 @@ export async function runBrowser(cwd: string): Promise<RunOutcome> {
     });
 
     const timeoutTimer = setTimeout(() => {
-      logger.warn({ containerName }, "browser run timed out");
+      logger.warn("browser run timed out");
       finalize({ kind: "timeout", stderrTail: stderrBuf });
     }, env.JOB_TIMEOUT_MS);
   });

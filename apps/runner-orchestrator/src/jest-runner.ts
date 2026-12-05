@@ -74,7 +74,7 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
         ...jestArgs(reportPathLocal),
       ];
 
-  logger.debug({ cmd, cmdArgs, hostCwd, useDocker }, "spawning jest runner");
+  logger.debug({ useDocker }, "spawning jest runner");
 
   return await new Promise<RunOutcome>((resolve) => {
     const child = spawn(cmd, cmdArgs, {
@@ -161,7 +161,7 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
     });
 
     const timeoutTimer = setTimeout(() => {
-      logger.warn({ containerName }, "jest run timed out");
+      logger.warn("jest run timed out");
       finalize({ kind: "timeout", stderrTail: stderrBuf });
     }, env.JOB_TIMEOUT_MS);
 
