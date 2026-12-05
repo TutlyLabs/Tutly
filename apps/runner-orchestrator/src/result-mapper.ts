@@ -55,7 +55,11 @@ function visibilityFor(path: string): "VISIBLE" | "HIDDEN" {
   return norm.startsWith(HIDDEN_PREFIX) ? "HIDDEN" : "VISIBLE";
 }
 
-function formatTitle(path: string, blocks: string[] | undefined, name: string): string {
+function formatTitle(
+  path: string,
+  blocks: string[] | undefined,
+  name: string,
+): string {
   const trail = [...(blocks ?? []), name].filter(Boolean).join(" > ");
   return `${path} > ${trail}`;
 }
@@ -75,7 +79,9 @@ export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
       errorMessage:
         outcome.error ??
         outcome.bootError ??
-        (outcome.pageErrors?.[0] ? `page error: ${outcome.pageErrors[0]}` : "browser runner crashed"),
+        (outcome.pageErrors?.[0]
+          ? `page error: ${outcome.pageErrors[0]}`
+          : "browser runner crashed"),
       raw: outcome,
     };
   }
@@ -105,7 +111,8 @@ export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
         title: formatTitle(path, t.blocks, t.name),
         visibility: visibilityFor(path),
         passed: t.status === "pass",
-        durationMs: typeof t.duration === "number" ? Math.round(t.duration) : undefined,
+        durationMs:
+          typeof t.duration === "number" ? Math.round(t.duration) : undefined,
         error: t.status === "pass" ? undefined : formatError(t),
       });
     }

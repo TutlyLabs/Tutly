@@ -1,7 +1,7 @@
-import { postResults } from "./callback.js";
 import { env } from "./env.js";
 import { processJob } from "./job.js";
 import { logger } from "./logger.js";
+import { requeueOrFail } from "./recovery.js";
 import { ensureBrowserImage, exitForRestart } from "./workdir.js";
 
 type Job = { testRunId: string; enqueuedAt: number };
@@ -16,6 +16,12 @@ export function getQueueSnapshot() {
     activeIds: Array.from(active),
     pendingIds: pending.map((job) => job.testRunId),
   };
+}
+
+export function isTracked(testRunId: string): boolean {
+  return (
+    active.has(testRunId) || pending.some((job) => job.testRunId === testRunId)
+  );
 }
 
 export function enqueue(testRunId: string) {
@@ -64,11 +70,7 @@ async function runJob(testRunId: string) {
     ]);
     if (result === "deadline") {
       logger.error({ testRunId }, "job exceeded hard deadline");
-      await postResults({
-        testRunId,
-        status: "ERROR",
-        errorMessage: "runner deadline exceeded",
-      }).catch(() => undefined);
+      await requeueOrFail({ id: testRunId }).catch(() => undefined);
       // A job stuck past its deadline can't be cancelled (blocked in fs/libuv).
       exitForRestart("job deadline exceeded");
     }
