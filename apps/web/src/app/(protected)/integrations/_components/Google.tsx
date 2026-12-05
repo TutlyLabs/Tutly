@@ -25,7 +25,8 @@ export const GoogleIntegration = ({
   const handleUnlink = async () => {
     setIsUnlinking(true);
     try {
-      await authClient.unlinkAccount({ providerId: "google" });
+      if (!google) return;
+      await authClient.unlinkAccount({ accountId: google.id });
       router.refresh();
     } catch (error) {
       console.error("Failed to unlink account:", error);

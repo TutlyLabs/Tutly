@@ -19,20 +19,12 @@ services:
       - 3001:3001
     networks:
       - app_network
+  # Only needed for RUNNER_MODE=jest: --profile build-only build jest-runner-image
   jest-runner-image:
     image: tutly-jest-runner:1
     build:
       context: .
       dockerfile: ./apps/runner-orchestrator/Dockerfile.jest
-    command: ["--version"]
-    profiles: ["build-only"]
-
-  # Needs apps/web/public/sandpack vendored from TutlyLabs/sandbox first.
-  browser-runner-image:
-    image: tutly-browser-runner:1
-    build:
-      context: .
-      dockerfile: ./apps/runner-orchestrator/Dockerfile.browser
     command: ["--version"]
     profiles: ["build-only"]
 
@@ -42,22 +34,21 @@ services:
       context: .
       dockerfile: ./apps/runner-orchestrator/Dockerfile
     restart: always
+    cpus: 0.5
+    mem_limit: 512m
     ports:
       - 3010:3010
     networks:
       - app_network
     environment:
       USE_DOCKER: "true"
-      RUNNER_MODE: ${RUNNER_MODE:-jest}
+      RUNNER_MODE: ${RUNNER_MODE:-browser}
       JEST_IMAGE: tutly-jest-runner:1
-      BROWSER_IMAGE: tutly-browser-runner:1
-      WORK_DIR: /tmp/tutly-runner
-      WORK_DIR_HOST: /tmp/tutly-runner
+      WORK_DIR: /var/lib/tutly-runner
+      WORK_DIR_HOST: /var/lib/tutly-runner
     volumes:
-      - /tmp/tutly-runner:/tmp/tutly-runner
+      - /var/lib/tutly-runner:/var/lib/tutly-runner
       - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      - jest-runner-image
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3010/health"]
       interval: 30s

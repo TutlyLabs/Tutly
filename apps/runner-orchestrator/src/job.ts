@@ -1,11 +1,13 @@
 import { claimRun, postResults } from "./callback.js";
-import { env } from "./env.js";
+import { runnerMode } from "./env.js";
 import { logger } from "./logger.js";
+import { requeueOrFail } from "./recovery.js";
 import { runTests } from "./runner.js";
 import { assembleWorkspace, cleanupWorkspace } from "./sandbox.js";
 
 export async function processJob(testRunId: string): Promise<void> {
-  const log = logger.child({ testRunId, mode: env.RUNNER_MODE });
+  const log = logger.child({ testRunId });
+  const mode = runnerMode;
   let cwd: string | undefined;
 
   try {
@@ -25,11 +27,11 @@ export async function processJob(testRunId: string): Promise<void> {
     });
     cwd = workspace.cwd;
 
-    log.info({ cwd }, "running tests");
+    log.info({ cwd }, `running ${mode} tests`);
     const outcome = await runTests(workspace);
 
     if (outcome.kind === "spawn-failed") {
-      log.error({ error: outcome.error }, "runner spawn failed");
+      log.error({ error: outcome.error }, `${mode} spawn failed`);
       await postResults({
         testRunId,
         status: "ERROR",
@@ -39,7 +41,7 @@ export async function processJob(testRunId: string): Promise<void> {
     }
 
     if (outcome.kind === "timeout") {
-      log.warn("run timed out");
+      log.warn(`${mode} run timed out`);
       await postResults({
         testRunId,
         status: "ERROR",
@@ -49,7 +51,7 @@ export async function processJob(testRunId: string): Promise<void> {
     }
 
     if (outcome.kind === "oom") {
-      log.warn("run hit memory cap");
+      log.warn(`${mode} run hit memory cap`);
       await postResults({
         testRunId,
         status: "ERROR",
@@ -65,16 +67,17 @@ export async function processJob(testRunId: string): Promise<void> {
         passed: report.results.filter((r) => r.passed).length,
         status: report.status,
       },
-      "run complete",
+      `${mode} run complete`,
     );
 
-    await postResults({
+    const delivered = await postResults({
       testRunId,
       status: report.status,
       results: report.results,
       jestReport: report.raw,
       errorMessage: report.errorMessage,
     });
+    if (!delivered) await requeueOrFail({ id: testRunId });
   } catch (err) {
     log.error({ err }, "job failed unexpectedly");
     await postResults({

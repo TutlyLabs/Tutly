@@ -31,17 +31,16 @@ RUN apk add --no-cache ca-certificates docker-cli
 
 COPY --from=installer /app /app
 
-RUN mkdir -p /tmp/tutly-runner
+RUN mkdir -p /var/lib/tutly-runner
 
 EXPOSE 3010
 
-ENV WORK_DIR=/tmp/tutly-runner
+ENV WORK_DIR=/var/lib/tutly-runner
 ENV RUNTIME_DIR=/app/apps/runner-orchestrator/runtime/jest
 ENV USE_DOCKER=true
-# Flip to "browser" to run the real Sandpack bundler instead (slower, more RAM).
-ENV RUNNER_MODE=jest
-ENV JEST_IMAGE=ghcr.io/tutlylabs/tutly-jest-runner:latest
+ENV RUNNER_MODE=browser
 ENV BROWSER_IMAGE=ghcr.io/tutlylabs/tutly-browser-runner:latest
+ENV JEST_IMAGE=ghcr.io/tutlylabs/tutly-jest-runner:latest
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:3010/health || exit 1

@@ -8,24 +8,16 @@ import { env } from "./env.js";
 import { mapJestReport } from "./jest-result-mapper.js";
 import { logger } from "./logger.js";
 
-function jestArgs(): string[] {
+function jestArgs(reportPath: string): string[] {
   return [
     "--json",
-    "--outputFile=/work/report.json",
+    `--outputFile=${reportPath}`,
     "--testTimeout=15000",
     "--maxWorkers=1",
     "--workerIdleMemoryLimit=256MB",
     "--colors=false",
     "--ci",
   ];
-}
-
-function jestArgsHost(reportPath: string): string[] {
-  return jestArgs().map((arg) =>
-    arg === "--outputFile=/work/report.json"
-      ? `--outputFile=${reportPath}`
-      : arg,
-  );
 }
 
 function dockerArgs(hostCwd: string, containerName: string): string[] {
@@ -41,17 +33,17 @@ function dockerArgs(hostCwd: string, containerName: string): string[] {
     `--memory=${env.JOB_MEMORY_MB}m`,
     `--memory-swap=${env.JOB_MEMORY_MB}m`,
     `--cpus=${env.JOB_CPU_LIMIT}`,
+    `--cpu-shares=${env.JOB_CPU_SHARES}`,
     `--pids-limit=${env.JOB_PIDS_LIMIT}`,
     "--security-opt=no-new-privileges",
     "--cap-drop=ALL",
     "-v",
     `${hostCwd}:/work:rw`,
     env.JEST_IMAGE,
-    ...jestArgs(),
+    ...jestArgs("/work/report.json"),
   ];
 }
 
-// Docker bind-mount paths must resolve on the host, not inside the orchestrator container.
 function toHostPath(localPath: string): string {
   if (!env.WORK_DIR_HOST || env.WORK_DIR_HOST === env.WORK_DIR) {
     return localPath;
@@ -79,10 +71,10 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
     ? dockerArgs(hostCwd, containerName)
     : [
         path.join(resolvedCwd, "node_modules", ".bin", "jest"),
-        ...jestArgsHost(reportPathLocal),
+        ...jestArgs(reportPathLocal),
       ];
 
-  logger.debug({ cmd, cmdArgs, hostCwd, useDocker }, "spawning jest");
+  logger.debug({ cmd, cmdArgs, hostCwd, useDocker }, "spawning jest runner");
 
   return await new Promise<RunOutcome>((resolve) => {
     const child = spawn(cmd, cmdArgs, {
@@ -101,27 +93,25 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
     let stderrBuf = "";
     let resolved = false;
 
-    const killChild = async () => {
-      try {
-        if (useDocker) {
-          await new Promise<void>((done) => {
-            const killer = spawn("docker", ["kill", containerName], {
-              stdio: "ignore",
-            });
-            killer.on("exit", () => done());
-            killer.on("error", () => done());
-            setTimeout(() => done(), 3000);
-          });
-        } else if (child.pid) {
+    const killRun = async () => {
+      if (!useDocker) {
+        if (child.pid) {
           try {
             process.kill(-child.pid, "SIGKILL");
           } catch {
-            /* group may already be gone */
+            // Process group already gone.
           }
         }
-      } catch {
-        /* best-effort */
+        return;
       }
+      await new Promise<void>((done) => {
+        const killer = spawn("docker", ["kill", containerName], {
+          stdio: "ignore",
+        });
+        killer.on("exit", () => done());
+        killer.on("error", () => done());
+        setTimeout(() => done(), 3000);
+      });
     };
 
     const finalize = async (outcome: RunOutcome) => {
@@ -129,7 +119,8 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
       resolved = true;
       clearTimeout(timeoutTimer);
       if (memoryTimer) clearInterval(memoryTimer);
-      await killChild();
+      if (child.exitCode === null) child.kill("SIGKILL");
+      await killRun();
       resolve(outcome);
     };
 
@@ -143,29 +134,27 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
     });
 
     child.on("exit", async (code, signal) => {
-      // Exit 137 from Docker = OOM-killed by cgroup.
       if (useDocker && code === 137) {
         finalize({ kind: "oom", stderrTail: stderrBuf });
         return;
       }
-      if (useDocker && signal === "SIGKILL" && !resolved) {
+      if (signal === "SIGKILL" && !resolved) {
         finalize({ kind: "timeout", stderrTail: stderrBuf });
         return;
       }
-
       let report: MappedReport;
       try {
         const raw = await readFile(reportPathLocal, "utf-8");
         report = mapJestReport(JSON.parse(raw) as JestJsonReport);
       } catch (err) {
-        logger.warn({ err, stderr: stderrBuf }, "could not parse report.json");
+        logger.warn({ err, stderr: stderrBuf }, "could not read report.json");
         report = {
           status: "ERROR",
           results: [],
           errorMessage:
             stderrBuf.slice(-1000) ||
-            `jest exited code=${code ?? "?"} signal=${signal ?? "-"} without a report`,
-          raw: null,
+            `jest exited code=${code ?? "?"} signal=${signal ?? "-"} without report.json`,
+          raw: { ok: false, error: "no report.json" },
         };
       }
       finalize({ kind: "completed", report, stderrTail: stderrBuf });
@@ -176,27 +165,23 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
       finalize({ kind: "timeout", stderrTail: stderrBuf });
     }, env.JOB_TIMEOUT_MS);
 
-    // Non-Docker mode only: cgroup enforces the cap when Docker is in use.
+    // The cgroup enforces the cap under Docker; poll RSS otherwise.
     const memoryTimer: ReturnType<typeof setInterval> | null = useDocker
       ? null
-      : setInterval(async () => {
+      : setInterval(() => {
           if (!child.pid) return;
-          try {
-            const stat = await readFile(`/proc/${child.pid}/status`, "utf-8");
-            const match = /VmRSS:\s+(\d+)\s+kB/.exec(stat);
-            if (match) {
-              const kb = Number(match[1]);
-              if (kb > env.JOB_MEMORY_MB * 1024) {
+          void readFile(`/proc/${child.pid}/status`, "utf-8")
+            .then((status) => {
+              const match = /VmRSS:\s+(\d+)\s+kB/.exec(status);
+              if (match && Number(match[1]) > env.JOB_MEMORY_MB * 1024) {
                 logger.warn(
-                  { pid: child.pid, vmRssKb: kb },
-                  "exceeded memory limit",
+                  { vmRssKb: Number(match[1]) },
+                  "jest over memory cap",
                 );
                 finalize({ kind: "oom", stderrTail: stderrBuf });
               }
-            }
-          } catch {
-            /* /proc may not exist on non-Linux dev; skip */
-          }
+            })
+            .catch(() => undefined);
         }, 2000);
   });
 }

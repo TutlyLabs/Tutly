@@ -3,7 +3,7 @@
 import type { ComponentType } from "react";
 import {
   SiAngular,
-  SiCss3,
+  SiCss,
   SiDocker,
   SiGit,
   SiGo,
@@ -114,7 +114,7 @@ const BY_EXT: Record<string, FileIconInfo> = {
   json: { Icon: SiJson, color: "#cbcb41", language: "json" },
   html: { Icon: SiHtml5, color: "#e44d26", language: "html" },
   htm: { Icon: SiHtml5, color: "#e44d26", language: "html" },
-  css: { Icon: SiCss3, color: "#1572b6", language: "css" },
+  css: { Icon: SiCss, color: "#1572b6", language: "css" },
   scss: { Icon: SiSass, color: "#cc6699", language: "scss" },
   sass: { Icon: SiSass, color: "#cc6699", language: "scss" },
   less: { Icon: SiLess, color: "#1d365d", language: "less" },

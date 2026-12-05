@@ -1,5 +1,11 @@
 import type { MappedReport, MappedTest } from "./report.js";
-import { visibilityFor } from "./report.js";
+
+// Jest reports absolute paths, so match a whole `__hidden__` segment anywhere.
+function visibilityFor(filePath: string): "VISIBLE" | "HIDDEN" {
+  return filePath.split("/").some((seg) => seg === "__hidden__")
+    ? "HIDDEN"
+    : "VISIBLE";
+}
 
 type JestAssertion = {
   ancestorTitles?: string[];

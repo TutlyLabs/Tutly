@@ -2,8 +2,6 @@
 "runner-orchestrator": minor
 ---
 
-Make the autoeval runtime selectable with `RUNNER_MODE` instead of hardcoding the browser runner.
+Add an opt-in `RUNNER_MODE=jest` autoeval runtime (node + happy-dom in the `tutly-jest-runner` image) alongside the default browser runner.
 
-`RUNNER_MODE=jest` (new default) runs submissions with node + happy-dom in the `tutly-jest-runner` image — roughly the pre-#121 cost, ~512 MB and no Chromium boot per job. `RUNNER_MODE=browser` keeps the Sandpack-in-Chromium runner from #121, which matches the editor preview byte-for-byte at ~640 MB and a browser launch per job.
-
-Both images are built and pushed on every `runner-orchestrator@*` tag, so switching modes is an env change and a restart. `/health` now reports the active mode. A submission with no test files short-circuits to `PASSED` in both modes without starting a container.
+`RUNNER_MODE` defaults to `browser`, so existing deployments keep running the Sandpack-in-Chromium runner with the same image, limits and recovery behavior. Setting `RUNNER_MODE=jest` switches to the lighter Jest image (512 MB default), which shares the deadline, CPU, image-check and retry handling. `/health` now reports the active mode, and the jest image is published from the same release tag in a separate job.

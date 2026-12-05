@@ -12,6 +12,7 @@ import SuperJSON from "superjson";
 import { type AppRouter } from "@tutly/api";
 import { createQueryClient } from "./query-client";
 import { getPreviewUrl, NODE_ENV } from "@/lib/constants";
+import { authClient } from "@/server/auth/client";
 import { isCapacitorBuild } from "@/lib/native";
 import { capacitorAsyncStorage } from "@/lib/persist-storage";
 
@@ -20,7 +21,9 @@ const BEARER_TOKEN_KEY = "bearer_token";
 let clientQueryClientSingleton: QueryClient | undefined = undefined;
 const getQueryClient = () => {
   if (typeof window === "undefined") return createQueryClient();
-  clientQueryClientSingleton ??= createQueryClient();
+  clientQueryClientSingleton ??= createQueryClient({
+    onUnauthorized: () => authClient.$store.notify("$sessionSignal"),
+  });
   return clientQueryClientSingleton;
 };
 

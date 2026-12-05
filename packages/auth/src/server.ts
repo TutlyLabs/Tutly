@@ -1,16 +1,22 @@
 import { randomUUID } from "crypto";
-import type { User } from "better-auth";
+import type { BetterAuthPlugin, User } from "better-auth";
+import { apiKey } from "@better-auth/api-key";
 import { expo } from "@better-auth/expo";
+import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins/admin";
 import { bearer } from "better-auth/plugins/bearer";
 import { customSession } from "better-auth/plugins/custom-session";
+import { jwt } from "better-auth/plugins/jwt";
 import { username } from "better-auth/plugins/username";
 
 import type { Db } from "@tutly/db";
+import type { Role } from "@tutly/db/browser";
 
 import type { CustomSessionInput, CustomSessionResult } from "./session";
+import { hasPermission } from "./access-control";
 import { ac, ROLES } from "./permissions";
 
 export interface CreateServerAuthOptions {
@@ -34,7 +40,43 @@ export interface CreateServerAuthOptions {
   };
   afterEmailVerification?: (user: User) => Promise<void>;
   trustedOrigins?: (request?: Request) => string[];
+  /**
+   * Makes this instance the OAuth authorization server for a remote MCP
+   * endpoint. Omit it where nothing serves one.
+   */
+  mcp?: {
+    /**
+     * Canonical MCP endpoint URL (RFC 8707), and the `aud` of every issued
+     * token — changing it invalidates existing grants.
+     */
+    resource: string;
+    loginPage?: string;
+    consentPage?: string;
+    /**
+     * Off by default: Claude and ChatGPT both accept pre-registered
+     * credentials, and DCR lets anyone who reaches the endpoint mint them.
+     */
+    allowDynamicClientRegistration?: boolean;
+  };
 }
+
+export const API_KEY_PREFIX = "tutly_sk_";
+
+/** 90 days, so a leaked key ages out. */
+export const API_KEY_DEFAULT_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * Authorization is enforced by role grants in the router, not by scope.
+ *
+ * `offline_access` matters: without a refresh token ChatGPT loses access when
+ * the access token expires.
+ */
+export const MCP_SCOPES = ["openid", "profile", "email", "offline_access"];
+
+const MCP_CONSENT_PAGE = "/oauth/consent";
+
+const canManageOAuthClients = (user?: Record<string, unknown>) =>
+  hasPermission(user?.role as Role | undefined, { apiKey: ["create"] });
 
 const NATIVE_TRUSTED_ORIGINS = [
   "tutly://",
@@ -120,14 +162,80 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         },
       }),
       bearer(),
+      apiKey({
+        defaultPrefix: API_KEY_PREFIX,
+        requireName: true,
+        // Records which client a key was minted for, for revocation.
+        enableMetadata: true,
+        keyExpiration: {
+          defaultExpiresIn: API_KEY_DEFAULT_EXPIRY_MS,
+          maxExpiresIn: 365,
+        },
+        rateLimit: {
+          enabled: true,
+          // The plugin default of 10/day would not survive one agent run.
+          timeWindow: 60 * 60 * 1000,
+          maxRequests: 3600,
+        },
+        // Would short-circuit /get-session and bypass customSession below,
+        // yielding a user with no role. `resolveSession` handles keys instead.
+        enableSessionForAPIKeys: false,
+        schema: { apikey: { fields: { referenceId: "userId" } } },
+      }),
       admin({
         ac,
         adminRoles: ["ADMIN", "INSTRUCTOR", "SUPER_ADMIN"],
         impersonationSessionDuration: 60 * 60,
         roles: ROLES,
       }),
+      ...(opts.mcp
+        ? [
+            jwt({ disableSettingJwtHeader: true }),
+            // Widened so this function's return type stays nameable; `./mcp`
+            // re-declares what callers need.
+            mcp({
+              resource: opts.mcp.resource,
+              loginPage: opts.mcp.loginPage ?? "/sign-in",
+              consentPage: opts.mcp.consentPage ?? MCP_CONSENT_PAGE,
+              scopes: MCP_SCOPES,
+              // Prisma rejects the seed's default `allowedScopes: null`.
+              resources: [
+                {
+                  identifier: opts.mcp.resource,
+                  name: "Tutly MCP",
+                  allowedScopes: MCP_SCOPES,
+                },
+              ],
+              allowDynamicClientRegistration:
+                opts.mcp.allowDynamicClientRegistration ?? false,
+              allowUnauthenticatedClientRegistration:
+                opts.mcp.allowDynamicClientRegistration ?? false,
+              clientPrivileges: ({ user }) => canManageOAuthClients(user),
+              resourcePrivileges: ({ user }) => user?.role === "SUPER_ADMIN",
+              // The 1.6 `oauthAccessToken` and `oauthConsent` tables are kept.
+              schema: {
+                oauthAccessToken: { modelName: "oauthOpaqueAccessToken" },
+                oauthConsent: { modelName: "oauthUserConsent" },
+              },
+            }) as BetterAuthPlugin,
+          ]
+        : []),
+      // Must stay last: it overrides /get-session.
       customSession(opts.customSessionHandler),
     ],
+    ...(opts.mcp && { disabledPaths: ["/token"] }),
+    hooks: {
+      // Prisma lists can't be null, so an unscoped client would read back
+      // with no scopes rather than inheriting the provider's.
+      before: createAuthMiddleware(async (ctx) => {
+        const body = ctx.body as { scope?: string } | undefined;
+        if (ctx.path.endsWith("/oauth2/create-client") && body && !body.scope) {
+          return {
+            context: { body: { ...body, scope: MCP_SCOPES.join(" ") } },
+          };
+        }
+      }),
+    },
     trustedOrigins: (request) => {
       const base = opts.trustedOrigins?.(request) ?? [];
       const all = [...base, ...NATIVE_TRUSTED_ORIGINS];

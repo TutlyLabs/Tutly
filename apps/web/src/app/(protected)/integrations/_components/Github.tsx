@@ -25,7 +25,8 @@ export const GithubIntegration = ({
   const handleUnlink = async () => {
     setIsUnlinking(true);
     try {
-      await authClient.unlinkAccount({ providerId: "github" });
+      if (!github) return;
+      await authClient.unlinkAccount({ accountId: github.id });
       router.refresh();
     } catch (error) {
       console.error("Failed to unlink account:", error);

@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-import { env } from "./env.js";
+import { env, runnerMode } from "./env.js";
 
 type SandpackFile =
   | string
@@ -69,7 +69,7 @@ export type AssembledWorkspace = {
   cwd: string;
   visibleTestPaths: string[];
   hiddenTestPaths: string[];
-  // Counts student-added test files too, not just the template's.
+  // Includes student-added test files, not just the template's.
   hasTestFiles: boolean;
 };
 
@@ -81,7 +81,8 @@ export async function assembleWorkspace(opts: {
 }): Promise<AssembledWorkspace> {
   const runId = path.basename(opts.testRunId).replace(/[^a-zA-Z0-9_-]/g, "");
   const cwd = path.resolve(env.WORK_DIR, `run-${runId}-${Date.now()}`);
-  await mkdir(cwd, { recursive: true });
+  // Non-recursive: recursive mkdir spins forever if WORK_DIR was unlinked underneath us.
+  await mkdir(cwd);
   await chmod(cwd, 0o777);
 
   const template = decodeTemplate(opts.sandboxTemplate);
@@ -140,7 +141,9 @@ export async function assembleWorkspace(opts: {
     await writeFile(onDisk, content, "utf-8");
   }
 
-  if (env.RUNNER_MODE === "browser") {
+  if (runnerMode === "jest") {
+    await linkJestRuntime(cwd);
+  } else {
     const manifest = {
       template: template?.template ?? "vanilla",
       options: template?.options ?? undefined,
@@ -153,8 +156,6 @@ export async function assembleWorkspace(opts: {
       JSON.stringify(manifest),
       "utf-8",
     );
-  } else {
-    await linkJestRuntime(cwd);
   }
 
   const hasTestFiles = Object.keys(merged).some((p) => TEST_FILE_REGEX.test(p));
@@ -162,23 +163,24 @@ export async function assembleWorkspace(opts: {
   return { cwd, visibleTestPaths, hiddenTestPaths, hasTestFiles };
 }
 
-// Docker mode gets these from the image entrypoint; needed for USE_DOCKER=false.
+const JEST_CONFIG_FILES = [
+  "jest.config.cjs",
+  "babel.config.cjs",
+  "jest.setup.js",
+  "tsconfig.json",
+  "package.json",
+];
+
+// The jest image links these itself; only needed for USE_DOCKER=false.
 async function linkJestRuntime(cwd: string): Promise<void> {
+  if (env.USE_DOCKER) return;
   const sourceModules = path.resolve(env.RUNTIME_DIR, "node_modules");
   if (existsSync(sourceModules)) {
     await symlink(sourceModules, safeJoin(cwd, "node_modules"), "dir").catch(
       () => undefined,
     );
   }
-
-  const configFiles = [
-    "jest.config.cjs",
-    "babel.config.cjs",
-    "jest.setup.js",
-    "tsconfig.json",
-    "package.json",
-  ];
-  for (const file of configFiles) {
+  for (const file of JEST_CONFIG_FILES) {
     const src = path.resolve(env.RUNTIME_DIR, file);
     const dest = safeJoin(cwd, file);
     // Never clobber a file the template or student supplied.

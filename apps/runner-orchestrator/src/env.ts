@@ -11,12 +11,12 @@ const schema = z.object({
 
   WEB_BASE_URL: z.string().url(),
 
-  WORK_DIR: z.string().default("/tmp/tutly-runner"),
+  // Keep out of /tmp: systemd-tmpfiles can delete it under a live bind mount.
+  WORK_DIR: z.string().default("/var/lib/tutly-runner"),
   RUNTIME_DIR: z.string(),
 
-  // "jest": node + happy-dom, fast/cheap. "browser": real Sandpack bundler in
-  // headless Chromium, matches the editor preview but slower and heavier.
-  RUNNER_MODE: z.enum(["jest", "browser"]).default("jest"),
+  // "browser": real Sandpack bundler in headless Chromium. "jest": node + happy-dom.
+  RUNNER_MODE: z.enum(["browser", "jest"]).default("browser"),
 
   CONCURRENCY: z
     .string()
@@ -26,14 +26,24 @@ const schema = z.object({
     .string()
     .default("120000")
     .transform((s) => Number(s)),
-  // Defaults per mode below.
+  // Unset defaults per mode, see DEFAULT_JOB_MEMORY_MB.
   JOB_MEMORY_MB: z
     .string()
-    .regex(/^\d+$/, "JOB_MEMORY_MB must be an integer")
-    .optional(),
+    .optional()
+    .transform((s) => (s === undefined ? undefined : Number(s))),
   JOB_CPU_LIMIT: z
     .string()
-    .default("1.0")
+    .default("0.75")
+    .transform((s) => Number(s)),
+  // Below Docker's default 1024 so user-facing services win under contention.
+  JOB_CPU_SHARES: z
+    .string()
+    .default("256")
+    .transform((s) => Number(s)),
+  // Budget for claim + workspace setup + callback, on top of JOB_TIMEOUT_MS.
+  JOB_SETUP_BUDGET_MS: z
+    .string()
+    .default("60000")
     .transform((s) => Number(s)),
   JOB_PIDS_LIMIT: z
     .string()
@@ -60,15 +70,18 @@ const schema = z.object({
 
 const parsed = schema.parse(process.env);
 
-const DEFAULT_JOB_MEMORY_MB = { jest: 512, browser: 640 } as const;
+const DEFAULT_JOB_MEMORY_MB = { browser: 640, jest: 512 } as const;
 
 export const env = {
   ...parsed,
-  JOB_MEMORY_MB: parsed.JOB_MEMORY_MB
-    ? Number(parsed.JOB_MEMORY_MB)
-    : DEFAULT_JOB_MEMORY_MB[parsed.RUNNER_MODE],
+  JOB_MEMORY_MB:
+    parsed.JOB_MEMORY_MB ?? DEFAULT_JOB_MEMORY_MB[parsed.RUNNER_MODE],
 };
 
+// Literal copy of RUNNER_MODE, safe to log.
+export const runnerMode: "browser" | "jest" =
+  parsed.RUNNER_MODE === "jest" ? "jest" : "browser";
+
 export function runnerImage(): string {
-  return env.RUNNER_MODE === "browser" ? env.BROWSER_IMAGE : env.JEST_IMAGE;
+  return runnerMode === "jest" ? env.JEST_IMAGE : env.BROWSER_IMAGE;
 }

@@ -11,13 +11,13 @@
     "format": "prettier . --ignore-path ../../.gitignore"
   },
   "dependencies": {
-    "@ianvs/prettier-plugin-sort-imports": "^4.7.0",
+    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "prettier": "3.5.3",
     "prettier-plugin-tailwindcss": "^0.7.2"
   },
   "devDependencies": {
     "@tutly/typescript-config": "workspace:*",
-    "@types/node": "^25.0.2",
+    "@types/node": "^25.9.12",
     "typescript": "5.9.3"
   },
   "prettier": "@tutly/prettier-config"

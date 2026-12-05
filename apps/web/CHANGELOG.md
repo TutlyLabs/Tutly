@@ -1,5 +1,64 @@
 # web
 
+## 4.9.1
+
+### Patch Changes
+
+- [#173](https://github.com/TutlyLabs/Tutly/pull/173) [`80e1948`](https://github.com/TutlyLabs/Tutly/commit/80e1948e256fd4690ec2f9139560e3da21a7fcd3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Upgrade better-auth to 1.7.29. The MCP OAuth server now runs on `@better-auth/mcp` (built on `@better-auth/oauth-provider`), with a consent page at `/oauth/consent`. Existing MCP client registrations need to be recreated.
+
+- [#171](https://github.com/TutlyLabs/Tutly/pull/171) [`c78e367`](https://github.com/TutlyLabs/Tutly/commit/c78e367be094f75581db666e743b4185743a755c) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Patch security advisories and update dependencies to their latest releases within the current major.
+
+  Upgrades better-auth to 1.6.35 (API keys now come from `@better-auth/api-key`), Next.js to 16.5, simple-git to 4, adm-zip to 0.6, sharp to 0.35 and xlsx to 0.20.3. The git proxy only forwards known smart-HTTP endpoints, and the video worker no longer logs environment-derived values.
+
+- Updated dependencies [[`c78e367`](https://github.com/TutlyLabs/Tutly/commit/c78e367be094f75581db666e743b4185743a755c)]:
+  - @tutly/mcp-tools@0.0.1
+
+## 4.9.0
+
+### Minor Changes
+
+- [#163](https://github.com/TutlyLabs/Tutly/pull/163) [`764624c`](https://github.com/TutlyLabs/Tutly/commit/764624ce5e7e99ae25cbd972e62f3421b13435b8) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add a remote MCP server so Claude and ChatGPT can connect over OAuth.
+
+  `POST /mcp` serves the same 13 tools as `@tutly/mcp` using Streamable HTTP,
+  authorized by OAuth 2.1 rather than an API key. better-auth acts as the
+  authorization server, so a connector never holds a long-lived credential:
+  users click Connect, sign in with their Tutly account, and access is revoked
+  by revoking the grant. Adds the RFC 9728 and RFC 8414 discovery documents the
+  MCP spec requires.
+
+  Tool definitions move to `@tutly/mcp-tools` so the stdio and remote hosts
+  cannot drift; procedures run in-process here, so there is no second network
+  hop. Also reserves the `mcp` subdomain, which an organization could otherwise
+  claim.
+
+## 4.8.0
+
+### Minor Changes
+
+- [#158](https://github.com/TutlyLabs/Tutly/pull/158) [`98f5b7c`](https://github.com/TutlyLabs/Tutly/commit/98f5b7ca02a2b3bd17a47a0fbfb8e4f1f58a1489) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add API-key authentication and an agent-facing tRPC surface.
+
+  Requests to `/api/trpc` now authenticate with a browser cookie, a session
+  bearer token, or a `tutly_sk_*` API key. All three resolve to an identically
+  enriched session, and `ctx.authMethod` records which was used.
+
+  Adds `agent.*` procedures for class and assignment authoring: name-to-id
+  lookup, plus list/get/upsert/delete for both. `agent.assignments.upsert`
+  creates an assignment, its workspace config and its whole test suite in one
+  transaction. Writes accept `dryRun` and deletes report their blast radius
+  first.
+
+- [#159](https://github.com/TutlyLabs/Tutly/pull/159) [`62920bd`](https://github.com/TutlyLabs/Tutly/commit/62920bd006db6daebf7c2a2e6ea12a03a4bbbb01) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add attendance import and ship the Tutly MCP server.
+
+  `agent.attendance.import` reconciles a meeting participant report against the
+  course roster. Identities resolve in confidence order (email, username, full
+  name, roll-number prefix) and every row is reported as matched, ambiguous or
+  unmatched, with absentees listed and prefix-only matches counted separately.
+  Re-importing overwrites instead of failing.
+
+  `@tutly/mcp` exposes the `agent.*` router as 13 MCP tools over stdio, so Claude
+  Code, Claude Desktop, Cursor and other MCP clients can drive class, assignment
+  and attendance work with an API key.
+
 ## 4.7.1
 
 ### Patch Changes

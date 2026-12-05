@@ -1,7 +1,6 @@
 name: Deploy Runner Orchestrator to Production
 
-# Builds orchestrator + both runner images (jest, browser) from the same tag so
-# they stay in sync. RUNNER_MODE on the orchestrator picks which one runs jobs.
+# Builds orchestrator + browser-runner images from the same tag so they stay in sync.
 
 on:
   push:
@@ -26,16 +25,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-
-      - name: Build and push jest runner image
-        uses: ./tooling/github/docker-publish
-        with:
-          image: ghcr.io/${{ github.repository_owner }}/tutly-jest-runner
-          dockerfile: apps/runner-orchestrator/Dockerfile.jest
-          tag-pattern: runner-orchestrator@(.*)
-          cache-scope: jest
-          registry-username: ${{ github.actor }}
-          registry-password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Checkout Sandpack fork (prebuilt bundler)
         uses: actions/checkout@v7
@@ -69,6 +58,27 @@ jobs:
           dockerfile: apps/runner-orchestrator/Dockerfile
           tag-pattern: runner-orchestrator@(.*)
           cache-scope: orch
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+
+  # Only used with RUNNER_MODE=jest; kept out of the deploy's needs so it can't block a release.
+  build-jest-runner:
+    name: Build and push jest runner image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build and push jest runner image
+        uses: ./tooling/github/docker-publish
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/tutly-jest-runner
+          dockerfile: apps/runner-orchestrator/Dockerfile.jest
+          tag-pattern: runner-orchestrator@(.*)
+          cache-scope: jest
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.GITHUB_TOKEN }}
 

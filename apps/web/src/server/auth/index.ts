@@ -1,8 +1,8 @@
 import { compare, hash } from "bcryptjs";
 import { Resend } from "resend";
 
-import { createServerAuth } from "@tutly/auth/server";
-import type { SessionWithUser } from "@tutly/auth/session";
+import { enrichSession } from "@tutly/auth/enrich-session";
+import { createServerAuth, type ServerAuth } from "@tutly/auth/server";
 
 import {
   RESEND_API_KEY,
@@ -14,13 +14,15 @@ import {
   ZOOM_CLIENT_SECRET,
   BETTER_AUTH_SECRET,
   BETTER_AUTH_URL,
+  MCP_ALLOW_DYNAMIC_CLIENT_REGISTRATION,
+  MCP_RESOURCE_URL,
 } from "@/lib/constants";
 import { db } from "@tutly/db";
 import ResetPasswordEmailTemplate from "@/components/email/ResetPasswordEmailTemplate";
 
 const resend = new Resend(RESEND_API_KEY);
 
-export const auth = createServerAuth({
+export const auth: ServerAuth = createServerAuth({
   secret: BETTER_AUTH_SECRET,
   baseURL: BETTER_AUTH_URL,
   db,
@@ -58,45 +60,14 @@ export const auth = createServerAuth({
       data: { emailVerified: new Date() },
     });
   },
-  customSessionHandler: async ({ user, session }) => {
-    // Degraded pass-through for the two unreachable-in-practice paths below:
-    // the better-auth user lacks the enriched columns, so every permission
-    // check fails closed. Kept as-is (with a cast) rather than changed here.
-    const passThrough = () => ({ user, session }) as unknown as SessionWithUser;
-    try {
-      const prismaUser = await db.user.findUnique({
-        where: { id: user.id },
-        include: { organization: true, adminForCourses: true },
-      });
-      if (!prismaUser) return passThrough();
-      if (prismaUser.disabledAt) {
-        await db.session.deleteMany({ where: { userId: user.id } });
-        return { session: null, user: null };
-      }
-      const now = new Date();
-      const lastSeenThreshold = 60 * 1000;
-      if (
-        !prismaUser.lastSeen ||
-        now.getTime() - prismaUser.lastSeen.getTime() > lastSeenThreshold
-      ) {
-        db.user
-          .update({ where: { id: user.id }, data: { lastSeen: now } })
-          .catch(console.error);
-      }
-      return {
-        user: {
-          ...prismaUser,
-          username: prismaUser.username,
-          password: undefined,
-          oneTimePassword: undefined,
-        },
-        session,
-      };
-    } catch (error) {
-      console.error("customSession error:", error);
-      return passThrough();
-    }
-  },
+  // Shared with the API-key path in `resolveSession`.
+  customSessionHandler: ({ user, session }) =>
+    enrichSession({
+      db,
+      user,
+      session,
+      onError: (error) => console.error("customSession error:", error),
+    }),
   google:
     GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
       ? { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET }
@@ -109,6 +80,11 @@ export const auth = createServerAuth({
     ZOOM_CLIENT_ID && ZOOM_CLIENT_SECRET
       ? { clientId: ZOOM_CLIENT_ID, clientSecret: ZOOM_CLIENT_SECRET }
       : undefined,
+  mcp: {
+    resource: MCP_RESOURCE_URL,
+    loginPage: "/sign-in",
+    allowDynamicClientRegistration: MCP_ALLOW_DYNAMIC_CLIENT_REGISTRATION,
+  },
   trustedOrigins: () => [
     "https://learn.tutly.in",
     "http://localhost:3000",
