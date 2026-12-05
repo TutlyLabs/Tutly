@@ -3,7 +3,7 @@
 import { isTRPCClientError } from "@trpc/client";
 import day from "dayjs";
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { FaSearch } from "react-icons/fa";
 import { FaEye } from "react-icons/fa";
@@ -120,7 +120,11 @@ export default function AssignmentPage({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(
+    () => searchParams.get("search") ?? "",
+  );
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
   const [nonSubmissions, setNonSubmissions] = useState<boolean>(false);
   const [modal, setModal] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -179,14 +183,17 @@ export default function AssignmentPage({
 
   const handleSearch = (value: string) => {
     setSearchQuery(value);
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) {
-      params.set("search", value);
-    } else {
-      params.delete("search");
-    }
-    params.set("page", "1");
-    router.push(`?${params.toString()}`);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (value) {
+        params.set("search", value);
+      } else {
+        params.delete("search");
+      }
+      params.set("page", "1");
+      router.replace(`?${params.toString()}`, { scroll: false });
+    }, 300);
   };
 
   const handleWhatsAppClick = (phone: string) => {

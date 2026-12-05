@@ -5,6 +5,13 @@ import type { TRPCContext } from "../trpc";
 import { requireUser, requireUserInOrganization } from "../lib/authorization";
 
 const MESSAGE_PAGE_SIZE = 40;
+const CHAT_NOTIFICATION_EVENTS = ["DIRECT_MESSAGE", "CHAT_MENTION"] as const;
+
+function notificationPreview(type: string, content: string) {
+  if (type === "IMAGE") return "📷 Photo";
+  if (type === "FILE") return "📎 File";
+  return content.slice(0, 100);
+}
 
 /**
  * Batch tenancy filter for the member-id lists this router accepts. Kept local
@@ -243,6 +250,7 @@ export const chatRouter = createTRPCRouter({
             select: { name: true },
           });
           const senderName = sender?.name ?? "Someone";
+          const causedObjects = { groupId: input.groupId, messageId: message.id };
 
           if (group.type === "DIRECT") {
             // Notify the other person in a DM
@@ -250,8 +258,9 @@ export const chatRouter = createTRPCRouter({
             if (otherId) {
               await ctx.db.notification.create({
                 data: {
-                  message: `${senderName}: ${input.type === "IMAGE" ? "📷 Photo" : input.type === "FILE" ? "📎 File" : input.content.slice(0, 100)}`,
+                  message: `${senderName}: ${notificationPreview(input.type, input.content)}`,
                   eventType: "DIRECT_MESSAGE" as any,
+                  causedObjects,
                   causedById: userId,
                   intendedForId: otherId,
                   mediumSent: "NOTIFICATION" as any,
@@ -273,8 +282,9 @@ export const chatRouter = createTRPCRouter({
                 if (!isMember) continue;
                 await ctx.db.notification.create({
                   data: {
-                    message: `${senderName} mentioned you: ${input.content.slice(0, 100)}`,
+                    message: `${senderName} mentioned you: ${notificationPreview(input.type, input.content)}`,
                     eventType: "CHAT_MENTION" as any,
+                    causedObjects,
                     causedById: userId,
                     intendedForId: mentionedUser.id,
                     mediumSent: "NOTIFICATION" as any,
@@ -283,6 +293,17 @@ export const chatRouter = createTRPCRouter({
                 });
               }
             }
+          }
+
+          // The message may have been deleted while notifications were being created.
+          const current = await ctx.db.message.findUnique({
+            where: { id: message.id },
+            select: { deletedAt: true },
+          });
+          if (!current || current.deletedAt) {
+            await ctx.db.notification.deleteMany({
+              where: { causedObjects: { path: ["messageId"], equals: message.id } },
+            });
           }
         } catch {
           // Notification errors should never fail the message send
@@ -308,10 +329,29 @@ export const chatRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      return ctx.db.message.update({
-        where: { id: input.messageId },
-        data: { deletedAt: new Date() },
-      });
+      const legacyWindowEnd = new Date(msg.createdAt.getTime() + 2 * 60 * 1000);
+      const [deleted] = await ctx.db.$transaction([
+        ctx.db.message.update({
+          where: { id: input.messageId },
+          data: { deletedAt: new Date() },
+        }),
+        ctx.db.notification.deleteMany({
+          where: {
+            eventType: { in: [...CHAT_NOTIFICATION_EVENTS] },
+            OR: [
+              { causedObjects: { path: ["messageId"], equals: msg.id } },
+              // Notifications created before messageId was recorded
+              {
+                causedById: msg.senderId,
+                customLink: `/community?g=${msg.groupId}`,
+                createdAt: { gte: msg.createdAt, lte: legacyWindowEnd },
+                message: { endsWith: notificationPreview(msg.type, msg.content) },
+              },
+            ],
+          },
+        }),
+      ]);
+      return deleted;
     }),
 
   // Toggle pin on a message (admin/instructor or own message in CUSTOM groups)

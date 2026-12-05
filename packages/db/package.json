@@ -25,6 +25,7 @@
   "scripts": {
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed/index.ts",
     "db:studio": "prisma studio",
     "db:sync-groups": "bun run scripts/sync-community-groups.ts",
     "postinstall": "prisma generate",
@@ -32,15 +33,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.1.0",
-    "@prisma/client": "^7.1.0",
-    "dotenv": "^17.0.0"
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^17.4.2"
   },
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
-    "eslint": "^9.39.2",
-    "prisma": "^7.1.0",
+    "eslint": "^9.39.5",
+    "prisma": "^7.10.1",
     "typescript": "5.9.3"
   }
 }

@@ -95,7 +95,7 @@ const VALID_KEY_RECORD = {
   valid: true,
   key: {
     id: "key-1",
-    userId: "user-1",
+    referenceId: "user-1",
     createdAt: new Date("2024-01-01"),
     updatedAt: new Date("2024-01-02"),
     expiresAt: new Date("2099-01-01"),

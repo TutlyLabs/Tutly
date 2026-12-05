@@ -24,9 +24,9 @@
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
     "@types/lodash.throttle": "^4.1.9",
-    "@types/react": "^19.2.7",
-    "eslint": "^9.39.2",
-    "react": "^19.2.3",
+    "@types/react": "^19.3.3",
+    "eslint": "^9.39.5",
+    "react": "^19.3.1",
     "typescript": "5.9.3"
   }
 }

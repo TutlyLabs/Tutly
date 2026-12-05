@@ -84,7 +84,7 @@ export default function ApiKeys() {
         toast.error(result.error.message ?? "Failed to load API keys");
         setKeys([]);
       } else {
-        setKeys((result.data ?? []) as unknown as ApiKeyRow[]);
+        setKeys((result.data?.apiKeys ?? []) as unknown as ApiKeyRow[]);
       }
       setLoading(false);
     },

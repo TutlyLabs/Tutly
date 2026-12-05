@@ -21,7 +21,7 @@ function safeEqual(a: string, b: string): boolean {
 // Clean any stale temp directories left over from killed jobs before we start.
 await rm(env.WORK_DIR, { recursive: true, force: true }).catch(() => undefined);
 await mkdir(env.WORK_DIR, { recursive: true }).catch(() => undefined);
-logger.info({ workDir: env.WORK_DIR }, "work dir reset");
+logger.info("work dir reset");
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
@@ -96,7 +96,7 @@ const worker = startWorker();
 startWatchdog();
 
 const server = app.listen(env.PORT, () => {
-  logger.info({ port: env.PORT }, "video-worker http listening");
+  logger.info("video-worker http listening");
 });
 
 async function shutdown() {
