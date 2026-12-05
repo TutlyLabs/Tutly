@@ -49,16 +49,19 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/expo": "1.4.22",
+    "@better-auth/api-key": "1.7.29",
+    "@better-auth/expo": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
     "@tutly/db": "workspace:*",
-    "better-auth": "1.4.22"
+    "better-auth": "1.7.29"
   },
   "devDependencies": {
-    "@better-auth/cli": "1.4.22",
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
-    "eslint": "^9.39.2",
+    "auth": "1.7.29",
+    "eslint": "^9.39.5",
     "typescript": "5.9.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   }
 }

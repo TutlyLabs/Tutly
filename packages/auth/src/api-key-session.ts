@@ -85,7 +85,9 @@ export async function resolveSession({
   if (!verified?.valid || !verified.key) return ANONYMOUS;
 
   const apiKeyRecord = verified.key;
-  const user = await db.user.findUnique({ where: { id: apiKeyRecord.userId } });
+  const user = await db.user.findUnique({
+    where: { id: apiKeyRecord.referenceId },
+  });
   if (!user) return ANONYMOUS;
 
   // `token` holds the key's id, never the plaintext, so a logged context
@@ -93,7 +95,7 @@ export async function resolveSession({
   const syntheticSession: Session = {
     id: apiKeyRecord.id,
     token: apiKeyRecord.id,
-    userId: apiKeyRecord.userId,
+    userId: apiKeyRecord.referenceId,
     createdAt: apiKeyRecord.createdAt,
     updatedAt: apiKeyRecord.updatedAt,
     expiresAt:

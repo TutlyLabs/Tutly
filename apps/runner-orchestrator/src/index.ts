@@ -8,21 +8,30 @@ import { db } from "./db.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 import { enqueue, getQueueSnapshot } from "./queue.js";
+import { requeueOrFail, sweepQueued } from "./recovery.js";
+import {
+  ensureBrowserImage,
+  exitForRestart,
+  killOrphanRunners,
+  workDirHealthy,
+} from "./workdir.js";
 
 function pullJestImage(): Promise<void> {
   return new Promise((resolve) => {
-    logger.info({ image: env.BROWSER_IMAGE }, "pulling browser image");
-    const child = spawn("docker", ["pull", env.BROWSER_IMAGE], { stdio: "pipe" });
+    logger.info("pulling browser image");
+    const child = spawn("docker", ["pull", env.BROWSER_IMAGE], {
+      stdio: "pipe",
+    });
     let stderr = "";
     child.stderr?.on("data", (c: Buffer) => {
       stderr += c.toString();
     });
     child.on("exit", (code) => {
       if (code === 0) {
-        logger.info({ image: env.BROWSER_IMAGE }, "browser image pull complete");
+        logger.info("browser image pull complete");
       } else {
         logger.warn(
-          { image: env.BROWSER_IMAGE, exitCode: code, stderr: stderr.slice(-400) },
+          { exitCode: code, stderr: stderr.slice(-400) },
           "browser image pull failed; falling back to local cache",
         );
       }
@@ -44,50 +53,36 @@ function safeEqual(a: string, b: string): boolean {
 
 await rm(env.WORK_DIR, { recursive: true, force: true }).catch(() => undefined);
 await mkdir(env.WORK_DIR, { recursive: true }).catch(() => undefined);
+if (!(await workDirHealthy())) {
+  exitForRestart("work dir unusable at boot");
+}
 logger.info({ workDir: env.WORK_DIR }, "work dir reset");
 
 if (env.USE_DOCKER) {
+  await killOrphanRunners();
   await pullJestImage();
 }
 
-// Mark abandoned RUNNING rows as ERROR (previous orchestrator crashed mid-job).
-try {
-  const reapResult = await db.submissionTestRun.updateMany({
-    where: { status: "RUNNING" },
-    data: {
-      status: "ERROR",
-      errorMessage: "runner restarted while job was in flight",
-      completedAt: new Date(),
-    },
+const workDirWatchdog = setInterval(() => {
+  void workDirHealthy().then((ok) => {
+    if (!ok) exitForRestart("work dir disappeared");
   });
-  if (reapResult.count > 0) {
-    logger.warn(
-      { count: reapResult.count },
-      "marked abandoned RUNNING rows as ERROR",
-    );
-  }
+}, 60 * 1000);
+
+const imageWatchdog = env.USE_DOCKER
+  ? setInterval(() => void ensureBrowserImage(), 10 * 60 * 1000)
+  : undefined;
+
+try {
+  await requeueOrFail({});
+  await sweepQueued();
 } catch (err) {
-  logger.error({ err }, "boot reap failed");
+  logger.error({ err }, "boot recovery failed");
 }
 
-// Re-enqueue recent QUEUED rows that didn't get processed before restart.
-try {
-  const cutoff = new Date(Date.now() - 30 * 60 * 1000);
-  const pending = await db.submissionTestRun.findMany({
-    where: { status: "QUEUED", createdAt: { gt: cutoff } },
-    select: { id: true },
-    orderBy: { createdAt: "asc" },
-    take: 100,
-  });
-  if (pending.length > 0) {
-    logger.info({ count: pending.length }, "re-enqueuing recent QUEUED rows");
-    for (const row of pending) {
-      enqueue(row.id);
-    }
-  }
-} catch (err) {
-  logger.error({ err }, "boot enqueue failed");
-}
+const sweeper = setInterval(() => {
+  sweepQueued().catch((err: unknown) => logger.error({ err }, "sweep failed"));
+}, 30 * 1000);
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
@@ -105,8 +100,9 @@ function checkSecret(
   next();
 }
 
-app.get("/health", (_req, res) => {
-  res.json({ ok: true, ...getQueueSnapshot() });
+app.get("/health", async (_req, res) => {
+  const ok = await workDirHealthy();
+  res.status(ok ? 200 : 503).json({ ok, ...getQueueSnapshot() });
 });
 
 app.post("/enqueue", checkSecret, (req, res) => {
@@ -160,23 +156,11 @@ const server = app.listen(env.TEST_RUNNER_PORT, () => {
 });
 
 const reaperInterval = setInterval(
-  async () => {
-    try {
-      const cutoff = new Date(Date.now() - 15 * 60 * 1000);
-      const result = await db.submissionTestRun.updateMany({
-        where: { status: "RUNNING", startedAt: { lt: cutoff } },
-        data: {
-          status: "ERROR",
-          errorMessage: "runner timeout (reaped)",
-          completedAt: new Date(),
-        },
-      });
-      if (result.count > 0) {
-        logger.warn({ reaped: result.count }, "reaped stale RUNNING rows");
-      }
-    } catch (err) {
-      logger.error({ err }, "reaper failed");
-    }
+  () => {
+    const cutoff = new Date(Date.now() - 15 * 60 * 1000);
+    requeueOrFail({ startedAt: { lt: cutoff } }).catch((err: unknown) =>
+      logger.error({ err }, "reaper failed"),
+    );
   },
   5 * 60 * 1000,
 );
@@ -184,6 +168,9 @@ const reaperInterval = setInterval(
 async function shutdown() {
   logger.info("shutting down…");
   clearInterval(reaperInterval);
+  clearInterval(sweeper);
+  clearInterval(workDirWatchdog);
+  clearInterval(imageWatchdog);
   server.close();
   await db.$disconnect().catch(() => undefined);
   process.exit(0);

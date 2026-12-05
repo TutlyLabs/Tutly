@@ -8,6 +8,7 @@ import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { TOOLS, type ToolDefinition } from "@tutly/mcp-tools";
 import { auth } from "@/server/auth";
+import { MCP_RESOURCE_URL } from "@/lib/constants";
 
 const logger = createLogger("web:mcp");
 
@@ -96,65 +97,72 @@ function buildServer(caller: Caller, tools: ToolDefinition[]) {
  * issued by this app, so a connector never holds a long-lived credential.
  * Procedures run in-process — no second network hop, no serialization.
  */
-const handler = withTutlyMcpAuth(auth, async (req, token) => {
-  const user = await db.user.findUnique({ where: { id: token.userId } });
-  if (!user) {
-    return Response.json(
-      {
-        jsonrpc: "2.0",
-        error: { code: -32000, message: "Unauthorized: unknown user" },
-        id: null,
+const handler = withTutlyMcpAuth(
+  auth,
+  MCP_RESOURCE_URL,
+  async (req, claims) => {
+    const userId = claims.sub;
+    const user = userId
+      ? await db.user.findUnique({ where: { id: userId } })
+      : null;
+    if (!user) {
+      return Response.json(
+        {
+          jsonrpc: "2.0",
+          error: { code: -32000, message: "Unauthorized: unknown user" },
+          id: null,
+        },
+        { status: 401 },
+      );
+    }
+
+    // Same enrichment as the browser and API-key paths; authorization needs
+    // `role`, `organization` and `adminForCourses`.
+    const enriched = await enrichSession({
+      db,
+      user: { id: user.id } as Parameters<typeof enrichSession>[0]["user"],
+      session: {
+        id: claims.jti ?? user.id,
+        token: claims.jti ?? user.id,
+        userId: user.id,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        expiresAt: new Date((claims.exp ?? 0) * 1000),
+        ipAddress: req.headers.get("x-real-ip"),
+        userAgent: req.headers.get("user-agent"),
       },
-      { status: 401 },
-    );
-  }
+      // Background polling should not make a user look online.
+      touchLastSeen: false,
+      onError: (err) => logger.error({ err }, "mcp session enrichment failed"),
+    });
 
-  // Same enrichment as the browser and API-key paths; authorization needs
-  // `role`, `organization` and `adminForCourses`.
-  const enriched = await enrichSession({
-    db,
-    user: { id: user.id } as Parameters<typeof enrichSession>[0]["user"],
-    session: {
-      id: token.accessToken,
-      token: token.accessToken,
-      userId: token.userId,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      expiresAt: token.accessTokenExpiresAt,
-      ipAddress: req.headers.get("x-real-ip"),
-      userAgent: req.headers.get("user-agent"),
-    },
-    // Background polling should not make a user look online.
-    touchLastSeen: false,
-    onError: (err) => logger.error({ err }, "mcp session enrichment failed"),
-  });
+    if (!enriched.user || !enriched.session) {
+      return Response.json(
+        {
+          jsonrpc: "2.0",
+          error: { code: -32000, message: "Unauthorized: account unavailable" },
+          id: null,
+        },
+        { status: 403 },
+      );
+    }
 
-  if (!enriched.user || !enriched.session) {
-    return Response.json(
-      {
-        jsonrpc: "2.0",
-        error: { code: -32000, message: "Unauthorized: account unavailable" },
-        id: null,
-      },
-      { status: 403 },
-    );
-  }
+    const ctx = await createTRPCContext({
+      headers: req.headers,
+      session: { user: enriched.user, session: enriched.session },
+      authMethod: "oauth",
+    });
 
-  const ctx = await createTRPCContext({
-    headers: req.headers,
-    session: { user: enriched.user, session: enriched.session },
-    authMethod: "oauth",
-  });
+    const server = buildServer(createCaller(ctx), TOOLS);
 
-  const server = buildServer(createCaller(ctx), TOOLS);
+    // Stateless: a route handler does not outlive the request.
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+    });
 
-  // Stateless: a route handler does not outlive the request.
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-  });
-
-  await server.connect(transport);
-  return transport.handleRequest(req);
-});
+    await server.connect(transport);
+    return transport.handleRequest(req);
+  },
+);
 
 export { handler as POST };

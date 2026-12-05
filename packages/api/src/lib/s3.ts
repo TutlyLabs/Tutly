@@ -24,7 +24,7 @@ const endpointHostname = getEndpointHostname(AWS_ENDPOINT);
 export const supportsServerSideEncryption =
   endpointHostname === undefined
     ? AWS_ENDPOINT === undefined
-    : endpointHostname !== "r2.cloudflarestorage.com" &&
+    : !endpointHostname.endsWith(".r2.cloudflarestorage.com") &&
       endpointHostname !== "localhost" &&
       endpointHostname !== "127.0.0.1";
 

@@ -16,11 +16,11 @@
     "server.js"
   ],
   "dependencies": {
-    "@eslint/js": "^9.39.2",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-config-turbo": "^2.6.3",
+    "@eslint/js": "^9.39.5",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-turbo": "^2.11.13",
     "globals": "^16.5.0",
-    "typescript-eslint": "^8.49.0"
+    "typescript-eslint": "^8.74.0"
   },
   "devDependencies": {
     "typescript": "5.9.3"

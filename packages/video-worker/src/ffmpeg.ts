@@ -121,7 +121,7 @@ export async function transcodeRendition(
     ];
 
     const cmd = env.FFMPEG_PATH ?? "ffmpeg";
-    logger.info({ rendition: r.name, cmd }, "starting ffmpeg");
+    logger.info({ rendition: r.name }, "starting ffmpeg");
     const proc = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
 
     let stdoutBuf = "";
