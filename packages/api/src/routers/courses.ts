@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db } from "@tutly/db";
 
 import {
+  requireCourseCreateAccess,
+  requireCourseDeleteAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
   requireUsernameInOrganization,
@@ -174,13 +176,7 @@ export const coursesRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const currentUser = ctx.session.user;
-      if (currentUser.role !== "INSTRUCTOR") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only instructors can create courses",
-        });
-      }
+      const currentUser = requireCourseCreateAccess(ctx);
       if (!input.title.trim()) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -445,16 +441,12 @@ export const coursesRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const currentUser = ctx.session.user;
-      if (currentUser.role !== "INSTRUCTOR") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only instructors can delete courses",
-        });
-      }
+      const { user: currentUser } = await requireCourseDeleteAccess(
+        ctx,
+        input.id,
+      );
 
-      // Scoped to the creator, and reported as NOT_FOUND so a non-owner is not
-      // told that the course exists.
+      // Still scoped to the creator so the delete is atomic with the check.
       const { count } = await ctx.db.course.deleteMany({
         where: { id: input.id, createdById: currentUser.id },
       });

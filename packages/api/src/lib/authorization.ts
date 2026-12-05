@@ -165,6 +165,36 @@ export async function requireCourseManageAccess(
   return course;
 }
 
+export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
+  const user = requireUser(ctx);
+  if (user.role !== "INSTRUCTOR") {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only instructors can create courses",
+    });
+  }
+  return user;
+}
+
+/** Stricter than manage: only the instructor who created the course. */
+export async function requireCourseDeleteAccess(
+  ctx: TRPCContext,
+  courseId: string,
+) {
+  const user = requireUser(ctx);
+  if (user.role !== "INSTRUCTOR") {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only instructors can delete courses",
+    });
+  }
+  const course = await loadCourse(ctx, courseId);
+  if (!isCourseOwner(user, course)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
+  }
+  return { user, course };
+}
+
 /** Managers, mentors with a mentee in the course, and enrolled students. */
 export async function requireCourseReadAccess(
   ctx: TRPCContext,
