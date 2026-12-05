@@ -18,8 +18,18 @@ function httpStatusOf(error: unknown): number | undefined {
     : undefined;
 }
 
+const SESSION_EXPIRED_MESSAGE =
+  "Your session has expired. Please sign in again.";
+
 function messageOf(error: unknown): string {
   const status = httpStatusOf(error);
+  if (
+    status === 401 &&
+    error instanceof Error &&
+    error.message === "UNAUTHORIZED"
+  ) {
+    return SESSION_EXPIRED_MESSAGE;
+  }
   // 5xx messages are internal detail; only client-fault errors carry text
   // meant for a human.
   if (status !== undefined && status < 500 && error instanceof Error) {
@@ -33,13 +43,28 @@ function messageOf(error: unknown): string {
 // forgets `onError`.
 function reportError(error: unknown) {
   if (typeof window === "undefined") return;
-  toast.error(messageOf(error));
+  const message = messageOf(error);
+  toast.error(message, {
+    id: message === SESSION_EXPIRED_MESSAGE ? "session-expired" : undefined,
+  });
 }
 
-export const createQueryClient = () =>
-  new QueryClient({
+export interface CreateQueryClientOptions {
+  /** Called on any 401 so the app can re-check the session. */
+  onUnauthorized?: () => void;
+}
+
+export const createQueryClient = ({
+  onUnauthorized,
+}: CreateQueryClientOptions = {}) => {
+  const checkUnauthorized = (error: unknown) => {
+    if (httpStatusOf(error) === 401) onUnauthorized?.();
+  };
+
+  return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        checkUnauthorized(error);
         // A query that already has data on screen refetching in the background
         // should not interrupt the user.
         if (query.state.data !== undefined) return;
@@ -48,6 +73,7 @@ export const createQueryClient = () =>
     }),
     mutationCache: new MutationCache({
       onError: (error, _vars, _ctx, mutation) => {
+        checkUnauthorized(error);
         if (mutation.options.onError) return;
         reportError(error);
       },
@@ -79,3 +105,4 @@ export const createQueryClient = () =>
       },
     },
   });
+};
