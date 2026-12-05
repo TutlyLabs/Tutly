@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import type { DriverOutcome, MappedReport } from "./result-mapper.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 import { mapDriverOutcome } from "./result-mapper.js";
-import type { DriverOutcome, MappedReport } from "./result-mapper.js";
 
 export type RunOutcome =
   | { kind: "completed"; report: MappedReport; stderrTail: string }

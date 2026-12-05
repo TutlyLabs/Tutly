@@ -38,7 +38,9 @@ let pulling: Promise<void> | null = null;
 
 // Image cleanups (ours or Coolify's) can remove the idle browser image; pull before the job timer starts.
 export async function ensureBrowserImage(): Promise<void> {
-  if ((await runDocker(["image", "inspect", env.BROWSER_IMAGE], 15_000)) === 0) {
+  if (
+    (await runDocker(["image", "inspect", env.BROWSER_IMAGE], 15_000)) === 0
+  ) {
     return;
   }
   pulling ??= (async () => {
