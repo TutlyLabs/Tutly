@@ -491,6 +491,7 @@ export default function AttendanceClient({
       )}
 
       <EditAttendanceDialog
+        key={editingRecord?.id ?? "closed"}
         record={editingRecord}
         users={Array.isArray(users) ? users : []}
         onClose={() => setEditingRecord(null)}

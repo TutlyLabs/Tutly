@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@tutly/ui/button";
@@ -37,13 +37,8 @@ export default function EditAttendanceDialog({
   onClose,
 }: EditAttendanceDialogProps) {
   const utils = api.useUtils();
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(record?.username ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  useEffect(() => {
-    setUsername(record?.username ?? "");
-    setConfirmDelete(false);
-  }, [record]);
 
   const refresh = async () => {
     await Promise.all([
