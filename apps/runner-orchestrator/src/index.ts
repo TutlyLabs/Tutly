@@ -8,6 +8,7 @@ import { db } from "./db.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 import { enqueue, getQueueSnapshot } from "./queue.js";
+import { requeueOrFail, sweepQueued } from "./recovery.js";
 import {
   ensureBrowserImage,
   exitForRestart,
@@ -72,44 +73,16 @@ const imageWatchdog = env.USE_DOCKER
   ? setInterval(() => void ensureBrowserImage(), 10 * 60 * 1000)
   : undefined;
 
-// Mark abandoned RUNNING rows as ERROR (previous orchestrator crashed mid-job).
 try {
-  const reapResult = await db.submissionTestRun.updateMany({
-    where: { status: "RUNNING" },
-    data: {
-      status: "ERROR",
-      errorMessage: "runner restarted while job was in flight",
-      completedAt: new Date(),
-    },
-  });
-  if (reapResult.count > 0) {
-    logger.warn(
-      { count: reapResult.count },
-      "marked abandoned RUNNING rows as ERROR",
-    );
-  }
+  await requeueOrFail({});
+  await sweepQueued();
 } catch (err) {
-  logger.error({ err }, "boot reap failed");
+  logger.error({ err }, "boot recovery failed");
 }
 
-// Re-enqueue recent QUEUED rows that didn't get processed before restart.
-try {
-  const cutoff = new Date(Date.now() - 30 * 60 * 1000);
-  const pending = await db.submissionTestRun.findMany({
-    where: { status: "QUEUED", createdAt: { gt: cutoff } },
-    select: { id: true },
-    orderBy: { createdAt: "asc" },
-    take: 100,
-  });
-  if (pending.length > 0) {
-    logger.info({ count: pending.length }, "re-enqueuing recent QUEUED rows");
-    for (const row of pending) {
-      enqueue(row.id);
-    }
-  }
-} catch (err) {
-  logger.error({ err }, "boot enqueue failed");
-}
+const sweeper = setInterval(() => {
+  sweepQueued().catch((err: unknown) => logger.error({ err }, "sweep failed"));
+}, 30 * 1000);
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
@@ -183,23 +156,11 @@ const server = app.listen(env.TEST_RUNNER_PORT, () => {
 });
 
 const reaperInterval = setInterval(
-  async () => {
-    try {
-      const cutoff = new Date(Date.now() - 15 * 60 * 1000);
-      const result = await db.submissionTestRun.updateMany({
-        where: { status: "RUNNING", startedAt: { lt: cutoff } },
-        data: {
-          status: "ERROR",
-          errorMessage: "runner timeout (reaped)",
-          completedAt: new Date(),
-        },
-      });
-      if (result.count > 0) {
-        logger.warn({ reaped: result.count }, "reaped stale RUNNING rows");
-      }
-    } catch (err) {
-      logger.error({ err }, "reaper failed");
-    }
+  () => {
+    const cutoff = new Date(Date.now() - 15 * 60 * 1000);
+    requeueOrFail({ startedAt: { lt: cutoff } }).catch((err: unknown) =>
+      logger.error({ err }, "reaper failed"),
+    );
   },
   5 * 60 * 1000,
 );
@@ -207,6 +168,7 @@ const reaperInterval = setInterval(
 async function shutdown() {
   logger.info("shutting down…");
   clearInterval(reaperInterval);
+  clearInterval(sweeper);
   clearInterval(workDirWatchdog);
   clearInterval(imageWatchdog);
   server.close();

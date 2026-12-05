@@ -21,17 +21,42 @@ type CallbackBody = {
   reportArtifactId?: string;
 };
 
+const RETRY_DELAYS_MS = [1_000, 3_000, 9_000];
+
+// Retries network errors, 429 and 5xx; 4xx responses are final.
+async function postWithRetry(path: string, body: unknown): Promise<Response> {
+  const url = `${env.WEB_BASE_URL}${path}`;
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt - 1]));
+    }
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Service-Token": env.TEST_RUNNER_SECRET,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok || (res.status < 500 && res.status !== 429)) return res;
+      lastError = new Error(`status ${res.status}`);
+    } catch (err) {
+      lastError = err;
+    }
+    logger.warn(
+      { path, attempt: attempt + 1, err: lastError },
+      "web call failed",
+    );
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 export async function postResults(body: CallbackBody): Promise<boolean> {
-  const url = `${env.WEB_BASE_URL}/api/test-runner/callback`;
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Service-Token": env.TEST_RUNNER_SECRET,
-      },
-      body: JSON.stringify(body),
-    });
+    const res = await postWithRetry("/api/test-runner/callback", body);
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       logger.warn(
@@ -66,15 +91,7 @@ export type RunFetchResult = {
 };
 
 export async function claimRun(testRunId: string): Promise<RunFetchResult> {
-  const url = `${env.WEB_BASE_URL}/api/test-runner/claim`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Service-Token": env.TEST_RUNNER_SECRET,
-    },
-    body: JSON.stringify({ testRunId }),
-  });
+  const res = await postWithRetry("/api/test-runner/claim", { testRunId });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`claim failed: ${res.status} ${text}`);

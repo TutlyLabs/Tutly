@@ -1,6 +1,7 @@
 import { claimRun, postResults } from "./callback.js";
 import { runJest } from "./jest-runner.js";
 import { logger } from "./logger.js";
+import { requeueOrFail } from "./recovery.js";
 import { assembleWorkspace, cleanupWorkspace } from "./sandbox.js";
 
 export async function processJob(testRunId: string): Promise<void> {
@@ -67,13 +68,14 @@ export async function processJob(testRunId: string): Promise<void> {
       "browser run complete",
     );
 
-    await postResults({
+    const delivered = await postResults({
       testRunId,
       status: report.status,
       results: report.results,
       jestReport: report.raw,
       errorMessage: report.errorMessage,
     });
+    if (!delivered) await requeueOrFail({ id: testRunId });
   } catch (err) {
     log.error({ err }, "job failed unexpectedly");
     await postResults({
