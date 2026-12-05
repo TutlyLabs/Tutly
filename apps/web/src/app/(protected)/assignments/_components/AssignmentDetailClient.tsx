@@ -25,14 +25,20 @@ export default function AssignmentDetailClient({
   const searchQuery = (searchParams.search as string) || "";
 
   const { data: assignmentData, isLoading } =
-    api.assignments.getAssignmentDetailData.useQuery({
-      assignmentId,
-      username,
-      page,
-      limit,
-      selectedMentor,
-      searchQuery,
-    });
+    api.assignments.getAssignmentDetailData.useQuery(
+      {
+        assignmentId,
+        username,
+        page,
+        limit,
+        selectedMentor,
+        searchQuery,
+      },
+      {
+        placeholderData: (prev) =>
+          prev?.assignment.id === assignmentId ? prev : undefined,
+      },
+    );
 
   if (isLoading) {
     return (
