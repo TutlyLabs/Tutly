@@ -302,7 +302,7 @@ export const TOOLS: ToolDefinition[] = [
     name: "tutly_upsert_course",
     title: "Create or update a course",
     description:
-      "Create a course (omit courseId) or update one (pass it). On create the caller is auto-enrolled. Requires instructor permissions.",
+      "Create a course (omit courseId) or update one (pass it). Only instructors can create; updates need course manage access. On create the caller is auto-enrolled.",
     inputSchema: {
       courseId: z.string().optional().describe("Omit to create."),
       title: z.string().describe("Course title."),
@@ -325,7 +325,7 @@ export const TOOLS: ToolDefinition[] = [
     name: "tutly_delete_course",
     title: "Delete a course",
     description:
-      "Delete a course and all its classes, assignments and enrolments. Call with dryRun true first — the response reports exactly what would be destroyed.",
+      "Delete a course. Only the instructor who created it can delete it. Its classes, assignments, enrolments, doubts, schedule events and chat groups are not deleted; they are detached from the course. Call with dryRun true first — the response reports how many records would be detached.",
     inputSchema: { courseId: z.string(), dryRun },
     readOnly: false,
     procedure: "agent.courses.delete",
