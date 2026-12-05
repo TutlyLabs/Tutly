@@ -25,6 +25,7 @@ export default function AssignmentDetailPage() {
 
   return (
     <AssignmentDetailClient
+      key={assignmentId}
       assignmentId={assignmentId}
       currentUser={user}
       searchParams={searchParams}
