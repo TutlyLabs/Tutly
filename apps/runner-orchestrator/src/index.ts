@@ -56,7 +56,7 @@ await mkdir(env.WORK_DIR, { recursive: true }).catch(() => undefined);
 if (!(await workDirHealthy())) {
   exitForRestart("work dir unusable at boot");
 }
-logger.info({ workDir: env.WORK_DIR }, "work dir reset");
+logger.info("work dir reset");
 
 if (env.USE_DOCKER) {
   await killOrphanRunners();
@@ -154,7 +154,7 @@ app.get("/dashboard/data", async (_req, res) => {
 });
 
 const server = app.listen(env.TEST_RUNNER_PORT, () => {
-  logger.info({ port: env.TEST_RUNNER_PORT }, "runner-orchestrator listening");
+  logger.info("runner-orchestrator listening");
 });
 
 const reaperInterval = setInterval(
