@@ -24,7 +24,7 @@ runs:
         retry_wait_seconds: 20
         command: >-
           curl -sS --fail-with-body --max-time 60
-          --request GET "$COOLIFY_WEBHOOK"
+          --request POST "$COOLIFY_WEBHOOK"
           --header "Authorization: Bearer $COOLIFY_TOKEN"
       env:
         COOLIFY_WEBHOOK: ${{ inputs.webhook }}
