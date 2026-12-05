@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import type { DriverOutcome, MappedReport } from "./result-mapper.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 import { mapDriverOutcome } from "./result-mapper.js";
-import type { DriverOutcome, MappedReport } from "./result-mapper.js";
 
 export type RunOutcome =
   | { kind: "completed"; report: MappedReport; stderrTail: string }
@@ -25,6 +25,7 @@ function dockerArgs(hostCwd: string, containerName: string): string[] {
     `--memory=${env.JOB_MEMORY_MB}m`,
     `--memory-swap=${env.JOB_MEMORY_MB}m`,
     `--cpus=${env.JOB_CPU_LIMIT}`,
+    `--cpu-shares=${env.JOB_CPU_SHARES}`,
     `--pids-limit=${env.JOB_PIDS_LIMIT}`,
     "--security-opt=no-new-privileges",
     "--cap-drop=ALL",
@@ -89,6 +90,7 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
       if (resolved) return;
       resolved = true;
       clearTimeout(timeoutTimer);
+      if (child.exitCode === null) child.kill("SIGKILL");
       await killContainer();
       resolve(outcome);
     };
