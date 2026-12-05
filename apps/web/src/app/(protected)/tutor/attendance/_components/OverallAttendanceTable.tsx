@@ -116,7 +116,7 @@ const OverallAttendanceTable = ({
         </div>
       </div>
 
-      <div className="scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent relative mt-3 w-full overflow-x-auto sm:mt-4 md:mt-5">
+      <div className="scrollbar-thumb-muted relative mt-3 w-full scrollbar-thin scrollbar-track-transparent overflow-x-auto sm:mt-4 md:mt-5">
         <div className="inline-block min-w-full align-middle">
           <div className="overflow-hidden">
             <Table className="divide-border min-w-full divide-y">
