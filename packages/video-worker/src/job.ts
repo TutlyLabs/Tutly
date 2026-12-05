@@ -86,7 +86,7 @@ export async function processVideoJob(
   const rawPath = path.join(workDir, path.basename(rawObjectKey));
   const outDir = path.join(workDir, "hls");
 
-  log.info({ workDir }, "starting video job");
+  log.info("starting video job");
 
   // Mark started
   await db.video.update({
@@ -237,7 +237,7 @@ export async function processVideoJob(
     });
     if (job) await job.updateProgress(100);
 
-    log.info({ hlsPlaylistUrl, duration }, "video ready");
+    log.info({ duration }, "video ready");
 
     await deleteObject(rawObjectKey).catch(() => undefined);
     await notifyUploader(videoId, "READY");

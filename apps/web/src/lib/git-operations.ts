@@ -1,6 +1,6 @@
 import { env } from "process";
 import AdmZip from "adm-zip";
-import simpleGit from "simple-git";
+import { simpleGit } from "simple-git";
 import tmp from "tmp";
 import { promises as fs } from "fs";
 import path from "path";

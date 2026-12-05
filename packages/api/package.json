@@ -32,27 +32,27 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.948.0",
-    "@aws-sdk/s3-request-presigner": "^3.948.0",
-    "@codesandbox/sdk": "^2.4.2",
-    "@trpc/server": "11.8.0",
+    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/s3-request-presigner": "^3.1184.0",
+    "@codesandbox/sdk": "^2.5.0",
+    "@trpc/server": "11.36.0",
     "@tutly/auth": "workspace:*",
     "@tutly/db": "workspace:*",
     "@tutly/logger": "workspace:*",
     "@tutly/storage": "workspace:*",
     "@tutly/utils": "workspace:*",
     "bcryptjs": "^3.0.3",
-    "cheerio": "^1.1.2",
-    "firebase-admin": "^13.8.0",
-    "superjson": "2.2.6",
-    "zod": "^4.1.13"
+    "cheerio": "^1.2.0",
+    "firebase-admin": "^13.10.0",
+    "superjson": "2.2.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
     "@types/bcryptjs": "^3.0.0",
-    "eslint": "^9.39.2",
+    "eslint": "^9.39.5",
     "typescript": "5.9.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   }
 }

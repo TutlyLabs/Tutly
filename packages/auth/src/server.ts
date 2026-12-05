@@ -1,9 +1,10 @@
 import { randomUUID } from "crypto";
 import type { BetterAuthPlugin, User } from "better-auth";
+import { apiKey } from "@better-auth/api-key";
 import { expo } from "@better-auth/expo";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { apiKey, mcp } from "better-auth/plugins";
+import { mcp } from "better-auth/plugins";
 import { admin } from "better-auth/plugins/admin";
 import { bearer } from "better-auth/plugins/bearer";
 import { customSession } from "better-auth/plugins/custom-session";
@@ -172,6 +173,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         // Would short-circuit /get-session and bypass customSession below,
         // yielding a user with no role. `resolveSession` handles keys instead.
         enableSessionForAPIKeys: false,
+        schema: { apikey: { fields: { referenceId: "userId" } } },
       }),
       admin({
         ac,
@@ -182,7 +184,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
       ...(opts.mcp
         ? [
             // Widened deliberately: the plugin's types reference `MCPOptions`,
-            // which 1.4.22 only exposes on an unexported subpath, making this
+            // which is only exposed on an unexported subpath, making this
             // function's return type unnameable. `./mcp` re-declares what
             // callers need.
             mcp({

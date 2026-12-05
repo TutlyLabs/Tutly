@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/react";
+import { apiKeyClient } from "@better-auth/api-key/client";
 import {
-  apiKeyClient,
   customSessionClient,
   inferAdditionalFields,
   usernameClient,
