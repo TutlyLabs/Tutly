@@ -375,6 +375,12 @@ export default function RichTextEditor({
     },
   });
 
+  React.useEffect(() => {
+    if (readonly && editor && !editor.isDestroyed) {
+      editor.commands.setContent(initialContent, { emitUpdate: false });
+    }
+  }, [editor, readonly, initialContent]);
+
   const rect = useCursorVisibility({
     editor,
     overlayHeight: toolbarRef.current?.getBoundingClientRect().height ?? 0,
