@@ -97,6 +97,10 @@ export function SignIn() {
               },
             },
           );
+      // Mid OAuth authorization the response redirects back to the client.
+      if (result?.data && "redirect" in result.data && result.data.redirect) {
+        return;
+      }
       if (result?.data?.user) {
         router.push("/dashboard");
         return;
