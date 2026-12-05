@@ -53,7 +53,7 @@ async function tick() {
 async function runJob(testRunId: string) {
   if (env.USE_DOCKER) await ensureBrowserImage();
   const deadlineMs = env.JOB_TIMEOUT_MS + env.JOB_SETUP_BUDGET_MS;
-  let timer: NodeJS.Timeout | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<"deadline">((resolve) => {
     timer = setTimeout(() => resolve("deadline"), deadlineMs);
   });
@@ -63,7 +63,7 @@ async function runJob(testRunId: string) {
       deadline,
     ]);
     if (result === "deadline") {
-      logger.error({ testRunId, deadlineMs }, "job exceeded hard deadline");
+      logger.error({ testRunId }, "job exceeded hard deadline");
       await postResults({
         testRunId,
         status: "ERROR",

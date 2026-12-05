@@ -42,9 +42,9 @@ export async function ensureBrowserImage(): Promise<void> {
     return;
   }
   pulling ??= (async () => {
-    logger.warn({ image: env.BROWSER_IMAGE }, "browser image missing; pulling");
+    logger.warn("browser image missing; pulling");
     const code = await runDocker(["pull", env.BROWSER_IMAGE], 15 * 60_000);
-    logger.info({ image: env.BROWSER_IMAGE, code }, "browser image pull finished");
+    logger.info({ code }, "browser image pull finished");
   })().finally(() => {
     pulling = null;
   });
