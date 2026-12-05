@@ -2,16 +2,23 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { DriverOutcome, MappedReport } from "./result-mapper.js";
+import type { JestJsonReport } from "./jest-result-mapper.js";
+import type { MappedReport, RunOutcome } from "./report.js";
 import { env } from "./env.js";
+import { mapJestReport } from "./jest-result-mapper.js";
 import { logger } from "./logger.js";
-import { mapDriverOutcome } from "./result-mapper.js";
 
-export type RunOutcome =
-  | { kind: "completed"; report: MappedReport; stderrTail: string }
-  | { kind: "timeout"; stderrTail: string }
-  | { kind: "oom"; stderrTail: string }
-  | { kind: "spawn-failed"; error: string };
+function jestArgs(reportPath: string): string[] {
+  return [
+    "--json",
+    `--outputFile=${reportPath}`,
+    "--testTimeout=15000",
+    "--maxWorkers=1",
+    "--workerIdleMemoryLimit=256MB",
+    "--colors=false",
+    "--ci",
+  ];
+}
 
 function dockerArgs(hostCwd: string, containerName: string): string[] {
   return [
@@ -19,9 +26,10 @@ function dockerArgs(hostCwd: string, containerName: string): string[] {
     "--rm",
     "--name",
     containerName,
+    "--network=none",
     "--read-only",
     "--tmpfs",
-    "/tmp:rw,noexec,nosuid,size=128m",
+    "/tmp:rw,noexec,nosuid,size=64m",
     `--memory=${env.JOB_MEMORY_MB}m`,
     `--memory-swap=${env.JOB_MEMORY_MB}m`,
     `--cpus=${env.JOB_CPU_LIMIT}`,
@@ -31,7 +39,8 @@ function dockerArgs(hostCwd: string, containerName: string): string[] {
     "--cap-drop=ALL",
     "-v",
     `${hostCwd}:/work:rw`,
-    env.BROWSER_IMAGE,
+    env.JEST_IMAGE,
+    ...jestArgs("/work/report.json"),
   ];
 }
 
@@ -52,30 +61,49 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
   ) {
     return { kind: "spawn-failed", error: "cwd outside WORK_DIR" };
   }
-  if (!env.USE_DOCKER) {
-    return {
-      kind: "spawn-failed",
-      error: "browser runner requires USE_DOCKER=true",
-    };
-  }
-  const resultsPathLocal = path.join(resolvedCwd, "results.json");
+  const reportPathLocal = path.join(resolvedCwd, "report.json");
+  const useDocker = env.USE_DOCKER;
   const hostCwd = toHostPath(resolvedCwd);
-  const containerName = `tutly-browser-${path.basename(resolvedCwd).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const containerName = `tutly-jest-${path.basename(resolvedCwd).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
-  const cmd = "docker";
-  const cmdArgs = dockerArgs(hostCwd, containerName);
-  logger.debug({ cmd, cmdArgs, hostCwd }, "spawning browser runner");
+  const cmd = useDocker ? "docker" : "node";
+  const cmdArgs = useDocker
+    ? dockerArgs(hostCwd, containerName)
+    : [
+        path.join(resolvedCwd, "node_modules", ".bin", "jest"),
+        ...jestArgs(reportPathLocal),
+      ];
+
+  logger.debug("spawning jest runner");
 
   return await new Promise<RunOutcome>((resolve) => {
     const child = spawn(cmd, cmdArgs, {
-      env: process.env,
+      cwd: useDocker ? undefined : resolvedCwd,
+      detached: !useDocker,
+      env: useDocker
+        ? process.env
+        : {
+            ...process.env,
+            NODE_OPTIONS: "--max-old-space-size=384",
+            CI: "1",
+          },
       stdio: ["ignore", "pipe", "pipe"],
     });
 
     let stderrBuf = "";
     let resolved = false;
 
-    const killContainer = async () => {
+    const killRun = async () => {
+      if (!useDocker) {
+        if (child.pid) {
+          try {
+            process.kill(-child.pid, "SIGKILL");
+          } catch {
+            // Process group already gone.
+          }
+        }
+        return;
+      }
       await new Promise<void>((done) => {
         const killer = spawn("docker", ["kill", containerName], {
           stdio: "ignore",
@@ -90,8 +118,9 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
       if (resolved) return;
       resolved = true;
       clearTimeout(timeoutTimer);
+      if (memoryTimer) clearInterval(memoryTimer);
       if (child.exitCode === null) child.kill("SIGKILL");
-      await killContainer();
+      await killRun();
       resolve(outcome);
     };
 
@@ -105,7 +134,7 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
     });
 
     child.on("exit", async (code, signal) => {
-      if (code === 137) {
+      if (useDocker && code === 137) {
         finalize({ kind: "oom", stderrTail: stderrBuf });
         return;
       }
@@ -115,26 +144,44 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
       }
       let report: MappedReport;
       try {
-        const raw = await readFile(resultsPathLocal, "utf-8");
-        const parsed = JSON.parse(raw) as DriverOutcome;
-        report = mapDriverOutcome(parsed);
+        const raw = await readFile(reportPathLocal, "utf-8");
+        report = mapJestReport(JSON.parse(raw) as JestJsonReport);
       } catch (err) {
-        logger.warn({ err, stderr: stderrBuf }, "could not read results.json");
+        logger.warn({ err, stderr: stderrBuf }, "could not read report.json");
         report = {
           status: "ERROR",
           results: [],
           errorMessage:
             stderrBuf.slice(-1000) ||
-            `runner exited code=${code ?? "?"} signal=${signal ?? "-"} without results.json`,
-          raw: { ok: false, error: "no results.json" },
+            `jest exited code=${code ?? "?"} signal=${signal ?? "-"} without report.json`,
+          raw: { ok: false, error: "no report.json" },
         };
       }
       finalize({ kind: "completed", report, stderrTail: stderrBuf });
     });
 
     const timeoutTimer = setTimeout(() => {
-      logger.warn({ containerName }, "browser run timed out");
+      logger.warn("jest run timed out");
       finalize({ kind: "timeout", stderrTail: stderrBuf });
     }, env.JOB_TIMEOUT_MS);
+
+    // The cgroup enforces the cap under Docker; poll RSS otherwise.
+    const memoryTimer: ReturnType<typeof setInterval> | null = useDocker
+      ? null
+      : setInterval(() => {
+          if (!child.pid) return;
+          void readFile(`/proc/${child.pid}/status`, "utf-8")
+            .then((status) => {
+              const match = /VmRSS:\s+(\d+)\s+kB/.exec(status);
+              if (match && Number(match[1]) > env.JOB_MEMORY_MB * 1024) {
+                logger.warn(
+                  { vmRssKb: Number(match[1]) },
+                  "jest over memory cap",
+                );
+                finalize({ kind: "oom", stderrTail: stderrBuf });
+              }
+            })
+            .catch(() => undefined);
+        }, 2000);
   });
 }

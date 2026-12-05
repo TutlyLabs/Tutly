@@ -61,6 +61,27 @@ jobs:
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.GITHUB_TOKEN }}
 
+  # Only used with RUNNER_MODE=jest; kept out of the deploy's needs so it can't block a release.
+  build-jest-runner:
+    name: Build and push jest runner image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build and push jest runner image
+        uses: ./tooling/github/docker-publish
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/tutly-jest-runner
+          dockerfile: apps/runner-orchestrator/Dockerfile.jest
+          tag-pattern: runner-orchestrator@(.*)
+          cache-scope: jest
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+
   deploy:
     name: Deploy Runner Orchestrator to Production
     needs: build

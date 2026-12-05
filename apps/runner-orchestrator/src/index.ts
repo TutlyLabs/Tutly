@@ -5,21 +5,21 @@ import express from "express";
 
 import { dashboardHtml, getDashboardState } from "./dashboard.js";
 import { db } from "./db.js";
-import { env } from "./env.js";
+import { env, runnerImage, runnerMode } from "./env.js";
 import { logger } from "./logger.js";
 import { enqueue, getQueueSnapshot } from "./queue.js";
 import { requeueOrFail, sweepQueued } from "./recovery.js";
 import {
-  ensureBrowserImage,
+  ensureRunnerImage,
   exitForRestart,
   killOrphanRunners,
   workDirHealthy,
 } from "./workdir.js";
 
-function pullJestImage(): Promise<void> {
+function pullRunnerImage(): Promise<void> {
   return new Promise((resolve) => {
-    logger.info("pulling browser image");
-    const child = spawn("docker", ["pull", env.BROWSER_IMAGE], {
+    logger.info(`pulling ${runnerMode} image`);
+    const child = spawn("docker", ["pull", runnerImage()], {
       stdio: "pipe",
     });
     let stderr = "";
@@ -28,11 +28,11 @@ function pullJestImage(): Promise<void> {
     });
     child.on("exit", (code) => {
       if (code === 0) {
-        logger.info("browser image pull complete");
+        logger.info(`${runnerMode} image pull complete`);
       } else {
         logger.warn(
           { exitCode: code, stderr: stderr.slice(-400) },
-          "browser image pull failed; falling back to local cache",
+          `${runnerMode} image pull failed; falling back to local cache`,
         );
       }
       resolve();
@@ -56,11 +56,11 @@ await mkdir(env.WORK_DIR, { recursive: true }).catch(() => undefined);
 if (!(await workDirHealthy())) {
   exitForRestart("work dir unusable at boot");
 }
-logger.info({ workDir: env.WORK_DIR }, "work dir reset");
+logger.info("work dir reset");
 
 if (env.USE_DOCKER) {
   await killOrphanRunners();
-  await pullJestImage();
+  await pullRunnerImage();
 }
 
 const workDirWatchdog = setInterval(() => {
@@ -70,7 +70,7 @@ const workDirWatchdog = setInterval(() => {
 }, 60 * 1000);
 
 const imageWatchdog = env.USE_DOCKER
-  ? setInterval(() => void ensureBrowserImage(), 10 * 60 * 1000)
+  ? setInterval(() => void ensureRunnerImage(), 10 * 60 * 1000)
   : undefined;
 
 try {
@@ -102,7 +102,9 @@ function checkSecret(
 
 app.get("/health", async (_req, res) => {
   const ok = await workDirHealthy();
-  res.status(ok ? 200 : 503).json({ ok, ...getQueueSnapshot() });
+  res
+    .status(ok ? 200 : 503)
+    .json({ ok, mode: runnerMode, ...getQueueSnapshot() });
 });
 
 app.post("/enqueue", checkSecret, (req, res) => {
@@ -152,7 +154,7 @@ app.get("/dashboard/data", async (_req, res) => {
 });
 
 const server = app.listen(env.TEST_RUNNER_PORT, () => {
-  logger.info({ port: env.TEST_RUNNER_PORT }, "runner-orchestrator listening");
+  logger.info("runner-orchestrator listening");
 });
 
 const reaperInterval = setInterval(

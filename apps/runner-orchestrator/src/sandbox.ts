@@ -1,7 +1,15 @@
-import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 
-import { env } from "./env.js";
+import { env, runnerMode } from "./env.js";
 
 type SandpackFile =
   | string
@@ -61,6 +69,8 @@ export type AssembledWorkspace = {
   cwd: string;
   visibleTestPaths: string[];
   hiddenTestPaths: string[];
+  // Includes student-added test files, not just the template's.
+  hasTestFiles: boolean;
 };
 
 export async function assembleWorkspace(opts: {
@@ -131,20 +141,53 @@ export async function assembleWorkspace(opts: {
     await writeFile(onDisk, content, "utf-8");
   }
 
-  const manifest = {
-    template: template?.template ?? "vanilla",
-    options: template?.options ?? undefined,
-    files: Object.fromEntries(
-      Object.entries(merged).map(([k, v]) => [k, { code: v }]),
-    ),
-  };
-  await writeFile(
-    safeJoin(cwd, "manifest.json"),
-    JSON.stringify(manifest),
-    "utf-8",
-  );
+  if (runnerMode === "jest") {
+    await linkJestRuntime(cwd);
+  } else {
+    const manifest = {
+      template: template?.template ?? "vanilla",
+      options: template?.options ?? undefined,
+      files: Object.fromEntries(
+        Object.entries(merged).map(([k, v]) => [k, { code: v }]),
+      ),
+    };
+    await writeFile(
+      safeJoin(cwd, "manifest.json"),
+      JSON.stringify(manifest),
+      "utf-8",
+    );
+  }
 
-  return { cwd, visibleTestPaths, hiddenTestPaths };
+  const hasTestFiles = Object.keys(merged).some((p) => TEST_FILE_REGEX.test(p));
+
+  return { cwd, visibleTestPaths, hiddenTestPaths, hasTestFiles };
+}
+
+const JEST_CONFIG_FILES = [
+  "jest.config.cjs",
+  "babel.config.cjs",
+  "jest.setup.js",
+  "tsconfig.json",
+  "package.json",
+];
+
+// The jest image links these itself; only needed for USE_DOCKER=false.
+async function linkJestRuntime(cwd: string): Promise<void> {
+  if (env.USE_DOCKER) return;
+  const sourceModules = path.resolve(env.RUNTIME_DIR, "node_modules");
+  if (existsSync(sourceModules)) {
+    await symlink(sourceModules, safeJoin(cwd, "node_modules"), "dir").catch(
+      () => undefined,
+    );
+  }
+  for (const file of JEST_CONFIG_FILES) {
+    const src = path.resolve(env.RUNTIME_DIR, file);
+    const dest = safeJoin(cwd, file);
+    // Never clobber a file the template or student supplied.
+    if (existsSync(src) && !existsSync(dest)) {
+      await copyFile(src, dest).catch(() => undefined);
+    }
+  }
 }
 
 function sandpackPath(filePath: string): string {

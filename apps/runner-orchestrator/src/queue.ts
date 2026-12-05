@@ -2,7 +2,7 @@ import { env } from "./env.js";
 import { processJob } from "./job.js";
 import { logger } from "./logger.js";
 import { requeueOrFail } from "./recovery.js";
-import { ensureBrowserImage, exitForRestart } from "./workdir.js";
+import { ensureRunnerImage, exitForRestart } from "./workdir.js";
 
 type Job = { testRunId: string; enqueuedAt: number };
 
@@ -57,7 +57,7 @@ async function tick() {
 }
 
 async function runJob(testRunId: string) {
-  if (env.USE_DOCKER) await ensureBrowserImage();
+  if (env.USE_DOCKER) await ensureRunnerImage();
   const deadlineMs = env.JOB_TIMEOUT_MS + env.JOB_SETUP_BUDGET_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<"deadline">((resolve) => {
