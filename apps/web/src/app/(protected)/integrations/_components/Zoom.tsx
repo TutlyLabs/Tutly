@@ -21,7 +21,8 @@ export const ZoomIntegration = ({ zoom }: { zoom?: Account | undefined }) => {
   const handleUnlink = async () => {
     setIsUnlinking(true);
     try {
-      await authClient.unlinkAccount({ providerId: "zoom" });
+      if (!zoom) return;
+      await authClient.unlinkAccount({ accountId: zoom.id });
       router.refresh();
     } catch (error) {
       console.error("Failed to unlink account:", error);
