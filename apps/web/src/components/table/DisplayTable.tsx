@@ -123,6 +123,103 @@ type DisplayTableProps = {
   gridViewRender?: (data: Record<string, any>[]) => React.ReactNode;
 };
 
+function FilterMenu({
+  columns,
+  open,
+  onOpenChange,
+  onApply,
+}: {
+  columns: Column[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onApply: (
+    column: string,
+    value: string,
+    operator: FilterCondition["operator"],
+  ) => void;
+}) {
+  const [selectedColumn, setSelectedColumn] = useState("");
+  const [filterValue, setFilterValue] = useState("");
+  const [operator, setOperator] =
+    useState<FilterCondition["operator"]>("contains");
+
+  const filterableColumns = columns.filter((col) => col.filterable);
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="flex items-center gap-2">
+          <Filter className="h-4 w-4" />
+          <span className="hidden lg:inline">Filter</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80">
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>Column</Label>
+            <Select value={selectedColumn} onValueChange={setSelectedColumn}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select column" />
+              </SelectTrigger>
+              <SelectContent>
+                {filterableColumns.map((column) => (
+                  <SelectItem key={column.key} value={column.key}>
+                    {column.label || column.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Operator</Label>
+            <Select
+              value={operator}
+              onValueChange={(value: FilterCondition["operator"]) =>
+                setOperator(value)
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select operator" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="contains">Contains</SelectItem>
+                <SelectItem value="equals">Equals</SelectItem>
+                <SelectItem value="startsWith">Starts with</SelectItem>
+                <SelectItem value="endsWith">Ends with</SelectItem>
+                <SelectItem value="greaterThan">Greater than</SelectItem>
+                <SelectItem value="lessThan">Less than</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Value</Label>
+            <Input
+              value={filterValue}
+              onChange={(e) => setFilterValue(e.target.value)}
+              placeholder="Filter value..."
+            />
+          </div>
+
+          <Button
+            className="w-full"
+            disabled={!selectedColumn || !filterValue}
+            onClick={() => {
+              onApply(selectedColumn, filterValue, operator);
+              setSelectedColumn("");
+              setFilterValue("");
+              setOperator("contains");
+            }}
+          >
+            Apply Filter
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export default function DisplayTable({
   data: initialData,
   columns,
@@ -282,93 +379,6 @@ export default function DisplayTable({
     setIsDeleteModalOpen(false);
     setIsCreateModalOpen(false);
     setSelectedRow(null);
-  };
-
-  const FilterMenu = () => {
-    const [selectedColumn, setSelectedColumn] = useState("");
-    const [filterValue, setFilterValue] = useState("");
-    const [operator, setOperator] =
-      useState<FilterCondition["operator"]>("contains");
-
-    const filterableColumns = columns.filter((col) => col.filterable);
-
-    return (
-      <Popover open={filterMenuOpen} onOpenChange={setFilterMenuOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-2"
-          >
-            <Filter className="h-4 w-4" />
-            <span className="hidden lg:inline">Filter</span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-80">
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Column</Label>
-              <Select value={selectedColumn} onValueChange={setSelectedColumn}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select column" />
-                </SelectTrigger>
-                <SelectContent>
-                  {filterableColumns.map((column) => (
-                    <SelectItem key={column.key} value={column.key}>
-                      {column.label || column.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Operator</Label>
-              <Select
-                value={operator}
-                onValueChange={(value: FilterCondition["operator"]) =>
-                  setOperator(value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select operator" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="contains">Contains</SelectItem>
-                  <SelectItem value="equals">Equals</SelectItem>
-                  <SelectItem value="startsWith">Starts with</SelectItem>
-                  <SelectItem value="endsWith">Ends with</SelectItem>
-                  <SelectItem value="greaterThan">Greater than</SelectItem>
-                  <SelectItem value="lessThan">Less than</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Value</Label>
-              <Input
-                value={filterValue}
-                onChange={(e) => setFilterValue(e.target.value)}
-                placeholder="Filter value..."
-              />
-            </div>
-
-            <Button
-              className="w-full"
-              disabled={!selectedColumn || !filterValue}
-              onClick={() => {
-                addFilter(selectedColumn, filterValue, operator);
-                setSelectedColumn("");
-                setFilterValue("");
-                setOperator("contains");
-              }}
-            >
-              Apply Filter
-            </Button>
-          </div>
-        </PopoverContent>
-      </Popover>
-    );
   };
 
   const exportToCSV = () => {
@@ -560,7 +570,14 @@ export default function DisplayTable({
           )}
         </div>
         <div className="flex items-center gap-2">
-          {filterable && <FilterMenu />}
+          {filterable && (
+            <FilterMenu
+              columns={columns}
+              open={filterMenuOpen}
+              onOpenChange={setFilterMenuOpen}
+              onApply={addFilter}
+            />
+          )}
           <Button
             variant="outline"
             size="sm"

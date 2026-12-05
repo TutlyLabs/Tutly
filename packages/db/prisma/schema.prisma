@@ -1170,6 +1170,7 @@ model Jwks {
 
 model Apikey {
   id                  String    @id
+  configId            String    @default("default")
   name                String?
   start               String?
   prefix              String?
@@ -1192,6 +1193,7 @@ model Apikey {
   permissions         String?
   metadata            String?
 
+  @@index([configId])
   @@index([key])
   @@index([userId])
   @@map("apikey")

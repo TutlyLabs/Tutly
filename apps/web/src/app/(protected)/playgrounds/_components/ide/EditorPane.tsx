@@ -234,7 +234,7 @@ function TabStrip({
 
   return (
     <div
-      className="bg-muted/40 flex h-9 shrink-0 items-stretch gap-px overflow-x-auto border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="bg-muted/40 flex h-9 shrink-0 [scrollbar-width:none] items-stretch gap-px overflow-x-auto border-b [&::-webkit-scrollbar]:hidden"
       onDragOver={onStripDragOver}
       onDrop={onStripDrop}
     >

@@ -32,13 +32,13 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
-    "dayjs": "^1.11.19",
-    "tailwind-merge": "^3.4.0"
+    "dayjs": "^1.11.23",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
-    "eslint": "^9.39.2",
+    "eslint": "^9.39.5",
     "typescript": "5.9.3"
   }
 }

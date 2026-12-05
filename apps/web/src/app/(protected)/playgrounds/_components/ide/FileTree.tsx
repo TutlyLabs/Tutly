@@ -307,8 +307,8 @@ export default function FileTree() {
         ref={folderInputRef}
         type="file"
         hidden
-        // @ts-expect-error webkitdirectory is non-standard but widely supported
         webkitdirectory=""
+        // @ts-expect-error directory is non-standard
         directory=""
         onChange={(e) => {
           if (e.target.files) void handleImport(e.target.files);

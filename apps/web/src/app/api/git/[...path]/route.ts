@@ -11,6 +11,11 @@ export const dynamic = "force-dynamic";
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 
+const GIT_ENDPOINTS = ["info/refs", "git-upload-pack", "git-receive-pack"];
+const GIT_SERVICES = ["git-upload-pack", "git-receive-pack"];
+const REPO_PATH_RE = /^[\w-]+(?:\.[\w-]+)*\/[\w-]+(?:\.[\w-]+)*$/;
+const ARCHIVE_PATH_RE = /^archive\/[\w-]+(?:\.[\w-]+)*\.(?:zip|tar\.gz)$/;
+
 async function handleGitRequest(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> },
@@ -133,52 +138,36 @@ async function handleGitRequest(
     return new NextResponse("Repo not found", { status: 404 });
   }
 
-  // Reject any path segment that could break out of the upstream origin
-  // (protocol-relative prefixes, traversal, embedded query/fragment).
-  const segmentsToCheck = [targetRepoPath, ...gitPathParts];
-  for (const seg of segmentsToCheck) {
-    if (
-      typeof seg !== "string" ||
-      seg.includes("\\") ||
-      seg.includes("\n") ||
-      seg.includes("\r") ||
-      seg.includes("..") ||
-      seg.includes("?") ||
-      seg.includes("#") ||
-      seg.includes("@") ||
-      seg.includes(":")
-    ) {
-      return new NextResponse("Bad request", { status: 400 });
-    }
+  if (!REPO_PATH_RE.test(targetRepoPath)) {
+    return new NextResponse("Bad request", { status: 400 });
   }
 
-  // Build the upstream URL by appending to the configured Gitea base. Anchoring
-  // on a parsed URL object (not string concatenation) plus an origin check makes
-  // it impossible for any path segment to redirect the proxy elsewhere.
+  const gitPath = gitPathParts.join("/");
+  const endpoint = GIT_ENDPOINTS.find((e) => e === gitPath);
+  let upstreamPath: string;
+  if (endpoint) {
+    upstreamPath = `${targetRepoPath}.git/${endpoint}`;
+  } else if (ARCHIVE_PATH_RE.test(gitPath)) {
+    upstreamPath = `${targetRepoPath}/${gitPath}`;
+  } else {
+    return new NextResponse("Not Found", { status: 404 });
+  }
+  const service = GIT_SERVICES.find(
+    (s) => s === requestUrl.searchParams.get("service"),
+  );
+
   let upstreamUrl: URL;
   try {
     const apiBase = new URL(GITEA_API_URL);
-    const repoSegment =
-      gitPathParts[0] === "archive" ? targetRepoPath : `${targetRepoPath}.git`;
-    const relativePath = [repoSegment, ...gitPathParts].join("/");
-    const baseHref = apiBase.href.endsWith("/")
-      ? apiBase.href
-      : apiBase.href + "/";
-    upstreamUrl = new URL(relativePath, baseHref);
-
+    const basePath = apiBase.pathname.replace(/^\/+|\/+$/g, "");
+    const relativePath = basePath
+      ? `${basePath}/${upstreamPath}`
+      : upstreamPath;
+    upstreamUrl = new URL(`${apiBase.origin}/${relativePath}`);
     if (upstreamUrl.origin !== apiBase.origin) {
       return new NextResponse("Forbidden: invalid upstream", { status: 403 });
     }
-    const basePathname = apiBase.pathname.endsWith("/")
-      ? apiBase.pathname
-      : apiBase.pathname + "/";
-    if (!upstreamUrl.pathname.startsWith(basePathname)) {
-      return new NextResponse("Forbidden: invalid upstream", { status: 403 });
-    }
-
-    const upstreamSearchParams = new URLSearchParams(requestUrl.searchParams);
-    upstreamSearchParams.delete("token");
-    upstreamUrl.search = upstreamSearchParams.toString();
+    if (service) upstreamUrl.searchParams.set("service", service);
   } catch {
     return new NextResponse("Bad request", { status: 400 });
   }
