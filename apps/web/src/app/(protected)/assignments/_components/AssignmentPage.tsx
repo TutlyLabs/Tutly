@@ -168,31 +168,43 @@ export default function AssignmentPage({
     },
   );
 
+  const updateParams = (
+    update: (params: URLSearchParams) => void,
+    replace = false,
+  ) => {
+    const params = new URLSearchParams(window.location.search);
+    update(params);
+    const url = `?${params.toString()}`;
+    if (replace) {
+      window.history.replaceState(null, "", url);
+    } else {
+      window.history.pushState(null, "", url);
+    }
+  };
+
   const handlePageChange = (page: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("page", page.toString());
-    router.push(`?${params.toString()}`);
+    updateParams((params) => params.set("page", page.toString()));
   };
 
   const handlePageSizeChange = (size: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("limit", size.toString());
-    params.set("page", "1");
-    router.push(`?${params.toString()}`);
+    updateParams((params) => {
+      params.set("limit", size.toString());
+      params.set("page", "1");
+    });
   };
 
   const handleSearch = (value: string) => {
     setSearchQuery(value);
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
-      const params = new URLSearchParams(window.location.search);
-      if (value) {
-        params.set("search", value);
-      } else {
-        params.delete("search");
-      }
-      params.set("page", "1");
-      router.replace(`?${params.toString()}`, { scroll: false });
+      updateParams((params) => {
+        if (value) {
+          params.set("search", value);
+        } else {
+          params.delete("search");
+        }
+        params.set("page", "1");
+      }, true);
     }, 300);
   };
 
@@ -260,13 +272,14 @@ export default function AssignmentPage({
   };
 
   const handleMentorChange = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "all") {
-      params.delete("mentor");
-    } else {
-      params.set("mentor", value);
-    }
-    router.push(`?${params.toString()}`);
+    updateParams((params) => {
+      if (value === "all") {
+        params.delete("mentor");
+      } else {
+        params.set("mentor", value);
+      }
+      params.set("page", "1");
+    });
   };
 
   const selectedMentor = searchParams.get("mentor") || "all";

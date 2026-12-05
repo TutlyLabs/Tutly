@@ -12,7 +12,6 @@ import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { toast } from "sonner";
 import { useQueryState } from "nuqs";
 import { useDebounce } from "use-debounce";
-import { useRouter } from "next/navigation";
 
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
@@ -434,7 +433,6 @@ export default function DisplayTable({
 
   const [localSearchTerm, setLocalSearchTerm] = useState(search || "");
   const [debouncedSearchTerm] = useDebounce(localSearchTerm, 500);
-  const router = useRouter();
 
   const updateUrl = (newParams: Record<string, string | null>) => {
     if (!clientSideProcessing) {
@@ -446,7 +444,12 @@ export default function DisplayTable({
           currentUrl.searchParams.set(key, value);
         }
       });
-      router.push(currentUrl.pathname + currentUrl.search);
+      if (currentUrl.href === window.location.href) return;
+      window.history.pushState(
+        null,
+        "",
+        currentUrl.pathname + currentUrl.search,
+      );
     }
   };
 
@@ -513,7 +516,15 @@ export default function DisplayTable({
 
   const currentPage = parseInt(page || "1");
   const pageSize = parseInt(limit || defaultPageSize.toString());
-  const totalPages = Math.ceil(totalItems / pageSize);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(
+      (clientSideProcessing ? filteredData.length : totalItems) / pageSize,
+    ),
+  );
+  const pageData = clientSideProcessing
+    ? filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+    : filteredData;
 
   const handlePageChange = (newPage: number) => {
     if (clientSideProcessing) {
@@ -676,7 +687,7 @@ export default function DisplayTable({
       {viewMode === "table" ? (
         <TableList
           columns={columns}
-          data={filteredData}
+          data={pageData}
           actions={actions}
           onEdit={handleEdit}
           onDelete={handleDelete}
@@ -694,7 +705,7 @@ export default function DisplayTable({
         />
       ) : (
         <GridView
-          data={filteredData}
+          data={pageData}
           columns={columns}
           actions={actions}
           onEdit={onEdit}
