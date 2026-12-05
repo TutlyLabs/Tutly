@@ -17,7 +17,7 @@ import {
 
 function pullJestImage(): Promise<void> {
   return new Promise((resolve) => {
-    logger.info({ image: env.BROWSER_IMAGE }, "pulling browser image");
+    logger.info("pulling browser image");
     const child = spawn("docker", ["pull", env.BROWSER_IMAGE], {
       stdio: "pipe",
     });
@@ -27,17 +27,10 @@ function pullJestImage(): Promise<void> {
     });
     child.on("exit", (code) => {
       if (code === 0) {
-        logger.info(
-          { image: env.BROWSER_IMAGE },
-          "browser image pull complete",
-        );
+        logger.info("browser image pull complete");
       } else {
         logger.warn(
-          {
-            image: env.BROWSER_IMAGE,
-            exitCode: code,
-            stderr: stderr.slice(-400),
-          },
+          { exitCode: code, stderr: stderr.slice(-400) },
           "browser image pull failed; falling back to local cache",
         );
       }
