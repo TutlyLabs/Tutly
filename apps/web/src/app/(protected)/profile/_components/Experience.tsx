@@ -231,7 +231,7 @@ export default function Experience({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="text-destructive hover:bg-destructive/12 hover:text-destructive mt-4"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive mt-4"
                       onClick={() => removeExperience(index)}
                     >
                       <Trash2 />

@@ -302,7 +302,7 @@ const EvaluateSubmission = ({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-destructive hover:bg-destructive/12 hover:text-destructive"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={handleDelete}
                       >
                         Delete

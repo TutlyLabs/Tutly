@@ -24,7 +24,6 @@ import { PageHeader } from "@tutly/ui/page-header";
 import { Skeleton } from "@tutly/ui/skeleton";
 
 import { NativeSelect } from "../../_components/NativeSelect";
-import { Card } from "@tutly/ui/card";
 
 export default function OrganizationDetailPage() {
   const orgId = useSearchParams().get("id") ?? "";
@@ -108,16 +107,11 @@ export default function OrganizationDetailPage() {
 
   if (!org) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Organization" />
-        <Card>
-          <EmptyState
-            icon={<Building2 />}
-            title="Organization not found"
-            description="It may have been removed, or the link is incorrect."
-          />
-        </Card>
-      </div>
+      <EmptyState
+        icon={<Building2 />}
+        title="Organization not found"
+        description="It may have been removed, or the link is incorrect."
+      />
     );
   }
 

@@ -7,8 +7,6 @@ import { Skeleton } from "@tutly/ui/skeleton";
 import NoDataFound from "@/components/NoDataFound";
 
 import MentorAssignmentBoard from "./MentorAssignmentBoard";
-import { PageHeader } from "@tutly/ui/page-header";
-import { Card } from "@tutly/ui/card";
 
 const AssignmentDashboard = () => {
   const router = useRouter();
@@ -51,51 +49,25 @@ const AssignmentDashboard = () => {
       return null;
     }
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Submissions" />
-        <Card>
-          <NoDataFound
-            message="Could not load the submissions dashboard"
-            description="Refresh the page to try again."
-          />
-        </Card>
-      </div>
+      <NoDataFound
+        message="Could not load the submissions dashboard"
+        description="Refresh the page to try again."
+      />
     );
   }
 
   if (!dashboardData) {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Submissions" />
-        <Card>
-          <NoDataFound message="No submissions data found" />
-        </Card>
-      </div>
-    );
+    return <NoDataFound message="No submissions data found" />;
   }
 
   const { students, courses, currentUser } = dashboardData;
 
   if (!currentUser || !courses || !students) {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Submissions" />
-        <Card>
-          <NoDataFound message="Sign in to view assignments" />
-        </Card>
-      </div>
-    );
+    return <NoDataFound message="Sign in to view assignments" />;
   }
 
   if (courses === null || courses.length === 0) {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Submissions" />
-        <Card>
-          <NoDataFound message="No courses available" />
-        </Card>
-      </div>
-    );
+    return <NoDataFound message="No courses available" />;
   }
 
   return (

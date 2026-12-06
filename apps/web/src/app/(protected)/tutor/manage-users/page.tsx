@@ -6,8 +6,6 @@ import NoDataFound from "@/components/NoDataFound";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
 import UserPage from "./_components/UserPage";
-import { PageHeader } from "@tutly/ui/page-header";
-import { Card } from "@tutly/ui/card";
 
 export default function ManageUsersPage() {
   const sp = useSearchParams();
@@ -29,15 +27,10 @@ export default function ManageUsersPage() {
   if (q.isLoading) return <PageLoader />;
   if (!q.data) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Users management" />
-        <Card>
-          <NoDataFound
-            message="Could not load users"
-            description="Failed to load users data or access denied."
-          />
-        </Card>
-      </div>
+      <NoDataFound
+        message="Could not load users"
+        description="Failed to load users data or access denied."
+      />
     );
   }
   const { users, totalItems, userRole, isAdmin } = q.data;

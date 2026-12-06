@@ -94,7 +94,7 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
       size="icon"
       title="Delete"
       aria-label="Delete file"
-      className="text-muted-foreground hover:bg-destructive/12 hover:text-destructive size-8"
+      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8"
       onClick={async () => {
         const reason = window.prompt("Please enter a reason for deletion:");
         if (reason !== null) {

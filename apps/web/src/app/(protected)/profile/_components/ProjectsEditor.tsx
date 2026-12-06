@@ -54,7 +54,7 @@ export function ProjectsEditor({
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground hover:bg-destructive/12 hover:text-destructive size-8"
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8"
               aria-label={`Remove project ${i + 1}`}
               onClick={() =>
                 setProjects((prev) => prev.filter((_, j) => j !== i))

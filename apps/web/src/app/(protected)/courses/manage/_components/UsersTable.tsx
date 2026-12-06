@@ -460,7 +460,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                     ) : (
                       <Button
                         size="sm"
-                        className="text-destructive hover:bg-destructive/12 hover:text-destructive"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         disabled={loading}
                         onClick={() => handleUnenroll(user.username)}
                         variant="ghost"

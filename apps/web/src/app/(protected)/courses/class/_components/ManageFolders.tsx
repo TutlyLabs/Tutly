@@ -184,7 +184,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
                             setFolderToDelete(folder);
                             setDeleteDialogOpen(true);
                           }}
-                          className="text-destructive hover:bg-destructive/12 hover:text-destructive size-8"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive size-8"
                         >
                           <Trash2 />
                         </Button>
@@ -199,7 +199,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
       </DialogContent>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete folder</AlertDialogTitle>
             <AlertDialogDescription>
