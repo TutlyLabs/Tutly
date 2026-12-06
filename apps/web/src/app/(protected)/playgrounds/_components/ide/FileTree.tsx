@@ -257,7 +257,9 @@ export default function FileTree() {
       }}
     >
       <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between border-b px-2.5 select-none">
-        <div className="text-muted-foreground text-xs font-medium">Files</div>
+        <div className="text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
+          Files
+        </div>
         <div className="flex items-center gap-0.5">
           <IconButton tooltip="New File" onClick={() => onCreate("file", "")}>
             <FilePlus className="h-3.5 w-3.5" />
@@ -531,8 +533,8 @@ function TreeRow({
       <div
         data-tree-row
         className={cn(
-          "group hover:bg-accent/60 flex h-[26px] cursor-pointer items-center gap-1.5 pr-2 font-mono text-xs",
-          isActive && "bg-accent text-foreground hover:bg-accent",
+          "group hover:bg-accent/50 flex h-[26px] cursor-pointer items-center gap-1.5 pr-2 text-[13px]",
+          isActive && "bg-primary/15 text-foreground hover:bg-primary/15",
           isDropTarget && "bg-accent ring-primary/40 ring-1",
         )}
         style={{ paddingLeft: 8 + depth * 12 }}
@@ -787,8 +789,8 @@ function ContextMenu({
           type="button"
           onClick={() => onAction(item.id, target)}
           className={cn(
-            "hover:bg-accent focus-visible:bg-accent flex w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left outline-none",
-            item.danger && "text-destructive hover:bg-destructive/10",
+            "hover:bg-accent flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left",
+            item.danger && "text-red-500 hover:bg-red-500/10",
           )}
         >
           <span>{item.label}</span>
