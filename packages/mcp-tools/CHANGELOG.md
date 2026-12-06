@@ -1,5 +1,11 @@
 # @tutly/mcp-tools
 
+## 0.0.2
+
+### Patch Changes
+
+- [#166](https://github.com/TutlyLabs/Tutly/pull/166) [`c6695fc`](https://github.com/TutlyLabs/Tutly/commit/c6695fc5a4ab4b720ef5b000a8348ad7c8eab2e1) Thanks [@askarthikey](https://github.com/askarthikey)! - Add MCP tools to list, create, update and delete courses. They follow the web app's rules: only instructors create courses, course managers update them, and only the creating instructor can delete one. Deleting a course detaches its classes, assignments and enrolments rather than deleting them.
+
 ## 0.0.1
 
 ### Patch Changes

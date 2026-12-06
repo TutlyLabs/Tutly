@@ -1,5 +1,28 @@
 # web
 
+## 4.9.2
+
+### Patch Changes
+
+- [#182](https://github.com/TutlyLabs/Tutly/pull/182) [`52ea1ff`](https://github.com/TutlyLabs/Tutly/commit/52ea1ff3e7e3f4e8fc0ab8f57994eb647e53a80c) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Show the selected assignment's details when switching between assignments without a full page reload.
+
+- [#180](https://github.com/TutlyLabs/Tutly/pull/180) [`afca88c`](https://github.com/TutlyLabs/Tutly/commit/afca88c364668d5686a2f42d5576d69177efbd97) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Searching submissions on an assignment no longer swaps the page for a loading skeleton on every keystroke or clears the search box. The current results stay on screen while the filter loads, and the URL updates once typing pauses without adding a history entry per keystroke.
+
+- [#176](https://github.com/TutlyLabs/Tutly/pull/176) [`fd25d3e`](https://github.com/TutlyLabs/Tutly/commit/fd25d3eafab3fbb041ddb74692584b5892d823bb) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Remove chat and mention notifications when the message they refer to is deleted, so deleted message text is no longer visible in notifications.
+
+- [#177](https://github.com/TutlyLabs/Tutly/pull/177) [`aad7b2e`](https://github.com/TutlyLabs/Tutly/commit/aad7b2e3a194fac4f2e8709d6e2a2b81ea9640d0) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Let instructors edit the username on a single saved attendance record, or delete the record, without re-importing the whole session.
+
+- [#167](https://github.com/TutlyLabs/Tutly/pull/167) [`f0ba941`](https://github.com/TutlyLabs/Tutly/commit/f0ba94139a20f0616fd54a2a91205135448fd83e) Thanks [@KollaUpendra](https://github.com/KollaUpendra)! - Fix unreadable score and feedback inputs when editing a submission evaluation.
+
+- [#166](https://github.com/TutlyLabs/Tutly/pull/166) [`c6695fc`](https://github.com/TutlyLabs/Tutly/commit/c6695fc5a4ab4b720ef5b000a8348ad7c8eab2e1) Thanks [@askarthikey](https://github.com/askarthikey)! - Add MCP tools to list, create, update and delete courses. They follow the web app's rules: only instructors create courses, course managers update them, and only the creating instructor can delete one. Deleting a course detaches its classes, assignments and enrolments rather than deleting them.
+
+- [#178](https://github.com/TutlyLabs/Tutly/pull/178) [`4798aaa`](https://github.com/TutlyLabs/Tutly/commit/4798aaa01f216add0d4691c72796ec09c0e539b3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Recover cleanly from a dead session: a stored bearer token the server no longer accepts is dropped so it cannot shadow a valid session cookie, and an `UNAUTHORIZED` API response re-checks the session so an expired one redirects to sign-in instead of leaving the app half signed in.
+
+- [#181](https://github.com/TutlyLabs/Tutly/pull/181) [`416b1d7`](https://github.com/TutlyLabs/Tutly/commit/416b1d771646f7326d1042edbd8f40e32fd55bba) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Fix rows-per-page and page navigation on paginated tables so every change applies immediately, including on slow connections.
+
+- Updated dependencies [[`c6695fc`](https://github.com/TutlyLabs/Tutly/commit/c6695fc5a4ab4b720ef5b000a8348ad7c8eab2e1)]:
+  - @tutly/mcp-tools@0.0.2
+
 ## 4.9.1
 
 ### Patch Changes
