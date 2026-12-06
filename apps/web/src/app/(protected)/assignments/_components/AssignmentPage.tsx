@@ -1312,7 +1312,7 @@ const AdminAssignmentTable = ({
                                 size="icon"
                                 aria-label="Delete submission"
                                 title="Delete submission"
-                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                className="text-destructive hover:bg-destructive/12 hover:text-destructive"
                                 onClick={() => onDelete(submission.id)}
                               >
                                 <Trash2 />

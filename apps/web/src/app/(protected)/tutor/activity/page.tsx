@@ -7,6 +7,8 @@ import NoDataFound from "@/components/NoDataFound";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
 import UserCards from "./_components/UserCards";
+import { PageHeader } from "@tutly/ui/page-header";
+import { Card } from "@tutly/ui/card";
 
 export default function ActivityPage() {
   const sp = useSearchParams();
@@ -43,10 +45,15 @@ export default function ActivityPage() {
   if (!q.data && q.isLoading) return <PageLoader />;
   if (q.error) {
     return (
-      <NoDataFound
-        message="Could not load activity"
-        description="Failed to load activity data or access denied."
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title="User activity" />
+        <Card>
+          <NoDataFound
+            message="Could not load activity"
+            description="Failed to load activity data or access denied."
+          />
+        </Card>
+      </div>
     );
   }
   const data = q.data;

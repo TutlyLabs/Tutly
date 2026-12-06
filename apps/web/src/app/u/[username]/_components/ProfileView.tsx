@@ -280,7 +280,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
       </div>
 
       <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-6">
-        <header className="bg-card rounded-xl border p-4 shadow-xs sm:p-6">
+        <header className="bg-card rounded-xl border p-4 shadow-xs sm:p-5">
           <div>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
               <div className="relative w-fit shrink-0">

@@ -81,8 +81,8 @@ export default function BiometricLock() {
       aria-label="App locked"
       className="bg-background fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="bg-primary/10 text-primary grid size-16 place-items-center rounded-2xl">
-        <Fingerprint className="size-8" />
+      <div className="bg-primary/10 text-primary grid size-11 place-items-center rounded-xl">
+        <Fingerprint className="size-5" />
       </div>
       <div className="text-center">
         <h2 className="text-foreground text-xl font-semibold tracking-tight">

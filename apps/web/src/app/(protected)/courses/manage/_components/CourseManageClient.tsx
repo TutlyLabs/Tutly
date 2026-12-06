@@ -7,6 +7,8 @@ import { ShieldAlert } from "lucide-react";
 
 import { EmptyState } from "@tutly/ui/empty-state";
 import { Skeleton } from "@tutly/ui/skeleton";
+import { PageHeader } from "@tutly/ui/page-header";
+import { Card } from "@tutly/ui/card";
 
 interface Props {
   courseId: string;
@@ -47,11 +49,16 @@ export default function CourseManageClient({ courseId, currentUser }: Props) {
 
   if (!usersData) {
     return (
-      <EmptyState
-        icon={<ShieldAlert />}
-        title="Could not load this course"
-        description="The course management data failed to load, or you do not have access to it."
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Manage students" />
+        <Card>
+          <EmptyState
+            icon={<ShieldAlert />}
+            title="Could not load this course"
+            description="The course management data failed to load, or you do not have access to it."
+          />
+        </Card>
+      </div>
     );
   }
 

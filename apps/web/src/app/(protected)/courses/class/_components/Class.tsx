@@ -638,7 +638,7 @@ export default function Class({
                           }
                           setIsDeleteClassDialogOpen(true);
                         }}
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive size-8"
+                        className="text-destructive hover:bg-destructive/12 hover:text-destructive size-8"
                         aria-label="Delete class"
                         title="Delete class"
                       >
@@ -888,7 +888,7 @@ export default function Class({
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsClearNotesDialogOpen(true)}
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  className="text-destructive hover:bg-destructive/12 hover:text-destructive"
                 >
                   <Trash2 />
                   Clear
@@ -961,7 +961,7 @@ export default function Class({
         open={isDeleteAssignmentDialogOpen}
         onOpenChange={setIsDeleteAssignmentDialogOpen}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this assignment?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -986,7 +986,7 @@ export default function Class({
         open={isClearNotesDialogOpen}
         onOpenChange={setIsClearNotesDialogOpen}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Clear notes?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1016,7 +1016,7 @@ export default function Class({
           }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete class</AlertDialogTitle>
             <AlertDialogDescription asChild>
@@ -1026,7 +1026,7 @@ export default function Class({
                   action cannot be undone.
                 </p>
                 {classDeletionInfo ? (
-                  <div className="bg-destructive/10 space-y-2 rounded-md p-4">
+                  <div className="bg-destructive/12 space-y-2 rounded-md p-4">
                     <p className="text-destructive text-sm font-semibold">
                       This will permanently delete:
                     </p>

@@ -1,5 +1,7 @@
 "use client";
 
+import { Plug } from "lucide-react";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
@@ -34,6 +36,14 @@ export default function IntegrationsPage() {
 
   const features = featuresQ.data ?? {};
   const accounts = accountsQ.data;
+  const hasIntegrations = Boolean(
+    workspaceProvidersEnabledQ.data ||
+      features.codesandbox ||
+      features.zoom ||
+      features.github ||
+      features.google ||
+      (features.gemini && aiEnabledQ.data),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -41,6 +51,16 @@ export default function IntegrationsPage() {
         title="Integrations"
         description="Connect the tools and services you use with Tutly."
       />
+
+      {!hasIntegrations && (
+        <div className="bg-card rounded-xl border shadow-xs">
+          <EmptyState
+            icon={<Plug />}
+            title="No integrations available"
+            description="Your organisation has not enabled any integrations yet."
+          />
+        </div>
+      )}
 
       <div className="flex flex-col gap-4">
         {workspaceProvidersEnabledQ.data && <WorkspaceProvidersIntegration />}

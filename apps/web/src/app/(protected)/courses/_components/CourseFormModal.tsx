@@ -183,7 +183,7 @@ export default function CourseFormModal({
       </Dialog>
 
       <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this course?</AlertDialogTitle>
             <AlertDialogDescription>
