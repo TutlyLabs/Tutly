@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { FaPlus } from "react-icons/fa";
 
-import { Button } from "@tutly/ui/button";
+import { Card } from "@tutly/ui/card";
 
 import CourseFormModal from "./CourseFormModal";
 import { useSearchParams } from "next/navigation";
@@ -29,10 +29,15 @@ function AddCourse() {
 
   return (
     <>
-      <Button onClick={() => setOpenModal(true)}>
-        <Plus />
-        New course
-      </Button>
+      <Card
+        className="text-primary group bg-card hover:bg-primary/5 hover:border-primary/40 flex h-full min-h-[180px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed shadow-none transition-colors"
+        onClick={() => setOpenModal(true)}
+      >
+        <div className="text-center">
+          <FaPlus className="mx-auto text-3xl transition-transform group-hover:scale-110" />
+          <h1 className="mt-2 text-sm font-medium">New course</h1>
+        </div>
+      </Card>
 
       <CourseFormModal
         open={openModal}

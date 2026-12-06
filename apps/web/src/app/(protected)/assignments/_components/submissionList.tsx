@@ -4,8 +4,6 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { UserLink } from "@/components/UserLink";
 
-import { cn } from "@tutly/utils";
-
 import SortBy from "./SortBy";
 
 export const SubmissionList = ({
@@ -54,9 +52,9 @@ export const SubmissionList = ({
       <SortBy />
       <div className="border-b p-2">
         <p className="text-sm font-semibold">
-          Submissions {assignment && `(max: ${assignment?.maxSubmissions})`}
+          Submissions {assignment && `(max:${assignment?.maxSubmissions})`}
         </p>
-        <p className="text-muted-foreground text-xs tabular-nums">
+        <p className="text-xs text-slate-600">
           {
             submissions.filter(
               (submission: any) => submission?.points.length === 0,
@@ -99,30 +97,28 @@ export const SubmissionList = ({
                     : undefined
                 }
                 onClick={() => router.push(hrefLink)}
-                className={cn(
-                  "hover:bg-muted/60 cursor-pointer border-b p-2 transition-colors",
+                className={`cursor-pointer border-b p-2 hover:bg-gray-100 hover:text-blue-500 ${
                   singleSubmission.id == searchParams?.submissionId &&
-                    "bg-accent text-primary",
-                  isReviewed && "text-success",
-                )}
+                  "bg-gray-100 text-blue-500"
+                } ${isReviewed && "text-green-500"}`}
               >
                 <p className="flex items-center gap-1 text-sm">
                   <UserLink
                     username={singleSubmission.enrolledUser.username}
                     target="_blank"
                     stopPropagation
-                    className="font-medium underline-offset-4 hover:underline"
+                    className="hover:text-blue-600"
                   >
                     {singleSubmission.enrolledUser.username}
                   </UserLink>
                   {singleSubmission.submissionCount > 1 &&
                     ` (${singleSubmission.submissionIndex}/${singleSubmission.submissionCount})`}
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-slate-600">
                   {singleSubmission.enrolledUser.user.name}
                 </p>
                 {!assignment && (
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-slate-600">
                     {singleSubmission?.assignment?.title}
                   </p>
                 )}

@@ -21,16 +21,11 @@ import {
   ZoomIn,
   Copy,
   Check as CheckIcon,
-  ChevronDown,
-  MessageSquare,
-  Loader2,
 } from "lucide-react";
 import { Button } from "@tutly/ui/button";
 import { Textarea } from "@tutly/ui/textarea";
 import { Input } from "@tutly/ui/input";
-import { Dialog, DialogContent, DialogTitle } from "@tutly/ui/dialog";
-import { EmptyState } from "@tutly/ui/empty-state";
-import { Skeleton } from "@tutly/ui/skeleton";
+import { Dialog, DialogContent } from "@tutly/ui/dialog";
 import { api } from "@/trpc/react";
 import { cn } from "@tutly/utils";
 import { format, isToday, isYesterday, isSameDay } from "date-fns";
@@ -382,15 +377,14 @@ export function ChatView({
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b px-2 sm:px-4">
+      <div className="flex items-center gap-3 border-b px-3 py-2.5">
         <Button
           variant="ghost"
           size="icon"
-          className="size-11 md:hidden"
+          className="h-8 w-8 md:hidden"
           onClick={onBack}
-          aria-label="Back to conversations"
         >
-          <ArrowLeft />
+          <ArrowLeft className="h-4 w-4" />
         </Button>
         {dmOther ? (
           <UserLink username={dmOther.username} className="no-underline">
@@ -401,47 +395,40 @@ export function ChatView({
         )}
         <div className="min-w-0 flex-1">
           {dmOther ? (
-            <UserLink username={dmOther.username} className="block">
+            <UserLink username={dmOther.username}>
               <p className="text-foreground truncate text-sm font-semibold">
                 {headerName}
               </p>
-              <p className="text-muted-foreground truncate text-xs">
-                {headerSub}
-              </p>
+              <p className="text-muted-foreground text-xs">{headerSub}</p>
             </UserLink>
           ) : (
             <>
               <p className="text-foreground truncate text-sm font-semibold">
                 {headerName}
               </p>
-              <p className="text-muted-foreground truncate text-xs tabular-nums">
-                {headerSub}
-              </p>
+              <p className="text-muted-foreground text-xs">{headerSub}</p>
             </>
           )}
         </div>
         <Button
           variant="ghost"
           size="icon"
-          className={cn(showSearch && "bg-accent")}
+          className={cn("h-8 w-8", showSearch && "bg-accent")}
           onClick={() => {
             setShowSearch((s) => !s);
             setSearchQuery("");
           }}
           title="Search messages"
-          aria-label="Search messages"
-          aria-pressed={showSearch}
         >
-          <Search />
+          <Search className="h-4 w-4" />
         </Button>
         <Button
           variant="ghost"
           size="icon"
+          className="h-8 w-8"
           onClick={() => setShowInfo(true)}
-          title="Conversation info"
-          aria-label="Conversation info"
         >
-          <Info />
+          <Info className="h-4 w-4" />
         </Button>
       </div>
 
@@ -451,30 +438,26 @@ export function ChatView({
           <button
             type="button"
             onClick={() => setShowPinned((v) => !v)}
-            aria-expanded={showPinned}
-            className="bg-muted/50 hover:bg-muted focus-visible:ring-ring flex min-h-10 w-full items-center gap-2 border-b px-4 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+            className="bg-primary/5 hover:bg-primary/10 flex w-full items-center gap-2 border-b px-4 py-2 text-left transition-colors"
           >
-            <Pin className="text-primary size-4 shrink-0" />
-            <p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-              <span className="text-foreground font-medium">Pinned</span>{" "}
-              {pinnedMessages[0]?.type === "IMAGE"
-                ? "Photo"
-                : pinnedMessages[0]?.content}
-            </p>
-            <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs tabular-nums">
+            <Pin className="text-primary h-3.5 w-3.5 flex-shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-foreground/80 truncate text-xs">
+                <span className="text-primary font-medium">Pinned:</span>{" "}
+                {pinnedMessages[0]?.type === "IMAGE"
+                  ? "📷 Photo"
+                  : pinnedMessages[0]?.content}
+              </p>
+            </div>
+            <span className="text-muted-foreground flex-shrink-0 text-[10px]">
               {pinnedMessages.length > 1
                 ? `${pinnedMessages.length} pinned`
-                : "1 pinned"}
-              <ChevronDown
-                className={cn(
-                  "size-3.5 transition-transform",
-                  showPinned && "rotate-180",
-                )}
-              />
+                : "pinned"}{" "}
+              ›
             </span>
           </button>
           {showPinned && (
-            <div className="bg-muted/50 max-h-48 divide-y overflow-y-auto border-b">
+            <div className="bg-primary/5 divide-primary/10 max-h-48 divide-y overflow-y-auto border-b">
               {pinnedMessages.map((pm) => (
                 <button
                   key={pm.id}
@@ -483,18 +466,18 @@ export function ChatView({
                     setShowPinned(false);
                     jumpToMessage(pm.id);
                   }}
-                  className="hover:bg-muted focus-visible:ring-ring flex w-full items-start gap-2 px-4 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                  className="hover:bg-primary/10 flex w-full items-start gap-2 px-4 py-2 text-left transition-colors"
                 >
-                  <Pin className="text-primary mt-0.5 size-3.5 shrink-0" />
+                  <Pin className="text-primary mt-0.5 h-3 w-3 flex-shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-foreground text-xs font-medium">
+                    <p className="text-foreground/70 text-[11px] font-medium">
                       {pm.sender.name}
                     </p>
-                    <p className="text-muted-foreground truncate text-xs">
+                    <p className="text-foreground/80 truncate text-xs">
                       {pm.type === "IMAGE"
-                        ? "Photo"
+                        ? "📷 Photo"
                         : pm.type === "FILE"
-                          ? "File"
+                          ? "📎 File"
                           : pm.content}
                     </p>
                   </div>
@@ -507,20 +490,19 @@ export function ChatView({
 
       {/* Search bar */}
       {showSearch && (
-        <div className="flex items-center gap-2 border-b px-3 py-2 sm:px-4">
+        <div className="flex items-center gap-2 border-b px-3 py-2">
           <div className="relative flex-1">
-            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+            <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
             <Input
               autoFocus
               placeholder="Search messages…"
-              aria-label="Search messages"
-              className="pl-9"
+              className="h-8 pl-8 text-sm"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
           {searchTrimmed && (
-            <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
+            <span className="text-muted-foreground text-xs whitespace-nowrap">
               {displayMessages.length} result
               {displayMessages.length !== 1 ? "s" : ""}
             </span>
@@ -528,14 +510,13 @@ export function ChatView({
           <Button
             variant="ghost"
             size="icon"
-            className="shrink-0"
-            aria-label="Close search"
+            className="h-8 w-8 flex-shrink-0"
             onClick={() => {
               setShowSearch(false);
               setSearchQuery("");
             }}
           >
-            <X />
+            <X className="h-3.5 w-3.5" />
           </Button>
         </div>
       )}
@@ -543,7 +524,7 @@ export function ChatView({
       {/* Messages */}
       <div
         ref={scrollAreaRef}
-        className="flex-1 space-y-1 overflow-y-auto px-3 py-3 sm:px-4"
+        className="flex-1 space-y-1 overflow-y-auto px-3 py-3"
       >
         {isLoading && <MessagesSkeleton />}
         {!isLoading && hasMore && !searchTrimmed && (
@@ -551,28 +532,23 @@ export function ChatView({
             <Button
               variant="ghost"
               size="sm"
-              className="text-muted-foreground"
+              className="text-muted-foreground gap-1.5 text-xs"
               disabled={loadingOlder}
               onClick={() => setCursor(nextCursorForLoad)}
             >
-              <ChevronUp />
+              <ChevronUp className="h-3.5 w-3.5" />
               {loadingOlder ? "Loading…" : "Load earlier messages"}
             </Button>
           </div>
         )}
         {!isLoading && displayMessages.length === 0 && (
-          <EmptyState
-            className="h-full"
-            icon={searchTrimmed ? <Search /> : <MessageSquare />}
-            title={searchTrimmed ? "No matching messages" : "No messages yet"}
-            description={
-              searchTrimmed
-                ? `Nothing in this conversation matches "${searchQuery}".`
-                : canPost
-                  ? "Send the first message to start the conversation."
-                  : "Messages posted here will show up in this space."
-            }
-          />
+          <div className="flex h-full flex-col items-center justify-center gap-2 py-10 text-center">
+            <p className="text-muted-foreground text-sm">
+              {searchTrimmed
+                ? `No messages matching "${searchQuery}"`
+                : "No messages yet. Say hello! 👋"}
+            </p>
+          </div>
         )}
         {displayMessages.map((msg, i) => {
           const prev = displayMessages[i - 1];
@@ -591,7 +567,7 @@ export function ChatView({
             <div
               key={msg.id}
               data-message-id={msg.id}
-              className="rounded-lg transition-colors duration-300"
+              className="rounded-lg transition-colors duration-[1500ms]"
             >
               {showDate && <DateDivider date={new Date(msg.createdAt)} />}
               {msg.type === "ACTIVITY" ? (
@@ -625,8 +601,8 @@ export function ChatView({
 
       {/* Reply preview */}
       {replyTo && !showSearch && (
-        <div className="bg-muted/50 flex items-center gap-2 border-t px-4 py-2">
-          <Reply className="text-primary size-4 shrink-0" />
+        <div className="bg-accent/30 flex items-center gap-2 border-t px-4 py-2">
+          <Reply className="text-primary h-4 w-4 flex-shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-primary text-xs font-medium">
               {replyTo.sender.name}
@@ -638,24 +614,23 @@ export function ChatView({
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
-            aria-label="Cancel reply"
+            className="h-6 w-6"
             onClick={() => setReplyTo(null)}
           >
-            <X />
+            <X className="h-3 w-3" />
           </Button>
         </div>
       )}
 
       {/* Input */}
       {!showSearch && !canPost ? (
-        <div className="bg-muted/50 border-t px-4 py-3 text-center">
-          <p className="text-muted-foreground text-sm">
+        <div className="bg-muted/30 border-t px-4 py-3 text-center">
+          <p className="text-muted-foreground text-xs">
             You are not allowed to post in this group.
           </p>
         </div>
       ) : !showSearch ? (
-        <div className="bg-card flex shrink-0 items-end gap-2 border-t px-3 py-2 sm:px-4">
+        <div className="flex items-end gap-2 border-t px-3 py-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -666,21 +641,20 @@ export function ChatView({
           <Button
             variant="ghost"
             size="icon"
-            className="size-11 shrink-0"
+            className="h-9 w-9 flex-shrink-0"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploadingFile || send.isPending}
             title="Attach file"
-            aria-label="Attach file"
           >
             {isUploadingFile ? (
-              <Loader2 className="animate-spin" />
+              <span className="border-primary h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent" />
             ) : (
-              <Paperclip />
+              <Paperclip className="h-4 w-4" />
             )}
           </Button>
           <div className="relative flex-1">
             {mentionQuery !== null && mentionCandidates.length > 0 && (
-              <div className="bg-popover text-popover-foreground absolute bottom-full left-0 z-20 mb-1 w-64 max-w-full overflow-hidden rounded-lg border p-1 shadow-md">
+              <div className="bg-popover absolute bottom-full left-0 z-20 mb-1 w-56 overflow-hidden rounded-xl border shadow-lg">
                 {mentionCandidates.map((u, i) => (
                   <button
                     key={u.id}
@@ -690,16 +664,16 @@ export function ChatView({
                       applyMention(u);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
-                      i === mentionIndex ? "bg-accent" : "hover:bg-muted/60",
+                      "flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors",
+                      i === mentionIndex ? "bg-accent" : "hover:bg-accent/50",
                     )}
                   >
                     <UserAvatar src={u.image} name={u.name} size={24} />
                     <div className="min-w-0">
-                      <p className="text-foreground truncate text-sm font-medium">
+                      <p className="text-foreground truncate text-xs font-medium">
                         {u.name}
                       </p>
-                      <p className="text-muted-foreground truncate text-xs">
+                      <p className="text-muted-foreground truncate text-[10px]">
                         @{u.username}
                       </p>
                     </div>
@@ -710,23 +684,23 @@ export function ChatView({
             <Textarea
               ref={textareaRef}
               placeholder="Message…"
-              aria-label="Message"
-              className="max-h-32 min-h-11 w-full resize-none py-2.5"
+              className="max-h-32 min-h-[40px] w-full resize-none text-sm"
               rows={1}
               value={text}
               onChange={handleTextChange}
               onKeyDown={handleKeyDown}
             />
           </div>
-          <Button
-            size="icon"
-            className="size-11 shrink-0"
-            onClick={handleSend}
-            disabled={!text.trim() || send.isPending}
-            aria-label="Send message"
-          >
-            <Send />
-          </Button>
+          <div className="flex-shrink-0 pb-0.5">
+            <Button
+              size="icon"
+              className="h-9 w-9"
+              onClick={handleSend}
+              disabled={!text.trim() || send.isPending}
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       ) : null}
 
@@ -752,7 +726,7 @@ function renderContent(text: string, isMine: boolean) {
           stopPropagation
           className={cn(
             "font-semibold",
-            isMine ? "text-primary-foreground underline" : "text-primary",
+            isMine ? "text-primary-foreground" : "text-primary",
           )}
         >
           {part}
@@ -820,7 +794,7 @@ function ChatMessage({
         setShowEmoji(false);
       }}
     >
-      <div className={cn("w-8 shrink-0", isMine && "hidden")}>
+      <div className="w-8 flex-shrink-0">
         {showAvatar && !isMine && (
           <UserLink username={message.sender.username} className="no-underline">
             <UserAvatar
@@ -834,14 +808,14 @@ function ChatMessage({
 
       <div
         className={cn(
-          "flex max-w-[85%] min-w-0 flex-col gap-1 sm:max-w-[75%]",
+          "flex max-w-[75%] flex-col gap-0.5",
           isMine && "items-end",
         )}
       >
         {showAvatar && !isMine && (
           <UserLink
             username={message.sender.username}
-            className="text-muted-foreground ml-1 text-xs font-medium"
+            className="text-foreground/70 ml-1 text-xs font-medium"
           >
             {message.sender.name}
           </UserLink>
@@ -853,13 +827,14 @@ function ChatMessage({
             type="button"
             onClick={() => onJumpToMessage(message.replyTo!.id)}
             className={cn(
-              "border-primary bg-muted/60 hover:bg-muted focus-visible:ring-ring w-full max-w-full cursor-pointer rounded-md border-l-2 px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+              "border-primary/60 bg-accent/50 hover:bg-accent mb-0.5 w-full cursor-pointer rounded-lg border-l-2 px-2 py-1 text-left transition-colors",
+              isMine && "border-white/60 hover:bg-white/10",
             )}
           >
-            <p className="text-primary text-xs font-medium">
+            <p className="text-primary text-[11px] font-medium">
               {message.replyTo.sender.name}
             </p>
-            <p className="text-muted-foreground truncate text-xs">
+            <p className="text-muted-foreground truncate text-[11px]">
               {message.replyTo.content}
             </p>
           </button>
@@ -871,13 +846,13 @@ function ChatMessage({
           {/* Bubble */}
           <div
             className={cn(
-              "min-w-0 overflow-hidden rounded-2xl",
+              "overflow-hidden rounded-2xl shadow-sm",
               message.type === "IMAGE"
                 ? "p-0"
                 : "px-3 py-2 text-sm leading-relaxed",
               isMine
                 ? "bg-primary text-primary-foreground rounded-br-sm"
-                : "bg-muted text-foreground rounded-bl-sm",
+                : "bg-card text-foreground rounded-bl-sm border",
             )}
           >
             {message.type === "IMAGE" ? (
@@ -885,24 +860,22 @@ function ChatMessage({
                 <button
                   type="button"
                   onClick={() => setLightbox(true)}
-                  aria-label="View image"
-                  className="group/img focus-visible:ring-ring relative block focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                  className="group/img relative block"
                 >
                   <Image
                     src={message.content}
                     alt="image"
                     width={280}
                     height={200}
-                    className="max-w-full cursor-zoom-in object-cover sm:max-w-[280px]"
+                    className="max-w-[280px] cursor-zoom-in rounded-2xl object-cover transition-opacity hover:opacity-90"
                     style={{ maxHeight: 200 }}
                   />
-                  <div className="bg-foreground/0 group-hover/img:bg-foreground/20 absolute inset-0 flex items-center justify-center transition-colors">
-                    <ZoomIn className="text-background size-5 opacity-0 transition-opacity group-hover/img:opacity-100" />
+                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/0 transition-colors group-hover/img:bg-black/20">
+                    <ZoomIn className="h-6 w-6 text-white opacity-0 drop-shadow transition-opacity group-hover/img:opacity-80" />
                   </div>
                 </button>
                 <Dialog open={lightbox} onOpenChange={setLightbox}>
-                  <DialogContent className="p-2 sm:max-w-3xl">
-                    <DialogTitle className="sr-only">Image</DialogTitle>
+                  <DialogContent className="max-w-screen-md border-none bg-black/90 p-2">
                     <Image
                       src={message.content}
                       alt="image"
@@ -919,11 +892,12 @@ function ChatMessage({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  "-mx-1 flex items-center gap-2 rounded-lg px-1 py-1 underline-offset-4 transition-colors hover:underline",
+                  "flex items-center gap-2 rounded-xl px-3 py-2 transition-colors",
+                  isMine ? "hover:bg-primary-foreground/10" : "hover:bg-accent",
                 )}
               >
-                <FileIcon className="size-4 shrink-0" />
-                <span className="max-w-[180px] truncate text-sm font-medium">
+                <FileIcon className="h-4 w-4 flex-shrink-0" />
+                <span className="max-w-[180px] truncate text-sm">
                   {(message.metadata as any)?.fileName ?? "File"}
                 </span>
               </a>
@@ -934,12 +908,14 @@ function ChatMessage({
             )}
             <p
               className={cn(
-                "mt-1 flex items-center justify-end gap-1 text-right text-xs leading-none tabular-nums",
-                message.type === "IMAGE" ? "px-2.5 py-1.5" : "",
-                isMine ? "text-primary-foreground" : "text-muted-foreground",
+                "mt-0.5 flex items-center justify-end gap-1 text-right text-[10px]",
+                message.type === "IMAGE" ? "px-2 pb-1" : "",
+                isMine ? "text-primary-foreground/70" : "text-muted-foreground",
               )}
             >
-              {message.isPinned && <Pin className="size-3 shrink-0" />}
+              {message.isPinned && (
+                <Pin className="h-2.5 w-2.5 flex-shrink-0" />
+              )}
               {format(new Date(message.createdAt), "h:mm a")}
             </p>
           </div>
@@ -948,7 +924,7 @@ function ChatMessage({
           {showActions && (
             <div
               className={cn(
-                "flex items-center gap-0.5 self-center",
+                "mb-5 flex items-center gap-0.5",
                 isMine ? "flex-row-reverse" : "flex-row",
               )}
             >
@@ -956,26 +932,22 @@ function ChatMessage({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8"
+                  className="h-7 w-7 opacity-70 hover:opacity-100"
                   onClick={() => setShowEmoji((v) => !v)}
-                  title="Add reaction"
-                  aria-label="Add reaction"
                 >
-                  <Smile />
+                  <Smile className="h-3.5 w-3.5" />
                 </Button>
                 {showEmoji && (
                   <div
                     className={cn(
-                      "bg-popover absolute bottom-full z-10 mb-1 flex items-center gap-0.5 rounded-full border p-1 shadow-md",
+                      "bg-popover absolute bottom-full z-10 mb-1 flex items-center gap-1 rounded-full border p-1 shadow-lg",
                       isMine ? "right-0" : "left-0",
                     )}
                   >
                     {COMMON_EMOJIS.map((e) => (
                       <button
                         key={e}
-                        type="button"
-                        aria-label={`React with ${e}`}
-                        className="hover:bg-accent focus-visible:ring-ring size-8 rounded-full text-base transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        className="hover:bg-accent h-7 w-7 rounded-full text-base"
                         onClick={() => {
                           onReact(e);
                           setShowEmoji(false);
@@ -990,48 +962,50 @@ function ChatMessage({
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground size-8"
+                className="h-7 w-7 opacity-70 hover:opacity-100"
                 onClick={() => onReply(message)}
-                title="Reply"
-                aria-label="Reply"
               >
-                <CornerDownLeft />
+                <CornerDownLeft className="h-3.5 w-3.5" />
               </Button>
               {message.type === "TEXT" && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground size-8"
+                  className="h-7 w-7 opacity-70 hover:opacity-100"
                   onClick={handleCopyText}
                   title="Copy message"
-                  aria-label="Copy message"
                 >
-                  {copied ? <CheckIcon className="text-success" /> : <Copy />}
+                  {copied ? (
+                    <CheckIcon className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                 </Button>
               )}
               <Button
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  "text-muted-foreground size-8",
-                  message.isPinned && "text-primary",
+                  "h-7 w-7 opacity-70 hover:opacity-100",
+                  message.isPinned && "text-primary opacity-100",
                 )}
                 onClick={onPin}
                 title={message.isPinned ? "Unpin message" : "Pin message"}
-                aria-label={message.isPinned ? "Unpin message" : "Pin message"}
               >
-                {message.isPinned ? <PinOff /> : <Pin />}
+                {message.isPinned ? (
+                  <PinOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Pin className="h-3.5 w-3.5" />
+                )}
               </Button>
               {isMine && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground hover:text-destructive size-8"
+                  className="hover:text-destructive h-7 w-7 opacity-70 hover:opacity-100"
                   onClick={onDelete}
-                  title="Delete message"
-                  aria-label="Delete message"
                 >
-                  <Trash2 />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               )}
             </div>
@@ -1046,14 +1020,12 @@ function ChatMessage({
             {Object.entries(reactionMap).map(([emoji, { count, mine }]) => (
               <button
                 key={emoji}
-                type="button"
                 onClick={() => onReact(emoji)}
-                aria-pressed={mine}
                 className={cn(
-                  "focus-visible:ring-ring flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                  "flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs transition-colors",
                   mine
-                    ? "bg-primary/10 border-primary/30 text-primary"
-                    : "bg-card border-border hover:bg-accent",
+                    ? "bg-primary/15 border-primary/30 text-primary"
+                    : "bg-accent/50 border-border hover:bg-accent",
                 )}
                 title={reactionMap[emoji]?.users.join(", ")}
               >
@@ -1084,17 +1056,17 @@ function DeletedMessage({
         showAvatar ? "mt-3" : "mt-0.5",
       )}
     >
-      <div className={cn("w-8 shrink-0", isMine && "hidden")} />
+      <div className="w-8 flex-shrink-0" />
       <div
         className={cn(
-          "flex max-w-[85%] flex-col gap-1 sm:max-w-[75%]",
+          "flex max-w-[75%] flex-col gap-0.5",
           isMine && "items-end",
         )}
       >
         {showAvatar && !isMine && (
           <UserLink
             username={message.sender.username}
-            className="text-muted-foreground ml-1 text-xs font-medium"
+            className="text-foreground/70 ml-1 text-xs font-medium"
           >
             {message.sender.name}
           </UserLink>
@@ -1102,11 +1074,13 @@ function DeletedMessage({
         <div className="flex items-end gap-1.5">
           <div
             className={cn(
-              "rounded-2xl border border-dashed px-3 py-2",
-              isMine ? "rounded-br-sm" : "rounded-bl-sm",
+              "rounded-2xl border border-dashed px-3 py-2 text-sm leading-relaxed",
+              isMine
+                ? "bg-primary/10 border-primary/20 rounded-br-sm"
+                : "bg-muted border-muted-foreground/20 rounded-bl-sm",
             )}
           >
-            <p className="text-muted-foreground text-sm italic">
+            <p className="text-muted-foreground text-xs italic">
               This message was deleted
             </p>
           </div>
@@ -1130,12 +1104,12 @@ function ActivityMessage({ message }: { message: Message }) {
       {href ? (
         <Link
           href={href}
-          className="bg-muted text-muted-foreground hover:text-foreground rounded-full px-3 py-1 text-xs underline-offset-4 transition-colors hover:underline"
+          className="bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground rounded-full px-3 py-0.5 text-xs italic transition-colors hover:underline"
         >
           {message.content}
         </Link>
       ) : (
-        <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-xs">
+        <span className="bg-muted/70 text-muted-foreground rounded-full px-3 py-0.5 text-xs italic">
           {message.content}
         </span>
       )}
@@ -1153,7 +1127,9 @@ function DateDivider({ date }: { date: Date }) {
   return (
     <div className="flex items-center gap-3 py-3">
       <div className="bg-border h-px flex-1" />
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
+      <span className="text-muted-foreground text-[11px] font-medium">
+        {label}
+      </span>
       <div className="bg-border h-px flex-1" />
     </div>
   );
@@ -1161,7 +1137,7 @@ function DateDivider({ date }: { date: Date }) {
 
 function MessagesSkeleton() {
   return (
-    <div className="space-y-4 py-2">
+    <div className="space-y-4 p-2">
       {[...Array(5)].map((_, i) => (
         <div
           key={i}
@@ -1170,15 +1146,19 @@ function MessagesSkeleton() {
             i % 3 === 0 && "flex-row-reverse",
           )}
         >
-          {i % 3 !== 0 && <Skeleton className="size-8 rounded-full" />}
+          <div className="bg-muted h-8 w-8 animate-pulse rounded-full" />
           <div
             className={cn(
-              "space-y-1.5",
+              "space-y-1",
               i % 3 === 0 && "flex flex-col items-end",
             )}
           >
-            <Skeleton
-              className={cn("h-10 rounded-2xl", i % 2 === 0 ? "w-48" : "w-32")}
+            <div className="bg-muted h-3 w-16 animate-pulse rounded" />
+            <div
+              className={cn(
+                "bg-muted h-10 animate-pulse rounded-2xl",
+                i % 2 === 0 ? "w-48" : "w-32",
+              )}
             />
           </div>
         </div>

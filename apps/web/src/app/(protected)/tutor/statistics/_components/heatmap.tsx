@@ -86,174 +86,171 @@ const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   ) => {
     if (isNoAttendance) return "bg-muted-foreground/40";
     if (!isInClass) return "bg-muted";
-    return isPresent ? "bg-success" : "bg-destructive";
+    return isPresent ? "bg-[#2EB88A]" : "bg-[#E23670]";
   };
 
   return (
-    <Card className="flex flex-col p-4 sm:p-5">
+    <Card className="bg-card flex flex-col rounded-xl border p-4 shadow-sm">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-base font-semibold">Attendance heatmap</h2>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
+          <div className="text-foreground text-base font-semibold sm:text-lg">
+            Attendance Heatmap
+          </div>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-[11px]">
             <div className="flex items-center gap-1">
-              <div className="bg-success size-2.5 rounded-sm" />
+              <div className="h-2.5 w-2.5 rounded-sm bg-[#2EB88A]" />
               Present
             </div>
             <div className="flex items-center gap-1">
-              <div className="bg-destructive size-2.5 rounded-sm" />
+              <div className="h-2.5 w-2.5 rounded-sm bg-[#E23670]" />
               Absent
             </div>
             <div className="flex items-center gap-1">
-              <div className="bg-muted-foreground/40 size-2.5 rounded-sm" />
+              <div className="bg-muted-foreground/40 h-2.5 w-2.5 rounded-sm" />
               Not marked
             </div>
             <div className="flex items-center gap-1">
-              <div className="bg-muted size-2.5 rounded-sm" />
+              <div className="bg-muted h-2.5 w-2.5 rounded-sm" />
               No class
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="text-sm font-medium tabular-nums">{currentYear}</div>
+          <div className="text-foreground text-base font-semibold tabular-nums">
+            {currentYear}
+          </div>
           <Button
             onClick={handlePreviousYear}
             variant="outline"
             size="icon"
-            className="size-8"
-            aria-label="Previous year"
+            className="hover:bg-accent h-8 w-8"
           >
-            <ChevronLeft />
+            <ChevronLeft className="h-4 w-4" />
           </Button>
           <Button
             onClick={handleNextYear}
             variant="outline"
             size="icon"
-            className="size-8"
-            aria-label="Next year"
+            className="hover:bg-accent h-8 w-8"
             disabled={currentYear === startOfToday().getFullYear()}
           >
-            <ChevronRight />
+            <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      <div className="-mx-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5">
-        <div className="relative my-2 w-full min-w-[820px]">
-          <div className="ms-14 mb-2 grid grid-cols-12 gap-1">
-            {months.map((month) => (
-              <div
-                key={month}
-                className="text-muted-foreground text-xs font-medium"
-              >
-                {month}
-              </div>
-            ))}
-          </div>
+      <div className="relative my-2 w-full">
+        {/* months */}
+        <div className="ms-16 mb-2 grid grid-cols-12 gap-1">
+          {months.map((month) => (
+            <div key={month} className="text-xs font-medium text-gray-500">
+              {month}
+            </div>
+          ))}
+        </div>
 
-          <div className="grid grid-flow-col grid-rows-7">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-              <div
-                key={day}
-                className="text-muted-foreground w-14 text-xs font-medium"
-              >
-                {day}
-              </div>
-            ))}
+        <div className="grid grid-flow-col grid-rows-7">
+          {/* days */}
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+            <div key={day} className="w-14 text-sm font-medium text-gray-500">
+              {day.toLowerCase()}
+            </div>
+          ))}
 
-            {days.map((dateInfo, index) => {
-              if (!dateInfo) {
-                return <div key={`empty-${index}`} className="h-3.5 w-3.5" />;
-              }
+          {days.map((dateInfo, index) => {
+            if (!dateInfo) {
+              return <div key={`empty-${index}`} className="h-3.5 w-3.5" />;
+            }
 
-              const { date, isPresent, isInClass, isNoAttendance } = dateInfo;
-              const cellColor = getCellColor(
-                isPresent,
-                isInClass,
-                isNoAttendance,
-              );
-              const dateStr = format(date, "yyyy-MM-dd");
-              const attendanceInfo = attendanceDetails[dateStr];
-              const classInfo = classDetails[dateStr];
+            const { date, isPresent, isInClass, isNoAttendance } = dateInfo;
+            const cellColor = getCellColor(
+              isPresent,
+              isInClass,
+              isNoAttendance,
+            );
+            const dateStr = format(date, "yyyy-MM-dd");
+            const attendanceInfo = attendanceDetails[dateStr];
+            const classInfo = classDetails[dateStr];
 
-              if (!classInfo && !isInClass && !isNoAttendance) {
-                return (
-                  <div
-                    key={dateStr}
-                    className={`h-3.5 w-3.5 rounded-sm ${cellColor}`}
-                  />
-                );
-              }
-
+            // Only show popover for dates with class info
+            if (!classInfo && !isInClass && !isNoAttendance) {
               return (
-                <Popover
+                <div
                   key={dateStr}
-                  open={openPopover === dateStr}
-                  onOpenChange={(open) => setOpenPopover(open ? dateStr : null)}
-                >
-                  <PopoverTrigger asChild>
-                    <div
-                      className={`h-3.5 w-3.5 cursor-pointer rounded-sm ${cellColor} transition-opacity hover:opacity-70`}
-                      onMouseEnter={() => setOpenPopover(dateStr)}
-                      onMouseLeave={() => setOpenPopover(null)}
-                    />
-                  </PopoverTrigger>
-                  <PopoverContent
-                    className="max-w-fit min-w-[130px] p-2"
-                    side="top"
-                    align="center"
+                  className={`h-3.5 w-3.5 rounded-sm ${cellColor}`}
+                />
+              );
+            }
+
+            return (
+              <Popover
+                key={dateStr}
+                open={openPopover === dateStr}
+                onOpenChange={(open) => setOpenPopover(open ? dateStr : null)}
+              >
+                <PopoverTrigger asChild>
+                  <div
+                    className={`h-3.5 w-3.5 cursor-pointer rounded-sm ${cellColor} transition-all duration-200 hover:scale-110`}
                     onMouseEnter={() => setOpenPopover(dateStr)}
                     onMouseLeave={() => setOpenPopover(null)}
-                  >
-                    <div className="space-y-1">
-                      <div className="text-xs font-semibold">
-                        {format(date, "MMM dd, yyyy")}
-                      </div>
-                      {classInfo && (
-                        <div className="flex gap-2 text-xs">
-                          <span className="text-muted-foreground">Class</span>
+                  />
+                </PopoverTrigger>
+                <PopoverContent
+                  className="max-w-fit min-w-[130px] p-2"
+                  side="top"
+                  align="center"
+                  onMouseEnter={() => setOpenPopover(dateStr)}
+                  onMouseLeave={() => setOpenPopover(null)}
+                >
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold">
+                      {format(date, "MMM dd, yyyy")}
+                    </div>
+                    {classInfo && (
+                      <div className="flex gap-2 text-[11px]">
+                        <span>class:</span>
 
-                          <Link
-                            href={`/courses/class?id=${courseId}&classId=${classInfo.classId}`}
-                            target="_blank"
-                            className="text-primary block truncate text-xs underline-offset-4 hover:underline"
-                          >
-                            {classInfo.title}
-                          </Link>
-                        </div>
-                      )}
-                      <div className="text-xs">
-                        <span className="text-muted-foreground">Status </span>
-                        <span
-                          className={
-                            isNoAttendance
-                              ? "text-muted-foreground font-medium"
-                              : isInClass
-                                ? isPresent
-                                  ? "text-success font-medium"
-                                  : "text-destructive font-medium"
-                                : "text-muted-foreground font-medium"
-                          }
+                        <Link
+                          href={`/courses/class?id=${courseId}&classId=${classInfo.classId}`}
+                          target="_blank"
+                          className="block truncate text-[11px] text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
                         >
-                          {isNoAttendance
-                            ? "Not marked"
+                          {classInfo.title}
+                        </Link>
+                      </div>
+                    )}
+                    <div className="text-[11px]">
+                      <span className="font-medium">Status: </span>
+                      <span
+                        className={
+                          isNoAttendance
+                            ? "text-gray-600 dark:text-gray-400"
                             : isInClass
                               ? isPresent
-                                ? "Present"
-                                : "Absent"
-                              : "No class"}
-                        </span>
-                      </div>
-                      {attendanceInfo?.duration && (
-                        <div className="text-muted-foreground text-xs">
-                          Duration: {attendanceInfo.duration} min
-                        </div>
-                      )}
+                                ? "text-green-600 dark:text-green-400"
+                                : "text-red-600 dark:text-red-400"
+                              : "text-gray-600 dark:text-gray-400"
+                        }
+                      >
+                        {isNoAttendance
+                          ? "Not Marked"
+                          : isInClass
+                            ? isPresent
+                              ? "Present"
+                              : "Absent"
+                            : "No Class"}
+                      </span>
                     </div>
-                  </PopoverContent>
-                </Popover>
-              );
-            })}
-          </div>
+                    {attendanceInfo?.duration && (
+                      <div className="text-muted-foreground text-[11px]">
+                        Duration: {attendanceInfo.duration} min
+                      </div>
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            );
+          })}
         </div>
       </div>
     </Card>

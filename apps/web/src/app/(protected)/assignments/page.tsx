@@ -14,14 +14,18 @@ export default function AssignmentsPage() {
 
   if (q.isLoading) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageHeaderSkeleton />
         <ListSkeleton rows={6} />
       </div>
     );
   }
   if (!q.data) {
-    return <NoDataFound message="No assignments available" />;
+    return (
+      <div className="mt-20 p-4 text-center font-semibold">
+        <NoDataFound message="No Assignments available" />
+      </div>
+    );
   }
 
   const { courses, assignments } = q.data;
@@ -29,7 +33,9 @@ export default function AssignmentsPage() {
   return (
     <PullToRefresh onRefresh={() => q.refetch()}>
       {!courses || courses.length === 0 ? (
-        <NoDataFound message="No courses available" />
+        <div className="mt-20 p-4 text-center font-semibold">
+          <NoDataFound message="No Course available" />
+        </div>
       ) : (
         <AssignmentBoard
           reviewed={true}

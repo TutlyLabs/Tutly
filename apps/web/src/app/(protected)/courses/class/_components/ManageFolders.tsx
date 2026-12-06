@@ -1,12 +1,12 @@
 "use client";
 
-import { FolderTree, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { FaEdit, FaTrash } from "react-icons/fa";
+import { FaFolderTree } from "react-icons/fa6";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Button, buttonVariants } from "@tutly/ui/button";
-import { EmptyState } from "@tutly/ui/empty-state";
+import { Button } from "@tutly/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -105,31 +105,27 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
       <DialogTrigger asChild>
         <Button
           size="icon"
-          variant="ghost"
-          className="size-8"
-          aria-label="Manage folders"
+          variant="outline"
+          className="h-8 w-8 cursor-pointer"
         >
-          <FolderTree />
+          <FaFolderTree className="h-4 w-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Manage folders</DialogTitle>
+          <DialogTitle>Manage Folders</DialogTitle>
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto">
+        <div className="mt-4 max-h-[400px] overflow-y-auto">
           {folders.length === 0 ? (
-            <EmptyState
-              icon={<FolderTree />}
-              title="No folders yet"
-              description="Folders are created when you add a class to a new folder."
-              className="py-8"
-            />
+            <p className="text-muted-foreground text-center">
+              No folders found
+            </p>
           ) : (
-            <div className="divide-y">
+            <div className="space-y-4 pr-2">
               {folders.map((folder) => (
                 <div
                   key={folder.id}
-                  className="flex items-center justify-between gap-2 py-2.5"
+                  className="flex items-center justify-between gap-2"
                 >
                   {editingFolder === folder.id ? (
                     <div className="flex flex-1 items-center gap-2">
@@ -142,6 +138,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
                       <Button
                         size="sm"
                         onClick={() => handleEditFolder(folder.id)}
+                        className="px-3"
                       >
                         Save
                       </Button>
@@ -149,44 +146,40 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
                         size="sm"
                         variant="outline"
                         onClick={() => setEditingFolder(null)}
+                        className="px-3"
                       >
                         Cancel
                       </Button>
                     </div>
                   ) : (
                     <>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {folder.title}
-                        </p>
-                        <p className="text-muted-foreground text-xs tabular-nums">
+                      <div className="flex-1">
+                        <p className="font-medium">{folder.title}</p>
+                        <p className="text-muted-foreground text-sm">
                           {folder._count?.Class ?? 0} classes
                         </p>
                       </div>
-                      <div className="flex">
+                      <div className="flex gap-1">
                         <Button
-                          size="icon"
+                          size="sm"
                           variant="ghost"
-                          className="size-8"
-                          aria-label={`Rename ${folder.title}`}
                           onClick={() => {
                             setEditingFolder(folder.id);
                             setEditedName(folder.title);
                           }}
                         >
-                          <Pencil />
+                          <FaEdit className="h-4 w-4" />
                         </Button>
                         <Button
-                          size="icon"
+                          size="sm"
                           variant="ghost"
-                          aria-label={`Delete ${folder.title}`}
                           onClick={() => {
                             setFolderToDelete(folder);
                             setDeleteDialogOpen(true);
                           }}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive size-8"
+                          className="text-destructive hover:text-destructive"
                         >
-                          <Trash2 />
+                          <FaTrash className="h-4 w-4" />
                         </Button>
                       </div>
                     </>
@@ -201,7 +194,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete folder</AlertDialogTitle>
+            <AlertDialogTitle>Delete Folder</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete &quot;{folderToDelete?.title}
               &quot;?
@@ -224,7 +217,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
                   ? folderToDelete._count.Class > 0
                   : false
               }
-              className={buttonVariants({ variant: "destructive" })}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete
             </AlertDialogAction>

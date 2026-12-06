@@ -102,56 +102,54 @@ export default function LiveClassBanner({
   };
 
   return (
-    <div className="text-foreground flex h-full w-full flex-col items-center justify-center px-4 py-8 text-center sm:p-10">
+    <div className="text-foreground flex h-full w-full flex-col items-center justify-center p-6 text-center sm:p-10">
       <div className="mb-6 flex flex-col items-center justify-center">
         {status === "live" && (
           <>
-            <div className="bg-destructive/12 text-destructive mb-3 grid size-11 place-items-center rounded-xl">
-              <Radio className="size-5 animate-pulse" />
+            <div className="mb-3 rounded-full bg-red-500/10 p-3 dark:bg-red-500/15">
+              <Radio className="h-6 w-6 animate-pulse text-red-500 dark:text-red-400" />
             </div>
-            <h2 className="text-xl font-semibold tracking-tight">
-              Class is live
-            </h2>
+            <h2 className="text-2xl font-bold tracking-tight">Class is LIVE</h2>
           </>
         )}
 
         {status === "upcoming" && (
           <>
-            <span className="text-muted-foreground mb-3 text-sm font-medium">
-              Starting soon
+            <span className="text-muted-foreground mb-3 text-xs font-semibold tracking-widest uppercase opacity-80">
+              Starting Soon
             </span>
             <div className="flex gap-2 sm:gap-3">
               {timeRemaining.days > 0 && (
-                <div className="bg-card flex min-w-14 flex-col items-center rounded-lg border p-2 sm:p-3">
-                  <span className="text-xl font-semibold tabular-nums">
+                <div className="bg-muted/40 flex min-w-[56px] flex-col items-center rounded-xl p-2 sm:p-3">
+                  <span className="text-xl font-bold tabular-nums">
                     {timeRemaining.days}
                   </span>
-                  <span className="text-muted-foreground text-xs font-medium">
+                  <span className="text-muted-foreground text-[10px] font-medium tracking-wider uppercase">
                     Days
                   </span>
                 </div>
               )}
-              <div className="bg-card flex min-w-14 flex-col items-center rounded-lg border p-2 sm:p-3">
-                <span className="text-xl font-semibold tabular-nums">
+              <div className="bg-muted/40 flex min-w-[56px] flex-col items-center rounded-xl p-2 sm:p-3">
+                <span className="text-xl font-bold tabular-nums">
                   {String(timeRemaining.hours).padStart(2, "0")}
                 </span>
-                <span className="text-muted-foreground text-xs font-medium">
+                <span className="text-muted-foreground text-[10px] font-medium tracking-wider uppercase">
                   Hrs
                 </span>
               </div>
-              <div className="bg-card flex min-w-14 flex-col items-center rounded-lg border p-2 sm:p-3">
-                <span className="text-xl font-semibold tabular-nums">
+              <div className="bg-muted/40 flex min-w-[56px] flex-col items-center rounded-xl p-2 sm:p-3">
+                <span className="text-xl font-bold tabular-nums">
                   {String(timeRemaining.minutes).padStart(2, "0")}
                 </span>
-                <span className="text-muted-foreground text-xs font-medium">
+                <span className="text-muted-foreground text-[10px] font-medium tracking-wider uppercase">
                   Min
                 </span>
               </div>
-              <div className="bg-card flex min-w-14 flex-col items-center rounded-lg border p-2 sm:p-3">
-                <span className="text-xl font-semibold tabular-nums">
+              <div className="bg-muted/40 flex min-w-[56px] flex-col items-center rounded-xl p-2 sm:p-3">
+                <span className="text-xl font-bold tabular-nums">
                   {String(timeRemaining.seconds).padStart(2, "0")}
                 </span>
-                <span className="text-muted-foreground text-xs font-medium">
+                <span className="text-muted-foreground text-[10px] font-medium tracking-wider uppercase">
                   Sec
                 </span>
               </div>
@@ -161,11 +159,11 @@ export default function LiveClassBanner({
 
         {status === "ended" && (
           <>
-            <div className="bg-card text-muted-foreground mb-3 grid size-11 place-items-center rounded-xl border">
-              <Calendar className="size-5" />
+            <div className="bg-muted/40 mb-3 rounded-full p-3">
+              <Calendar className="text-muted-foreground/50 h-6 w-6" />
             </div>
-            <h2 className="text-foreground text-base font-semibold">
-              Class ended
+            <h2 className="text-muted-foreground text-xl font-bold tracking-tight opacity-90">
+              Class Ended
             </h2>
           </>
         )}
@@ -178,10 +176,10 @@ export default function LiveClassBanner({
           ) : (
             <Phone className="h-4 w-4" />
           )}
-          {isZoom ? "Zoom meeting" : "Google Meet"}
+          {isZoom ? "Zoom Meeting" : "Google Meet"}
         </div>
         {startTime && (
-          <div className="text-xs tabular-nums">
+          <div className="mt-0.5 text-xs opacity-80">
             {formatDateTime(startTime)}
             {endTime && ` — ${formatDateTime(endTime)}`}
           </div>
@@ -194,17 +192,19 @@ export default function LiveClassBanner({
             {meetingId && (
               <button
                 onClick={() => copyToClipboard(meetingId, "Meeting ID")}
-                className="bg-card text-muted-foreground hover:bg-accent hover:text-foreground flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-xs transition-colors"
+                className="bg-muted/30 text-muted-foreground hover:bg-muted/60 hover:text-foreground flex items-center gap-1.5 rounded-md px-2 py-1.5 font-mono text-[11px] transition-colors sm:px-3"
               >
-                ID: {meetingId} <Copy className="size-3.5" />
+                ID: {meetingId}{" "}
+                <Copy className="h-3 w-3 opacity-40 hover:opacity-100" />
               </button>
             )}
             {meetingPasscode && (
               <button
                 onClick={() => copyToClipboard(meetingPasscode, "Passcode")}
-                className="bg-card text-muted-foreground hover:bg-accent hover:text-foreground flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-xs transition-colors"
+                className="bg-muted/30 text-muted-foreground hover:bg-muted/60 hover:text-foreground flex items-center gap-1.5 rounded-md px-2 py-1.5 font-mono text-[11px] transition-colors sm:px-3"
               >
-                Pass: {meetingPasscode} <Copy className="size-3.5" />
+                Pass: {meetingPasscode}{" "}
+                <Copy className="h-3 w-3 opacity-40 hover:opacity-100" />
               </button>
             )}
           </div>
@@ -214,11 +214,11 @@ export default function LiveClassBanner({
           <Button
             onClick={handleJoinMeeting}
             variant={status === "live" ? "default" : "outline"}
-            className="w-full max-w-64"
+            className="w-full max-w-[260px] gap-2 font-semibold shadow-sm"
             size={status === "live" ? "default" : "sm"}
           >
-            <ExternalLink />
-            {status === "live" ? "Join meeting" : "Open link"}
+            <ExternalLink className="h-4 w-4" />
+            {status === "live" ? "Join Meeting Now" : "Open Link"}
           </Button>
         )}
       </div>

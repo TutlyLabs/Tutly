@@ -1,8 +1,6 @@
 import { endOfDay, format, startOfDay } from "date-fns";
 
-import { cn } from "@tutly/utils";
-
-import { eventBlockTone, type Event } from "./types";
+import type { Event } from "./types";
 
 interface DayViewProps {
   selectedDate: Date;
@@ -43,14 +41,14 @@ export function DayView({ selectedDate, events, onEventClick }: DayViewProps) {
 
   return (
     <div className="h-full">
-      <div className="text-foreground mb-4 px-4 pt-4 text-base font-semibold">
+      <div className="text-foreground mb-4 px-4 pt-4 text-base font-semibold tracking-tight sm:text-xl">
         {format(selectedDate, "EEEE, d MMMM yyyy")}
       </div>
       <div className="relative min-h-full">
         {hours.map((hour) => (
           <div key={hour} className="relative h-[60px]">
             <div className="absolute m-2 flex w-full border-t">
-              <div className="text-muted-foreground sticky left-0 -mt-2.5 w-[68px] shrink-0 pr-2 text-right text-xs whitespace-nowrap tabular-nums sm:w-[72px]">
+              <div className="text-muted-foreground sticky left-0 -mt-2.5 w-[68px] shrink-0 pr-2 text-right text-xs whitespace-nowrap sm:w-[72px] sm:text-sm">
                 {`${hour % 12 || 12}:00 ${hour < 12 ? "AM" : "PM"}`}
               </div>
               <div className="relative h-[60px] min-w-0 flex-1 p-2">
@@ -62,10 +60,7 @@ export function DayView({ selectedDate, events, onEventClick }: DayViewProps) {
                         <button
                           key={index}
                           type="button"
-                          className={cn(
-                            "ml-2 inline-flex cursor-pointer items-center rounded-md border-l-2 border-current px-2.5 py-1.5 text-xs font-medium transition-colors sm:ml-4",
-                            eventBlockTone(event.type),
-                          )}
+                          className="bg-primary text-primary-foreground hover:bg-primary/90 ml-2 inline-flex cursor-pointer items-center rounded-md px-2.5 py-1.5 text-xs font-medium shadow-sm transition-colors sm:ml-4"
                           onClick={() => onEventClick(event)}
                         >
                           {event.name}

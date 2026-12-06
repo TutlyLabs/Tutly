@@ -7,16 +7,14 @@ import {
   Bell,
   BellRing,
   BookOpen,
-  CheckCheck,
-  ClipboardList,
   Eye,
+  EyeOff,
   Filter,
   Mail,
   MailOpen,
   MessageSquare,
   RefreshCcw,
   Smartphone,
-  Trophy,
   UserMinus,
   X,
 } from "lucide-react";
@@ -24,7 +22,6 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@tutly/ui/button";
-import { EmptyState } from "@tutly/ui/empty-state";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -90,8 +87,8 @@ export const NOTIFICATION_HREF_MAP: Record<
 const DEFAULT_NOTIFICATION_CONFIG = {
   label: "Notification",
   icon: Bell,
-  color: "text-muted-foreground",
-  bgColor: "bg-muted",
+  color: "text-gray-500",
+  bgColor: "bg-gray-500/10",
   getLink: () => ({
     href: "#",
     external: false,
@@ -111,8 +108,8 @@ const NOTIFICATION_TYPES: Record<
   CLASS_CREATED: {
     label: "Classes",
     icon: BookOpen,
-    color: "text-info",
-    bgColor: "bg-info/12",
+    color: "text-purple-500",
+    bgColor: "bg-purple-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.CLASS_CREATED(obj),
       external: true,
@@ -120,9 +117,9 @@ const NOTIFICATION_TYPES: Record<
   },
   ASSIGNMENT_CREATED: {
     label: "Assignments",
-    icon: ClipboardList,
-    color: "text-warning",
-    bgColor: "bg-warning/12",
+    icon: BookOpen,
+    color: "text-purple-500",
+    bgColor: "bg-purple-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.ASSIGNMENT_CREATED(obj),
       external: true,
@@ -131,8 +128,8 @@ const NOTIFICATION_TYPES: Record<
   ASSIGNMENT_REVIEWED: {
     label: "Reviews",
     icon: Eye,
-    color: "text-success",
-    bgColor: "bg-success/12",
+    color: "text-emerald-500",
+    bgColor: "bg-emerald-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.ASSIGNMENT_REVIEWED(obj),
       external: true,
@@ -140,9 +137,9 @@ const NOTIFICATION_TYPES: Record<
   },
   LEADERBOARD_UPDATED: {
     label: "Leaderboard",
-    icon: Trophy,
-    color: "text-primary",
-    bgColor: "bg-primary/10",
+    icon: RefreshCcw,
+    color: "text-amber-400",
+    bgColor: "bg-amber-400/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.LEADERBOARD_UPDATED(obj),
       external: true,
@@ -151,8 +148,8 @@ const NOTIFICATION_TYPES: Record<
   DOUBT_RESPONDED: {
     label: "Doubts",
     icon: MessageSquare,
-    color: "text-primary",
-    bgColor: "bg-primary/10",
+    color: "text-gray-500",
+    bgColor: "bg-gray-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.DOUBT_RESPONDED(obj),
       external: true,
@@ -161,8 +158,8 @@ const NOTIFICATION_TYPES: Record<
   ATTENDANCE_MISSED: {
     label: "Attendance",
     icon: UserMinus,
-    color: "text-destructive",
-    bgColor: "bg-destructive/12",
+    color: "text-red-500",
+    bgColor: "bg-red-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.ATTENDANCE_MISSED(obj),
       external: true,
@@ -171,8 +168,8 @@ const NOTIFICATION_TYPES: Record<
   CUSTOM_MESSAGE: {
     label: "Messages",
     icon: MessageSquare,
-    color: "text-muted-foreground",
-    bgColor: "bg-muted",
+    color: "text-gray-500",
+    bgColor: "bg-gray-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.CUSTOM_MESSAGE(obj),
       external: false,
@@ -181,18 +178,18 @@ const NOTIFICATION_TYPES: Record<
   CHAT_MENTION: {
     label: "Mentions",
     icon: MessageSquare,
-    color: "text-primary",
-    bgColor: "bg-primary/10",
+    color: "text-indigo-500",
+    bgColor: "bg-indigo-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.CHAT_MENTION(obj),
       external: false,
     }),
   },
   DIRECT_MESSAGE: {
-    label: "Direct messages",
+    label: "Direct Messages",
     icon: MessageSquare,
-    color: "text-info",
-    bgColor: "bg-info/12",
+    color: "text-teal-500",
+    bgColor: "bg-teal-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.DIRECT_MESSAGE(obj),
       external: false,
@@ -254,15 +251,13 @@ function NotificationsCTA() {
 
   if (!native) {
     return (
-      <div className="bg-muted/50 mx-4 mt-3 flex items-start gap-3 rounded-lg border p-3">
-        <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
-          <Smartphone className="size-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-foreground text-sm font-medium">
+      <div className="bg-primary/5 border-primary/20 mx-3 my-2 flex items-start gap-3 rounded-lg border p-3">
+        <Smartphone className="text-primary mt-0.5 h-5 w-5 shrink-0" />
+        <div className="flex-1 text-xs">
+          <p className="text-foreground font-medium">
             Never miss a notification
           </p>
-          <p className="text-muted-foreground mt-0.5 text-xs">
+          <p className="text-muted-foreground mt-0.5">
             Install the Tutly app to get push notifications on your phone.
           </p>
         </div>
@@ -298,20 +293,16 @@ function NotificationsCTA() {
   };
 
   return (
-    <div className="bg-muted/50 mx-4 mt-3 flex items-center gap-3 rounded-lg border p-3">
-      <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
-        <BellRing className="size-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-foreground text-sm font-medium">
-          Enable push notifications
-        </p>
-        <p className="text-muted-foreground mt-0.5 text-xs">
+    <div className="bg-primary/5 border-primary/20 mx-3 my-2 flex items-center gap-3 rounded-lg border p-3">
+      <BellRing className="text-primary h-5 w-5 shrink-0" />
+      <div className="flex-1 text-xs">
+        <p className="text-foreground font-medium">Enable push notifications</p>
+        <p className="text-muted-foreground mt-0.5">
           Get notified instantly about classes, assignments and doubts.
         </p>
       </div>
       {pushStatus === "denied" ? (
-        <span className="text-muted-foreground max-w-24 text-right text-xs">
+        <span className="text-muted-foreground text-[11px]">
           Enable in device settings
         </span>
       ) : (
@@ -365,14 +356,18 @@ function NotificationsPanel({
       onValueChange={setActiveTab}
       className={cn("flex h-full flex-col")}
     >
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-2">
-        <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="unread" className="gap-1.5">
-            Unread
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+        <TabsList className="bg-muted/50 h-9 p-1">
+          <TabsTrigger value="all" className="h-7 px-3 text-xs">
+            <Bell className="mr-1.5 h-3.5 w-3.5" />
+            All
+          </TabsTrigger>
+          <TabsTrigger value="unread" className="h-7 px-3 text-xs">
+            <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+            Unread{" "}
             {unreadCount > 0 && (
-              <span className="bg-primary/10 text-primary flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs tabular-nums">
-                {unreadCount > 99 ? "99+" : unreadCount}
+              <span className="bg-primary/15 text-primary ml-1.5 rounded-full px-1.5 py-px text-[10px]">
+                {unreadCount}
               </span>
             )}
           </TabsTrigger>
@@ -381,13 +376,13 @@ function NotificationsPanel({
           <Button
             variant="ghost"
             size="icon"
+            className="h-8 w-8"
             onClick={onRefetch}
             disabled={isFetching}
             aria-label="Refresh notifications"
-            title="Refresh"
           >
             <RefreshCcw
-              className={cn(isFetching ? "animate-spin" : undefined)}
+              className={cn("h-4 w-4", isFetching ? "animate-spin" : undefined)}
             />
           </Button>
           <DropdownMenu>
@@ -395,16 +390,13 @@ function NotificationsPanel({
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn(
-                  selectedCategories.length > 0 && "bg-accent text-primary",
-                )}
+                className="h-8 w-8"
                 aria-label="Filter notifications"
-                title="Filter"
               >
-                <Filter />
+                <Filter className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuLabel>Filter by type</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {filterCategories.map(({ type, label }) => (
@@ -435,17 +427,17 @@ function NotificationsPanel({
       <NotificationsCTA />
 
       {selectedCategories.length > 0 && (
-        <div className="flex items-center justify-between gap-2 overflow-x-auto border-b px-4 py-2">
+        <div className="flex items-center justify-between gap-2 overflow-x-auto border-b px-3 py-2">
           <div className="flex items-center gap-1.5">
             {selectedCategories.map((category) => (
               <div
                 key={category}
-                className="bg-primary/10 text-primary flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs font-medium"
+                className="bg-primary/10 text-primary flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px]"
               >
                 {filterCategories.find((f) => f.type === category)?.label}
                 <button
                   type="button"
-                  className="hover:bg-primary/10 focus-visible:ring-ring grid size-5 place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  className="hover:bg-primary/20 rounded-full p-0.5"
                   onClick={() =>
                     setSelectedCategories(
                       selectedCategories.filter((t) => t !== category),
@@ -453,7 +445,7 @@ function NotificationsPanel({
                   }
                   aria-label={`Remove filter ${category}`}
                 >
-                  <X className="size-3" />
+                  <X className="h-3 w-3" />
                 </button>
               </div>
             ))}
@@ -461,7 +453,7 @@ function NotificationsPanel({
           <Button
             variant="ghost"
             size="sm"
-            className="text-muted-foreground shrink-0"
+            className="text-muted-foreground hover:text-primary text-xs"
             onClick={() => setSelectedCategories([])}
           >
             Clear all
@@ -479,7 +471,7 @@ function NotificationsPanel({
           )}
         >
           <div className="flex-1 overflow-y-auto">
-            <div className="divide-y">
+            <div className="space-y-px py-1">
               {filteredNotifications
                 .filter((n) => (tab === "all" ? true : !n.readAt))
                 .map((notification) => {
@@ -490,44 +482,34 @@ function NotificationsPanel({
                     <div
                       key={notification.id}
                       className={cn(
-                        "group hover:bg-muted/60 flex items-start gap-3 px-4 py-3 transition-colors",
+                        "group hover:bg-accent/40 flex items-start gap-3 px-3 py-3 transition-colors",
                         getNotificationLink(notification) && "cursor-pointer",
+                        !notification.readAt && "bg-primary/[0.025]",
                       )}
                       onClick={() => onItemClick(notification)}
                     >
                       <div
                         className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
-                          notification.readAt
-                            ? "bg-muted text-muted-foreground"
-                            : cn(config.bgColor, config.color),
+                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                          config.bgColor,
+                          notification.readAt && "opacity-60",
                         )}
                       >
-                        <config.icon className="size-4" />
+                        <config.icon
+                          className={cn("h-[18px] w-[18px]", config.color)}
+                        />
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
                         <p
                           className={cn(
-                            "text-sm leading-snug break-words",
-                            notification.readAt
-                              ? "text-muted-foreground"
-                              : "text-foreground font-medium",
+                            "text-foreground text-sm leading-snug",
+                            notification.readAt && "text-muted-foreground",
                           )}
                         >
                           {notification.message}
                         </p>
-                        <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                          {!notification.readAt && (
-                            <span
-                              aria-hidden
-                              className="bg-primary size-2 shrink-0 rounded-full"
-                            />
-                          )}
-                          <span>{config.label}</span>
-                          <span aria-hidden>·</span>
-                          <span className="tabular-nums">
-                            {day(notification.createdAt).fromNow()}
-                          </span>
+                        <p className="text-muted-foreground text-[11px]">
+                          {day(notification.createdAt).fromNow()}
                         </p>
                       </div>
                       <TooltipProvider>
@@ -540,14 +522,18 @@ function NotificationsPanel({
                                 e.stopPropagation();
                                 onToggleRead(notification.id);
                               }}
-                              className="text-muted-foreground shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                              className="h-7 w-7 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
                               aria-label={
                                 notification.readAt
                                   ? "Mark as unread"
                                   : "Mark as read"
                               }
                             >
-                              {notification.readAt ? <MailOpen /> : <Mail />}
+                              {notification.readAt ? (
+                                <MailOpen className="text-muted-foreground h-4 w-4" />
+                              ) : (
+                                <Mail className="text-primary h-4 w-4" />
+                              )}
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>
@@ -565,46 +551,30 @@ function NotificationsPanel({
             {filteredNotifications.filter((n) =>
               tab === "all" ? true : !n.readAt,
             ).length === 0 && (
-              <EmptyState
-                className="h-full min-h-56"
-                icon={tab === "unread" ? <CheckCheck /> : <Bell />}
-                title={
-                  selectedCategories.length > 0
-                    ? "Nothing in these categories"
-                    : tab === "unread"
-                      ? "You're all caught up"
-                      : "No notifications yet"
-                }
-                description={
-                  selectedCategories.length > 0
-                    ? "Clear the filter to see all your notifications."
-                    : tab === "unread"
-                      ? "New notifications will show up here."
-                      : "Updates about classes, assignments and doubts will show up here."
-                }
-                action={
-                  selectedCategories.length > 0 ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedCategories([])}
-                    >
-                      Clear filter
-                    </Button>
-                  ) : undefined
-                }
-              />
+              <div className="flex h-full min-h-[220px] items-center justify-center">
+                <div className="flex flex-col items-center gap-3 px-6 text-center">
+                  <div className="bg-muted/50 flex h-12 w-12 items-center justify-center rounded-full">
+                    <Bell className="text-muted-foreground/70 h-5 w-5" />
+                  </div>
+                  <span className="text-muted-foreground text-sm">
+                    {selectedCategories.length > 0
+                      ? "No notifications in selected categories"
+                      : tab === "unread"
+                        ? "You're all caught up"
+                        : "No notifications yet"}
+                  </span>
+                </div>
+              </div>
             )}
           </div>
 
           {unreadCount > 0 && (
-            <div className="bg-background border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="bg-background border-t">
               <Button
-                variant="outline"
-                className="w-full"
+                variant="ghost"
+                className="hover:bg-accent/50 text-muted-foreground hover:text-primary h-11 w-full justify-center text-sm"
                 onClick={onMarkAllAsRead}
               >
-                <CheckCheck />
                 Mark all as read
               </Button>
             </div>
@@ -682,12 +652,12 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
     <Button
       variant="ghost"
       size="icon"
-      className="text-muted-foreground hover:text-foreground relative size-9"
+      className="hover:bg-accent/60 relative h-9 w-9"
       aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ""}`}
     >
-      <Bell className="size-[18px]" />
+      <Bell className="h-5 w-5" />
       {unreadCount > 0 && (
-        <span className="bg-primary text-primary-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums ring-2">
+        <span className="bg-destructive ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white ring-2">
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       )}
@@ -701,7 +671,7 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
         side="right"
         className="flex w-full flex-col gap-0 p-0 sm:max-w-md"
       >
-        <SheetHeader className="border-b px-4 py-3 text-left">
+        <SheetHeader className="border-b px-3 py-3">
           <SheetTitle className="text-base">Notifications</SheetTitle>
         </SheetHeader>
         <div className="flex flex-1 flex-col overflow-hidden">

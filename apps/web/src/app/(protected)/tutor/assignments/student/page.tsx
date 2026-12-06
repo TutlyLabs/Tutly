@@ -26,7 +26,11 @@ export default function StudentAssignmentsPage() {
     );
   }
   if (!q.data) {
-    return <NoDataFound message="No assignments found" />;
+    return (
+      <div className="mx-auto w-full max-w-7xl py-12 text-center">
+        <NoDataFound message="No assignments found" />
+      </div>
+    );
   }
 
   const { courses, sortedAssignments, userId: studentId, student } = q.data;

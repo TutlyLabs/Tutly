@@ -4,7 +4,6 @@ import type { SessionUser } from "@/lib/auth";
 import AssignmentPage from "./AssignmentPage";
 import { api } from "@/trpc/react";
 import { Skeleton } from "@tutly/ui/skeleton";
-import NoDataFound from "@/components/NoDataFound";
 
 interface Props {
   assignmentId: string;
@@ -43,32 +42,38 @@ export default function AssignmentDetailClient({
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-6">
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-7 w-64 max-w-full" />
-          <div className="flex gap-1.5 pt-2">
-            <Skeleton className="h-5 w-24" />
-            <Skeleton className="h-5 w-28" />
-            <Skeleton className="h-5 w-24" />
-          </div>
+      <div className="mx-auto w-full max-w-7xl space-y-6">
+        {/* Assignment Header */}
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-96" />
         </div>
-        <Skeleton className="h-40 w-full rounded-xl" />
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-32" />
-          <Skeleton className="h-56 w-full rounded-xl" />
+
+        {/* Assignment Content */}
+        <div className="space-y-4">
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+
+        {/* Assignment Details */}
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3">
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+          <div className="space-y-3">
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
         </div>
       </div>
     );
   }
 
   if (!assignmentData) {
-    return (
-      <NoDataFound
-        message="Assignment not found"
-        description="It may have been removed, or you don't have access to it."
-      />
-    );
+    return <div>Assignment not found or you don&apos;t have access to it.</div>;
   }
 
   const {

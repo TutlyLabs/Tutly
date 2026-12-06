@@ -5,24 +5,22 @@ import { FileType } from "@tutly/db/browser";
 import dayjs from "dayjs";
 import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
+import { BsThreeDotsVertical } from "react-icons/bs";
 import Link from "next/link";
 import {
-  Bookmark,
-  Clock,
-  ExternalLink,
-  Link2,
-  Menu,
-  MessageSquare,
-  MoreVertical,
-  NotebookPen,
-  Pencil,
-  Plus,
-  Tag,
-  Trash2,
-  Upload,
-  VideoOff,
-  X,
-} from "lucide-react";
+  FaBookmark,
+  FaClock,
+  FaPencilAlt,
+  FaPlus,
+  FaRegBookmark,
+  FaStickyNote,
+  FaTags,
+  FaTrash,
+  FaTrashAlt,
+  FaUpload,
+} from "react-icons/fa";
+import { ExternalLink, Menu, MessageSquare } from "lucide-react";
+import { RiEdit2Fill } from "react-icons/ri";
 import { useDebounce } from "use-debounce";
 import { useRouter } from "next/navigation";
 
@@ -41,14 +39,14 @@ import {
   AlertDialogTitle,
 } from "@tutly/ui/alert-dialog";
 import { Badge } from "@tutly/ui/badge";
-import { Button, buttonVariants } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
+import { Button } from "@tutly/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@tutly/ui/dialog";
 import {
   DropdownMenu,
@@ -56,13 +54,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
-import { PageHeader } from "@tutly/ui/page-header";
 import { ScrollArea } from "@tutly/ui/scroll-area";
 import { api } from "@/trpc/react";
 import { Skeleton } from "@tutly/ui/skeleton";
-import { cn } from "@tutly/utils";
 
 import EditClassDialog from "./EditClassDialog";
 import NewAttachmentPage from "./NewAssignments";
@@ -244,33 +239,46 @@ export default function Class({
 
   if (!classDetails) {
     return (
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Skeleton className="-mx-4 aspect-video w-auto rounded-none sm:mx-0 sm:rounded-xl" />
-          <div className="space-y-2">
-            <Skeleton className="h-7 w-64 max-w-full" />
-            <Skeleton className="h-4 w-32" />
+      <div className="flex flex-col gap-2 md:mx-5">
+        {/* Class Header */}
+        <div className="flex flex-wrap gap-6">
+          <div className="flex-1">
+            <div className="h-full w-full rounded-xl p-2">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-8 w-64" />
+                  <Skeleton className="h-6 w-24" />
+                </div>
+                <Skeleton className="aspect-video w-full rounded-xl" />
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="bg-card rounded-xl border shadow-xs xl:row-span-2">
-          <div className="border-b px-4 py-3">
-            <Skeleton className="h-5 w-28" />
-          </div>
-          <div className="divide-y">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-3 px-4 py-3">
-                <Skeleton className="size-9 rounded-lg" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3.5 w-2/3" />
-                  <Skeleton className="h-3 w-1/3" />
+
+          <div className="w-full pb-4 md:m-0 md:w-96">
+            <div className="h-full w-full rounded-xl p-2">
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <Skeleton className="h-10 w-40" />
+                </div>
+                <div className="space-y-3">
+                  <Skeleton className="h-10 w-full" />
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center space-x-4">
+                      <Skeleton className="h-16 w-full" />
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
+            </div>
           </div>
         </div>
-        <div className="bg-card rounded-xl border p-4 shadow-xs sm:p-5">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="mt-4 h-40 w-full" />
+
+        {/* Notes Section */}
+        <div className="w-full rounded-xl bg-transparent p-4 shadow-lg">
+          <div className="space-y-4">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-32 w-full" />
+          </div>
         </div>
       </div>
     );
@@ -349,12 +357,9 @@ export default function Class({
 
     if (!videoId) {
       return (
-        <EmptyState
-          icon={<VideoOff />}
-          title="No video yet"
-          description="The recording for this class has not been added."
-          className="h-full py-0"
-        />
+        <span className="text-muted-foreground flex h-full items-center justify-center text-sm">
+          No video to display
+        </span>
       );
     }
 
@@ -373,9 +378,9 @@ export default function Class({
           href={`/assignments/detail?id=${attachment.id}`}
           aria-label="Open assignment"
           title="Open assignment"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-8 items-center justify-center rounded-md transition-colors"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors"
         >
-          <ExternalLink className="size-4" />
+          <ExternalLink className="h-4 w-4" />
         </Link>
       );
     }
@@ -388,9 +393,9 @@ export default function Class({
           rel="noopener noreferrer"
           aria-label="Open link"
           title="Open link"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-8 items-center justify-center rounded-md transition-colors"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors"
         >
-          <ExternalLink className="size-4" />
+          <ExternalLink className="h-4 w-4" />
         </Link>
       );
     }
@@ -482,83 +487,73 @@ export default function Class({
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div
-            className={cn(
-              "bg-muted -mx-4 overflow-hidden sm:mx-0 sm:rounded-xl sm:border",
-              isLiveClass ? "sm:aspect-video" : "aspect-video",
-            )}
-          >
-            {isLiveClass ? (
-              <LiveClassBanner
-                title={title}
-                liveProvider={liveProvider ?? null}
-                startTime={startTime ?? null}
-                endTime={endTime ?? null}
-                meetingUrl={meetingUrl ?? null}
-                meetingId={meetingId ?? null}
-                meetingPasscode={meetingPasscode ?? null}
-                isAdmin={haveAdminAccess}
-              />
-            ) : (
-              renderVideo()
-            )}
-          </div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4 lg:flex-row lg:gap-6">
+        <div className="min-w-0 flex-1">
+          <div className="h-full w-full">
+            <div>
+              {/* Title + meta — single row, compact */}
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  {onOpenClassMenu && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={onOpenClassMenu}
+                      className="hover:bg-accent -ml-1 h-8 w-8 shrink-0"
+                      aria-label="Open class list"
+                      title="Classes"
+                    >
+                      <Menu className="h-4 w-4" />
+                    </Button>
+                  )}
+                  <h1 className="text-foreground min-w-0 truncate text-lg font-semibold sm:text-xl">
+                    {title}
+                  </h1>
+                  <span className="text-muted-foreground shrink-0 text-xs whitespace-nowrap">
+                    <span className="hidden sm:inline">
+                      · {dayjs(createdAt).format("MMM D, YYYY")}
+                    </span>
+                    <span className="sm:hidden">
+                      · {dayjs(createdAt).format("MMM D")}
+                    </span>
+                  </span>
+                </div>
 
-          <PageHeader
-            className="sm:items-start"
-            title={title}
-            description={
-              <span className="tabular-nums">
-                {isLiveClass ? "Live class" : "Recorded lesson"} ·{" "}
-                {dayjs(createdAt).format("MMM D, YYYY")}
-              </span>
-            }
-            actions={
-              <>
-                {onOpenClassMenu && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={onOpenClassMenu}
-                    aria-label="Open class list"
-                  >
-                    <Menu />
-                    Classes
-                  </Button>
-                )}
-
-                {currentUser.role === "STUDENT" && (
-                  <StudentAttendanceIndicator
-                    courseId={courseId}
-                    attendance={studentAttendanceData?.attendance ?? undefined}
-                    attendanceUploaded={
-                      studentAttendanceData?.attendanceUploaded || false
-                    }
-                  />
-                )}
-
-                {haveAdminAccess &&
-                  attendanceData?.attendance?.length === 0 && (
-                    <Badge variant="muted">
-                      <Clock />
-                      Attendance not marked
-                    </Badge>
+                <div className="flex shrink-0 items-center gap-1">
+                  {currentUser.role === "STUDENT" && (
+                    <StudentAttendanceIndicator
+                      courseId={courseId}
+                      attendance={
+                        studentAttendanceData?.attendance ?? undefined
+                      }
+                      attendanceUploaded={
+                        studentAttendanceData?.attendanceUploaded || false
+                      }
+                    />
                   )}
 
-                <div className="flex items-center">
+                  {haveAdminAccess &&
+                    attendanceData?.attendance?.length === 0 && (
+                      <Badge
+                        variant="outline"
+                        className="bg-muted/40 h-7 gap-1 text-[11px]"
+                      >
+                        <FaClock className="h-3 w-3" />
+                        Not marked
+                      </Badge>
+                    )}
+
                   {!isLiveClass && (
                     <Button
                       variant="ghost"
                       size="icon"
                       onClick={openVideoInNewTab}
-                      className="size-8"
-                      aria-label="Open video in a new tab"
+                      className="hover:bg-accent h-8 w-8"
+                      aria-label="Open video"
                       title="Open video"
                     >
-                      <ExternalLink />
+                      <ExternalLink className="h-4 w-4" />
                     </Button>
                   )}
 
@@ -566,54 +561,49 @@ export default function Class({
                     variant="ghost"
                     size="icon"
                     onClick={toggleBookMark}
-                    className="size-8"
+                    className="hover:bg-accent h-8 w-8"
                     aria-label={
                       isBookmarked ? "Remove bookmark" : "Add bookmark"
                     }
-                    aria-pressed={isBookmarked}
                     title={isBookmarked ? "Bookmarked" : "Bookmark"}
                   >
-                    <Bookmark
-                      className={
-                        isBookmarked ? "text-primary fill-current" : undefined
-                      }
-                    />
+                    {isBookmarked ? (
+                      <FaBookmark className="h-4 w-4 text-yellow-500" />
+                    ) : (
+                      <FaRegBookmark className="h-4 w-4" />
+                    )}
                   </Button>
 
                   {courseGroup && (
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                    >
-                      <Link
-                        href={`/community?g=${courseGroup.groupId}`}
+                    <Link href={`/community?g=${courseGroup.groupId}`}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="hover:bg-accent h-8 w-8"
                         aria-label="Course chat"
                         title="Course chat"
                       >
-                        <MessageSquare />
-                      </Link>
-                    </Button>
+                        <MessageSquare className="h-4 w-4" />
+                      </Button>
+                    </Link>
                   )}
 
                   {haveAdminAccess &&
                     attendanceData?.attendance?.length === 0 && (
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="icon"
-                        className="size-8"
+                      <Link
+                        href={`/tutor/attendance?courseId=${courseId}&classId=${classId}`}
+                        target="_blank"
                       >
-                        <Link
-                          href={`/tutor/attendance?courseId=${courseId}&classId=${classId}`}
-                          target="_blank"
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="hover:bg-accent h-8 w-8"
                           aria-label="Upload attendance"
                           title="Upload attendance"
                         >
-                          <Upload />
-                        </Link>
-                      </Button>
+                          <FaUpload className="h-4 w-4" />
+                        </Button>
+                      </Link>
                     )}
 
                   {haveAdminAccess && (
@@ -622,11 +612,11 @@ export default function Class({
                         variant="ghost"
                         size="icon"
                         onClick={() => setIsEditClassDialogOpen(true)}
-                        className="size-8"
+                        className="hover:bg-accent h-8 w-8"
                         aria-label="Edit class"
                         title="Edit class"
                       >
-                        <Pencil />
+                        <RiEdit2Fill className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -638,66 +628,74 @@ export default function Class({
                           }
                           setIsDeleteClassDialogOpen(true);
                         }}
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive size-8"
+                        className="text-destructive hover:bg-destructive/10 h-8 w-8"
                         aria-label="Delete class"
-                        title="Delete class"
                       >
-                        <Trash2 />
+                        <FaTrash className="h-4 w-4" />
                       </Button>
                     </>
                   )}
                 </div>
-              </>
-            }
-          />
-
-          {currentUser.role !== "STUDENT" && (
-            <div className="overflow-x-auto">
-              <AttendanceIndicator
-                classId={classId}
-                attendance={attendanceData?.attendance || []}
-                present={attendanceData?.present || 0}
-                totalEnrolledStudents={
-                  attendanceData?.totalEnrolledStudents || 0
-                }
-                notAttendedStudents={attendanceData?.notAttendedStudents || []}
-                role={currentUser.role}
-                courseId={courseId}
-              />
+              </div>
+              {currentUser.role !== "STUDENT" && (
+                <div className="mb-2 max-w-[710px] overflow-x-auto">
+                  <AttendanceIndicator
+                    classId={classId}
+                    attendance={attendanceData?.attendance || []}
+                    present={attendanceData?.present || 0}
+                    totalEnrolledStudents={
+                      attendanceData?.totalEnrolledStudents || 0
+                    }
+                    notAttendedStudents={
+                      attendanceData?.notAttendedStudents || []
+                    }
+                    role={currentUser.role}
+                    courseId={courseId}
+                  />
+                </div>
+              )}
+              <div className="bg-muted/40 aspect-video w-full flex-1 overflow-hidden rounded-xl object-cover">
+                {isLiveClass ? (
+                  <LiveClassBanner
+                    title={title}
+                    liveProvider={liveProvider ?? null}
+                    startTime={startTime ?? null}
+                    endTime={endTime ?? null}
+                    meetingUrl={meetingUrl ?? null}
+                    meetingId={meetingId ?? null}
+                    meetingPasscode={meetingPasscode ?? null}
+                    isAdmin={haveAdminAccess}
+                  />
+                ) : (
+                  renderVideo()
+                )}
+              </div>
             </div>
-          )}
+          </div>
         </div>
 
-        <Card className="self-start overflow-hidden xl:row-span-2">
-          <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-            <h2 className="text-foreground text-base font-semibold">
-              Assignments
-              {attachments?.length ? (
-                <span className="text-muted-foreground ml-2 text-xs font-medium tabular-nums">
-                  {attachments.length}
-                </span>
-              ) : null}
-            </h2>
+        <div className="w-full md:m-0 md:w-96">
+          <div className="h-full w-full">
             {haveAdminAccess && (
-              <>
+              <div className="mb-3 flex w-full justify-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="sm">
-                      <Plus />
-                      Add
+                    <Button className="flex items-center gap-2 text-white">
+                      Add an assignment
+                      <FaPlus />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuItem
                       onSelect={() => setIsAddAssignmentDialogOpen(true)}
                     >
-                      <Plus />
+                      <FaPlus className="mr-2 h-3.5 w-3.5" />
                       Create new assignment
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => setIsLinkAssignmentDialogOpen(true)}
                     >
-                      <Link2 />
+                      <ExternalLink className="mr-2 h-3.5 w-3.5" />
                       Link existing assignment
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -707,7 +705,7 @@ export default function Class({
                   open={isAddAssignmentDialogOpen}
                   onOpenChange={setIsAddAssignmentDialogOpen}
                 >
-                  <DialogContent className="max-h-[90vh] overflow-hidden sm:max-w-5xl">
+                  <DialogContent className="max-h-[90vh] min-w-[70vw] overflow-hidden">
                     <DialogHeader>
                       <DialogTitle>Create assignment</DialogTitle>
                       <DialogDescription>
@@ -737,184 +735,196 @@ export default function Class({
                   courseId={courseId}
                   classId={classId}
                 />
-              </>
-            )}
-          </div>
-          {!attachments?.length ? (
-            <EmptyState
-              icon={<NotebookPen />}
-              title="No assignments yet"
-              description={
-                haveAdminAccess
-                  ? "Create a new assignment or link an existing one to this class."
-                  : "Assignments for this class will show up here."
-              }
-              className="py-10"
-            />
-          ) : (
-            <ul className="divide-y">
-              {attachments.map((attachment, index) => (
-                <li
-                  key={index}
-                  className="hover:bg-muted/60 flex items-center gap-3 px-4 py-3 transition-colors"
-                >
-                  <div className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
-                    <NotebookPen className="size-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-foreground truncate text-sm font-medium">
-                      {attachment.title}
-                    </p>
-                    <p className="text-muted-foreground mt-0.5 truncate text-xs tabular-nums">
-                      <span className="capitalize">
-                        {attachment.attachmentType.toLowerCase()}
-                      </span>
-                      {attachment.attachmentType === "ASSIGNMENT" &&
-                        attachment.dueDate &&
-                        ` · Due ${dayjs(attachment.dueDate).format("MMM D, YYYY")}`}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center">
-                    {renderAttachmentLink(attachment)}
-                    {haveAdminAccess && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8"
-                            aria-label="Attachment options"
-                          >
-                            <MoreVertical />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedAttachment(attachment);
-                              setIsEditAssignmentDialogOpen(true);
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <Pencil />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive cursor-pointer"
-                            onClick={() => {
-                              setSelectedAttachment(attachment);
-                              setIsDeleteAssignmentDialogOpen(true);
-                            }}
-                          >
-                            <Trash2 className="text-destructive" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card className="min-w-0 p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-              <h2 className="text-foreground text-base font-semibold">
-                Class notes
-              </h2>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {tags.map((tag) => (
-                  <Badge key={tag} variant="secondary" className="gap-1.5">
-                    {tag}
-                    <button
-                      onClick={() => removeTag(tag)}
-                      className="hover:text-destructive cursor-pointer"
-                      aria-label={`Remove ${tag}`}
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </Badge>
-                ))}
-                {isAddingTag ? (
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      ref={tagInputRef}
-                      type="text"
-                      autoFocus
-                      placeholder="Tag name…"
-                      value={newTag}
-                      onChange={(e) => setNewTag(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") addTag();
-                        if (e.key === "Escape") {
-                          setNewTag("");
-                          setIsAddingTag(false);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (!newTag.trim()) setIsAddingTag(false);
-                      }}
-                      className="h-8 w-32"
-                    />
-                    <Button variant="outline" size="sm" onClick={addTag}>
-                      Save
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setIsAddingTag(true)}
-                    className="text-muted-foreground hover:text-foreground"
-                  >
-                    <Tag />
-                    Add tag
-                  </Button>
-                )}
               </div>
-            </div>
-            <div className="text-muted-foreground flex items-center gap-2 text-xs">
-              {notesStatus && <span>{notesStatus}</span>}
-              {lastSaved && (
-                <span className="hidden sm:inline">
-                  Last saved {dayjs(lastSaved).fromNow()}
-                </span>
+            )}
+
+            <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
+              <div className="text-muted-foreground border-b px-4 py-2 text-xs font-semibold tracking-wide uppercase">
+                Assignments
+              </div>
+              {!attachments?.length ? (
+                <div className="text-muted-foreground py-6 text-center text-sm">
+                  No assignments
+                </div>
+              ) : (
+                <ul className="divide-border divide-y">
+                  {attachments.map((attachment, index) => (
+                    <li
+                      key={index}
+                      className="flex items-center gap-3 px-4 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-foreground truncate text-sm font-medium">
+                          {attachment.title}
+                        </p>
+                        <p className="text-muted-foreground mt-0.5 truncate text-[11px] capitalize">
+                          {attachment.attachmentType.toLowerCase()}
+                          {attachment.attachmentType === "ASSIGNMENT" &&
+                            attachment.dueDate &&
+                            ` · Due ${dayjs(attachment.dueDate).format("MMM D, YYYY")}`}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {renderAttachmentLink(attachment)}
+                        {haveAdminAccess && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="hover:bg-accent h-7 w-7 cursor-pointer"
+                                aria-label="Attachment options"
+                              >
+                                <BsThreeDotsVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setSelectedAttachment(attachment);
+                                  setIsEditAssignmentDialogOpen(true);
+                                }}
+                                className="cursor-pointer"
+                              >
+                                <FaPencilAlt className="mr-2 h-4 w-4" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive cursor-pointer"
+                                onClick={() => {
+                                  setSelectedAttachment(attachment);
+                                  setIsDeleteAssignmentDialogOpen(true);
+                                }}
+                              >
+                                <FaTrashAlt className="mr-2 h-4 w-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
-              {notes && (
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Notes Section */}
+      <div className="w-full">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="flex shrink-0 items-center gap-2">
+              <FaStickyNote className="text-primary h-4 w-4 sm:h-5 sm:w-5" />
+              <h2 className="text-foreground text-base font-semibold sm:text-lg">
+                Class Notes
+              </h2>
+            </div>
+            {tags.length > 0 && (
+              <span className="bg-border hidden h-4 w-px sm:inline-block" />
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tags.map((tag) => (
+                <Badge
+                  key={tag}
+                  variant="secondary"
+                  className="h-6 gap-1.5 px-2 text-[11px]"
+                >
+                  {tag}
+                  <button
+                    onClick={() => removeTag(tag)}
+                    className="hover:text-destructive text-xs leading-none"
+                    aria-label={`Remove ${tag}`}
+                  >
+                    ×
+                  </button>
+                </Badge>
+              ))}
+              {isAddingTag ? (
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    ref={tagInputRef}
+                    type="text"
+                    autoFocus
+                    placeholder="Tag name…"
+                    value={newTag}
+                    onChange={(e) => setNewTag(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") addTag();
+                      if (e.key === "Escape") {
+                        setNewTag("");
+                        setIsAddingTag(false);
+                      }
+                    }}
+                    onBlur={() => {
+                      if (!newTag.trim()) setIsAddingTag(false);
+                    }}
+                    className="h-7 w-28 text-xs"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={addTag}
+                    className="h-7 px-2 text-xs"
+                  >
+                    Save
+                  </Button>
+                </div>
+              ) : (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setIsClearNotesDialogOpen(true)}
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setIsAddingTag(true)}
+                  className="text-muted-foreground hover:text-foreground h-7 gap-1 px-2 text-[11px]"
                 >
-                  <Trash2 />
-                  Clear
+                  <FaTags className="h-3 w-3" />
+                  Add tag
                 </Button>
               )}
             </div>
           </div>
+          <div className="text-muted-foreground flex items-center gap-2 text-xs">
+            {notesStatus && <span>{notesStatus}</span>}
+            {lastSaved && (
+              <span className="hidden sm:inline">
+                Last saved {dayjs(lastSaved).fromNow()}
+              </span>
+            )}
+            {notes && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsClearNotesDialogOpen(true)}
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive h-7 gap-1 px-2 text-xs"
+              >
+                <FaTrash className="h-3 w-3" />
+                Clear
+              </Button>
+            )}
+          </div>
+        </div>
 
-          {notesData ? (
-            <RichTextEditor
-              initialValue={notesJson ?? notes ?? ""}
-              onChange={(jsonValue: string) => {
-                setNotesJson(jsonValue ? JSON.parse(jsonValue) : null);
-              }}
-              height="min-h-[200px]"
-              allowUpload={true}
-              fileUploadOptions={{
-                fileType: FileType.NOTES,
-                associatingId: classId,
-                allowedExtensions: ["jpeg", "jpg", "png", "gif", "svg", "webp"],
-              }}
-            />
-          ) : (
-            <Skeleton className="h-[200px] w-full rounded-md" />
-          )}
-        </Card>
+        {notesData ? (
+          <RichTextEditor
+            initialValue={notesJson ?? notes ?? ""}
+            onChange={(jsonValue: string) => {
+              setNotesJson(jsonValue ? JSON.parse(jsonValue) : null);
+            }}
+            height="min-h-[200px]"
+            allowUpload={true}
+            fileUploadOptions={{
+              fileType: FileType.NOTES,
+              associatingId: classId,
+              allowedExtensions: ["jpeg", "jpg", "png", "gif", "svg", "webp"],
+            }}
+          />
+        ) : (
+          <div className="bg-muted/50 flex min-h-[200px] items-center justify-center rounded-md border">
+            <div className="text-muted-foreground">Loading notes...</div>
+          </div>
+        )}
       </div>
 
       {/* Edit class Dialog */}
@@ -930,9 +940,9 @@ export default function Class({
         open={isEditAssignmentDialogOpen}
         onOpenChange={setIsEditAssignmentDialogOpen}
       >
-        <DialogContent className="max-h-[90vh] overflow-hidden sm:max-w-5xl">
+        <DialogContent className="max-h-[90vh] min-w-[70vw] overflow-hidden">
           <DialogHeader>
-            <DialogTitle>Edit assignment</DialogTitle>
+            <DialogTitle>Edit Assignment</DialogTitle>
             <DialogDescription>
               Modify the details of the selected assignment.
             </DialogDescription>
@@ -963,7 +973,7 @@ export default function Class({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this assignment?</AlertDialogTitle>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
               This action cannot be undone. This will permanently delete the
               assignment.
@@ -973,7 +983,7 @@ export default function Class({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className={buttonVariants({ variant: "destructive" })}
+              className="bg-red-600 hover:bg-red-700"
             >
               Delete
             </AlertDialogAction>
@@ -988,7 +998,7 @@ export default function Class({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear notes?</AlertDialogTitle>
+            <AlertDialogTitle>Clear Notes?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete your notes for this class. This
               action cannot be undone.
@@ -998,9 +1008,9 @@ export default function Class({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleClearNotes}
-              className={buttonVariants({ variant: "destructive" })}
+              className="bg-red-600 hover:bg-red-700"
             >
-              Clear notes
+              Clear Notes
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1018,7 +1028,7 @@ export default function Class({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete class</AlertDialogTitle>
+            <AlertDialogTitle>Delete Class</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3">
                 <p>
@@ -1027,7 +1037,7 @@ export default function Class({
                 </p>
                 {classDeletionInfo ? (
                   <div className="bg-destructive/10 space-y-2 rounded-md p-4">
-                    <p className="text-destructive text-sm font-semibold">
+                    <p className="text-destructive font-semibold">
                       This will permanently delete:
                     </p>
                     <ul className="text-foreground list-inside list-disc space-y-1 text-sm">
@@ -1071,9 +1081,9 @@ export default function Class({
             <AlertDialogAction
               onClick={handleDeleteClass}
               disabled={!classDeletionInfo}
-              className={buttonVariants({ variant: "destructive" })}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete class
+              Delete Class
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -15,11 +15,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@tutly/ui/alert-dialog";
-import { Button, buttonVariants } from "@tutly/ui/button";
+import { Button } from "@tutly/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
@@ -106,10 +105,10 @@ export default function CourseFormModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {mode === "add" ? "New course" : "Edit course"}
+              {mode === "add" ? "Add New Course" : "Edit Course"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -124,7 +123,7 @@ export default function CourseFormModal({
             </div>
 
             <div className="space-y-2">
-              <Label>Published</Label>
+              <Label>Publish Status</Label>
               <RadioGroup
                 value={String(isPublished)}
                 onValueChange={(value: string) =>
@@ -133,15 +132,11 @@ export default function CourseFormModal({
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="true" id="yes" />
-                  <Label htmlFor="yes" className="font-normal">
-                    Yes, visible to students
-                  </Label>
+                  <Label htmlFor="yes">Yes</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="false" id="no" />
-                  <Label htmlFor="no" className="font-normal">
-                    No, keep as draft
-                  </Label>
+                  <Label htmlFor="no">No</Label>
                 </div>
               </RadioGroup>
             </div>
@@ -154,38 +149,38 @@ export default function CourseFormModal({
                 onChange={(e) => setImg(e.target.value)}
                 placeholder="Paste image link here"
               />
-              <p className="text-muted-foreground text-xs">
-                Shown as the 16:9 cover on the course card.
-              </p>
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                className="flex-1"
+                disabled={isSubmitting || !courseTitle}
+                onClick={handleSubmit}
+              >
+                {isSubmitting
+                  ? "Saving..."
+                  : mode === "add"
+                    ? "Create"
+                    : "Save"}
+              </Button>
+
+              {mode === "edit" && (
+                <Button
+                  variant="destructive"
+                  onClick={() => setShowDeleteAlert(true)}
+                >
+                  Delete
+                </Button>
+              )}
             </div>
           </div>
-          <DialogFooter className="gap-2">
-            {mode === "edit" && (
-              <Button
-                variant="destructive"
-                className="sm:mr-auto"
-                onClick={() => setShowDeleteAlert(true)}
-              >
-                Delete
-              </Button>
-            )}
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={isSubmitting || !courseTitle}
-              onClick={handleSubmit}
-            >
-              {isSubmitting ? "Saving..." : mode === "add" ? "Create" : "Save"}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this course?</AlertDialogTitle>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
               This action cannot be undone. This will permanently delete the
               course and all its associated data.
@@ -193,12 +188,7 @@ export default function CourseFormModal({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className={buttonVariants({ variant: "destructive" })}
-            >
-              Delete
-            </AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

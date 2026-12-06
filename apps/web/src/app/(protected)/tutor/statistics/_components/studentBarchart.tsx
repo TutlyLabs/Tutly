@@ -1,13 +1,14 @@
+import { TrendingUp } from "lucide-react";
 import { Bar, BarChart, XAxis, YAxis } from "recharts";
 
+import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
 import type { ChartConfig } from "@tutly/ui/chart";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@tutly/ui/chart";
-
-import { ChartCard, ChartEmpty } from "./chart-card";
+import { InboxIcon } from "lucide-react";
 
 const BROWSERS = ["evaluated", "unreviewed", "unsubmitted"] as const;
 const buildChartData = (data: number[]) =>
@@ -23,65 +24,78 @@ const chartConfig = {
   },
   evaluated: {
     label: "Evaluated",
-    color: "var(--chart-2)",
+    color: "var(--color-chart-1)",
   },
   unreviewed: {
     label: "Unreviewed",
-    color: "var(--chart-3)",
+    color: "var(--color-chart-2)",
   },
   unsubmitted: {
     label: "Unsubmitted",
-    color: "var(--chart-5)",
+    color: "var(--color-chart-3)",
   },
   edge: {
     label: "Edge",
-    color: "var(--chart-4)",
+    color: "var(--color-chart-4)",
   },
   other: {
     label: "Other",
-    color: "var(--chart-1)",
+    color: "var(--color-chart-5)",
   },
 } satisfies ChartConfig;
 
 export function StudentBarchart({ data }: any) {
   if (!data || data.every((val: number) => val === 0)) {
     return (
-      <ChartCard title="Assignments">
-        <ChartEmpty message="No assignment data yet" />
-      </ChartCard>
+      <Card className="h-[300px] w-full">
+        <CardHeader>
+          <CardTitle>Assignments</CardTitle>
+        </CardHeader>
+        <CardContent className="flex h-[250px] w-full items-center justify-center">
+          <div className="text-muted-foreground text-center">
+            <InboxIcon className="mx-auto mb-2 h-8 w-8" />
+            <p>No assignment data available</p>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
   const chartData = buildChartData(data as number[]);
   return (
-    <ChartCard title="Assignments">
-      <ChartContainer config={chartConfig} className="h-full w-full">
-        <BarChart
-          accessibilityLayer
-          data={chartData}
-          layout="vertical"
-          margin={{
-            left: 20,
-          }}
-        >
-          <YAxis
-            dataKey="browser"
-            type="category"
-            tickLine={false}
-            tickMargin={5}
-            axisLine={false}
-            tickFormatter={(value) =>
-              chartConfig[value as keyof typeof chartConfig]?.label
-            }
-          />
-          <XAxis dataKey="submissions" type="number" hide />
-          <ChartTooltip
-            cursor={false}
-            content={<ChartTooltipContent hideLabel />}
-          />
-          <Bar dataKey="submissions" radius={5} />
-        </BarChart>
-      </ChartContainer>
-    </ChartCard>
+    <Card className="h-[300px] w-full">
+      <CardHeader>
+        <CardTitle>Assignments</CardTitle>
+      </CardHeader>
+      <CardContent className="h-[250px] w-full">
+        <ChartContainer config={chartConfig} className="h-full w-full">
+          <BarChart
+            accessibilityLayer
+            data={chartData}
+            layout="vertical"
+            margin={{
+              left: 20,
+            }}
+          >
+            <YAxis
+              dataKey="browser"
+              type="category"
+              tickLine={false}
+              tickMargin={5}
+              axisLine={false}
+              tickFormatter={(value) =>
+                chartConfig[value as keyof typeof chartConfig]?.label
+              }
+            />
+            <XAxis dataKey="submissions" type="number" hide />
+            <ChartTooltip
+              cursor={false}
+              content={<ChartTooltipContent hideLabel />}
+            />
+            <Bar dataKey="submissions" radius={5} />
+          </BarChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
   );
 }

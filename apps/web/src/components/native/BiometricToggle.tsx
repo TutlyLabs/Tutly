@@ -58,11 +58,10 @@ export default function BiometricToggle() {
   return (
     <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm">
       <div className="flex items-center gap-2">
-        <Fingerprint className="text-muted-foreground size-4" />
+        <Fingerprint className="h-5 w-5" />
         <span>Biometric lock</span>
       </div>
       <Switch
-        aria-label="Biometric lock"
         checked={enabled}
         disabled={busy}
         onCheckedChange={(v) => void handleToggle(v)}

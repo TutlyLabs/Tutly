@@ -14,9 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
-import { PageHeader } from "@tutly/ui/page-header";
 import {
   Table,
   TableBody,
@@ -405,30 +403,37 @@ export default function AttendanceClient({
   const [maxInstructionDuration, setMaxInstructionDuration] = useState(0);
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Attendance"
-        description="Mark and monitor students attendance"
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowOverallAttendance(!showOverallAttendance)}
-          >
-            {showOverallAttendance ? (
-              <>
-                <List />
-                Show class attendance
-              </>
-            ) : (
-              <>
-                <LayoutGrid />
-                Show overall attendance
-              </>
-            )}
-          </Button>
-        }
-      />
+    <div className="p-2 sm:p-4">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+            Attendance
+          </h1>
+          <p className="text-muted-foreground mt-1 text-xs sm:text-sm">
+            Mark and monitor students attendance
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setShowOverallAttendance(!showOverallAttendance)}
+          className="gap-1 self-start text-xs sm:gap-2 sm:self-auto sm:text-sm"
+        >
+          {showOverallAttendance ? (
+            <>
+              <List className="h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">Show Class Attendance</span>
+              <span className="sm:hidden">Class View</span>
+            </>
+          ) : (
+            <>
+              <LayoutGrid className="h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">Show Overall Attendance</span>
+              <span className="sm:hidden">Overall View</span>
+            </>
+          )}
+        </Button>
+      </div>
 
       {!showOverallAttendance ? (
         <>
@@ -496,48 +501,66 @@ export default function AttendanceClient({
         open={!!selectedStudent}
         onOpenChange={() => setSelectedStudent(null)}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-w-[95vw] overflow-hidden sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>
-              Attendance details for{" "}
+            <DialogTitle className="text-base font-medium sm:text-lg">
+              Attendance Details for{" "}
               {selectedStudent?.Name ||
                 selectedStudent?.user?.name ||
                 "Unknown"}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="bg-card min-w-0 overflow-hidden rounded-xl border">
-            <Table>
-              <TableHeader className="bg-muted/50">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Actual name</TableHead>
-                  <TableHead>Join time</TableHead>
-                  <TableHead>Leave time</TableHead>
-                  <TableHead className="text-right">Duration</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+          <div className="w-full overflow-x-auto text-sm">
+            <table className="w-full min-w-[400px]">
+              <thead>
+                <tr>
+                  <th className="bg-muted/30 border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
+                    Actual Name
+                  </th>
+                  <th className="bg-muted/30 border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
+                    Join Time
+                  </th>
+                  <th className="bg-muted/30 border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
+                    Leave Time
+                  </th>
+                  <th className="bg-muted/30 border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
+                    Duration
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
                 {(selectedStudent?.Joins || selectedStudent?.data)?.map(
                   (join: any, index: number) => (
-                    <TableRow key={index}>
-                      <TableCell>{join.ActualName}</TableCell>
-                      <TableCell>{join.JoinTime}</TableCell>
-                      <TableCell>{join.LeaveTime}</TableCell>
-                      <TableCell className="text-right">
+                    <tr key={index}>
+                      <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
+                        {join.ActualName}
+                      </td>
+                      <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
+                        {join.JoinTime}
+                      </td>
+                      <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
+                        {join.LeaveTime}
+                      </td>
+                      <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
                         {join.Duration}
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   ),
                 )}
-                <TableRow className="bg-muted/50 hover:bg-muted/50 font-medium">
-                  <TableCell colSpan={3}>Total duration</TableCell>
-                  <TableCell className="text-right">
+                <tr className="bg-muted/30">
+                  <td className="border px-2 py-1 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm">
+                    Total Duration
+                  </td>
+                  <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm"></td>
+                  <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm"></td>
+                  <td className="border px-2 py-1 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm">
                     {selectedStudent?.Duration ||
                       selectedStudent?.attendedDuration}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </DialogContent>
       </Dialog>
@@ -604,25 +627,31 @@ const AttendanceTable = ({
     }
   });
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4">
       <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
         <Tabs
           defaultValue="all"
           value={activeTab}
           onValueChange={setActiveTab}
-          className="max-w-full overflow-x-auto sm:w-auto"
+          className="w-full overflow-x-auto pb-1 sm:w-auto"
         >
-          <TabsList>
-            <TabsTrigger value="all" className="gap-1.5">
+          <TabsList className="bg-muted/40 inline-flex h-9 w-max items-center gap-1 rounded-lg p-1 sm:w-auto">
+            <TabsTrigger
+              value="all"
+              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+            >
               All
-              <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-xs tabular-nums">
+              <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
                 {allStudents.length}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="present" className="gap-1.5">
-              <span aria-hidden className="bg-success size-2 rounded-full" />
+            <TabsTrigger
+              value="present"
+              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+            >
+              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 sm:h-2 sm:w-2" />
               Present
-              <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-xs tabular-nums">
+              <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
                 {
                   presentStudents.filter((p: any) =>
                     flag ? p.attended : p.Duration >= maxInstructionDuration,
@@ -630,13 +659,13 @@ const AttendanceTable = ({
                 }
               </span>
             </TabsTrigger>
-            <TabsTrigger value="absent" className="gap-1.5">
-              <span
-                aria-hidden
-                className="bg-destructive size-2 rounded-full"
-              />
+            <TabsTrigger
+              value="absent"
+              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+            >
+              <div className="h-1.5 w-1.5 rounded-full bg-red-500 sm:h-2 sm:w-2" />
               Absent
-              <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-xs tabular-nums">
+              <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
                 {flag
                   ? users.filter(
                       (u: any) =>
@@ -654,10 +683,13 @@ const AttendanceTable = ({
                     ).length}
               </span>
             </TabsTrigger>
-            <TabsTrigger value="short" className="gap-1.5">
-              <span aria-hidden className="bg-warning size-2 rounded-full" />
+            <TabsTrigger
+              value="short"
+              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+            >
+              <div className="h-1.5 w-1.5 rounded-full bg-yellow-500 sm:h-2 sm:w-2" />
               {"<"}60min
-              <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-xs tabular-nums">
+              <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
                 {
                   presentStudents.filter(
                     (s: any) =>
@@ -670,25 +702,21 @@ const AttendanceTable = ({
           </TabsList>
         </Tabs>
 
-        <div className="relative w-full sm:w-64">
-          <Search
-            aria-hidden
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-          />
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="text-muted-foreground/70 absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
           <Input
-            aria-label="Search students"
             placeholder="Search students…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8"
+            className="bg-background h-9 pl-9 text-sm"
           />
         </div>
       </div>
 
-      <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+      <div className="bg-card overflow-x-auto rounded-xl border shadow-sm">
         <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow className="hover:bg-transparent">
+          <TableHeader>
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
               <TableHead className="w-10 sm:w-16">S.No</TableHead>
               <TableHead>Name</TableHead>
               <TableHead className="hidden sm:table-cell">Username</TableHead>
@@ -696,9 +724,7 @@ const AttendanceTable = ({
               <TableHead className="hidden sm:table-cell">Date</TableHead>
               <TableHead className="hidden sm:table-cell">Times</TableHead>
               <TableHead className={onEditRecord ? "w-28" : "w-14 sm:w-16"}>
-                <span className="sr-only">
-                  {onEditRecord ? "Actions" : "View"}
-                </span>
+                {onEditRecord ? "Actions" : "View"}
               </TableHead>
               {absentStudents.length > 0 && (
                 <TableHead className="w-14 sm:w-16">Edit</TableHead>
@@ -709,46 +735,45 @@ const AttendanceTable = ({
             {filteredStudents.map((student: any, index: number) => (
               <TableRow
                 key={index}
-                className={student.isAbsent ? "bg-muted/30" : ""}
+                className={`hover:bg-muted/50 ${student.isAbsent ? "bg-muted/30" : ""}`}
               >
-                <TableCell className="text-muted-foreground">
+                <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">
                   {index + 1}
                 </TableCell>
-                <TableCell className="font-medium">
+                <TableCell className="py-2 text-xs font-medium sm:py-4 sm:text-sm">
                   {student.ActualName || student.user?.name}
                 </TableCell>
-                <TableCell className="hidden sm:table-cell">
+                <TableCell className="hidden py-2 text-xs sm:table-cell sm:py-4 sm:text-sm">
                   {openEditName === index + 1 ? (
                     <Input
                       type="text"
                       onChange={(e) => setUsername(e.target.value)}
                       defaultValue={student.username}
-                      aria-label="Username"
-                      className="h-8 w-40"
+                      className="text-xs sm:text-sm"
                     />
                   ) : (
                     student.username
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">
                   {student.Duration > 0 || student.attendedDuration > 0 ? (
                     <Badge
-                      className="tabular-nums"
-                      variant={
+                      variant="outline"
+                      className={`${
                         (
                           flag
                             ? !student.attended
                             : student.Duration < Number(maxInstructionDuration)
                         )
-                          ? "danger"
+                          ? "bg-red-500/10 text-red-500 hover:bg-red-500/10 dark:text-red-400"
                           : (
                                 !flag
                                   ? student.Duration < 60
                                   : student.attendedDuration < 60
                               )
-                            ? "warning"
-                            : "success"
-                      }
+                            ? "bg-yellow-500/10 text-yellow-700 hover:bg-yellow-500/10 dark:text-yellow-500"
+                            : "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-500"
+                      }`}
                     >
                       {flag ? student.attendedDuration : student.Duration}
                     </Badge>
@@ -756,7 +781,7 @@ const AttendanceTable = ({
                     "-"
                   )}
                 </TableCell>
-                <TableCell className="hidden sm:table-cell">
+                <TableCell className="hidden py-2 text-xs sm:table-cell sm:py-4 sm:text-sm">
                   {flag
                     ? student.data?.[0]?.JoinTime
                       ? student.data[0].JoinTime.split("T")[0]
@@ -765,16 +790,16 @@ const AttendanceTable = ({
                       ? student.Joins[0].JoinTime.split(" ")[0]
                       : "-"}
                 </TableCell>
-                <TableCell className="hidden sm:table-cell">
+                <TableCell className="hidden py-2 text-xs sm:table-cell sm:py-4 sm:text-sm">
                   {flag
                     ? student.data?.length || "-"
                     : student.Joins?.length || "-"}
                 </TableCell>
-                <TableCell>
+                <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2"
+                    className="h-7 px-2 text-xs"
                     onClick={() => handleStudentClick(student)}
                   >
                     View
@@ -783,7 +808,7 @@ const AttendanceTable = ({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 px-2"
+                      className="h-7 px-2 text-xs"
                       onClick={() => onEditRecord(student)}
                     >
                       Edit
@@ -791,14 +816,14 @@ const AttendanceTable = ({
                   )}
                 </TableCell>
                 {absentStudents.length > 0 && (
-                  <TableCell>
+                  <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">
                     {student.isUnknown && (
                       <>
                         {openEditName !== index + 1 ? (
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2"
+                            className="h-7 px-2 text-xs"
                             onClick={() => setOpenEditName(index + 1)}
                           >
                             Edit
@@ -807,7 +832,7 @@ const AttendanceTable = ({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2"
+                            className="h-7 px-2 text-xs"
                             onClick={() => {
                               setOpenEditName(0);
                               handleEditUsername(student.username, username);
@@ -827,11 +852,9 @@ const AttendanceTable = ({
       </div>
 
       {filteredStudents.length === 0 && (
-        <EmptyState
-          icon={<Search />}
-          title="No students found"
-          description="No students match your search criteria."
-        />
+        <div className="text-muted-foreground py-8 text-center">
+          No students match your search criteria
+        </div>
       )}
     </div>
   );

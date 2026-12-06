@@ -1,5 +1,6 @@
 "use client";
 
+import { HiChevronDoubleLeft } from "react-icons/hi";
 import Link from "next/link";
 
 import {
@@ -12,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@tutly/ui/alert-dialog";
-import { Badge } from "@tutly/ui/badge";
 
 import type { Event } from "./types";
 
@@ -24,30 +24,28 @@ interface EventDetailsProps {
 export function EventDetails({ event, onClose }: EventDetailsProps) {
   return (
     <AlertDialog open={true} onOpenChange={onClose}>
-      <AlertDialogContent className="sm:max-w-md">
+      <AlertDialogContent className="sm:max-w-[425px]">
         <AlertDialogHeader>
-          <Badge
-            className="mx-auto sm:mx-0"
-            variant={
-              event.type === "Holiday"
-                ? "info"
-                : event.type === "Assignment"
-                  ? "warning"
-                  : "secondary"
-            }
-          >
-            {event.type}
-          </Badge>
-          <AlertDialogTitle>{event.name}</AlertDialogTitle>
-          <AlertDialogDescription>{event.description}</AlertDialogDescription>
+          <AlertDialogTitle className="text-xl font-bold">
+            {event.name}
+          </AlertDialogTitle>
         </AlertDialogHeader>
+        <AlertDialogDescription>
+          <div className="space-y-4">
+            <p className="text-sm font-semibold">{event.description}</p>
+          </div>
+        </AlertDialogDescription>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={onClose}>Close</AlertDialogCancel>
           {event.type !== "Holiday" && (
-            <AlertDialogAction asChild>
-              <Link href={event.link}>View</Link>
+            <AlertDialogAction>
+              <Link href={event.link} className="hover:underline">
+                View
+              </Link>
             </AlertDialogAction>
           )}
+          <AlertDialogCancel onClick={onClose}>
+            <HiChevronDoubleLeft /> Back
+          </AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
