@@ -208,7 +208,7 @@ export default function CommandPalette() {
               >
                 <FolderSync />
                 Sync with Local Folder…{" "}
-                <span className="text-muted-foreground ml-1 text-[10px] uppercase">
+                <span className="text-muted-foreground ml-1 text-xs">
                   beta · chromium only
                 </span>
               </CommandItem>
@@ -241,7 +241,7 @@ export default function CommandPalette() {
             >
               <FileIcon path={path} className="h-4 w-4 shrink-0" />
               <span className="truncate">{getDisplayName(path)}</span>
-              <span className="text-muted-foreground ml-auto truncate text-[10px]">
+              <span className="text-muted-foreground ml-auto truncate font-mono text-xs">
                 {path}
               </span>
             </CommandItem>

@@ -288,13 +288,13 @@ export function SlashMenu({
         left: position.left,
       }}
     >
-      <div className="bg-background w-72 rounded-lg border shadow-md">
-        <div className="p-2">
+      <div className="bg-popover text-popover-foreground w-72 rounded-lg border shadow-md">
+        <div className="border-b p-2">
           <input
             type="text"
             placeholder="Search commands..."
             value={query}
-            className="w-full bg-transparent px-2 py-1 text-sm outline-none"
+            className="placeholder:text-muted-foreground w-full bg-transparent px-2 py-1 text-sm outline-none"
             readOnly
           />
         </div>
@@ -318,18 +318,18 @@ export function SlashMenu({
                       key={item.title}
                       onClick={() => handleSelect(item)}
                       className={cn(
-                        "hover:bg-accent flex cursor-pointer items-center gap-3 px-3 py-2",
-                        isSelected && "bg-accent",
+                        "hover:bg-accent flex cursor-pointer items-center gap-3 px-3 py-2 text-sm",
+                        isSelected && "bg-accent text-foreground",
                       )}
                     >
-                      <item.icon className="text-muted-foreground h-4 w-4" />
+                      <item.icon className="text-muted-foreground size-4 shrink-0" />
                       <div className="flex-1">
                         <div className="font-medium">{item.title}</div>
-                        <div className="text-muted-foreground text-sm">
+                        <div className="text-muted-foreground text-xs">
                           {item.description}
                         </div>
                       </div>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="muted" className="font-mono">
                         /
                       </Badge>
                     </div>

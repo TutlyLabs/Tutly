@@ -1,8 +1,8 @@
 .tiptap.ProseMirror {
   --tt-collaboration-carets-label: var(--tt-gray-light-900);
-  --link-text-color: var(--tt-brand-color-500);
+  --link-text-color: var(--primary-text);
   --thread-text: var(--tt-gray-light-900);
-  --placeholder-color: var(--tt-gray-light-a-400);
+  --placeholder-color: var(--muted-foreground);
   --thread-bg-color: var(--tt-color-yellow-inc-2);
 
   // ai
@@ -10,9 +10,9 @@
 
   .dark & {
     --tt-collaboration-carets-label: var(--tt-gray-dark-100);
-    --link-text-color: var(--tt-brand-color-400);
+    --link-text-color: var(--primary-text);
     --thread-text: var(--tt-gray-dark-900);
-    --placeholder-color: var(--tt-gray-dark-a-400);
+    --placeholder-color: var(--muted-foreground);
     --thread-bg-color: var(--tt-color-yellow-dec-2);
 
     --tiptap-ai-insertion-color: var(--tt-brand-color-400);

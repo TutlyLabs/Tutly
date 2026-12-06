@@ -66,7 +66,6 @@ export default function VSCodeEditor({
           flexDirection: "column",
         }}
       >
-        {/* Local Playground Setup Screen */}
         {showSetup && (
           <LocalPlaygroundSetupScreen
             assignmentId={assignmentId}
@@ -78,52 +77,49 @@ export default function VSCodeEditor({
           />
         )}
 
-        {/* Compact Header */}
-        <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#2b2b2b] bg-[#1e1e1e] px-4 text-[#cccccc] select-none">
-          {/* Left Section */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-semibold text-white">VS Code</span>
-              <span className="text-[#5a5a5a]">/</span>
-              <span>Editor</span>
+        <div className="bg-background text-foreground flex h-11 shrink-0 items-center justify-between gap-2 border-b px-2 select-none sm:px-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <span className="truncate font-semibold">VS Code</span>
+              <span className="text-muted-foreground hidden sm:inline">/</span>
+              <span className="text-muted-foreground hidden sm:inline">
+                Editor
+              </span>
             </div>
-            <div className="h-3 w-[1px] bg-[#333]" />
-            <div className="flex items-center gap-1.5 text-[10px]">
-              <div className="h-1.5 w-1.5 rounded-full bg-green-500/80 shadow-[0_0_8px_rgba(34,197,94,0.4)]" />
-              <span className="opacity-60">Online</span>
+            <div className="bg-border hidden h-4 w-px sm:block" />
+            <div className="text-muted-foreground hidden items-center gap-1.5 text-xs sm:flex">
+              <span className="bg-success size-1.5 rounded-full" />
+              <span>Online</span>
             </div>
           </div>
 
-          {/* Center Section - Run Button */}
-          {hasRunCommand && (
-            <div className="absolute left-1/2 -translate-x-1/2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasRunCommand && (
               <Button
+                variant="outline"
+                size="sm"
                 onClick={() => triggerCommand("run")}
-                className="h-7 cursor-pointer gap-1.5 border-none bg-emerald-600 px-3 text-xs text-white transition-colors hover:bg-emerald-700"
+                className="max-sm:h-10"
               >
-                <Play className="h-3 w-3 fill-current" />
-                Run Code
+                <Play className="text-success fill-current" />
+                Run code
               </Button>
-            </div>
-          )}
-
-          {/* Right Section - Action Buttons */}
-          <div className="flex items-center gap-2">
+            )}
             <Button
               variant="ghost"
               size="sm"
               onClick={() => triggerCommand("save")}
-              className="h-7 gap-1.5 px-3 text-xs text-[#cccccc] transition-colors hover:bg-[#2b2b2b] hover:text-white"
+              className="max-sm:h-10"
             >
-              <Save className="h-3 w-3" />
+              <Save />
               Save
             </Button>
             <Button
               size="sm"
               onClick={() => triggerCommand("submit")}
-              className="h-7 gap-1.5 border-none bg-[#007acc] px-3 text-xs text-white transition-colors hover:bg-[#0063a5]"
+              className="max-sm:h-10"
             >
-              <Send className="h-3 w-3" />
+              <Send />
               Submit
             </Button>
           </div>

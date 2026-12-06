@@ -15,6 +15,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -82,7 +83,8 @@ const Submit = ({
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
-          className="rounded border text-white hover:bg-white hover:text-black"
+          size="sm"
+          className="max-sm:h-10 max-sm:px-4"
           disabled={isSubmitting || status === "Submitted"}
         >
           {status}
@@ -106,35 +108,32 @@ const Submit = ({
           />
         )}
       </div>
-      <AlertDialogContent>
+      <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>Confirm Submission</AlertDialogTitle>
-          <p className="mb-2">
-            Are you sure you want to submit the
+          <AlertDialogTitle>Submit this assignment?</AlertDialogTitle>
+          <AlertDialogDescription>
+            You are submitting your code for{" "}
             <Link
               href={`${assignmentDetails.link}`}
               target="_blank"
-              className="text-blue-500"
+              className="text-primary font-medium underline-offset-4 hover:underline"
             >
-              &nbsp;{assignmentDetails.title}
-            </Link>{" "}
-            ?
-          </p>
-          <p className="mb-6 flex items-center gap-1 text-sm text-gray-500">
-            <IoWarningOutline className="text-md" /> Once submitted, you cannot
-            edit your code.
-          </p>
+              {assignmentDetails.title}
+            </Link>
+            .
+          </AlertDialogDescription>
         </AlertDialogHeader>
+        <p className="bg-warning/12 text-warning flex items-start gap-2 rounded-lg px-3 py-2 text-sm">
+          <IoWarningOutline className="mt-0.5 size-4 shrink-0" />
+          Once submitted, you cannot edit your code.
+        </p>
         <AlertDialogFooter>
-          <AlertDialogCancel className="mr-2 bg-gray-200 text-black hover:bg-gray-300">
-            Cancel
-          </AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             disabled={isLoading || isSubmitting || status === "Submitted"}
-            className="bg-red-500 text-white hover:bg-red-600"
             onClick={handleSubmit}
           >
-            Confirm
+            Submit
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

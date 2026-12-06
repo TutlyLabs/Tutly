@@ -1,9 +1,9 @@
 :root {
-  --tiptap-input-placeholder: var(--tt-gray-light-a-400);
+  --tiptap-input-placeholder: var(--muted-foreground);
 }
 
 .dark {
-  --tiptap-input-placeholder: var(--tt-gray-dark-a-400);
+  --tiptap-input-placeholder: var(--muted-foreground);
 }
 
 .tiptap-input {

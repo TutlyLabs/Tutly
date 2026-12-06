@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 
 import Playground from "../_components/Playground";
 import FolderUpload from "./FileUpload";
+import { PageHeader } from "@tutly/ui/page-header";
 import { Skeleton } from "@tutly/ui/skeleton";
 
 const ReactPlayground = ({ currentUser }: { currentUser: any }) => {
@@ -14,12 +15,13 @@ const ReactPlayground = ({ currentUser }: { currentUser: any }) => {
   return (
     <>
       {!filesObj ? (
-        <>
-          <h1 className="mt-6 text-center text-2xl font-bold text-orange-300">
-            React Playground
-          </h1>
+        <div className="flex flex-col gap-6">
+          <PageHeader
+            title="React playground"
+            description="Upload a React project folder to open it in the editor."
+          />
           <FolderUpload setFilesObj={setFilesObj} />
-        </>
+        </div>
       ) : (
         <Suspense
           fallback={

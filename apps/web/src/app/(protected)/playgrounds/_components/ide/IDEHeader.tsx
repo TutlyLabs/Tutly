@@ -35,7 +35,7 @@ export default function IDEHeader({ title, rightSlot }: Props) {
   };
 
   return (
-    <div className="bg-muted/20 flex h-9 shrink-0 items-center justify-between gap-3 border-b px-3">
+    <div className="bg-background flex h-11 shrink-0 items-center justify-between gap-2 border-b px-2 sm:px-3">
       <div className="flex min-w-0 items-center gap-2">
         <Button
           variant="ghost"
@@ -43,21 +43,21 @@ export default function IDEHeader({ title, rightSlot }: Props) {
           asChild
           className="text-muted-foreground hover:text-foreground"
         >
-          <Link href="/playgrounds" className="flex items-center gap-1">
-            <ArrowLeft className="h-4 w-4" />
+          <Link href="/playgrounds" aria-label="Back to playgrounds">
+            <ArrowLeft />
             <span className="hidden sm:inline">Back</span>
           </Link>
         </Button>
         <span className="bg-border hidden h-4 w-px sm:inline-block" />
         <div className="flex min-w-0 items-center gap-2">
-          <div className="border-primary/30 bg-primary/10 text-primary grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[10px] font-bold">
+          <div className="bg-primary/10 text-primary grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold">
             T
           </div>
           <div className="truncate text-sm font-semibold">{title}</div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1">
         {rightSlot}
         <Button
           variant="ghost"
@@ -66,9 +66,10 @@ export default function IDEHeader({ title, rightSlot }: Props) {
             window.dispatchEvent(new CustomEvent("tutly:format-document"))
           }
           title="Format document (⌘⇧F)"
-          className="text-muted-foreground hover:text-foreground"
+          aria-label="Format document"
+          className="text-muted-foreground hover:text-foreground size-8"
         >
-          <Wand2 className="h-4 w-4" />
+          <Wand2 />
         </Button>
         <Button
           variant="ghost"
@@ -77,22 +78,20 @@ export default function IDEHeader({ title, rightSlot }: Props) {
             window.dispatchEvent(new CustomEvent("tutly:open-settings"))
           }
           title="Editor settings"
-          className="text-muted-foreground hover:text-foreground"
+          aria-label="Editor settings"
+          className="text-muted-foreground hover:text-foreground size-8"
         >
-          <SettingsIcon className="h-4 w-4" />
+          <SettingsIcon />
         </Button>
         <Button
           variant="ghost"
           size="icon"
           onClick={toggleFs}
           title="Toggle fullscreen"
-          className="text-muted-foreground hover:text-foreground"
+          aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          className="text-muted-foreground hover:text-foreground size-8"
         >
-          {fullscreen ? (
-            <Minimize className="h-4 w-4" />
-          ) : (
-            <Maximize className="h-4 w-4" />
-          )}
+          {fullscreen ? <Minimize /> : <Maximize />}
         </Button>
       </div>
     </div>
