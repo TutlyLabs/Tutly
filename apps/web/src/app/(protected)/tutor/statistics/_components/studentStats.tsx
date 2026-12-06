@@ -1,9 +1,7 @@
 "use client";
 
-import { Star, Trophy } from "lucide-react";
+import { FaRankingStar } from "react-icons/fa6";
 import { api } from "@/trpc/react";
-import { Card } from "@tutly/ui/card";
-import { Skeleton } from "@tutly/ui/skeleton";
 
 import CalendarHeatmap from "./heatmap";
 import { Radialchart } from "./radialchart";
@@ -35,26 +33,22 @@ function StudentStats({
     !attendanceData
   ) {
     return (
-      <div className="flex flex-col gap-4">
-        <div className="grid gap-4 md:grid-cols-3">
-          <Skeleton className="h-[300px] w-full rounded-xl" />
-          <Skeleton className="h-[300px] w-full rounded-xl" />
-          <Skeleton className="h-[300px] w-full rounded-xl" />
+      <div className="flex flex-col gap-4 md:gap-6">
+        <div className="flex flex-col gap-4 md:flex-row md:gap-6">
+          <div className="bg-card h-[300px] w-full animate-pulse rounded-xl border md:w-1/3" />
+          <div className="bg-card h-[300px] w-full animate-pulse rounded-xl border md:w-2/3" />
         </div>
-        <Skeleton className="h-[280px] w-full rounded-xl" />
+        <div className="bg-card h-[400px] w-full animate-pulse rounded-xl border" />
       </div>
     );
   }
 
   const typedAttendanceData = attendanceData;
 
-  const attendancePercentage =
-    typedAttendanceData.classes.length > 0
-      ? (
-          (typedAttendanceData.attendanceDates.length * 100) /
-          typedAttendanceData.classes.length
-        ).toFixed(2)
-      : "0";
+  const attendancePercentage = (
+    (typedAttendanceData.attendanceDates.length * 100) /
+    typedAttendanceData.classes.length
+  ).toFixed(2);
 
   function isDateInCurrentWeek(dateString: string) {
     const inputDate = new Date(dateString);
@@ -82,54 +76,60 @@ function StudentStats({
         ).toFixed(2);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Radialchart
-          data={attendancePercentage}
-          thisWeek={Number(attendancePercentage) - Number(uptoLastWeek)}
-        />
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-1">
-          <Card className="flex flex-col justify-between gap-3 p-4 sm:p-5">
-            <div className="bg-warning/12 text-warning grid size-9 place-items-center rounded-lg">
-              <Trophy className="size-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-semibold tabular-nums">—</p>
-              <p className="text-muted-foreground text-sm">Rank</p>
-            </div>
-          </Card>
-          <Card className="flex flex-col justify-between gap-3 p-4 sm:p-5">
-            <div className="bg-primary/10 text-primary grid size-9 place-items-center rounded-lg">
-              <Star className="size-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-semibold tabular-nums">
-                {studentData.totalPoints ?? 0}
-              </p>
-              <p className="text-muted-foreground text-sm">
-                Score across {studentData.evaluated ?? 0} evaluated assignments
-              </p>
-            </div>
-          </Card>
-        </div>
-        <div className="md:col-span-2 lg:col-span-1">
-          <StudentBarchart
-            data={[
-              studentData.evaluated,
-              studentData.unreviewed,
-              studentData.unsubmitted,
-            ]}
+    <div className="flex flex-col gap-4 md:gap-6">
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
+        <div className="w-full rounded-xl shadow-sm md:w-1/3">
+          <Radialchart
+            data={attendancePercentage}
+            thisWeek={Number(attendancePercentage) - Number(uptoLastWeek)}
           />
         </div>
+        <div className="flex w-full flex-col gap-4 md:w-3/4 md:flex-row md:gap-4">
+          <div className="bg-card flex w-full flex-col justify-center gap-4 rounded-xl border p-5 shadow-sm md:w-1/2">
+            <div className="border-border bg-background/40 rounded-xl border p-4">
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                # Rank
+              </p>
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-foreground text-3xl font-semibold tabular-nums md:text-4xl">
+                  NA
+                </span>
+                <FaRankingStar className="text-muted-foreground text-3xl md:text-4xl" />
+              </div>
+            </div>
+            <div className="border-border bg-background/40 rounded-xl border p-4">
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                Score
+              </p>
+              <p className="text-foreground mt-2 text-3xl font-semibold tabular-nums md:text-4xl">
+                {studentData.totalPoints}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs md:text-sm">
+                / {studentData.evaluated} assignments
+              </p>
+            </div>
+          </div>
+          <div className="md:w-2/3">
+            <StudentBarchart
+              data={[
+                studentData.evaluated,
+                studentData.unreviewed,
+                studentData.unsubmitted,
+              ]}
+            />
+          </div>
+        </div>
       </div>
-      <CalendarHeatmap
-        classes={typedAttendanceData.classes}
-        data={typedAttendanceData.attendanceDates}
-        classesNoAttendance={typedAttendanceData.classesNoAttendance}
-        attendanceDetails={typedAttendanceData.attendanceDetails}
-        classDetails={typedAttendanceData.classDetails}
-        courseId={courseId}
-      />
+      <div className="w-full">
+        <CalendarHeatmap
+          classes={typedAttendanceData.classes}
+          data={typedAttendanceData.attendanceDates}
+          classesNoAttendance={typedAttendanceData.classesNoAttendance}
+          attendanceDetails={typedAttendanceData.attendanceDetails}
+          classDetails={typedAttendanceData.classDetails}
+          courseId={courseId}
+        />
+      </div>
     </div>
   );
 }

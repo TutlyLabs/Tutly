@@ -20,8 +20,6 @@ import {
   Sparkles,
   Plus,
   BadgeCheck,
-  Lock,
-  X,
 } from "lucide-react";
 import {
   Dialog,
@@ -55,9 +53,7 @@ import {
 } from "react-icons/si";
 import type { IconType } from "react-icons";
 
-import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { cn } from "@tutly/utils";
 import { format, differenceInMonths, differenceInYears } from "date-fns";
 import { toast } from "sonner";
@@ -118,14 +114,15 @@ type Profile = Extract<
   { username: string }
 >;
 
-const ROLE_BADGE_VARIANTS: Record<
-  string,
-  "success" | "warning" | "info" | "secondary"
-> = {
-  INSTRUCTOR: "warning",
-  MENTOR: "info",
-  STUDENT: "success",
-  ADMIN: "secondary",
+const ROLE_BADGE_COLORS: Record<string, string> = {
+  INSTRUCTOR:
+    "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-900/30 dark:text-amber-300 dark:ring-amber-500/30",
+  MENTOR:
+    "bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/30 dark:text-blue-300 dark:ring-blue-500/30",
+  STUDENT:
+    "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-500/30",
+  ADMIN:
+    "bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/30 dark:text-purple-300 dark:ring-purple-500/30",
 };
 
 const PLATFORM_ICONS: Record<
@@ -140,25 +137,25 @@ const PLATFORM_ICONS: Record<
   },
   leetcode: {
     icon: SiLeetcode,
-    color: "text-foreground",
+    color: "text-amber-500",
     url: (h) => `https://leetcode.com/${h}`,
     label: "LeetCode",
   },
   codeforces: {
     icon: SiCodeforces,
-    color: "text-foreground",
+    color: "text-blue-500",
     url: (h) => `https://codeforces.com/profile/${h}`,
     label: "Codeforces",
   },
   codechef: {
     icon: SiCodechef,
-    color: "text-foreground",
+    color: "text-orange-700",
     url: (h) => `https://codechef.com/users/${h}`,
     label: "CodeChef",
   },
   hackerrank: {
     icon: SiHackerrank,
-    color: "text-foreground",
+    color: "text-green-500",
     url: (h) => `https://hackerrank.com/profile/${h}`,
     label: "HackerRank",
   },
@@ -219,7 +216,8 @@ export function ProfileView({ profile }: { profile: Profile }) {
 
   const roleLabel =
     profile.role.charAt(0) + profile.role.slice(1).toLowerCase();
-  const roleBadgeVariant = ROLE_BADGE_VARIANTS[profile.role] ?? "success";
+  const roleBadgeColor =
+    ROLE_BADGE_COLORS[profile.role] ?? ROLE_BADGE_COLORS.STUDENT!;
 
   const handleShare = () => {
     void navigator.clipboard.writeText(window.location.href);
@@ -243,12 +241,17 @@ export function ProfileView({ profile }: { profile: Profile }) {
   const isVerified = true;
 
   return (
-    <div className="bg-background min-h-dvh">
+    <div className="bg-muted/30 min-h-screen">
       <div className="bg-background border-b">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           {isLoggedIn ? (
-            <Button variant="ghost" size="sm" onClick={() => router.back()}>
-              <ArrowLeft />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => router.back()}
+            >
+              <ArrowLeft className="h-4 w-4" />
               Back
             </Button>
           ) : (
@@ -258,7 +261,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 alt="Tutly"
                 width={28}
                 height={28}
-                className="size-7 rounded-md border object-cover"
+                className="h-7 w-7 rounded-md object-cover"
               />
               <span className="text-foreground text-base font-semibold tracking-tight">
                 Tutly
@@ -267,7 +270,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
           )}
           <div className="flex items-center gap-2">
             <Button size="sm" variant="ghost" onClick={handleShare}>
-              <Share2 />
+              <Share2 className="mr-1.5 h-3.5 w-3.5" />
               Share
             </Button>
             {!isLoggedIn && (
@@ -279,16 +282,17 @@ export function ProfileView({ profile }: { profile: Profile }) {
         </div>
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-6">
-        <header className="bg-card rounded-xl border p-4 shadow-xs sm:p-5">
-          <div>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-              <div className="relative w-fit shrink-0">
-                <div className="rounded-full border">
+      <div className="mx-auto max-w-5xl px-3 py-4 sm:px-4 sm:py-8">
+        <header className="bg-card overflow-hidden rounded-2xl border shadow-sm">
+          <div className="from-primary/10 via-primary/5 h-20 w-full bg-gradient-to-r to-transparent sm:h-28" />
+          <div className="px-4 pb-4 sm:px-7 sm:pb-7">
+            <div className="-mt-10 flex flex-col gap-3 sm:-mt-14 sm:flex-row sm:items-end sm:gap-4">
+              <div className="relative w-fit flex-shrink-0 self-start">
+                <div className="border-card rounded-full border-4 shadow-md">
                   <UserAvatar
                     src={profile.image}
                     name={profile.name}
-                    size={88}
+                    size={96}
                   />
                 </div>
                 {isVerified && (
@@ -297,68 +301,89 @@ export function ProfileView({ profile }: { profile: Profile }) {
                       <TooltipTrigger asChild>
                         <span
                           tabIndex={0}
-                          aria-label="Verified by Tutly"
-                          className="border-card bg-primary text-primary-foreground focus-visible:ring-ring absolute -right-0.5 bottom-0 grid size-7 cursor-help place-items-center rounded-full border-2 focus-visible:ring-2 focus-visible:outline-none"
+                          className="border-card absolute right-0 bottom-1 flex h-8 w-8 cursor-help items-center justify-center rounded-full border-2 bg-blue-500 shadow-md transition-colors hover:bg-blue-600 focus-visible:outline-none"
                         >
-                          <BadgeCheck className="size-4" />
+                          <BadgeCheck
+                            className="h-5 w-5 text-white"
+                            strokeWidth={2.5}
+                          />
                         </span>
                       </TooltipTrigger>
-                      <TooltipContent side="right" className="max-w-xs">
-                        <p className="text-xs font-semibold">
-                          Verified by Tutly
-                        </p>
-                        <p className="mt-0.5 text-xs opacity-90">
-                          This is an authentic learner profile on Tutly.
-                        </p>
+                      <TooltipContent
+                        side="right"
+                        className="max-w-sm border-blue-500/20 bg-blue-500 text-white"
+                      >
+                        <div className="flex items-start gap-2 py-0.5">
+                          <BadgeCheck
+                            className="mt-px h-4 w-4 flex-shrink-0"
+                            strokeWidth={2.5}
+                          />
+                          <div>
+                            <p className="text-[13px] leading-tight font-semibold">
+                              Verified by Tutly
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug opacity-90">
+                              This is an authentic learner profile on Tutly.
+                            </p>
+                          </div>
+                        </div>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 )}
               </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:pb-1">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+                    <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-[28px]">
                       {profile.name}
                     </h1>
-                    <Badge variant={roleBadgeVariant}>{roleLabel}</Badge>
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset sm:text-[11px]",
+                        roleBadgeColor,
+                      )}
+                    >
+                      {roleLabel}
+                    </span>
                   </div>
-                  <p className="text-muted-foreground mt-0.5 font-mono text-sm">
+                  <p className="text-muted-foreground text-xs sm:text-sm">
                     @{profile.username}
                   </p>
                   {p?.headline && (
-                    <p className="text-foreground mt-2 text-sm text-pretty">
+                    <p className="text-foreground/80 mt-1.5 text-sm leading-snug sm:mt-2 sm:text-[15px]">
                       {p.headline}
                     </p>
                   )}
-                  <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:mt-2 sm:text-xs">
                     {location && (
-                      <span className="flex items-center gap-1.5">
-                        <MapPin className="size-3.5" />
+                      <span className="flex items-center gap-1">
+                        <MapPin className="h-3 w-3" />
                         {location}
                       </span>
                     )}
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="size-3.5" />
+                    <span className="flex items-center gap-1">
+                      <Calendar className="h-3 w-3" />
                       Joined {format(new Date(profile.createdAt), "MMM yyyy")}
                     </span>
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex flex-shrink-0 flex-wrap gap-2">
                   {isOwnProfile && (
-                    <Button asChild className="w-full sm:w-auto">
+                    <Button size="sm" asChild className="w-full sm:w-auto">
                       <Link href="/profile">Edit profile</Link>
                     </Button>
                   )}
                   {!isOwnProfile && isLoggedIn && (
                     <Button
+                      size="sm"
                       className="w-full sm:w-auto"
                       onClick={() =>
                         createDM.mutate({ targetUserId: profile.id })
                       }
                       disabled={createDM.isPending}
                     >
-                      <MessageSquare />
+                      <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
                       {createDM.isPending ? "Opening…" : "Message"}
                     </Button>
                   )}
@@ -377,15 +402,15 @@ export function ProfileView({ profile }: { profile: Profile }) {
 
         <div
           className={cn(
-            "mt-4 grid min-w-0 gap-4",
+            "mt-5 grid min-w-0 gap-5",
             hasSidebar ? "lg:grid-cols-[300px_minmax(0,1fr)]" : "",
           )}
         >
           {hasSidebar && (
-            <aside className="min-w-0 space-y-4">
+            <aside className="min-w-0 space-y-5">
               {p?.aboutMe ? (
                 <Section title="About">
-                  <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">
+                  <p className="text-foreground/80 text-sm leading-relaxed whitespace-pre-wrap">
                     {p.aboutMe}
                   </p>
                 </Section>
@@ -416,9 +441,12 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 <Section title="Skills">
                   <div className="flex flex-wrap gap-1.5">
                     {skills.map((skill) => (
-                      <Badge key={skill} variant="secondary">
+                      <span
+                        key={skill}
+                        className="bg-accent/60 text-foreground rounded-md px-2 py-1 text-xs font-medium"
+                      >
                         {skill}
-                      </Badge>
+                      </span>
                     ))}
                   </div>
                 </Section>
@@ -451,7 +479,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
               {academic.branch || academic.college || academic.academicYear ? (
                 <Section
                   title="Education"
-                  icon={<GraduationCap className="size-4" />}
+                  icon={<GraduationCap className="h-4 w-4" />}
                 >
                   {academic.college && (
                     <p className="text-foreground text-sm font-medium">
@@ -459,7 +487,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                     </p>
                   )}
                   {academic.branch && (
-                    <p className="text-muted-foreground mt-0.5 text-sm">
+                    <p className="text-foreground/70 mt-0.5 text-xs">
                       {academic.branch}
                     </p>
                   )}
@@ -508,7 +536,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
               ) : null}
 
               {Object.values(professional).some(Boolean) ? (
-                <Section title="Coding profiles">
+                <Section title="Coding Profiles">
                   <div className="-m-1 flex flex-wrap">
                     {Object.entries(professional).map(([key, handle]) => {
                       if (!handle) return null;
@@ -522,9 +550,9 @@ export function ProfileView({ profile }: { profile: Profile }) {
                           target="_blank"
                           rel="noopener noreferrer"
                           title={`${meta.label}: @${handle}`}
-                          className="hover:bg-muted/60 m-1 flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors"
+                          className="hover:bg-accent group m-1 flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors"
                         >
-                          <Icon className={cn("size-4", meta.color)} />
+                          <Icon className={cn("h-4 w-4", meta.color)} />
                           <span className="text-foreground text-xs font-medium">
                             {meta.label}
                           </span>
@@ -535,7 +563,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 </Section>
               ) : isOwnProfile ? (
                 <AddPlaceholder
-                  title="Coding profiles"
+                  title="Coding Profiles"
                   cta="Show your contest cred"
                   tab="professional"
                   preview={
@@ -545,7 +573,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                       <div className="bg-muted h-7 w-20 rounded-md" />
                     </div>
                   }
-                  modalTitle="Coding profiles"
+                  modalTitle="Coding Profiles"
                   modal={
                     <ProfessionalProfilesEditor
                       defaultEditing
@@ -566,28 +594,28 @@ export function ProfileView({ profile }: { profile: Profile }) {
                     {social.linkedin && (
                       <SocialRow
                         href={social.linkedin}
-                        icon={<Linkedin className="size-4" />}
+                        icon={<Linkedin className="h-3.5 w-3.5" />}
                         label="LinkedIn"
                       />
                     )}
                     {social.twitter && (
                       <SocialRow
                         href={social.twitter}
-                        icon={<Twitter className="size-4" />}
+                        icon={<Twitter className="h-3.5 w-3.5" />}
                         label="Twitter"
                       />
                     )}
                     {social.website && (
                       <SocialRow
                         href={social.website}
-                        icon={<Globe className="size-4" />}
+                        icon={<Globe className="h-3.5 w-3.5" />}
                         label="Website"
                       />
                     )}
                     {social.facebook && (
                       <SocialRow
                         href={social.facebook}
-                        icon={<ExternalLink className="size-4" />}
+                        icon={<ExternalLink className="h-3.5 w-3.5" />}
                         label="Facebook"
                       />
                     )}
@@ -601,11 +629,11 @@ export function ProfileView({ profile }: { profile: Profile }) {
                   preview={
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        <Linkedin className="text-muted-foreground/50 size-4" />
+                        <Linkedin className="text-muted h-3.5 w-3.5" />
                         <GhostLine width={80} />
                       </div>
                       <div className="flex items-center gap-2">
-                        <Globe className="text-muted-foreground/50 size-4" />
+                        <Globe className="text-muted h-3.5 w-3.5" />
                         <GhostLine width={60} />
                       </div>
                     </div>
@@ -627,9 +655,12 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 <Section title="Interests">
                   <div className="flex flex-wrap gap-1.5">
                     {(p?.hobbies ?? []).map((h) => (
-                      <Badge key={h} variant="secondary">
+                      <span
+                        key={h}
+                        className="bg-accent/60 text-foreground rounded-md px-2 py-0.5 text-xs"
+                      >
                         {h}
-                      </Badge>
+                      </span>
                     ))}
                   </div>
                 </Section>
@@ -637,10 +668,10 @@ export function ProfileView({ profile }: { profile: Profile }) {
             </aside>
           )}
 
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-5">
             {!hasSidebar && p?.aboutMe && (
               <Section title="About">
-                <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">
+                <p className="text-foreground/80 text-sm leading-relaxed whitespace-pre-wrap">
                   {p.aboutMe}
                 </p>
               </Section>
@@ -650,10 +681,10 @@ export function ProfileView({ profile }: { profile: Profile }) {
               <Section
                 title={
                   profile.role === "STUDENT"
-                    ? "Submission activity"
-                    : "Evaluation activity"
+                    ? "Submission Activity"
+                    : "Evaluation Activity"
                 }
-                icon={<Sparkles className="size-4" />}
+                icon={<Sparkles className="h-4 w-4" />}
               >
                 <ActivityHeatmap
                   data={profile.activityHeatmap ?? []}
@@ -667,10 +698,10 @@ export function ProfileView({ profile }: { profile: Profile }) {
             {projects.length > 0 ? (
               <Section
                 title="Projects"
-                icon={<FolderOpen className="size-4" />}
+                icon={<FolderOpen className="h-4 w-4" />}
                 count={projects.length}
               >
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2">
                   {projects.map((proj, i) => (
                     <ProjectCard key={i} project={proj} />
                   ))}
@@ -686,7 +717,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                     {[0, 1].map((i) => (
                       <div
                         key={i}
-                        className="space-y-1.5 rounded-lg border p-3"
+                        className="border-border/60 bg-muted/30 space-y-1.5 rounded-lg border p-3"
                       >
                         <GhostLine width="60%" />
                         <GhostLine width="100%" />
@@ -723,7 +754,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
             {experiences.length > 0 ? (
               <Section
                 title="Experience"
-                icon={<Briefcase className="size-4" />}
+                icon={<Briefcase className="h-4 w-4" />}
               >
                 <div className="space-y-4">
                   {experiences.map((exp, i) => (
@@ -742,7 +773,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 tab="experience"
                 preview={
                   <div className="flex gap-3">
-                    <div className="bg-muted size-9 shrink-0 rounded-lg" />
+                    <div className="bg-muted/60 h-9 w-9 flex-shrink-0 rounded-md" />
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <GhostLine width="50%" />
                       <GhostLine width="35%" />
@@ -766,7 +797,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
             {(taughtCourses.length > 0 || enrolledCourses.length > 0) && (
               <Section
                 title="Courses"
-                icon={<BookOpen className="size-4" />}
+                icon={<BookOpen className="h-4 w-4" />}
                 count={taughtCourses.length + enrolledCourses.length}
               >
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -798,12 +829,18 @@ export function ProfileView({ profile }: { profile: Profile }) {
               taughtCourses.length === 0 &&
               enrolledCourses.length === 0 &&
               (profile.activityHeatmap?.length ?? 0) === 0 && (
-                <div className="bg-card rounded-xl border shadow-xs">
-                  <EmptyState
-                    icon={<Sparkles />}
-                    title="Nothing to showcase yet"
-                    description={`${profile.name} hasn't added portfolio details yet.`}
-                  />
+                <div className="bg-card flex flex-col items-center justify-center gap-3 rounded-2xl border p-12 text-center shadow-sm">
+                  <div className="bg-muted text-muted-foreground flex h-12 w-12 items-center justify-center rounded-full">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-foreground text-sm font-semibold">
+                      Nothing to showcase yet
+                    </p>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {profile.name} hasn&apos;t added portfolio details yet.
+                    </p>
+                  </div>
                 </div>
               )}
           </div>
@@ -825,14 +862,16 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-card min-w-0 rounded-xl border p-4 shadow-xs sm:p-5">
+    <section className="bg-card min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex items-center gap-2">
         {icon && <span className="text-muted-foreground">{icon}</span>}
-        <h2 className="text-foreground text-base font-semibold">{title}</h2>
+        <h2 className="text-foreground text-sm font-semibold tracking-tight">
+          {title}
+        </h2>
         {typeof count === "number" && (
-          <Badge variant="muted" className="tabular-nums">
+          <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
             {count}
-          </Badge>
+          </span>
         )}
       </div>
       {children}
@@ -857,15 +896,14 @@ function PrivateStatsBanner({
     });
   }
   return (
-    <div className="bg-card mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 sm:px-5">
-      <div className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
-        <Lock className="size-3.5" />
-        Private · only visible to you
+    <div className="bg-card mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3">
+      <div className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
+        Private · Only visible to you
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         {items.map((it) => (
           <div key={it.label} className="flex items-baseline gap-1.5">
-            <span className="text-foreground font-mono text-base font-semibold tabular-nums">
+            <span className="text-foreground text-base font-bold tabular-nums">
               {it.value}
             </span>
             <span className="text-muted-foreground text-xs">{it.label}</span>
@@ -887,15 +925,14 @@ function PrivateInstructorStatsBanner({
     { label: "Assignments", value: stats.totalAssignments },
   ];
   return (
-    <div className="bg-card mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 sm:px-5">
-      <div className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
-        <Lock className="size-3.5" />
-        Private · only visible to you
+    <div className="bg-card mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3">
+      <div className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
+        Private · Only visible to you
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         {items.map((it) => (
           <div key={it.label} className="flex items-baseline gap-1.5">
-            <span className="text-foreground font-mono text-base font-semibold tabular-nums">
+            <span className="text-foreground text-base font-bold tabular-nums">
               {it.value}
             </span>
             <span className="text-muted-foreground text-xs">{it.label}</span>
@@ -921,7 +958,7 @@ function CourseRow({
   return (
     <Link
       href={`/courses/detail?id=${id}`}
-      className="hover:border-foreground/20 flex items-center gap-3 rounded-lg border p-2.5 transition-[border-color,box-shadow] hover:shadow-sm"
+      className="hover:bg-accent/40 hover:border-foreground/20 group flex items-center gap-3 rounded-lg border p-2.5 transition-colors"
     >
       {image && !error ? (
         <img
@@ -932,15 +969,17 @@ function CourseRow({
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => setError(true)}
-          className="size-9 shrink-0 rounded-lg object-cover"
+          className="h-9 w-9 flex-shrink-0 rounded-md object-cover"
         />
       ) : (
-        <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
-          <BookOpen className="size-4" />
+        <div className="bg-primary/10 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md">
+          <BookOpen className="text-primary h-4 w-4" />
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-foreground truncate text-sm font-medium">{title}</p>
+        <p className="text-foreground group-hover:text-primary truncate text-sm font-medium transition-colors">
+          {title}
+        </p>
         <p className="text-muted-foreground truncate text-xs">{subtitle}</p>
       </div>
     </Link>
@@ -949,26 +988,29 @@ function CourseRow({
 
 function ProjectCard({ project }: { project: Project }) {
   const content = (
-    <div className="hover:border-foreground/20 flex h-full flex-col rounded-lg border p-4 transition-[border-color,box-shadow] hover:shadow-sm">
+    <div className="hover:border-foreground/20 hover:bg-accent/40 group flex h-full flex-col rounded-xl border p-4 transition-colors">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-foreground text-sm font-semibold">
-          {project.title ?? "Untitled project"}
+        <p className="text-foreground group-hover:text-primary text-sm font-semibold transition-colors">
+          {project.title ?? "Untitled Project"}
         </p>
         {project.url && (
-          <Link2 className="text-muted-foreground size-4 shrink-0" />
+          <Link2 className="text-muted-foreground group-hover:text-primary h-3.5 w-3.5 flex-shrink-0 transition-colors" />
         )}
       </div>
       {project.description && (
-        <p className="text-muted-foreground mt-1.5 line-clamp-3 text-sm">
+        <p className="text-foreground/70 mt-1.5 line-clamp-3 text-xs leading-relaxed">
           {project.description}
         </p>
       )}
       {project.techStack && project.techStack.length > 0 && (
         <div className="mt-auto flex flex-wrap gap-1 pt-3">
           {project.techStack.map((tech) => (
-            <Badge key={tech} variant="muted">
+            <span
+              key={tech}
+              className="bg-muted text-foreground/70 rounded px-1.5 py-0.5 text-[10px] font-medium"
+            >
               {tech}
-            </Badge>
+            </span>
           ))}
         </div>
       )}
@@ -1013,9 +1055,9 @@ function ExperienceItem({ exp, isLast }: { exp: Experience; isLast: boolean }) {
 
   return (
     <div className="flex gap-3">
-      <div className="flex shrink-0 flex-col items-center">
-        <div className="bg-primary/10 text-primary grid size-9 place-items-center rounded-lg">
-          <Briefcase className="size-4" />
+      <div className="flex flex-shrink-0 flex-col items-center">
+        <div className="bg-accent flex h-9 w-9 items-center justify-center rounded-md">
+          <Briefcase className="text-foreground/70 h-4 w-4" />
         </div>
         {!isLast && <div className="bg-border mt-1 w-px flex-1" />}
       </div>
@@ -1023,7 +1065,7 @@ function ExperienceItem({ exp, isLast }: { exp: Experience; isLast: boolean }) {
         <p className="text-foreground text-sm font-semibold">
           {exp.role ?? "Role"}
         </p>
-        <p className="text-muted-foreground text-sm">{exp.company}</p>
+        <p className="text-foreground/70 text-sm">{exp.company}</p>
         <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
           {start && (
             <span>
@@ -1105,10 +1147,10 @@ function ActivityHeatmap({
   const colorFor = (count: number) => {
     if (count === 0) return "bg-muted";
     const ratio = count / max;
-    if (ratio <= 0.25) return "bg-success/25";
-    if (ratio <= 0.5) return "bg-success/50";
-    if (ratio <= 0.75) return "bg-success/75";
-    return "bg-success";
+    if (ratio <= 0.25) return "bg-emerald-200 dark:bg-emerald-900";
+    if (ratio <= 0.5) return "bg-emerald-400 dark:bg-emerald-700";
+    if (ratio <= 0.75) return "bg-emerald-500 dark:bg-emerald-600";
+    return "bg-emerald-600 dark:bg-emerald-500";
   };
 
   const allMonthStarts: Array<{ index: number; label: string }> = [];
@@ -1139,20 +1181,22 @@ function ActivityHeatmap({
   return (
     <div className="w-full">
       <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 sm:mb-4 sm:gap-x-5">
-        <p className="text-foreground text-sm">
-          <span className="text-base font-semibold tabular-nums">{total}</span>{" "}
+        <p className="text-foreground text-xs sm:text-sm">
+          <span className="text-base font-bold tabular-nums sm:text-lg">
+            {total}
+          </span>{" "}
           <span className="text-muted-foreground">
             {label} in the last year
           </span>
         </p>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-[11px] sm:text-xs">
           <span className="text-foreground font-semibold tabular-nums">
             {activeDays}
           </span>{" "}
           active days
         </p>
         {longestStreak > 1 && (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-[11px] sm:text-xs">
             <span className="text-foreground font-semibold tabular-nums">
               {longestStreak}
             </span>{" "}
@@ -1167,7 +1211,7 @@ function ActivityHeatmap({
           className="relative min-w-[640px] sm:w-full sm:min-w-0"
         >
           <div className="flex w-full items-stretch gap-2">
-            <div className="text-muted-foreground flex w-7 shrink-0 flex-col justify-around pt-5 text-xs">
+            <div className="text-muted-foreground flex w-6 flex-shrink-0 flex-col justify-around pt-4 text-[9px]">
               <span>Mon</span>
               <span>Wed</span>
               <span>Fri</span>
@@ -1175,7 +1219,7 @@ function ActivityHeatmap({
 
             <div className="min-w-0 flex-1">
               <div
-                className="relative mb-1 grid h-4 w-full"
+                className="relative mb-1 grid h-3 w-full"
                 style={{
                   gridTemplateColumns: `repeat(${totalCols}, minmax(0, 1fr))`,
                   columnGap: "3px",
@@ -1186,7 +1230,7 @@ function ActivityHeatmap({
                   return (
                     <span
                       key={i}
-                      className="text-muted-foreground overflow-visible text-xs leading-4 whitespace-nowrap"
+                      className="text-muted-foreground overflow-visible text-[10px] whitespace-nowrap"
                     >
                       {m?.label ?? ""}
                     </span>
@@ -1227,11 +1271,11 @@ function ActivityHeatmap({
                         }}
                         onMouseLeave={() => setHover(null)}
                         className={cn(
-                          "aspect-square rounded-[2px]",
+                          "aspect-square rounded-[2px] transition-transform",
                           day.inRange ? colorFor(day.count) : "bg-transparent",
                           day.inRange &&
                             day.count > 0 &&
-                            "hover:ring-foreground/50 hover:ring-1",
+                            "cursor-pointer hover:scale-125 hover:ring-1 hover:ring-emerald-500",
                         )}
                       />
                     ))}
@@ -1244,12 +1288,10 @@ function ActivityHeatmap({
           <div className="pointer-events-none absolute inset-0">
             {hover && (
               <div
-                className="bg-foreground text-background absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-1 text-xs whitespace-nowrap shadow-md"
+                className="bg-foreground text-background absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-1 text-xs whitespace-nowrap shadow-lg"
                 style={{ left: hover.left, top: hover.top - 6 }}
               >
-                <span className="font-semibold tabular-nums">
-                  {hover.count}
-                </span>{" "}
+                <span className="font-bold tabular-nums">{hover.count}</span>{" "}
                 {hover.count === 1 ? singularLabel : label} ·{" "}
                 {hover.date.toLocaleDateString("en-US", {
                   weekday: "short",
@@ -1263,13 +1305,13 @@ function ActivityHeatmap({
         </div>
       </div>
 
-      <div className="text-muted-foreground mt-3 flex items-center justify-end gap-1.5 text-xs">
+      <div className="text-muted-foreground mt-3 flex items-center justify-end gap-1.5 text-[10px]">
         <span>Less</span>
-        <div className="bg-muted size-2.5 rounded-[2px]" />
-        <div className="bg-success/25 size-2.5 rounded-[2px]" />
-        <div className="bg-success/50 size-2.5 rounded-[2px]" />
-        <div className="bg-success/75 size-2.5 rounded-[2px]" />
-        <div className="bg-success size-2.5 rounded-[2px]" />
+        <div className="bg-muted h-[10px] w-[10px] rounded-[2px]" />
+        <div className="h-[10px] w-[10px] rounded-[2px] bg-emerald-200 dark:bg-emerald-900" />
+        <div className="h-[10px] w-[10px] rounded-[2px] bg-emerald-400 dark:bg-emerald-700" />
+        <div className="h-[10px] w-[10px] rounded-[2px] bg-emerald-500 dark:bg-emerald-600" />
+        <div className="h-[10px] w-[10px] rounded-[2px] bg-emerald-600 dark:bg-emerald-500" />
         <span>More</span>
       </div>
     </div>
@@ -1290,21 +1332,23 @@ function PlaceholderShell({
   return (
     <div
       className={cn(
-        "group-hover:border-foreground/30 group-hover:bg-muted/40 rounded-xl border border-dashed p-4 text-left transition-colors sm:p-5",
+        "border-border group-hover:border-primary/40 group-hover:bg-primary/[0.03] rounded-2xl border border-dashed p-4 text-left transition-colors sm:p-5",
         className,
       )}
     >
       <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h2 className="text-muted-foreground group-hover:text-foreground text-base font-semibold transition-colors">
+        <h2 className="text-muted-foreground/80 group-hover:text-foreground/80 text-sm font-semibold tracking-tight transition-colors">
           {title}
         </h2>
-        <span className="text-muted-foreground group-hover:text-foreground bg-muted grid size-6 shrink-0 place-items-center rounded-full transition-colors">
-          <Plus className="size-3.5" />
+        <span className="text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground bg-muted flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full transition-colors">
+          <Plus className="h-3 w-3" />
         </span>
       </div>
-      <div className="opacity-70">{preview}</div>
-      <p className="text-primary mt-3 text-xs font-medium underline-offset-4 group-hover:underline">
-        {cta}
+      <div className="opacity-60 transition-opacity group-hover:opacity-90">
+        {preview}
+      </div>
+      <p className="text-primary mt-3 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100">
+        {cta} →
       </p>
     </div>
   );
@@ -1337,7 +1381,7 @@ function AddPlaceholder({
         <DialogTrigger asChild>
           <button
             type="button"
-            className="group focus-visible:ring-ring block w-full cursor-pointer rounded-xl text-left focus-visible:ring-2 focus-visible:outline-none"
+            className="group block w-full cursor-pointer text-left"
           >
             <PlaceholderShell
               title={title}
@@ -1349,8 +1393,8 @@ function AddPlaceholder({
         </DialogTrigger>
         <DialogContent
           className={cn(
-            "max-h-[85vh] overflow-y-auto",
-            modalWide ? "sm:max-w-2xl" : "sm:max-w-lg",
+            "max-h-[90vh] overflow-y-auto",
+            modalWide ? "sm:max-w-3xl" : "max-w-2xl",
           )}
         >
           <DialogHeader>
@@ -1366,10 +1410,7 @@ function AddPlaceholder({
   }
 
   return (
-    <Link
-      href={`/profile?tab=${tab}`}
-      className="group block cursor-pointer rounded-xl"
-    >
+    <Link href={`/profile?tab=${tab}`} className="group block cursor-pointer">
       <PlaceholderShell
         title={title}
         cta={cta}
@@ -1390,7 +1431,7 @@ function AboutEditor({
   const [value, setValue] = useState(initial);
   const [saving, setSaving] = useState(false);
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Textarea
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -1399,15 +1440,18 @@ function AboutEditor({
         maxLength={500}
         className="resize-none"
       />
-      <p className="text-muted-foreground text-right text-xs tabular-nums">
+      <p className="text-muted-foreground text-right text-[10px]">
         {value.length}/500
       </p>
       <DialogFooter>
         <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
+          <Button variant="outline" size="sm">
+            Cancel
+          </Button>
         </DialogClose>
         <DialogClose asChild>
           <Button
+            size="sm"
             disabled={saving}
             onClick={async () => {
               setSaving(true);
@@ -1442,7 +1486,7 @@ function SkillsEditor({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex gap-2">
         <Input
           value={input}
@@ -1455,7 +1499,7 @@ function SkillsEditor({
             }
           }}
         />
-        <Button variant="outline" onClick={add} disabled={!input.trim()}>
+        <Button size="sm" onClick={add} disabled={!input.trim()}>
           Add
         </Button>
       </div>
@@ -1466,26 +1510,31 @@ function SkillsEditor({
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {skills.map((s) => (
-            <Badge key={s} variant="secondary" className="pr-1">
+            <span
+              key={s}
+              className="bg-accent text-foreground flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium"
+            >
               {s}
               <button
                 type="button"
-                aria-label={`Remove ${s}`}
                 onClick={() => setSkills(skills.filter((x) => x !== s))}
-                className="text-muted-foreground hover:bg-destructive/12 hover:text-destructive grid size-4 cursor-pointer place-items-center rounded-sm transition-colors"
+                className="text-muted-foreground hover:text-foreground"
               >
-                <X className="size-3" />
+                <Plus className="h-3 w-3 rotate-45" />
               </button>
-            </Badge>
+            </span>
           ))}
         </div>
       )}
       <DialogFooter>
         <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
+          <Button variant="outline" size="sm">
+            Cancel
+          </Button>
         </DialogClose>
         <DialogClose asChild>
           <Button
+            size="sm"
             disabled={saving}
             onClick={async () => {
               setSaving(true);
@@ -1530,11 +1579,11 @@ function SocialRow({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-foreground hover:text-primary flex items-center gap-2 text-sm font-medium transition-colors"
+      className="text-foreground hover:text-primary flex items-center gap-2 text-xs font-medium transition-colors"
     >
       <span className="text-muted-foreground">{icon}</span>
       {label}
-      <ExternalLink className="text-muted-foreground ml-auto size-3.5" />
+      <ExternalLink className="ml-auto h-3 w-3 opacity-40" />
     </a>
   );
 }

@@ -7,10 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
-import { PageHeader } from "@tutly/ui/page-header";
 import { api } from "@/trpc/react";
 
 const ChangePassword = ({
@@ -71,10 +69,10 @@ const ChangePassword = ({
 
   const getStrengthColor = (score: number) => {
     if (score === 0) return "bg-border";
-    if (score <= 1) return "bg-destructive";
-    if (score <= 2) return "bg-warning";
-    if (score === 3) return "bg-warning";
-    return "bg-success";
+    if (score <= 1) return "bg-red-500";
+    if (score <= 2) return "bg-orange-500";
+    if (score === 3) return "bg-amber-500";
+    return "bg-emerald-500";
   };
 
   const getStrengthText = (score: number) => {
@@ -126,12 +124,12 @@ const ChangePassword = ({
       {isPasswordExists && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="old-password">Current password</Label>
+            <Label htmlFor="old-password">Current Password</Label>
             <Link
               href={`/reset-password?email=${email}`}
-              className="text-primary text-xs font-medium underline-offset-4 hover:underline"
+              className="text-primary text-sm hover:underline"
             >
-              Forgot password?
+              Forgot Password?
             </Link>
           </div>
           <div className="relative">
@@ -140,20 +138,19 @@ const ChangePassword = ({
               type={showOldPassword ? "text" : "password"}
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
-              autoComplete="current-password"
-              className="h-11 pe-10 sm:h-9"
+              className="pe-9"
               required
             />
             <button
               type="button"
               onClick={() => setShowOldPassword(!showOldPassword)}
-              className="text-muted-foreground hover:text-foreground absolute inset-y-0 end-0 flex h-full w-10 cursor-pointer items-center justify-center rounded-md transition-colors"
+              className="text-muted-foreground/80 hover:text-foreground absolute inset-y-0 end-0 flex h-full w-9 items-center justify-center"
               aria-label={showOldPassword ? "Hide password" : "Show password"}
             >
               {showOldPassword ? (
-                <EyeOff className="size-4" />
+                <EyeOff className="h-4 w-4" />
               ) : (
-                <Eye className="size-4" />
+                <Eye className="h-4 w-4" />
               )}
             </button>
           </div>
@@ -161,7 +158,7 @@ const ChangePassword = ({
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="new-password">New password</Label>
+        <Label htmlFor="new-password">New Password</Label>
         <div className="relative">
           <Input
             id="new-password"
@@ -171,8 +168,7 @@ const ChangePassword = ({
               setNewPassword(e.target.value);
               setShowPasswordStrength(true);
             }}
-            autoComplete="new-password"
-            className="h-11 pe-10 sm:h-9"
+            className="pe-9"
             aria-invalid={newPasswordScore < 4}
             aria-describedby="password-strength"
             required
@@ -180,13 +176,13 @@ const ChangePassword = ({
           <button
             type="button"
             onClick={() => setShowNewPassword(!showNewPassword)}
-            className="text-muted-foreground hover:text-foreground absolute inset-y-0 end-0 flex h-full w-10 cursor-pointer items-center justify-center rounded-md transition-colors"
+            className="text-muted-foreground/80 hover:text-foreground absolute inset-y-0 end-0 flex h-full w-9 items-center justify-center"
             aria-label={showNewPassword ? "Hide password" : "Show password"}
           >
             {showNewPassword ? (
-              <EyeOff className="size-4" />
+              <EyeOff className="h-4 w-4" />
             ) : (
-              <Eye className="size-4" />
+              <Eye className="h-4 w-4" />
             )}
           </button>
         </div>
@@ -194,7 +190,7 @@ const ChangePassword = ({
         {showPasswordStrength && (
           <>
             <div
-              className="bg-muted mt-3 h-1 w-full overflow-hidden rounded-full"
+              className="bg-border mt-3 mb-4 h-1 w-full overflow-hidden rounded-full"
               role="progressbar"
               aria-valuenow={newPasswordScore}
               aria-valuemin={0}
@@ -202,31 +198,34 @@ const ChangePassword = ({
               aria-label="Password strength"
             >
               <div
-                className={`h-full ${getStrengthColor(newPasswordScore)} transition-[width,background-color] duration-300`}
+                className={`h-full ${getStrengthColor(newPasswordScore)} transition-all duration-500 ease-out`}
                 style={{ width: `${(newPasswordScore / 4) * 100}%` }}
               />
             </div>
 
             <p
               id="password-strength"
-              className="text-foreground mt-3 text-xs font-medium"
+              className="text-foreground mb-2 text-sm font-medium"
             >
               {getStrengthText(newPasswordScore)}. Must contain:
             </p>
 
-            <ul className="mt-2 space-y-1.5" aria-label="Password requirements">
+            <ul className="space-y-1.5" aria-label="Password requirements">
               {newPasswordStrength.map((req, index) => (
                 <li key={index} className="flex items-center gap-2">
                   {req.met ? (
-                    <Check className="text-success size-4" aria-hidden="true" />
+                    <Check
+                      className="h-4 w-4 text-emerald-500"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <X
-                      className="text-muted-foreground size-4"
+                      className="text-muted-foreground/80 h-4 w-4"
                       aria-hidden="true"
                     />
                   )}
                   <span
-                    className={`text-xs ${req.met ? "text-success" : "text-muted-foreground"}`}
+                    className={`text-xs ${req.met ? "text-emerald-600" : "text-muted-foreground"}`}
                   >
                     {req.text}
                     <span className="sr-only">
@@ -243,39 +242,38 @@ const ChangePassword = ({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="confirm-password">Confirm password</Label>
+        <Label htmlFor="confirm-password">Confirm Password</Label>
         <div className="relative">
           <Input
             id="confirm-password"
             type={showConfirmPassword ? "text" : "password"}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            autoComplete="new-password"
-            className="h-11 pe-10 sm:h-9"
+            className="pe-9"
             required
           />
           <button
             type="button"
             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-            className="text-muted-foreground hover:text-foreground absolute inset-y-0 end-0 flex h-full w-10 cursor-pointer items-center justify-center rounded-md transition-colors"
+            className="text-muted-foreground/80 hover:text-foreground absolute inset-y-0 end-0 flex h-full w-9 items-center justify-center"
             aria-label={showConfirmPassword ? "Hide password" : "Show password"}
           >
             {showConfirmPassword ? (
-              <EyeOff className="size-4" />
+              <EyeOff className="h-4 w-4" />
             ) : (
-              <Eye className="size-4" />
+              <Eye className="h-4 w-4" />
             )}
           </button>
         </div>
       </div>
 
       {newPassword !== confirmPassword && confirmPassword && (
-        <p className="text-destructive text-xs">Passwords do not match</p>
+        <p className="text-destructive text-sm">Passwords do not match</p>
       )}
 
       <Button
         type="submit"
-        className="h-11 w-full sm:h-9 sm:w-auto"
+        className="w-full"
         disabled={
           isResetting ||
           !newPassword ||
@@ -286,37 +284,33 @@ const ChangePassword = ({
       >
         {isResetting ? (
           <>
-            <Loader2 className="animate-spin" />
-            {isPasswordExists ? "Changing password…" : "Setting password…"}
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            {isPasswordExists ? "Changing Password..." : "Setting Password..."}
           </>
         ) : isPasswordExists ? (
-          "Change password"
+          "Change Password"
         ) : (
-          "Set password"
+          "Set Password"
         )}
       </Button>
     </form>
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={isPasswordExists ? "Change password" : "Set password"}
-        description={
-          isPasswordExists
-            ? "Enter your current password and choose a new one."
-            : "Choose a strong password for your account."
-        }
-      />
-      <Card className="w-full max-w-xl p-4 sm:p-5">
-        <div className="mb-4">
-          <h2 className="text-foreground text-base font-semibold">Password</h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">
-            You&apos;ll be asked to sign in again after saving.
+    <div className="mx-auto w-full max-w-md py-6 sm:py-10">
+      <div className="bg-card space-y-5 rounded-2xl border p-5 shadow-sm sm:p-7">
+        <div className="space-y-1.5 text-center">
+          <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+            {isPasswordExists ? "Change Password" : "Set Password"}
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            {isPasswordExists
+              ? "Enter your current password and choose a new one."
+              : "Choose a strong password for your account."}
           </p>
         </div>
         {renderPasswordStep()}
-      </Card>
+      </div>
     </div>
   );
 };

@@ -98,7 +98,7 @@ const MarkdownPreview = ({
         }}
         data-color-mode="dark"
       />
-      {
+      {(hideAnchors || fontSize) && (
         <style
           dangerouslySetInnerHTML={{
             __html: `
@@ -120,58 +120,6 @@ const MarkdownPreview = ({
             }
             ${fontSize ? getFontSizeStyles() : ""}
             
-            .wmde-markdown {
-              --color-fg-default: var(--foreground);
-              --color-fg-muted: var(--muted-foreground);
-              --color-fg-subtle: var(--muted-foreground);
-              --color-canvas-default: transparent;
-              --color-canvas-subtle: var(--muted);
-              --color-border-default: var(--border);
-              --color-border-muted: var(--border);
-              --color-neutral-muted: var(--muted);
-              --color-accent-fg: var(--primary-text);
-              --color-accent-emphasis: var(--primary);
-              --color-danger-fg: var(--destructive-text);
-              --color-success-fg: var(--success);
-              --color-attention-fg: var(--warning);
-              --color-prettylights-syntax-comment: var(--muted-foreground);
-              --color-prettylights-syntax-constant: var(--primary-text);
-              --color-prettylights-syntax-entity: var(--chart-4);
-              --color-prettylights-syntax-entity-tag: var(--success);
-              --color-prettylights-syntax-keyword: var(--destructive-text);
-              --color-prettylights-syntax-string: var(--info);
-              --color-prettylights-syntax-string-regexp: var(--success);
-              --color-prettylights-syntax-variable: var(--warning);
-              --color-prettylights-syntax-storage-modifier-import: var(--foreground);
-              font-family: inherit !important;
-            }
-            .wmde-markdown a {
-              color: var(--primary-text) !important;
-              text-underline-offset: 4px;
-            }
-            .wmde-markdown a:hover {
-              text-decoration: underline !important;
-            }
-            .wmde-markdown code,
-            .wmde-markdown pre {
-              font-family: var(--font-mono, ui-monospace, monospace) !important;
-            }
-            .wmde-markdown pre {
-              background-color: var(--muted) !important;
-              border-radius: calc(var(--radius) - 2px) !important;
-            }
-            .wmde-markdown :not(pre) > code {
-              background-color: var(--muted) !important;
-              color: var(--foreground) !important;
-            }
-            .wmde-markdown blockquote {
-              border-left-color: var(--border) !important;
-              color: var(--muted-foreground) !important;
-            }
-            .wmde-markdown hr {
-              background-color: var(--border) !important;
-            }
-
             /* Table styling with transparent background */
             .wmde-markdown table {
               background-color: transparent !important;
@@ -179,28 +127,28 @@ const MarkdownPreview = ({
               margin: 0.5rem 0 !important;
               border-radius: 0.5rem !important;
               overflow: hidden !important;
-              border: 1px solid var(--border) !important;
+              border: 1px solid hsl(var(--border)) !important;
             }
             .wmde-markdown table th,
             .wmde-markdown table td {
               background-color: transparent !important;
-              border: 1px solid var(--border) !important;
+              border: 1px solid hsl(var(--border)) !important;
               padding: 0.5rem !important;
             }
             .wmde-markdown table th {
               font-weight: 600 !important;
-              background-color: color-mix(in oklab, var(--muted) 30%, transparent) !important;
+              background-color: hsl(var(--muted) / 0.3) !important;
             }
             .wmde-markdown table tr:nth-child(even) {
-              background-color: color-mix(in oklab, var(--muted) 10%, transparent) !important;
+              background-color: hsl(var(--muted) / 0.1) !important;
             }
             .wmde-markdown table tr:hover {
-              background-color: color-mix(in oklab, var(--muted) 20%, transparent) !important;
+              background-color: hsl(var(--muted) / 0.2) !important;
             }
           `,
           }}
         />
-      }
+      )}
     </div>
   );
 };

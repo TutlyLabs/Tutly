@@ -20,14 +20,14 @@ export default function Component({
 }) {
   const chartData = [
     {
-      status: "Submitted",
+      status: "Successfully Submitted",
       assignments: submitted,
-      fill: "var(--chart-1)",
+      fill: "var(--color-chart-1)",
     },
     {
       status: "Not submitted",
       assignments: notSubmitted,
-      fill: "var(--chart-3)",
+      fill: "var(--color-chart-3)",
     },
   ];
 
@@ -36,12 +36,12 @@ export default function Component({
       label: "Assignments",
     },
     submitted: {
-      label: "Submitted",
-      color: "var(--chart-1)",
+      label: "Successfully Submitted",
+      color: "var(--color-chart-2)",
     },
     notSubmitted: {
       label: "Not submitted",
-      color: "var(--chart-3)",
+      color: "var(--color-chart-3)",
     },
   } satisfies ChartConfig;
 
@@ -51,10 +51,10 @@ export default function Component({
 
   return (
     <Card className="flex flex-col">
-      <CardHeader className="p-4 pb-0 sm:p-5 sm:pb-0">
-        <CardTitle className="text-base">Assignment status</CardTitle>
+      <CardHeader className="items-center pb-0">
+        <CardTitle>Assignment Status Overview</CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 p-4 sm:p-5">
+      <CardContent className="flex-1 pb-0">
         <ChartContainer
           config={chartConfig}
           className="mx-auto aspect-square max-h-[250px]"
@@ -67,8 +67,7 @@ export default function Component({
               nameKey="status"
               innerRadius={60}
               outerRadius={80}
-              stroke="var(--card)"
-              strokeWidth={2}
+              strokeWidth={5}
               paddingAngle={5}
             >
               <Label
@@ -84,7 +83,7 @@ export default function Component({
                         <tspan
                           x={viewBox.cx}
                           y={viewBox.cy}
-                          className="fill-foreground text-2xl font-semibold tabular-nums"
+                          className="fill-foreground text-3xl font-bold"
                         >
                           {totalAssignments}
                         </tspan>

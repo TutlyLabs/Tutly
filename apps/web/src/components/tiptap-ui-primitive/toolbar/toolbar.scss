@@ -34,7 +34,9 @@
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
     padding: 0.5rem 1rem;
     margin: 0;
-    box-shadow: none;
+    box-shadow:
+      0 4px 6px -1px rgba(0, 0, 0, 0.1),
+      0 2px 4px -1px rgba(0, 0, 0, 0.06);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
@@ -65,7 +67,9 @@
       padding: 0.5rem 0.75rem env(safe-area-inset-bottom, 0px);
       flex-wrap: nowrap;
       justify-content: flex-start;
-      box-shadow: none;
+      box-shadow:
+        0 -4px 6px -1px rgba(0, 0, 0, 0.1),
+        0 -2px 4px -1px rgba(0, 0, 0, 0.06);
 
       .tiptap-toolbar-group {
         flex: 0 0 auto;
@@ -77,8 +81,10 @@
     padding: 0.5rem;
     border-radius: var(--radius-lg);
     border: 1px solid var(--border);
-    background: var(--popover);
-    box-shadow: var(--tt-shadow-elevated-md);
+    background: var(--background);
+    box-shadow:
+      0 10px 15px -3px rgba(0, 0, 0, 0.1),
+      0 4px 6px -2px rgba(0, 0, 0, 0.05);
     outline: none;
     overflow: hidden;
 

@@ -13,10 +13,6 @@ import {
 import "@vidstack/react/player/styles/plyr/theme.css";
 
 import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
-import { EmptyState } from "@tutly/ui/empty-state";
-import { PageHeader } from "@tutly/ui/page-header";
-import { Skeleton } from "@tutly/ui/skeleton";
 
 import { getOfflineVideo, type OfflineVideoMeta } from "@/lib/offline-video";
 import { PlayerWatermark } from "@/components/PlayerWatermark";
@@ -45,44 +41,34 @@ export default function OfflinePlayerPage() {
   }, [videoId]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow={
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="hover:text-foreground inline-flex cursor-pointer items-center gap-1 transition-colors"
-          >
-            <ArrowLeft className="size-3.5" />
-            Back to downloads
-          </button>
-        }
-        title={meta?.classTitle ?? "Offline playback"}
-        description="Playing from this device. No connection needed."
-      />
-      <div className="flex justify-center">
+    <div className="bg-background flex h-full min-h-[calc(100vh-3rem)] flex-col">
+      <div className="bg-card flex h-12 shrink-0 items-center gap-2 border-b px-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => router.back()}
+          className="h-8 w-8"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <h1 className="text-foreground text-sm font-medium">
+          Offline playback
+        </h1>
+      </div>
+      <div className="flex flex-1 items-center justify-center p-4">
         {error ? (
-          <Card className="w-full">
-            <EmptyState
-              icon={<AlertCircle />}
-              title={error}
-              description="Download the class again from its page while you are online."
-              action={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => router.back()}
-                >
-                  Go back
-                </Button>
-              }
-            />
-          </Card>
+          <div className="bg-card flex max-w-md flex-col items-center gap-3 rounded-xl border p-6 text-center">
+            <AlertCircle className="text-destructive h-6 w-6" />
+            <p className="text-foreground text-sm font-medium">{error}</p>
+            <Button variant="outline" size="sm" onClick={() => router.back()}>
+              Go back
+            </Button>
+          </div>
         ) : !meta ? (
-          <Skeleton className="-mx-4 aspect-video w-auto max-w-5xl flex-1 rounded-none sm:mx-0 sm:rounded-xl" />
+          <div className="text-muted-foreground text-sm">Loading…</div>
         ) : (
           <div
-            className="relative -mx-4 aspect-video w-auto max-w-5xl flex-1 overflow-hidden bg-black sm:mx-0 sm:rounded-xl"
+            className="relative aspect-video w-full max-w-5xl overflow-hidden rounded-xl bg-black shadow-lg"
             style={
               {
                 "--plyr-color-main": "var(--primary)",

@@ -20,19 +20,19 @@ function hasJsonContent(json: unknown): boolean {
 export function AssignmentPreview({ assignment }: AssignmentPreviewProps) {
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between gap-2 border-b px-2.5">
-        <span className="text-muted-foreground text-xs font-medium">
+      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+        <span className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
           Assignment
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
           {assignment.dueDate && (
-            <Badge variant="muted">
-              <Calendar />
+            <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[10px]">
+              <Calendar className="h-3 w-3" />
               {day(assignment.dueDate).format("DD MMM")}
             </Badge>
           )}
-          <Badge variant="muted">
-            <RefreshCw />
+          <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[10px]">
+            <RefreshCw className="h-3 w-3" />
             {assignment.maxSubmissions} max
           </Badge>
         </div>

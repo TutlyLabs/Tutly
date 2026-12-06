@@ -35,7 +35,7 @@ export default function StatusBar({
   const fileCount = Object.keys(files).filter((p) => !files[p]?.hidden).length;
 
   return (
-    <div className="bg-muted/40 text-muted-foreground flex h-6 shrink-0 items-center gap-3 overflow-hidden border-t px-3 font-mono text-xs whitespace-nowrap">
+    <div className="bg-muted/40 text-muted-foreground flex h-6 shrink-0 items-center gap-3 border-t px-3 text-[11px]">
       <span className="flex items-center gap-1.5">
         <GitBranch className="h-3 w-3" /> main
       </span>
@@ -49,7 +49,7 @@ export default function StatusBar({
           onClick={() =>
             window.dispatchEvent(new CustomEvent("tutly:stop-local-sync"))
           }
-          className="text-primary focus-visible:ring-ring/50 flex cursor-pointer items-center gap-1.5 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          className="text-primary hover:text-primary/80 flex items-center gap-1.5"
           title="Click to stop syncing"
         >
           <FolderSync className="h-3 w-3" />

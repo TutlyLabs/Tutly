@@ -34,7 +34,7 @@ export default function CourseSelector({
   }, [courseSelectorData, selectedCourse, onCourseChange]);
 
   if (isLoading) {
-    return <Skeleton className="h-9 w-full sm:w-52" />;
+    return <Skeleton className="h-9 w-full bg-white/30 sm:w-44" />;
   }
 
   if (!courseSelectorData?.courses.length) {
@@ -49,18 +49,18 @@ export default function CourseSelector({
       onValueChange={onCourseChange}
       defaultValue={courses[0]?.courseId ?? ""}
     >
-      <SelectTrigger
-        aria-label="Course"
-        className="w-full cursor-pointer sm:w-52"
-      >
+      <SelectTrigger className="h-9 w-full cursor-pointer rounded-lg border-transparent !bg-white px-3 text-sm font-medium !text-slate-900 shadow-sm transition-colors hover:!bg-white/90 sm:w-52 dark:!bg-white dark:hover:!bg-white/90 [&_svg]:!text-slate-500">
         <SelectValue placeholder="Select a course" />
       </SelectTrigger>
-      <SelectContent align="end">
+      <SelectContent
+        align="end"
+        className="border-slate-200 bg-white text-slate-900"
+      >
         {courses.map((course) => (
           <SelectItem
             key={course.courseId}
             value={course.courseId}
-            className="cursor-pointer"
+            className="cursor-pointer text-slate-900 focus:bg-slate-100 focus:text-slate-900 data-[state=checked]:bg-slate-100"
           >
             {course.courseTitle}
           </SelectItem>

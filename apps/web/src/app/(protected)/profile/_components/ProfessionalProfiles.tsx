@@ -153,7 +153,7 @@ export default function ProfessionalProfiles({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Professional profiles"
+        title="Professional Profiles"
         description="Your handles on coding platforms."
         isEditing={isEditing}
         onToggle={() => setIsEditing(!isEditing)}
@@ -161,15 +161,15 @@ export default function ProfessionalProfiles({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <FormField
               control={form.control}
               name="leetcode"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiCodeBoxLine className="text-muted-foreground size-4" />
-                    LeetCode username
+                    <RiCodeBoxLine className="h-5 w-5" />
+                    LeetCode Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -189,8 +189,8 @@ export default function ProfessionalProfiles({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiCodeSSlashLine className="text-muted-foreground size-4" />
-                    CodeChef username
+                    <RiCodeSSlashLine className="h-5 w-5" />
+                    CodeChef Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -210,8 +210,8 @@ export default function ProfessionalProfiles({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiTerminalBoxLine className="text-muted-foreground size-4" />
-                    Codeforces username
+                    <RiTerminalBoxLine className="h-5 w-5" />
+                    Codeforces Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -231,8 +231,8 @@ export default function ProfessionalProfiles({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiCodeLine className="text-muted-foreground size-4" />
-                    HackerRank username
+                    <RiCodeLine className="h-5 w-5" />
+                    HackerRank Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -252,8 +252,8 @@ export default function ProfessionalProfiles({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiCodeLine className="text-muted-foreground size-4" />
-                    InterviewBit username
+                    <RiCodeLine className="h-5 w-5" />
+                    InterviewBit Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -273,8 +273,8 @@ export default function ProfessionalProfiles({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiGithubLine className="text-muted-foreground size-4" />
-                    GitHub username
+                    <RiGithubLine className="h-5 w-5" />
+                    GitHub Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -290,8 +290,8 @@ export default function ProfessionalProfiles({
           </div>
 
           {isEditing && (
-            <Button type="submit" className="w-full sm:w-auto">
-              Save changes
+            <Button type="submit" className="w-full md:w-auto">
+              Save Changes
             </Button>
           )}
         </form>

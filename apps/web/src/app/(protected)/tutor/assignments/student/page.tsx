@@ -7,8 +7,6 @@ import PageLoader from "@/components/loader/PageLoader";
 import NoDataFound from "@/components/NoDataFound";
 import { api } from "@/trpc/react";
 import StudentWiseAssignments from "../_components/StudentWiseAssignments";
-import { PageHeader } from "@tutly/ui/page-header";
-import { Card } from "@tutly/ui/card";
 
 export default function StudentAssignmentsPage() {
   const userId = useSearchParams().get("id") ?? "";
@@ -29,11 +27,8 @@ export default function StudentAssignmentsPage() {
   }
   if (!q.data) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Assignments" />
-        <Card>
-          <NoDataFound message="No assignments found" />
-        </Card>
+      <div className="mx-auto w-full max-w-7xl py-12 text-center">
+        <NoDataFound message="No assignments found" />
       </div>
     );
   }

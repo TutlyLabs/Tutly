@@ -4,12 +4,8 @@ import { useState } from "react";
 import { CheckCircle2, Loader2, Server, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
 import { Input } from "@tutly/ui/input";
-import { Label } from "@tutly/ui/label";
-import { Textarea } from "@tutly/ui/textarea";
 import { api } from "@/trpc/react";
 
 export function WorkspaceProvidersIntegration() {
@@ -58,14 +54,12 @@ export function WorkspaceProvidersIntegration() {
   };
 
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="mb-4 flex items-start gap-3">
-        <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
-          <Server className="size-4" />
-        </div>
-        <div className="min-w-0">
-          <h2 className="text-foreground text-base font-semibold">
-            Workspace providers
+    <section className="bg-card rounded-lg border p-5">
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-foreground flex items-center gap-2 text-base font-semibold">
+            <Server className="h-4 w-4" />
+            Workspace Providers
           </h2>
           <p className="text-muted-foreground text-sm">
             Add SSH runners for assignments that should not execute on a local
@@ -74,115 +68,86 @@ export function WorkspaceProvidersIntegration() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="ssh-name">Connection name</Label>
-          <Input
-            id="ssh-name"
-            value={form.name}
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
-            placeholder="Connection name"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="ssh-host">Host</Label>
-          <Input
-            id="ssh-host"
-            value={form.host}
-            onChange={(event) => setForm({ ...form, host: event.target.value })}
-            placeholder="ssh.example.com"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="ssh-port">Port</Label>
-          <Input
-            id="ssh-port"
-            value={form.port}
-            onChange={(event) => setForm({ ...form, port: event.target.value })}
-            placeholder="22"
-            type="number"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="ssh-username">Username</Label>
-          <Input
-            id="ssh-username"
-            value={form.username}
-            onChange={(event) =>
-              setForm({ ...form, username: event.target.value })
-            }
-            placeholder="Username"
-          />
-        </div>
-        <div className="space-y-2 md:col-span-2">
-          <Label htmlFor="ssh-directory">Working directory</Label>
-          <Input
-            id="ssh-directory"
-            value={form.workingDirectory}
-            onChange={(event) =>
-              setForm({ ...form, workingDirectory: event.target.value })
-            }
-            placeholder="/home/user/tutly-workspaces"
-            className="font-mono"
-          />
-        </div>
-        <div className="space-y-2 md:col-span-2">
-          <Label htmlFor="ssh-private-key">Private key</Label>
-          <Textarea
-            id="ssh-private-key"
-            value={form.privateKey}
-            onChange={(event) =>
-              setForm({ ...form, privateKey: event.target.value })
-            }
-            placeholder="Paste the private key"
-            className="min-h-28 font-mono"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="ssh-passphrase">Passphrase</Label>
-          <Input
-            id="ssh-passphrase"
-            value={form.passphrase}
-            onChange={(event) =>
-              setForm({ ...form, passphrase: event.target.value })
-            }
-            placeholder="Optional"
-            type="password"
-          />
-        </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Input
+          value={form.name}
+          onChange={(event) => setForm({ ...form, name: event.target.value })}
+          placeholder="Connection name"
+        />
+        <Input
+          value={form.host}
+          onChange={(event) => setForm({ ...form, host: event.target.value })}
+          placeholder="ssh.example.com"
+        />
+        <Input
+          value={form.port}
+          onChange={(event) => setForm({ ...form, port: event.target.value })}
+          placeholder="22"
+          type="number"
+        />
+        <Input
+          value={form.username}
+          onChange={(event) =>
+            setForm({ ...form, username: event.target.value })
+          }
+          placeholder="Username"
+        />
+        <Input
+          value={form.workingDirectory}
+          onChange={(event) =>
+            setForm({ ...form, workingDirectory: event.target.value })
+          }
+          placeholder="/home/user/tutly-workspaces"
+          className="md:col-span-2"
+        />
+        <textarea
+          value={form.privateKey}
+          onChange={(event) =>
+            setForm({ ...form, privateKey: event.target.value })
+          }
+          placeholder="Private key"
+          className="border-input bg-background text-foreground placeholder:text-muted-foreground min-h-28 rounded-md border px-3 py-2 text-sm md:col-span-2"
+        />
+        <Input
+          value={form.passphrase}
+          onChange={(event) =>
+            setForm({ ...form, passphrase: event.target.value })
+          }
+          placeholder="Passphrase (optional)"
+          type="password"
+        />
         <Button
           onClick={save}
           disabled={createConnection.isPending}
-          className="self-end md:justify-self-end"
+          className="md:justify-self-end"
         >
-          {createConnection.isPending && <Loader2 className="animate-spin" />}
-          Save SSH provider
+          {createConnection.isPending && (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          )}
+          Save SSH Provider
         </Button>
       </div>
 
-      <div className="mt-5 space-y-2 empty:hidden">
+      <div className="mt-5 space-y-2">
         {connections.data?.map((connection) => (
           <div
             key={connection.id}
-            className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+            className="border-border flex flex-col gap-3 rounded-md border px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="min-w-0">
+            <div>
               <div className="text-foreground flex items-center gap-2 text-sm font-medium">
-                <span className="truncate">{connection.name}</span>
+                {connection.name}
                 {connection.status === "ACTIVE" && (
-                  <Badge variant="success">
-                    <CheckCircle2 />
-                    Active
-                  </Badge>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                 )}
               </div>
-              <div className="text-muted-foreground text-xs break-words">
+              <div className="text-muted-foreground text-xs">
                 {connection.provider} ·{" "}
                 {String((connection.config as any)?.host ?? "local")}
                 {connection.lastError ? ` · ${connection.lastError}` : ""}
               </div>
             </div>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -193,16 +158,14 @@ export function WorkspaceProvidersIntegration() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground hover:text-destructive size-8"
-                aria-label={`Delete ${connection.name}`}
                 onClick={() => deleteConnection.mutate({ id: connection.id })}
               >
-                <Trash2 />
+                <Trash2 className="text-destructive h-4 w-4" />
               </Button>
             </div>
           </div>
         ))}
       </div>
-    </Card>
+    </section>
   );
 }

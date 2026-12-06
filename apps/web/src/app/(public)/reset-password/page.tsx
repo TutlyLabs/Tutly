@@ -8,5 +8,9 @@ export default function ResetPasswordPage() {
   const sp = useSearchParams();
   const email = sp.get("email") ?? undefined;
   const token = sp.get("token") ?? undefined;
-  return <ManagePassword initialEmail={email} token={token} />;
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <ManagePassword initialEmail={email} token={token} />
+    </div>
+  );
 }

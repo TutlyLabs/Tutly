@@ -115,16 +115,16 @@ export function PullToRefresh({
       >
         <div
           className={cn(
-            "bg-card mt-1 grid size-9 place-items-center rounded-full border shadow-xs",
+            "bg-card border-border mt-1 flex h-9 w-9 items-center justify-center rounded-full border shadow-sm",
             refreshing && "animate-pulse",
           )}
           style={{ opacity: ratio }}
         >
           {refreshing ? (
-            <Loader2 className="text-primary size-4 animate-spin" />
+            <Loader2 className="text-primary h-4 w-4 animate-spin" />
           ) : (
             <ArrowDown
-              className="text-muted-foreground size-4 transition-transform"
+              className="text-muted-foreground h-4 w-4 transition-transform"
               style={{ transform: `rotate(${ratio * 180}deg)` }}
             />
           )}

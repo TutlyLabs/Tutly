@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Copy,
   Info,
+  Loader2,
   MessageCircle,
   RefreshCw,
   Users,
@@ -13,10 +14,6 @@ import { toast } from "sonner";
 
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
-import { EmptyState } from "@tutly/ui/empty-state";
-import { PageHeader } from "@tutly/ui/page-header";
-import { Skeleton } from "@tutly/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -115,97 +112,88 @@ export default function GlimpseClient() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Glimpse"
-        description="Per-cohort signals you can share with mentors in one click."
-        actions={
-          <>
-            <DayPicker
-              label="Idle"
-              value={staleDays}
-              onChange={setStaleDays}
-              hint={
-                <>
-                  <p className="font-medium">Idle threshold</p>
-                  <p className="mt-1">
-                    A student is <b>Idle</b> if their last login was more than{" "}
-                    <b>{staleDays} days</b> ago. Affects the &quot;Idle&quot;
-                    stat and the &quot;Students idle ≥{staleDays}d&quot; list.
-                    Never-signed-in students are counted separately.
-                  </p>
-                  <p className="text-muted-foreground mt-1">
-                    Doesn&apos;t affect any submission counts.
-                  </p>
-                </>
-              }
+    <div className="mx-auto w-full max-w-7xl space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+            Glimpse
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Per-cohort signals — share with mentors in one click.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <DayPicker
+            label="Idle"
+            value={staleDays}
+            onChange={setStaleDays}
+            hint={
+              <>
+                <p className="font-medium">Idle threshold</p>
+                <p className="mt-1">
+                  A student is <b>Idle</b> if their last login was more than{" "}
+                  <b>{staleDays} days</b> ago. Affects the &quot;Idle&quot; stat
+                  and the &quot;Students idle ≥{staleDays}d&quot; list.
+                  Never-signed-in students are counted separately.
+                </p>
+                <p className="text-muted-foreground mt-1">
+                  Doesn&apos;t affect any submission counts.
+                </p>
+              </>
+            }
+          />
+          <DayPicker
+            label="Recent"
+            value={recentDays}
+            onChange={setRecentDays}
+            hint={
+              <>
+                <p className="font-medium">Recent-activity window</p>
+                <p className="mt-1">
+                  Only used to compute the per-mentor{" "}
+                  <b>&quot;Active in last {recentDays}d&quot;</b> column — i.e.
+                  how many of their mentees submitted anything in this window.
+                </p>
+                <p className="text-muted-foreground mt-1">
+                  Submission totals, evaluated/pending counts, &quot;submitted
+                  ever&quot; and the assignment-wise table are <b>not</b>{" "}
+                  filtered by this window.
+                </p>
+              </>
+            }
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => reportQ.refetch()}
+            disabled={reportQ.isFetching}
+            className="h-9 cursor-pointer gap-1.5"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${reportQ.isFetching ? "animate-spin" : ""}`}
             />
-            <DayPicker
-              label="Recent"
-              value={recentDays}
-              onChange={setRecentDays}
-              hint={
-                <>
-                  <p className="font-medium">Recent-activity window</p>
-                  <p className="mt-1">
-                    Only used to compute the per-mentor{" "}
-                    <b>&quot;Active in last {recentDays}d&quot;</b> column —
-                    i.e. how many of their mentees submitted anything in this
-                    window.
-                  </p>
-                  <p className="text-muted-foreground mt-1">
-                    Submission totals, evaluated/pending counts, &quot;submitted
-                    ever&quot; and the assignment-wise table are <b>not</b>{" "}
-                    filtered by this window.
-                  </p>
-                </>
-              }
-            />
-            <Button
-              variant="outline"
-              onClick={() => reportQ.refetch()}
-              disabled={reportQ.isFetching}
-            >
-              <RefreshCw className={reportQ.isFetching ? "animate-spin" : ""} />
-              Refresh
-            </Button>
-          </>
-        }
-      />
+            Refresh
+          </Button>
+        </div>
+      </div>
 
       {reportQ.isLoading && (
-        <div className="flex flex-col gap-4" aria-busy="true">
-          <div className="flex gap-2">
-            <Skeleton className="h-8 w-28 rounded-full" />
-            <Skeleton className="h-8 w-36 rounded-full" />
-            <Skeleton className="h-8 w-32 rounded-full" />
-          </div>
-          <Skeleton className="h-14 w-full rounded-xl" />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Skeleton className="h-56 w-full rounded-xl" />
-            <Skeleton className="h-56 w-full rounded-xl" />
-          </div>
+        <div className="bg-card text-muted-foreground flex items-center justify-center gap-2 rounded-xl border p-12 text-sm">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Crunching cohort data…
         </div>
       )}
 
       {reportQ.isError && (
-        <div
-          role="alert"
-          className="border-destructive/30 bg-destructive/12 text-destructive flex items-start gap-2 rounded-xl border p-4 text-sm"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+        <div className="border-destructive/40 bg-destructive/5 text-destructive rounded-xl border p-4 text-sm">
           {reportQ.error.message}
         </div>
       )}
 
       {report && courses.length === 0 && (
-        <Card>
-          <EmptyState
-            icon={<Users />}
-            title="No courses yet"
-            description="Cohort signals appear here once you have a course with students."
-          />
-        </Card>
+        <div className="bg-card text-muted-foreground rounded-xl border p-12 text-center text-sm">
+          No courses found under this instructor.
+        </div>
       )}
 
       {report && courses.length > 0 && (
@@ -223,7 +211,7 @@ export default function GlimpseClient() {
             onChange={setCourseId}
           />
 
-          <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+          <div className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted-foreground">Generated</span>
               <span className="text-foreground font-medium">
@@ -243,17 +231,22 @@ export default function GlimpseClient() {
                 variant="outline"
                 size="sm"
                 onClick={() => handleCopy(scopedMessage)}
+                className="h-8 cursor-pointer gap-1.5"
               >
-                <Copy />
+                <Copy className="h-3.5 w-3.5" />
                 Copy{" "}
                 {selectedMentor ? "mentor" : selectedCourse ? "course" : "all"}
               </Button>
-              <Button size="sm" onClick={() => shareToWhatsApp(scopedMessage)}>
-                <MessageCircle />
+              <Button
+                size="sm"
+                onClick={() => shareToWhatsApp(scopedMessage)}
+                className="h-8 cursor-pointer gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
                 Share to WhatsApp
               </Button>
             </div>
-          </Card>
+          </div>
 
           {selectedCourse ? (
             <CourseView
@@ -327,19 +320,21 @@ function PillRow({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <div className="flex min-w-max items-center gap-2 pb-1">
+    <div className="-mx-1 overflow-x-auto px-1">
+      <div className="bg-muted/40 inline-flex max-w-full items-center gap-1 rounded-full p-1">
         {options.map((o) => {
           const isActive = active === o.value;
           return (
-            <Button
+            <button
               key={o.value}
               type="button"
-              size="sm"
-              variant={isActive ? "default" : "outline"}
-              aria-pressed={isActive}
               onClick={() => onChange(o.value)}
-              className="rounded-full"
+              className={cn(
+                "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
+                isActive
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-foreground/70 hover:text-foreground",
+              )}
             >
               <span className="max-w-[180px] truncate">{o.label}</span>
               {typeof o.count === "number" && (
@@ -347,14 +342,14 @@ function PillRow({
                   className={cn(
                     "rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums",
                     isActive
-                      ? "bg-primary-foreground/20 text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
+                      ? "bg-black/15 text-white dark:bg-white/15"
+                      : "bg-background/80 text-muted-foreground",
                   )}
                 >
                   {o.count}
                 </span>
               )}
-            </Button>
+            </button>
           );
         })}
       </div>
@@ -374,19 +369,18 @@ function DayPicker({
   hint?: React.ReactNode;
 }) {
   return (
-    <div className="bg-card border-input text-foreground focus-within:border-ring focus-within:ring-ring/50 inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium shadow-xs focus-within:ring-[3px]">
+    <div className="bg-background border-input text-foreground inline-flex h-9 items-center gap-1.5 rounded-md border px-2 text-xs font-medium">
       <span className="text-muted-foreground">{label}</span>
       <input
         type="number"
         min={1}
         max={365}
         value={value}
-        aria-label={`${label} days`}
         onChange={(e) => {
           const n = parseInt(e.target.value);
           if (!isNaN(n) && n > 0 && n <= 365) onChange(n);
         }}
-        className="w-12 bg-transparent text-center text-base tabular-nums outline-none sm:text-sm"
+        className="w-12 bg-transparent text-center tabular-nums outline-none"
       />
       <span className="text-muted-foreground">d</span>
       {hint && (
@@ -396,7 +390,7 @@ function DayPicker({
             aria-label={`${label} info`}
             className="text-muted-foreground hover:text-foreground -mr-0.5 inline-flex h-5 w-5 cursor-help items-center justify-center"
           >
-            <Info className="size-4" />
+            <Info className="h-3.5 w-3.5" />
           </TooltipTrigger>
           <TooltipContent
             side="bottom"
@@ -425,7 +419,7 @@ function AllCoursesView({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {courses.map((course) => (
         <CourseSummaryCard
           key={course.id}
@@ -460,13 +454,13 @@ function CourseSummaryCard({
     : 0;
 
   return (
-    <Card className="flex flex-col gap-4 p-4 sm:p-5">
+    <section className="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md">
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-foreground truncate text-base font-semibold">
             {course.title}
             {!course.isPublished && (
-              <Badge variant="muted" className="ml-2 align-middle">
+              <Badge variant="outline" className="ml-2 text-[10px] uppercase">
                 Draft
               </Badge>
             )}
@@ -479,7 +473,7 @@ function CourseSummaryCard({
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         <MiniStat
           label="Submitted ever"
           value={`${course.totals.studentsWhoSubmitted}/${course.studentsCount}`}
@@ -512,21 +506,35 @@ function CourseSummaryCard({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        <Button variant="ghost" size="sm" onClick={onCopy}>
-          <Copy />
+      <div className="flex items-center justify-end gap-1.5 border-t pt-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onCopy}
+          className="h-8 cursor-pointer gap-1.5"
+        >
+          <Copy className="h-3.5 w-3.5" />
           Copy
         </Button>
-        <Button variant="ghost" size="sm" onClick={onShare}>
-          <MessageCircle />
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onShare}
+          className="h-8 cursor-pointer gap-1.5"
+        >
+          <MessageCircle className="h-3.5 w-3.5" />
           Share
         </Button>
-        <Button variant="outline" size="sm" onClick={onOpen}>
-          <Users />
+        <Button
+          size="sm"
+          onClick={onOpen}
+          className="h-8 cursor-pointer gap-1.5"
+        >
+          <Users className="h-3.5 w-3.5" />
           Open
         </Button>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -570,14 +578,14 @@ function CourseView({
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card className="overflow-hidden">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b p-4 sm:px-5">
+    <div className="space-y-4">
+      <section className="bg-card overflow-hidden rounded-xl border shadow-sm">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5">
           <div className="min-w-0">
-            <h2 className="text-foreground truncate text-base font-semibold">
+            <h2 className="text-foreground truncate text-base font-semibold sm:text-lg">
               {course.title}
               {!course.isPublished && (
-                <Badge variant="muted" className="ml-2 align-middle">
+                <Badge variant="outline" className="ml-2 text-[10px] uppercase">
                   Draft
                 </Badge>
               )}
@@ -634,23 +642,24 @@ function CourseView({
 
         {course.classesPendingAttendance.length > 0 && (
           <div className="border-b px-4 py-3 sm:px-5">
-            <div className="text-muted-foreground mb-2 text-xs font-medium">
+            <div className="text-muted-foreground mb-1.5 text-[11px] font-medium tracking-wide uppercase">
               Classes missing attendance upload
             </div>
             <ul className="flex flex-wrap gap-1.5">
               {course.classesPendingAttendance.map((cl) => (
-                <li key={cl.id}>
-                  <Badge variant="warning" className="rounded-full px-2.5 py-1">
-                    <span>{cl.title}</span>
-                    <span className="font-normal opacity-80">
-                      · {relativeIST(cl.createdAt)}
-                    </span>
-                  </Badge>
+                <li
+                  key={cl.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-700 dark:text-amber-400"
+                >
+                  <span className="font-medium">{cl.title}</span>
+                  <span className="text-muted-foreground">
+                    · {relativeIST(cl.createdAt)}
+                  </span>
                 </li>
               ))}
               {course.totals.classesPendingAttendance >
                 course.classesPendingAttendance.length && (
-                <li className="text-muted-foreground inline-flex items-center text-xs">
+                <li className="text-muted-foreground inline-flex items-center text-[11px]">
                   +{" "}
                   {course.totals.classesPendingAttendance -
                     course.classesPendingAttendance.length}{" "}
@@ -686,7 +695,7 @@ function CourseView({
             onPickMentor={(m) => setMentorKey(m.mentorUsername ?? UNASSIGNED)}
           />
         )}
-      </Card>
+      </section>
 
       {!selectedMentor && (
         <AssignmentsCard
@@ -710,10 +719,10 @@ function MentorTable({
   onPickMentor: (m: MentorRow) => void;
 }) {
   return (
-    <div>
+    <div className="overflow-x-auto">
       <Table>
-        <TableHeader className="bg-muted/50">
-          <TableRow className="hover:bg-transparent">
+        <TableHeader className="bg-muted/40">
+          <TableRow>
             <Th>Mentor</Th>
             <Th align="right">Mentees</Th>
             <Th align="right">Subs</Th>
@@ -741,7 +750,7 @@ function MentorTable({
             <TableRow
               key={m.mentorUsername ?? "unassigned"}
               onClick={() => onPickMentor(m)}
-              className="cursor-pointer"
+              className="hover:bg-accent/30 cursor-pointer"
             >
               <TableCell className="font-medium">
                 {m.mentorUsername ? (
@@ -749,14 +758,12 @@ function MentorTable({
                     <span className="text-foreground">
                       {m.mentorName ?? m.mentorUsername}
                     </span>
-                    <span className="text-muted-foreground text-xs font-normal">
+                    <span className="text-muted-foreground text-[11px]">
                       @{m.mentorUsername}
                     </span>
                   </div>
                 ) : (
-                  <span className="text-muted-foreground font-normal">
-                    Unassigned
-                  </span>
+                  <span className="text-muted-foreground">— unassigned —</span>
                 )}
               </TableCell>
               <Td align="right">{m.mentees}</Td>
@@ -830,7 +837,7 @@ function MentorPanel({
             {mentor.mentorName ?? mentor.mentorUsername ?? "Unassigned"}
           </h3>
           {mentor.mentorUsername && (
-            <div className="text-muted-foreground text-xs">
+            <div className="text-muted-foreground text-[11px]">
               @{mentor.mentorUsername}
               {mentor.mentorMobile && <> · {mentor.mentorMobile}</>}
             </div>
@@ -843,13 +850,22 @@ function MentorPanel({
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onCopy}>
-            <Copy />
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onCopy}
+            className="h-8 cursor-pointer gap-1.5"
+          >
+            <Copy className="h-3.5 w-3.5" />
             Copy
           </Button>
-          <Button variant="outline" size="sm" onClick={onShare}>
-            <MessageCircle />
+          <Button
+            size="sm"
+            onClick={onShare}
+            className="h-8 cursor-pointer gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
             Share
           </Button>
         </div>
@@ -877,7 +893,7 @@ function MentorPanel({
       {neverSignedInMine.length > 0 && (
         <RiskGroup
           title="Never signed in"
-          icon={<AlertTriangle className="text-destructive size-4" />}
+          icon={<AlertTriangle className="h-3.5 w-3.5 text-rose-500" />}
           rows={neverSignedInMine.map((p) => ({
             name: p.name,
             username: p.username,
@@ -889,7 +905,7 @@ function MentorPanel({
       {neverSubmittedMine.length > 0 && (
         <RiskGroup
           title="Never submitted any assignment"
-          icon={<AlertTriangle className="text-warning size-4" />}
+          icon={<AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
           rows={neverSubmittedMine.map((p) => ({
             name: p.name,
             username: p.username,
@@ -903,7 +919,7 @@ function MentorPanel({
       {idleMine.length > 0 && (
         <RiskGroup
           title={`Idle ≥ ${staleDays} days`}
-          icon={<AlertTriangle className="text-warning size-4" />}
+          icon={<AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
           rows={idleMine.map((p) => ({
             name: p.name,
             username: p.username,
@@ -916,8 +932,8 @@ function MentorPanel({
       {neverSignedInMine.length === 0 &&
         neverSubmittedMine.length === 0 &&
         idleMine.length === 0 && (
-          <div className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
-            All mentees in this cohort are active. Nothing to flag.
+          <div className="bg-muted/30 text-muted-foreground rounded-lg border p-6 text-center text-xs">
+            All mentees in this cohort are active — nothing to flag.
           </div>
         )}
     </div>
@@ -946,18 +962,18 @@ function RiskGroup({
 
   return (
     <div>
-      <h4 className="text-foreground mb-2 inline-flex items-center gap-2 text-sm font-semibold">
+      <h4 className="text-foreground mb-2 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
         {icon}
         {title}
-        <Badge variant="muted" className="tabular-nums">
+        <Badge variant="outline" className="text-[10px]">
           {rows.length}
         </Badge>
       </h4>
-      <div className="overflow-hidden rounded-lg border">
-        <div>
+      <div className="overflow-hidden rounded-md border">
+        <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-muted/50">
-              <TableRow className="hover:bg-transparent">
+            <TableHeader className="bg-muted/40">
+              <TableRow>
                 <Th>Name</Th>
                 <Th>Username</Th>
                 <Th>{extraLabel}</Th>
@@ -968,14 +984,11 @@ function RiskGroup({
                 <TableRow key={r.username}>
                   <TableCell>{r.name ?? "—"}</TableCell>
                   <TableCell>
-                    <UserLink
-                      username={r.username}
-                      className="text-primary underline-offset-4 hover:underline"
-                    >
+                    <UserLink username={r.username} className="text-primary">
                       @{r.username}
                     </UserLink>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="text-muted-foreground text-xs">
                     {r.extra}
                   </TableCell>
                 </TableRow>
@@ -984,8 +997,8 @@ function RiskGroup({
           </Table>
         </div>
         {rows.length > pageSize && (
-          <div className="text-muted-foreground flex items-center justify-between border-t px-3 py-2 text-xs">
-            <span className="tabular-nums">
+          <div className="bg-muted/30 text-muted-foreground flex items-center justify-between border-t px-3 py-2 text-[11px]">
+            <span>
               {start}–{end} of {rows.length}
             </span>
             <div className="flex items-center gap-1">
@@ -994,9 +1007,9 @@ function RiskGroup({
                 size="sm"
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={safePage === 0}
-                className="h-7 px-2 text-xs"
+                className="h-6 cursor-pointer px-2 text-[11px]"
               >
-                Previous
+                Prev
               </Button>
               <span className="tabular-nums">
                 {safePage + 1} / {pageCount}
@@ -1006,7 +1019,7 @@ function RiskGroup({
                 size="sm"
                 onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
                 disabled={safePage >= pageCount - 1}
-                className="h-7 px-2 text-xs"
+                className="h-6 cursor-pointer px-2 text-[11px]"
               >
                 Next
               </Button>
@@ -1026,14 +1039,14 @@ function AssignmentsCard({
   totalEligible: number;
 }) {
   return (
-    <Card className="overflow-hidden">
-      <h2 className="border-b p-4 text-base font-semibold sm:px-5">
-        Submissions by assignment
-      </h2>
-      <div>
+    <section className="bg-card overflow-hidden rounded-xl border shadow-sm">
+      <div className="text-muted-foreground border-b px-4 py-2.5 text-[11px] font-medium tracking-wide uppercase sm:px-5">
+        Assignment-wise submission stats
+      </div>
+      <div className="overflow-x-auto">
         <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow className="hover:bg-transparent">
+          <TableHeader className="bg-muted/40">
+            <TableRow>
               <Th>Assignment</Th>
               <Th>Posted</Th>
               <Th>Due</Th>
@@ -1102,7 +1115,7 @@ function AssignmentsCard({
           </TableBody>
         </Table>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -1119,14 +1132,16 @@ function Stat({
 }) {
   const toneCls =
     tone === "danger"
-      ? "text-destructive"
+      ? "text-rose-600 dark:text-rose-400"
       : tone === "warn"
-        ? "text-warning"
+        ? "text-amber-600 dark:text-amber-400"
         : "text-foreground";
   return (
-    <div className="rounded-lg border p-3">
-      <div className="text-muted-foreground text-xs font-medium">{label}</div>
-      <div className={`mt-1 text-2xl font-semibold tabular-nums ${toneCls}`}>
+    <div className="border-border bg-background/40 rounded-lg border p-3">
+      <div className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
+        {label}
+      </div>
+      <div className={`mt-1 text-xl font-semibold tabular-nums ${toneCls}`}>
         {value}
       </div>
       {sub && <div className="text-muted-foreground mt-0.5 text-xs">{sub}</div>}
@@ -1147,17 +1162,19 @@ function MiniStat({
 }) {
   const toneCls =
     tone === "danger"
-      ? "text-destructive"
+      ? "text-rose-600 dark:text-rose-400"
       : tone === "warn"
-        ? "text-warning"
+        ? "text-amber-600 dark:text-amber-400"
         : "text-foreground";
   return (
-    <div className="rounded-lg border px-3 py-2.5">
-      <div className="text-muted-foreground text-xs font-medium">{label}</div>
-      <div className={`mt-0.5 text-lg font-semibold tabular-nums ${toneCls}`}>
+    <div className="border-border bg-muted/30 rounded-md border px-3 py-2">
+      <div className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
+        {label}
+      </div>
+      <div className={`mt-0.5 text-base font-semibold tabular-nums ${toneCls}`}>
         {value}
       </div>
-      {sub && <div className="text-muted-foreground text-xs">{sub}</div>}
+      {sub && <div className="text-muted-foreground text-[10px]">{sub}</div>}
     </div>
   );
 }
@@ -1170,7 +1187,11 @@ function Th({
   align?: "left" | "right";
 }) {
   return (
-    <TableHead className={`text-xs ${align === "right" ? "text-right" : ""}`}>
+    <TableHead
+      className={`text-muted-foreground text-[11px] font-medium tracking-wide uppercase ${
+        align === "right" ? "text-right" : ""
+      }`}
+    >
       {children}
     </TableHead>
   );
@@ -1187,9 +1208,9 @@ function Td({
 }) {
   const toneCls =
     tone === "danger"
-      ? "text-destructive font-medium"
+      ? "text-rose-600 dark:text-rose-400 font-medium"
       : tone === "warn"
-        ? "text-warning font-medium"
+        ? "text-amber-600 dark:text-amber-400 font-medium"
         : "";
   return (
     <TableCell

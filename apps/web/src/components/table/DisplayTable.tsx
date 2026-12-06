@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  Download,
   Filter,
+  ImportIcon,
   LayoutGrid,
   Plus,
-  Search,
   Table as TableIcon,
   X,
 } from "lucide-react";
@@ -19,7 +18,6 @@ import { Button } from "@tutly/ui/button";
 
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
-import { PageHeader } from "@tutly/ui/page-header";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";
 import {
   Select,
@@ -149,12 +147,12 @@ function FilterMenu({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" aria-label="Filter">
-          <Filter />
+        <Button variant="outline" size="sm" className="flex items-center gap-2">
+          <Filter className="h-4 w-4" />
           <span className="hidden lg:inline">Filter</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent className="w-80">
         <div className="space-y-4">
           <div className="space-y-2">
             <Label>Column</Label>
@@ -213,7 +211,7 @@ function FilterMenu({
               setOperator("contains");
             }}
           >
-            Apply filter
+            Apply Filter
           </Button>
         </div>
       </PopoverContent>
@@ -238,7 +236,6 @@ export default function DisplayTable({
   clientSideProcessing = true,
   totalItems = 0,
   defaultPageSize = 10,
-  headerContent,
   gridViewRender,
 }: DisplayTableProps) {
   const [search, setSearch] = useQueryState("search");
@@ -565,229 +562,219 @@ export default function DisplayTable({
   };
 
   return (
-    <div className="flex flex-col gap-6 pb-16">
-      <PageHeader title={title} />
-      {headerContent}
-      <div className="flex flex-col gap-4">
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          {searchable ? (
-            <div className="relative w-full sm:w-64">
-              <Search
-                aria-hidden
-                className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-              />
-              <Input
-                aria-label="Search"
-                placeholder="Search..."
-                value={localSearchTerm}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="pl-8"
-              />
+    <div className="space-y-4">
+      <h2 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+        {title}
+      </h2>
+      <div className="flex w-full flex-wrap items-center gap-2 md:justify-between">
+        <div>
+          {searchable && (
+            <div className="relative">
+              <div className="block w-[200px]">
+                <Input
+                  placeholder="Search..."
+                  value={localSearchTerm}
+                  onChange={(e) => handleSearch(e.target.value)}
+                />
+              </div>
             </div>
-          ) : (
-            <div />
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            {filterable && (
-              <FilterMenu
-                columns={columns}
-                open={filterMenuOpen}
-                onOpenChange={setFilterMenuOpen}
-                onApply={addFilter}
-              />
+        </div>
+        <div className="flex items-center gap-2">
+          {filterable && (
+            <FilterMenu
+              columns={columns}
+              open={filterMenuOpen}
+              onOpenChange={setFilterMenuOpen}
+              onApply={addFilter}
+            />
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void setView(viewMode === "table" ? "grid" : "table");
+            }}
+            className="flex items-center gap-2 px-3"
+          >
+            {viewMode === "table" ? (
+              <>
+                <TableIcon className="h-5 w-5" />
+                <span className="hidden lg:inline">Table View</span>
+              </>
+            ) : (
+              <>
+                <LayoutGrid className="h-5 w-5" />
+                <span className="hidden lg:inline">Grid View</span>
+              </>
             )}
+          </Button>
+          {onCreate && (
             <Button
               variant="outline"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden lg:inline">New</span>
+            </Button>
+          )}
+
+          {onBulkImport && (
+            <BulkImport
+              columns={columns}
+              data={[]}
+              onImport={handleBulkImport}
+            />
+          )}
+
+          {exportable && (
+            <Button
+              onClick={exportToCSV}
+              variant="outline"
+              className="flex items-center gap-1"
+            >
+              <ImportIcon size={20} className="rotate-180" />
+              <span className="hidden lg:inline">Export</span>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {activeFilters.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {activeFilters.map((filter, index) => {
+            const column = columns.find((col) => col.key === filter.column);
+            return (
+              <Badge
+                key={index}
+                variant="secondary"
+                className="flex items-center gap-1"
+              >
+                <span>{column?.label || column?.name}</span>
+                <span className="text-xs opacity-70">{filter.operator}</span>
+                <span>{filter.value}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-4 w-4 p-0 hover:bg-transparent"
+                  onClick={() => removeFilter(index)}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </Badge>
+            );
+          })}
+          {activeFilters.length > 0 && (
+            <Button
+              variant="ghost"
               size="sm"
-              aria-label={viewMode === "table" ? "Table view" : "Grid view"}
+              className="h-6"
               onClick={() => {
-                void setView(viewMode === "table" ? "grid" : "table");
+                if (clientSideProcessing) {
+                  void setFilters([]);
+                } else {
+                  updateUrl({ filter: null });
+                }
               }}
             >
-              {viewMode === "table" ? (
-                <>
-                  <TableIcon />
-                  <span className="hidden lg:inline">Table view</span>
-                </>
-              ) : (
-                <>
-                  <LayoutGrid />
-                  <span className="hidden lg:inline">Grid view</span>
-                </>
-              )}
+              Clear all
             </Button>
-
-            {onBulkImport && (
-              <BulkImport
-                columns={columns}
-                data={[]}
-                onImport={handleBulkImport}
-              />
-            )}
-
-            {exportable && (
-              <Button
-                onClick={exportToCSV}
-                variant="outline"
-                size="sm"
-                aria-label="Export"
-              >
-                <Download />
-                <span className="hidden lg:inline">Export</span>
-              </Button>
-            )}
-
-            {onCreate && (
-              <Button
-                size="sm"
-                aria-label="New"
-                onClick={() => setIsCreateModalOpen(true)}
-              >
-                <Plus />
-                <span className="hidden lg:inline">New</span>
-              </Button>
-            )}
-          </div>
+          )}
         </div>
+      )}
 
-        {activeFilters.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {activeFilters.map((filter, index) => {
-              const column = columns.find((col) => col.key === filter.column);
-              return (
-                <Badge
-                  key={index}
-                  variant="secondary"
-                  className="gap-1 py-0 pr-0.5"
-                >
-                  <span>{column?.label || column?.name}</span>
-                  <span className="text-muted-foreground">
-                    {filter.operator}
-                  </span>
-                  <span>{filter.value}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 rounded-sm"
-                    aria-label={`Remove ${column?.label || column?.name || "this"} filter`}
-                    onClick={() => removeFilter(index)}
-                  >
-                    <X className="size-3.5" />
-                  </Button>
-                </Badge>
-              );
-            })}
-            {activeFilters.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7"
-                onClick={() => {
-                  if (clientSideProcessing) {
-                    void setFilters([]);
-                  } else {
-                    updateUrl({ filter: null });
-                  }
-                }}
-              >
-                Clear all
-              </Button>
-            )}
-          </div>
-        )}
-
-        {viewMode === "table" ? (
-          <TableList
-            columns={columns}
-            data={pageData}
-            actions={actions}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-            onView={handleView}
-            onSort={handleSort}
-            onEditClick={(row) => {
-              setSelectedRow(row);
-              setIsEditModalOpen(true);
-            }}
-            onDeleteClick={(row) => {
-              setSelectedRow(row);
-              setIsDeleteModalOpen(true);
-            }}
-            handleAction={handleAction}
-          />
-        ) : (
-          <GridView
-            data={pageData}
-            columns={columns}
-            actions={actions}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            onView={onView}
-            gridViewRender={gridViewRender}
-            setSelectedRow={setSelectedRow}
-            setIsEditModalOpen={setIsEditModalOpen}
-            setIsDeleteModalOpen={setIsDeleteModalOpen}
-            handleView={handleView}
-            handleAction={handleAction}
-          />
-        )}
-
-        {isDeleteModalOpen && (
-          <DeleteConfirmation
-            isDeleteModalOpen={isDeleteModalOpen}
-            handleDialogClose={handleDialogClose}
-            selectedRow={selectedRow}
-            columns={columns}
-            onDelete={handleDelete}
-          />
-        )}
-
-        {isViewModalOpen && (
-          <ViewModal
-            isViewModalOpen={isViewModalOpen}
-            handleDialogClose={handleDialogClose}
-            selectedRow={selectedRow}
-            columns={columns}
-          />
-        )}
-
-        {(isCreateModalOpen || isEditModalOpen) && (
-          <AdvancedCrudDialog
-            isOpen={true}
-            onClose={handleDialogClose}
-            onSubmit={async (formData) => {
-              if (isCreateModalOpen) {
-                await handleCreate(formData);
-                handleDialogClose();
-              } else if (isEditModalOpen) {
-                await handleEdit({
-                  id: selectedRow?.id,
-                  ...formData,
-                });
-                handleDialogClose();
-              }
-            }}
-            onDelete={async () => {
-              if (selectedRow) {
-                await handleDelete(selectedRow);
-                handleDialogClose();
-              }
-            }}
-            title={isCreateModalOpen ? "Create new record" : "Edit record"}
-            columns={columns}
-            initialData={isCreateModalOpen ? {} : selectedRow}
-            mode={isCreateModalOpen ? "create" : "edit"}
-          />
-        )}
-
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          pageSize={pageSize}
-          onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
+      {viewMode === "table" ? (
+        <TableList
+          columns={columns}
+          data={pageData}
+          actions={actions}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onView={handleView}
+          onSort={handleSort}
+          onEditClick={(row) => {
+            setSelectedRow(row);
+            setIsEditModalOpen(true);
+          }}
+          onDeleteClick={(row) => {
+            setSelectedRow(row);
+            setIsDeleteModalOpen(true);
+          }}
+          handleAction={handleAction}
         />
-      </div>
+      ) : (
+        <GridView
+          data={pageData}
+          columns={columns}
+          actions={actions}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onView={onView}
+          gridViewRender={gridViewRender}
+          setSelectedRow={setSelectedRow}
+          setIsEditModalOpen={setIsEditModalOpen}
+          setIsDeleteModalOpen={setIsDeleteModalOpen}
+          handleView={handleView}
+          handleAction={handleAction}
+        />
+      )}
+
+      {isDeleteModalOpen && (
+        <DeleteConfirmation
+          isDeleteModalOpen={isDeleteModalOpen}
+          handleDialogClose={handleDialogClose}
+          selectedRow={selectedRow}
+          columns={columns}
+          onDelete={handleDelete}
+        />
+      )}
+
+      {isViewModalOpen && (
+        <ViewModal
+          isViewModalOpen={isViewModalOpen}
+          handleDialogClose={handleDialogClose}
+          selectedRow={selectedRow}
+          columns={columns}
+        />
+      )}
+
+      {(isCreateModalOpen || isEditModalOpen) && (
+        <AdvancedCrudDialog
+          isOpen={true}
+          onClose={handleDialogClose}
+          onSubmit={async (formData) => {
+            if (isCreateModalOpen) {
+              await handleCreate(formData);
+              handleDialogClose();
+            } else if (isEditModalOpen) {
+              await handleEdit({
+                id: selectedRow?.id,
+                ...formData,
+              });
+              handleDialogClose();
+            }
+          }}
+          onDelete={async () => {
+            if (selectedRow) {
+              await handleDelete(selectedRow);
+              handleDialogClose();
+            }
+          }}
+          title={isCreateModalOpen ? "Create New Record" : "Edit Record"}
+          columns={columns}
+          initialData={isCreateModalOpen ? {} : selectedRow}
+          mode={isCreateModalOpen ? "create" : "edit"}
+        />
+      )}
+
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        onPageChange={handlePageChange}
+        onPageSizeChange={handlePageSizeChange}
+      />
     </div>
   );
 }

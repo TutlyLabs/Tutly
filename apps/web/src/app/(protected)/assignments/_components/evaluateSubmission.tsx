@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation";
 import day from "@tutly/utils/dayjs";
 import { api } from "@/trpc/react";
 
-import { Button } from "@tutly/ui/button";
 import { Input } from "@tutly/ui/input";
 import { Textarea } from "@tutly/ui/textarea";
 
@@ -154,43 +153,37 @@ const EvaluateSubmission = ({
   };
 
   return (
-    <div className="bg-card overflow-x-auto rounded-xl border shadow-xs">
+    <div className="bg-card overflow-x-auto rounded-xl border shadow-sm">
       <table className="text-foreground w-full border-collapse text-center text-sm">
-        <thead className="bg-muted text-muted-foreground sticky top-0 z-20 border-b">
+        <thead className="bg-muted/30 text-muted-foreground sticky top-0 border-b">
           <tr>
-            <th
-              scope="col"
-              className="bg-muted text-muted-foreground sticky left-0 z-10 px-3 py-2.5 text-xs font-medium whitespace-nowrap"
-            >
+            <th className="bg-muted/30 text-muted-foreground sticky left-0 z-10 px-2 py-2 text-[11px] font-semibold tracking-wide uppercase">
               Username
             </th>
-            <th
-              scope="col"
-              className="text-muted-foreground px-3 py-2.5 text-xs font-medium whitespace-nowrap"
-            >
+            <th className="bg-muted/30 text-muted-foreground sticky left-0 px-2 py-2 text-[11px] font-semibold tracking-wide uppercase">
               Name
             </th>
             <th
               scope="col"
-              className="text-muted-foreground px-3 py-2.5 text-xs font-medium whitespace-nowrap"
+              className="text-muted-foreground px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
             >
-              Submitted
+              Submission Date
             </th>
             <th
               scope="col"
-              className="text-muted-foreground px-3 py-2.5 text-xs font-medium whitespace-nowrap"
+              className="text-muted-foreground px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
             >
               Score (/10)
             </th>
             <th
               scope="col"
-              className="text-muted-foreground px-3 py-2.5 text-xs font-medium whitespace-nowrap"
+              className="text-muted-foreground px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
             >
-              Test cases
+              Test Cases
             </th>
             <th
               scope="col"
-              className="text-muted-foreground px-3 py-2.5 text-xs font-medium whitespace-nowrap"
+              className="text-muted-foreground px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
             >
               <span className="inline-flex items-center">
                 Total
@@ -199,42 +192,42 @@ const EvaluateSubmission = ({
             </th>
             <th
               scope="col"
-              className="text-muted-foreground px-3 py-2.5 text-xs font-medium whitespace-nowrap"
+              className="text-muted-foreground px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
             >
               Feedback
             </th>
             {showActions && (
               <th
                 scope="col"
-                className="text-muted-foreground px-3 py-2.5 text-xs font-medium whitespace-nowrap"
+                className="text-muted-foreground px-2 py-2 text-[11px] font-semibold tracking-wide uppercase"
               >
                 Actions
               </th>
             )}
           </tr>
         </thead>
-        <tbody className="divide-border divide-y text-sm">
+        <tbody className="divide-border divide-y text-xs">
           {
             <tr>
-              <td className="bg-card sticky left-0 z-10 px-3 py-2.5 font-medium">
+              <td className="bg-card sticky left-0 px-2 py-2 font-medium">
                 <UserLink
                   username={submission.enrolledUser.username}
-                  className="text-primary underline-offset-4 hover:underline"
+                  className="text-primary"
                 >
                   {submission.enrolledUser.username}
                 </UserLink>
               </td>
-              <td className="px-3 py-2.5 whitespace-nowrap">
+              <td className="">
                 <UserLink username={submission.enrolledUser.username}>
                   {submission.enrolledUser.user.name}
                 </UserLink>
               </td>
-              <td className="text-muted-foreground px-3 py-2.5 whitespace-nowrap tabular-nums">
+              <td className="px-2 py-1">
                 {day(submission.submissionDate).format(
                   "DD MMM YYYY hh:mm:ss A",
                 )}
               </td>
-              <td className="px-3 py-2.5 font-mono whitespace-nowrap tabular-nums">
+              <td className="px-2 py-1 whitespace-nowrap">
                 {isEditing ? (
                   <Input
                     type="number"
@@ -250,66 +243,70 @@ const EvaluateSubmission = ({
                     }}
                     min={0}
                     max={10}
-                    aria-label="Score out of 10"
-                    className="mx-auto h-9 w-20 text-center font-mono tabular-nums"
+                    className="mx-auto h-8 w-20 text-center"
                   />
                 ) : (
                   oValue?.score || "NA"
                 )}
               </td>
-              <td className="text-muted-foreground px-3 py-2.5 font-mono whitespace-nowrap tabular-nums">
+              <td className="text-muted-foreground px-2 py-1 whitespace-nowrap">
                 {testValue
                   ? `${testValue.score}${testValue.maxScore ? `/${testValue.maxScore}` : ""}`
                   : (submission.testRuns?.[0]?.status ?? "NA")}
               </td>
-              <td className="px-3 py-2.5 font-mono font-semibold whitespace-nowrap tabular-nums">
+              <td className="px-2 py-1 whitespace-nowrap">
                 {oValue?.score || testValue?.score ? totalScore : "NA"}
               </td>
-              <td className="px-3 py-2.5">
+              <td className="px-2 py-1">
                 {isEditing ? (
                   <Textarea
                     value={feedback || ""}
                     onChange={(e) => {
                       setFeedback(e.target.value);
                     }}
-                    aria-label="Feedback"
-                    className="min-h-9 min-w-48 text-start"
+                    className="my-1 min-h-9 min-w-32 text-start"
                   />
                 ) : (
                   submission.overallFeedback || "NA"
                 )}
               </td>
               {showActions && (
-                <td className="px-3 py-2.5 whitespace-nowrap">
+                <td className="px-2 py-1 whitespace-nowrap">
                   {isEditing ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <Button size="sm" onClick={handleSave}>
+                    <div className="flex items-center justify-center gap-5">
+                      <button
+                        onClick={handleSave}
+                        className="font-semibold text-blue-600 hover:text-blue-700"
+                      >
                         Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
+                      </button>
+                      <button
                         onClick={() => setIsEditing(false)}
+                        className="font-semibold text-red-600 hover:text-red-700"
                       >
                         Cancel
-                      </Button>
+                      </button>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-center gap-2">
-                      <Button size="sm" variant="outline" onClick={handleEdit}>
+                    <div className="flex items-center justify-center gap-5">
+                      <button
+                        onClick={handleEdit}
+                        className="font-semibold text-blue-600"
+                      >
                         Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:bg-destructive/12 hover:text-destructive"
+                      </button>
+                      <button
                         onClick={handleDelete}
+                        className="font-semibold text-red-600 hover:text-red-700"
                       >
                         Delete
-                      </Button>
-                      <Button size="sm" onClick={handleMarkReviewed}>
-                        Mark reviewed
-                      </Button>
+                      </button>
+                      <button
+                        onClick={handleMarkReviewed}
+                        className="font-semibold text-emerald-600 hover:text-emerald-700"
+                      >
+                        Reviewed
+                      </button>
                     </div>
                   )}
                 </td>

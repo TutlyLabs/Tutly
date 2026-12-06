@@ -19,7 +19,6 @@ import {
   CodeIcon,
   SparklesIcon,
   LogOutIcon,
-  ChevronRightIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDebounce } from "@tutly/hooks";
@@ -34,10 +33,6 @@ import {
   CommandSeparator,
 } from "@tutly/ui/command";
 import { Badge } from "@tutly/ui/badge";
-import { Button } from "@tutly/ui/button";
-import { EmptyState } from "@tutly/ui/empty-state";
-import { Skeleton } from "@tutly/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import type { SessionUser } from "@/lib/auth";
 import { useLogout } from "@/hooks/use-logout";
 import { api } from "@/trpc/react";
@@ -590,22 +585,29 @@ export function CommandPalette({
         (selectedCategories.includes("all") ||
           selectedCategories.length === 0) &&
         !creationMode && (
-          <div className="border-b px-3 py-2">
-            <Tabs
-              value={activeTab}
-              onValueChange={(value) =>
-                setActiveTab(value === "browse" ? "browse" : "quick")
-              }
+          <div className="bg-background flex border-b">
+            <button
+              onClick={() => setActiveTab("quick")}
+              className={cn(
+                "flex-1 px-4 py-2.5 text-sm font-medium transition-colors",
+                activeTab === "quick"
+                  ? "border-primary text-primary border-b-2"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              <TabsList className="w-full">
-                <TabsTrigger value="quick" className="flex-1">
-                  Quick access
-                </TabsTrigger>
-                <TabsTrigger value="browse" className="flex-1">
-                  Browse
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+              Quick Access
+            </button>
+            <button
+              onClick={() => setActiveTab("browse")}
+              className={cn(
+                "flex-1 px-4 py-2.5 text-sm font-medium transition-colors",
+                activeTab === "browse"
+                  ? "border-primary text-primary border-b-2"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Browse
+            </button>
           </div>
         )}
 
@@ -613,23 +615,24 @@ export function CommandPalette({
         (selectedCategories.length > 0 &&
           !selectedCategories.includes("all")) ||
         creationMode) && (
-        <div className="flex flex-wrap gap-1.5 border-b px-3 py-2">
+        <div className="bg-background flex flex-wrap gap-1.5 border-b px-3 py-2">
           {categoryOptions.map((category) => {
             const isSelected = selectedCategories.includes(category.value);
             const Icon = category.icon;
             return (
-              <Button
+              <button
                 key={category.value}
-                type="button"
-                size="sm"
-                variant={isSelected ? "default" : "outline"}
-                aria-pressed={isSelected}
                 onClick={() => toggleCategory(category.value)}
-                className="h-7 rounded-full px-2.5 text-xs has-[>svg]:px-2.5"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all",
+                  isSelected
+                    ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                    : "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+                )}
               >
-                <Icon className="size-3.5" />
+                <Icon className="h-3 w-3" />
                 {category.label}
-              </Button>
+              </button>
             );
           })}
         </div>
@@ -637,24 +640,24 @@ export function CommandPalette({
 
       <CommandList>
         {isLoading && (
-          <div className="space-y-1 p-2" role="status" aria-label="Searching">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="flex h-9 items-center gap-2 px-2">
-                <Skeleton className="size-4 shrink-0" />
-                <Skeleton className={i % 2 === 0 ? "h-4 w-1/2" : "h-4 w-1/3"} />
-              </div>
-            ))}
+          <div className="text-muted-foreground py-6 text-center text-sm">
+            Searching...
           </div>
         )}
 
         {!isLoading && debouncedSearch && !hasResults && (
-          <CommandEmpty className="p-0">
-            <EmptyState
-              className="py-8"
-              icon={<SearchIcon />}
-              title={<>No results for &quot;{debouncedSearch}&quot;</>}
-              description="Try a different keyword or change the filters above."
-            />
+          <CommandEmpty>
+            <div className="flex flex-col items-center justify-center gap-2 py-6">
+              <div className="bg-muted flex h-10 w-10 items-center justify-center rounded-full">
+                <SearchIcon className="text-muted-foreground/70 h-4 w-4" />
+              </div>
+              <p className="text-foreground text-sm font-medium">
+                No results for &quot;{debouncedSearch}&quot;
+              </p>
+              <p className="text-muted-foreground text-xs">
+                Try a different keyword or browse categories above.
+              </p>
+            </div>
           </CommandEmpty>
         )}
 
@@ -667,7 +670,6 @@ export function CommandPalette({
                 <CommandGroup heading="Courses">
                   {searchResults.courses.map((course) => (
                     <CommandItem
-                      className="min-h-9"
                       key={course.id}
                       onSelect={() => {
                         if (creationMode === "class") {
@@ -689,14 +691,12 @@ export function CommandPalette({
                         }
                       }}
                     >
-                      <BookOpenIcon className="size-4" />
-                      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                        <span className="truncate font-medium">
-                          {course.title}
-                        </span>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                      <BookOpenIcon className="text-primary mr-2 h-4 w-4" />
+                      <div className="flex flex-1 items-center justify-between gap-2">
+                        <span className="font-medium">{course.title}</span>
+                        <div className="flex items-center gap-1.5">
                           {creationMode && (
-                            <ChevronRightIcon className="size-4" />
+                            <span className="text-muted-foreground">→</span>
                           )}
                           <Badge variant="secondary" className="text-xs">
                             {course._count.classes} classes
@@ -722,7 +722,6 @@ export function CommandPalette({
                 <CommandGroup heading="Classes">
                   {searchResults.classes.map((cls) => (
                     <CommandItem
-                      className="min-h-9"
                       key={cls.id}
                       onSelect={() =>
                         handleSelect(() =>
@@ -732,12 +731,10 @@ export function CommandPalette({
                         )
                       }
                     >
-                      <VideoIcon className="size-4" />
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate font-medium">
-                          {cls.title}
-                        </span>
-                        <span className="text-muted-foreground truncate text-xs">
+                      <VideoIcon className="text-primary mr-2 h-4 w-4" />
+                      <div className="flex flex-1 flex-col">
+                        <span className="font-medium">{cls.title}</span>
+                        <span className="text-muted-foreground text-xs">
                           {cls.course?.title}
                         </span>
                       </div>
@@ -754,7 +751,6 @@ export function CommandPalette({
                 <CommandGroup heading="Assignments">
                   {searchResults.assignments.map((assignment) => (
                     <CommandItem
-                      className="min-h-9"
                       key={assignment.id}
                       onSelect={() =>
                         handleSelect(() =>
@@ -764,13 +760,13 @@ export function CommandPalette({
                         )
                       }
                     >
-                      <FileTextIcon className="size-4" />
-                      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate font-medium">
+                      <FileTextIcon className="text-primary mr-2 h-4 w-4" />
+                      <div className="flex flex-1 items-center justify-between gap-2">
+                        <div className="flex flex-col">
+                          <span className="font-medium">
                             {assignment.title}
                           </span>
-                          <span className="text-muted-foreground truncate text-xs">
+                          <span className="text-muted-foreground text-xs">
                             {assignment.course?.title}
                           </span>
                         </div>
@@ -778,7 +774,7 @@ export function CommandPalette({
                           <Badge
                             variant={
                               new Date(assignment.dueDate) < new Date()
-                                ? "danger"
+                                ? "destructive"
                                 : "secondary"
                             }
                             className="text-xs"
@@ -800,7 +796,6 @@ export function CommandPalette({
                 <CommandGroup heading="Doubts">
                   {searchResults.doubts.map((doubt) => (
                     <CommandItem
-                      className="min-h-9"
                       key={doubt.id}
                       onSelect={() =>
                         handleSelect(() =>
@@ -810,13 +805,13 @@ export function CommandPalette({
                         )
                       }
                     >
-                      <HelpCircleIcon className="size-4" />
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate font-medium">
+                      <HelpCircleIcon className="text-primary mr-2 h-4 w-4" />
+                      <div className="flex flex-1 flex-col">
+                        <span className="line-clamp-1 font-medium">
                           {doubt.title}
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground truncate text-xs">
+                          <span className="text-muted-foreground text-xs">
                             by {doubt.user.name}
                           </span>
                           <Badge variant="secondary" className="text-xs">
@@ -837,17 +832,16 @@ export function CommandPalette({
                 <CommandGroup heading="Users">
                   {searchResults.users.map((u) => (
                     <CommandItem
-                      className="min-h-9"
                       key={u.id}
                       onSelect={() =>
                         handleSelect(() => router.push(`/u/${u.username}`))
                       }
                     >
-                      <UsersIcon className="size-4" />
-                      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate font-medium">{u.name}</span>
-                          <span className="text-muted-foreground truncate text-xs">
+                      <UsersIcon className="text-primary mr-2 h-4 w-4" />
+                      <div className="flex flex-1 items-center justify-between gap-2">
+                        <div className="flex flex-col">
+                          <span className="font-medium">{u.name}</span>
+                          <span className="text-muted-foreground text-xs">
                             @{u.username}
                           </span>
                         </div>
@@ -868,7 +862,6 @@ export function CommandPalette({
                 <CommandGroup heading="Schedule">
                   {searchResults.schedule.map((event) => (
                     <CommandItem
-                      className="min-h-9"
                       key={event.id}
                       onSelect={() =>
                         handleSelect(() =>
@@ -876,18 +869,16 @@ export function CommandPalette({
                         )
                       }
                     >
-                      <CalendarIcon className="size-4" />
-                      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate font-medium">
-                            {event.title}
-                          </span>
-                          <span className="text-muted-foreground truncate text-xs">
+                      <CalendarIcon className="text-primary mr-2 h-4 w-4" />
+                      <div className="flex flex-1 items-center justify-between gap-2">
+                        <div className="flex flex-col">
+                          <span className="font-medium">{event.title}</span>
+                          <span className="text-muted-foreground text-xs">
                             {new Date(event.startTime).toLocaleDateString()}
                           </span>
                         </div>
                         <Badge
-                          variant={event.isPublished ? "success" : "muted"}
+                          variant={event.isPublished ? "default" : "secondary"}
                           className="text-xs"
                         >
                           {event.isPublished ? "Published" : "Draft"}
@@ -907,17 +898,17 @@ export function CommandPalette({
           selectedCategories.length > 0 &&
           !selectedCategories.includes("all") &&
           !creationMode && (
-            <div className="px-6 py-8 text-center">
-              <div className="text-foreground mb-1 text-sm font-medium">
-                Searching only in{" "}
+            <div className="py-6 text-center">
+              <div className="text-muted-foreground mb-2 text-sm">
+                You can only search for{" "}
                 {selectedCategories
                   .map((cat) => (cat === "users" ? "students" : cat))
                   .join(", ")}
                 .
               </div>
               <div className="text-muted-foreground text-xs">
-                Start typing to search, or change the filters above to look
-                elsewhere.
+                If you want to search for others, please change filters
+                accordingly.
               </div>
             </div>
           )}
@@ -930,11 +921,10 @@ export function CommandPalette({
               {recentItems && recentItems.courses.length > 0 ? (
                 <>
                   <CommandGroup
-                    heading={`Select a course for the new ${creationMode === "class" ? "class" : "assignment"}`}
+                    heading={`Select Course to Create ${creationMode === "class" ? "Class" : "Assignment"}`}
                   >
                     {recentItems.courses.map((course) => (
                       <CommandItem
-                        className="min-h-9"
                         key={course.id}
                         onSelect={() => {
                           if (creationMode === "class") {
@@ -956,10 +946,10 @@ export function CommandPalette({
                           }
                         }}
                       >
-                        <BookOpenIcon className="size-4" />
-                        <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                        <BookOpenIcon className="text-primary mr-2 h-4 w-4" />
+                        <div className="flex flex-1 items-center justify-between gap-2">
                           <span>{course.title}</span>
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex items-center gap-1.5">
                             <Badge variant="secondary" className="text-xs">
                               {course._count?.classes || 0} classes
                             </Badge>
@@ -983,11 +973,11 @@ export function CommandPalette({
                   <CommandSeparator />
                 </>
               ) : (
-                <div className="px-6 py-8 text-center">
-                  <div className="text-foreground mb-1 text-sm font-medium">
+                <div className="py-6 text-center">
+                  <div className="text-muted-foreground mb-2 text-sm">
                     {recentItems
                       ? `No courses available for creating ${creationMode === "class" ? "classes" : "assignments"}.`
-                      : "Loading courses…"}
+                      : "Loading courses..."}
                   </div>
                   <div className="text-muted-foreground text-xs">
                     {recentItems
@@ -1010,16 +1000,15 @@ export function CommandPalette({
                   {/* Quick Actions */}
                   {quickActions.length > 0 && (
                     <>
-                      <CommandGroup heading="Quick actions">
+                      <CommandGroup heading="Quick Actions">
                         {quickActions.map((action) => (
                           <CommandItem
-                            className="min-h-9"
                             key={action.label}
                             onSelect={() =>
                               handleSelect(action.action, action.keepOpen)
                             }
                           >
-                            <action.icon className="size-4" />
+                            <action.icon className="text-primary mr-2 h-4 w-4" />
                             <span>{action.label}</span>
                           </CommandItem>
                         ))}
@@ -1033,10 +1022,9 @@ export function CommandPalette({
                     <>
                       {recentItems.courses.length > 0 && (
                         <>
-                          <CommandGroup heading="Recent courses">
+                          <CommandGroup heading="Recent Courses">
                             {recentItems.courses.map((course) => (
                               <CommandItem
-                                className="min-h-9"
                                 key={course.id}
                                 onSelect={() => {
                                   if (creationMode === "class") {
@@ -1064,12 +1052,14 @@ export function CommandPalette({
                                   }
                                 }}
                               >
-                                <BookOpenIcon className="size-4" />
-                                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                                <BookOpenIcon className="text-primary mr-2 h-4 w-4" />
+                                <div className="flex flex-1 items-center justify-between gap-2">
                                   <span>{course.title}</span>
-                                  <div className="flex shrink-0 items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5">
                                     {creationMode && (
-                                      <ChevronRightIcon className="size-4" />
+                                      <span className="text-muted-foreground">
+                                        →
+                                      </span>
                                     )}
                                     <Badge
                                       variant="secondary"
@@ -1095,7 +1085,7 @@ export function CommandPalette({
                                           {course._count.mentees} mentees
                                         </Badge>
                                       )}
-                                    <ClockIcon className="size-3.5" />
+                                    <ClockIcon className="text-muted-foreground h-3 w-3" />
                                   </div>
                                 </div>
                               </CommandItem>
@@ -1107,10 +1097,9 @@ export function CommandPalette({
 
                       {recentItems.classes.length > 0 && (
                         <>
-                          <CommandGroup heading="Recent classes">
+                          <CommandGroup heading="Recent Classes">
                             {recentItems.classes.map((cls) => (
                               <CommandItem
-                                className="min-h-9"
                                 key={cls.id}
                                 onSelect={() =>
                                   handleSelect(() =>
@@ -1120,10 +1109,10 @@ export function CommandPalette({
                                   )
                                 }
                               >
-                                <VideoIcon className="size-4" />
-                                <div className="flex min-w-0 flex-col">
+                                <VideoIcon className="text-primary mr-2 h-4 w-4" />
+                                <div className="flex flex-col">
                                   <span>{cls.title}</span>
-                                  <span className="text-muted-foreground truncate text-xs">
+                                  <span className="text-muted-foreground text-xs">
                                     {cls.course?.title}
                                   </span>
                                 </div>
@@ -1136,10 +1125,9 @@ export function CommandPalette({
 
                       {recentItems.assignments.length > 0 && (
                         <>
-                          <CommandGroup heading="Recent assignments">
+                          <CommandGroup heading="Recent Assignments">
                             {recentItems.assignments.map((assignment) => (
                               <CommandItem
-                                className="min-h-9"
                                 key={assignment.id}
                                 onSelect={() =>
                                   handleSelect(() =>
@@ -1149,10 +1137,10 @@ export function CommandPalette({
                                   )
                                 }
                               >
-                                <FileTextIcon className="size-4" />
-                                <div className="flex min-w-0 flex-col">
+                                <FileTextIcon className="text-primary mr-2 h-4 w-4" />
+                                <div className="flex flex-col">
                                   <span>{assignment.title}</span>
-                                  <span className="text-muted-foreground truncate text-xs">
+                                  <span className="text-muted-foreground text-xs">
                                     {assignment.course?.title}
                                   </span>
                                 </div>
@@ -1169,11 +1157,10 @@ export function CommandPalette({
                   <CommandGroup heading="Navigation">
                     {navigationItems.map((item) => (
                       <CommandItem
-                        className="min-h-9"
                         key={item.label}
                         onSelect={() => handleSelect(item.action)}
                       >
-                        <item.icon className="size-4" />
+                        <item.icon className="text-primary mr-2 h-4 w-4" />
                         <span>{item.label}</span>
                       </CommandItem>
                     ))}
@@ -1184,16 +1171,15 @@ export function CommandPalette({
               {/* Browse Tab */}
               {activeTab === "browse" && (
                 <>
-                  <CommandGroup heading="Browse and filter">
+                  <CommandGroup heading="Browse & Filter">
                     {browseActions.map((action) => (
                       <CommandItem
-                        className="min-h-9"
                         key={action.label}
                         onSelect={() =>
                           handleSelect(action.action, action.keepOpen)
                         }
                       >
-                        <action.icon className="size-4" />
+                        <action.icon className="text-primary mr-2 h-4 w-4" />
                         <span>{action.label}</span>
                       </CommandItem>
                     ))}
@@ -1206,11 +1192,10 @@ export function CommandPalette({
                       <CommandGroup heading="System">
                         {systemActions.map((action) => (
                           <CommandItem
-                            className="min-h-9"
                             key={action.label}
                             onSelect={() => handleSelect(action.action)}
                           >
-                            <action.icon className="size-4" />
+                            <action.icon className="text-primary mr-2 h-4 w-4" />
                             <span>{action.label}</span>
                           </CommandItem>
                         ))}
@@ -1222,30 +1207,6 @@ export function CommandPalette({
             </>
           )}
       </CommandList>
-
-      <div className="text-muted-foreground hidden items-center gap-4 border-t px-3 py-2 text-xs sm:flex">
-        <span className="flex items-center gap-1.5">
-          <kbd className="bg-muted inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[11px] font-medium">
-            ↑
-          </kbd>
-          <kbd className="bg-muted inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[11px] font-medium">
-            ↓
-          </kbd>
-          Navigate
-        </span>
-        <span className="flex items-center gap-1.5">
-          <kbd className="bg-muted inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[11px] font-medium">
-            ↵
-          </kbd>
-          Open
-        </span>
-        <span className="ml-auto flex items-center gap-1.5">
-          <kbd className="bg-muted inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[11px] font-medium">
-            Esc
-          </kbd>
-          Close
-        </span>
-      </div>
     </CommandDialog>
   );
 }
@@ -1263,14 +1224,14 @@ export function CommandPaletteTrigger({
     <button
       onClick={onClick}
       className={cn(
-        "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm transition-colors",
+        "border-input bg-background hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none",
         className,
       )}
     >
-      <SearchIcon className="size-4" />
-      <span className="flex-1 text-left">Search…</span>
-      <kbd className="bg-background text-muted-foreground pointer-events-none inline-flex h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[11px] font-medium select-none">
-        <span>⌘</span>K
+      <SearchIcon className="text-muted-foreground h-4 w-4" />
+      <span className="text-muted-foreground flex-1 text-left">Search...</span>
+      <kbd className="bg-muted text-muted-foreground pointer-events-none inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium opacity-100 select-none">
+        <span className="text-xs">⌘</span>K
       </kbd>
     </button>
   );

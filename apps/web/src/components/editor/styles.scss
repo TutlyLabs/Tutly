@@ -40,30 +40,29 @@
   }
 
   blockquote {
-    background-color: transparent;
+    background-color: var(--muted);
     color: var(--muted-foreground);
   }
 
   code {
     background-color: var(--muted);
-    color: var(--foreground);
+    color: var(--muted-foreground);
     padding: 0.125rem 0.25rem;
     border-radius: var(--radius-sm);
   }
 
   pre {
     background-color: var(--muted);
-    color: var(--foreground);
+    color: var(--muted-foreground);
     border-radius: var(--radius-md);
-  }
+}
 
   a {
-    color: var(--primary-text);
+    color: var(--primary);
     text-decoration: underline;
-    text-underline-offset: 4px;
 
     &:hover {
-      color: var(--primary-text);
+      color: var(--primary);
       opacity: 0.8;
     }
   }

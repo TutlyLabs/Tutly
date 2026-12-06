@@ -10,19 +10,7 @@ import type { IconType } from "react-icons";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserLink } from "@/components/UserLink";
 import { api } from "@/trpc/react";
-import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
-import { PageHeader } from "@tutly/ui/page-header";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@tutly/ui/table";
 import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
 
@@ -38,31 +26,31 @@ const PLATFORM_META: Record<
   leetcode: {
     label: "LeetCode",
     icon: TbBrandLeetcode,
-    color: "text-warning",
+    color: "text-amber-500",
     profileUrl: (h) => `https://leetcode.com/${h}`,
   },
   codeforces: {
     label: "Codeforces",
     icon: SiCodeforces,
-    color: "text-primary",
+    color: "text-blue-500",
     profileUrl: (h) => `https://codeforces.com/profile/${h}`,
   },
   codechef: {
     label: "CodeChef",
     icon: SiCodechef,
-    color: "text-chart-5",
+    color: "text-orange-600",
     profileUrl: (h) => `https://codechef.com/users/${h}`,
   },
   hackerrank: {
     label: "HackerRank",
     icon: SiHackerrank,
-    color: "text-success",
+    color: "text-emerald-500",
     profileUrl: (h) => `https://hackerrank.com/profile/${h}`,
   },
   interviewbit: {
     label: "InterviewBit",
     icon: Code2,
-    color: "text-chart-4",
+    color: "text-violet-500",
     profileUrl: (h) => `https://interviewbit.com/profile/${h}`,
   },
 };
@@ -85,62 +73,64 @@ export default function CodingLeaderboardPage() {
   });
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Coding profiles"
-        description="Profiles your cohort has linked. Visible only to people you share a mentor or course with."
-        className="[&_[data-slot=page-header-actions]]:w-full sm:[&_[data-slot=page-header-actions]]:w-auto"
-        actions={
-          <>
-            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-              <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-              <Input
-                placeholder="Search by name or username"
-                aria-label="Search profiles"
-                className="pl-9"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div className="bg-muted flex shrink-0 items-center gap-0.5 rounded-lg p-0.5">
-              <button
-                type="button"
-                onClick={() => setView("grid")}
-                className={cn(
-                  "grid size-8 cursor-pointer place-items-center rounded-md transition-colors",
-                  view === "grid"
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                aria-label="Grid view"
-                aria-pressed={view === "grid"}
-              >
-                <LayoutGrid className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setView("list")}
-                className={cn(
-                  "grid size-8 cursor-pointer place-items-center rounded-md transition-colors",
-                  view === "list"
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                aria-label="List view"
-                aria-pressed={view === "list"}
-              >
-                <List className="size-4" />
-              </button>
-            </div>
-          </>
-        }
-      />
+    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-0.5">
+          <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
+            Coding Profiles
+          </h1>
+          <p className="text-muted-foreground text-xs sm:text-sm">
+            Profiles your cohort has linked — visible only to people you share a
+            mentor or course with.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:w-64 sm:flex-none">
+            <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
+            <Input
+              placeholder="Search…"
+              className="h-9 pl-9 text-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="bg-muted/50 flex shrink-0 items-center rounded-md border p-0.5">
+            <button
+              type="button"
+              onClick={() => setView("grid")}
+              className={cn(
+                "flex h-7 w-7 items-center justify-center rounded transition-colors",
+                view === "grid"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              aria-label="Grid view"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              className={cn(
+                "flex h-7 w-7 items-center justify-center rounded transition-colors",
+                view === "list"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              aria-label="List view"
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
 
       {isLoading ? (
         <div
           className={cn(
             view === "grid"
-              ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
               : "space-y-2",
           )}
         >
@@ -148,33 +138,37 @@ export default function CodingLeaderboardPage() {
             <Skeleton
               key={i}
               className={
-                view === "grid" ? "h-[88px] rounded-xl" : "h-14 rounded-lg"
+                view === "grid" ? "h-24 rounded-xl" : "h-14 rounded-lg"
               }
             />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<Code2 />}
-            title={search ? "No matching profiles" : "No coding profiles yet"}
-            description={
-              search
-                ? "Try a different name or username."
-                : "No one in your cohort has linked their coding profiles yet."
-            }
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link href="/profile">Add your coding profiles</Link>
-              </Button>
-            }
-          />
-        </Card>
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <Code2 className="text-muted-foreground/30 h-12 w-12" />
+          <p className="text-muted-foreground text-sm">
+            {search
+              ? "No matching profiles found."
+              : "No one in your cohort has linked their coding profiles yet."}
+          </p>
+          <Link
+            href="/profile"
+            className="text-primary text-sm hover:underline"
+          >
+            Add your coding profiles →
+          </Link>
+        </div>
       ) : view === "grid" ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((profile) => (
-            <Card key={profile.user.id} className="flex items-center gap-3 p-4">
-              <UserLink username={profile.user.username} className="shrink-0">
+            <div
+              key={profile.user.id}
+              className="bg-card flex items-center gap-3 rounded-xl border p-3 shadow-sm transition-shadow hover:shadow-md"
+            >
+              <UserLink
+                username={profile.user.username}
+                className="flex-shrink-0 hover:opacity-80"
+              >
                 <UserAvatar
                   src={profile.user.image}
                   name={profile.user.name ?? profile.user.username}
@@ -184,16 +178,16 @@ export default function CodingLeaderboardPage() {
               <div className="min-w-0 flex-1">
                 <UserLink
                   username={profile.user.username}
-                  className="text-foreground block truncate text-sm font-medium underline-offset-4 hover:underline"
+                  className="text-foreground block truncate text-sm font-semibold"
                 >
                   {profile.user.name ?? profile.user.username}
                 </UserLink>
                 <p className="text-muted-foreground truncate text-xs">
                   @{profile.user.username}
                 </p>
-                <PlatformIcons handles={profile.handles} className="mt-2" />
+                <PlatformIcons handles={profile.handles} className="mt-1.5" />
               </div>
-            </Card>
+            </div>
           ))}
         </div>
       ) : (
@@ -201,7 +195,7 @@ export default function CodingLeaderboardPage() {
       )}
 
       {!isLoading && filtered.length > 0 && (
-        <p className="text-muted-foreground text-center text-xs tabular-nums">
+        <p className="text-muted-foreground text-center text-xs">
           {filtered.length} {filtered.length === 1 ? "member" : "members"}
           {search && ` matching "${search}"`}
         </p>
@@ -218,9 +212,7 @@ function PlatformIcons({
   className?: string;
 }) {
   return (
-    <div
-      className={cn("flex shrink-0 flex-wrap items-center gap-2", className)}
-    >
+    <div className={cn("flex flex-shrink-0 items-center gap-3", className)}>
       {Object.entries(handles).map(([platform, handle]) => {
         const meta = PLATFORM_META[platform];
         if (!meta) return null;
@@ -233,12 +225,12 @@ function PlatformIcons({
             rel="noopener noreferrer"
             title={`${meta.label}: ${handle}`}
             className={cn(
-              "bg-muted hover:bg-accent inline-flex size-8 items-center justify-center rounded-lg transition-colors",
+              "bg-muted/60 hover:bg-muted ring-border inline-flex h-7 w-7 items-center justify-center rounded-full ring-1 transition-colors",
               meta.color,
             )}
             aria-label={`${meta.label} profile`}
           >
-            <Icon className="size-4" />
+            <Icon className="h-4 w-4" />
           </a>
         );
       })}
@@ -266,83 +258,85 @@ const PLATFORM_ORDER = [
 
 function PlatformTable({ profiles }: { profiles: Profile[] }) {
   return (
-    <Card className="overflow-hidden">
-      <Table className="min-w-[640px]">
-        <TableHeader className="bg-muted/40">
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="px-4">User</TableHead>
-            {PLATFORM_ORDER.map((p) => {
-              const meta = PLATFORM_META[p]!;
-              const Icon = meta.icon;
-              return (
-                <TableHead key={p} className="text-center">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Icon className={cn("size-3.5", meta.color)} />
-                    <span>{meta.label}</span>
-                  </span>
-                </TableHead>
-              );
-            })}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {profiles.map((profile) => (
-            <TableRow key={profile.user.id}>
-              <TableCell className="px-4">
-                <UserLink
-                  username={profile.user.username}
-                  className="group flex items-center gap-3"
-                >
-                  <UserAvatar
-                    src={profile.user.image}
-                    name={profile.user.name ?? profile.user.username}
-                    size={32}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-foreground truncate text-sm font-medium underline-offset-4 group-hover:underline">
-                      {profile.user.name ?? profile.user.username}
-                    </div>
-                    <div className="text-muted-foreground truncate text-xs">
-                      @{profile.user.username}
-                    </div>
-                  </div>
-                </UserLink>
-              </TableCell>
+    <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
+      <div className="w-full overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
+          <thead className="bg-muted/40 text-muted-foreground border-b text-[11px] font-medium tracking-wide uppercase">
+            <tr>
+              <th className="px-4 py-2.5 text-left">User</th>
               {PLATFORM_ORDER.map((p) => {
-                const handle = profile.handles[p];
                 const meta = PLATFORM_META[p]!;
                 const Icon = meta.icon;
                 return (
-                  <TableCell key={p} className="text-center">
-                    {handle ? (
-                      <a
-                        href={meta.profileUrl(handle)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`${meta.label}: ${handle}`}
-                        aria-label={`${meta.label} profile of ${profile.user.username}`}
-                        className={cn(
-                          "bg-muted hover:bg-accent inline-flex size-8 items-center justify-center rounded-lg transition-colors",
-                          meta.color,
-                        )}
-                      >
-                        <Icon className="size-4" />
-                      </a>
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="text-muted-foreground select-none"
-                      >
-                        —
-                      </span>
-                    )}
-                  </TableCell>
+                  <th key={p} className="px-2 py-2.5 text-center">
+                    <span className="inline-flex flex-col items-center gap-1">
+                      <Icon className={cn("h-3.5 w-3.5", meta.color)} />
+                      <span>{meta.label}</span>
+                    </span>
+                  </th>
                 );
               })}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Card>
+            </tr>
+          </thead>
+          <tbody>
+            {profiles.map((profile) => (
+              <tr
+                key={profile.user.id}
+                className="hover:bg-accent/30 border-border border-b transition-colors last:border-0"
+              >
+                <td className="px-4 py-2.5">
+                  <UserLink
+                    username={profile.user.username}
+                    className="flex items-center gap-3 hover:opacity-80"
+                  >
+                    <UserAvatar
+                      src={profile.user.image}
+                      name={profile.user.name ?? profile.user.username}
+                      size={32}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-foreground truncate text-sm font-medium">
+                        {profile.user.name ?? profile.user.username}
+                      </div>
+                      <div className="text-muted-foreground truncate text-xs">
+                        @{profile.user.username}
+                      </div>
+                    </div>
+                  </UserLink>
+                </td>
+                {PLATFORM_ORDER.map((p) => {
+                  const handle = profile.handles[p];
+                  const meta = PLATFORM_META[p]!;
+                  const Icon = meta.icon;
+                  return (
+                    <td key={p} className="px-2 py-2.5 text-center">
+                      {handle ? (
+                        <a
+                          href={meta.profileUrl(handle)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`${meta.label}: ${handle}`}
+                          aria-label={`${meta.label} profile of ${profile.user.username}`}
+                          className={cn(
+                            "bg-muted/60 hover:bg-muted ring-border inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 transition-colors",
+                            meta.color,
+                          )}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground/40 select-none">
+                          —
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

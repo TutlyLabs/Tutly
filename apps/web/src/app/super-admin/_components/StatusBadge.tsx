@@ -1,21 +1,51 @@
 "use client";
 
-import { Badge } from "@tutly/ui/badge";
-
-type StatusVariant = "warning" | "success" | "danger" | "muted";
-
-const statusMap: Record<string, { variant: StatusVariant; label: string }> = {
-  PENDING: { variant: "warning", label: "Pending" },
-  ACTIVE: { variant: "success", label: "Active" },
-  SUSPENDED: { variant: "danger", label: "Suspended" },
-  ARCHIVED: { variant: "muted", label: "Archived" },
-  PENDING_VERIFICATION: { variant: "warning", label: "Pending verification" },
-  FAILED: { variant: "danger", label: "Failed" },
-  REMOVED: { variant: "muted", label: "Removed" },
+const statusMap: Record<string, { bg: string; text: string; label: string }> = {
+  PENDING: {
+    bg: "bg-amber-50 dark:bg-amber-900/30",
+    text: "text-amber-700 dark:text-amber-400",
+    label: "Pending",
+  },
+  ACTIVE: {
+    bg: "bg-emerald-50 dark:bg-emerald-900/30",
+    text: "text-emerald-700 dark:text-emerald-400",
+    label: "Active",
+  },
+  SUSPENDED: {
+    bg: "bg-red-50 dark:bg-red-900/30",
+    text: "text-red-700 dark:text-red-400",
+    label: "Suspended",
+  },
+  ARCHIVED: {
+    bg: "bg-muted",
+    text: "text-muted-foreground",
+    label: "Archived",
+  },
+  PENDING_VERIFICATION: {
+    bg: "bg-amber-50 dark:bg-amber-900/30",
+    text: "text-amber-700 dark:text-amber-400",
+    label: "Pending Verification",
+  },
+  FAILED: {
+    bg: "bg-red-50 dark:bg-red-900/30",
+    text: "text-red-700 dark:text-red-400",
+    label: "Failed",
+  },
+  REMOVED: {
+    bg: "bg-muted",
+    text: "text-muted-foreground",
+    label: "Removed",
+  },
 };
 
 export function StatusBadge({ status }: { status: string }) {
   const s = statusMap[status] ?? statusMap.PENDING!;
 
-  return <Badge variant={s.variant}>{s.label}</Badge>;
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.bg} ${s.text}`}
+    >
+      {s.label}
+    </span>
+  );
 }

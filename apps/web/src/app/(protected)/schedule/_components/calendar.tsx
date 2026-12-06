@@ -11,8 +11,9 @@ import {
   subWeeks,
   subYears,
 } from "date-fns";
-import { CalendarOff, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { MdHolidayVillage } from "react-icons/md";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -27,11 +28,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@tutly/ui/alert-dialog";
-import { Button, buttonVariants } from "@tutly/ui/button";
+import { Button } from "@tutly/ui/button";
 import { Calendar as CalendarPicker } from "@tutly/ui/calendar";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -39,9 +39,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tutly/ui/dialog";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
-import { Label } from "@tutly/ui/label";
 import { ScrollArea } from "@tutly/ui/scroll-area";
 import {
   Table,
@@ -210,30 +208,35 @@ export const Calendar = ({
         </div>
         {selectedView === "calendar" ? (
           <div className="flex items-center justify-between gap-2 sm:justify-end sm:gap-3">
-            <span className="text-foreground text-sm font-semibold tabular-nums">
+            <span className="text-foreground text-sm font-semibold sm:text-base">
               {format(selectedDate, "d MMM yyyy")}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
                 size="icon"
-                className="size-8"
+                className="h-8 w-8"
                 onClick={() => navigate("prev")}
                 aria-label="Previous"
               >
-                <ChevronLeft />
+                <ChevronLeft className="h-4 w-4" />
               </Button>
-              <Button variant="outline" size="sm" onClick={navigateToday}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8"
+                onClick={navigateToday}
+              >
                 Today
               </Button>
               <Button
                 variant="outline"
                 size="icon"
-                className="size-8"
+                className="h-8 w-8"
                 onClick={() => navigate("next")}
                 aria-label="Next"
               >
-                <ChevronRight />
+                <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -285,45 +288,46 @@ export const Calendar = ({
           )}
         </>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-5">
-          <h2 className="text-foreground mb-4 text-base font-semibold">
-            Holidays
-          </h2>
+        <div className="bg-background mt-4 overflow-x-auto rounded-lg p-6 shadow-md">
+          <div className="flex justify-between">
+            <h2 className="mb-6 text-xl font-bold">List of Holidays</h2>
+          </div>
           {holidays && holidays.length > 0 ? (
-            <ScrollArea className="rounded-lg border">
+            <ScrollArea className="max-h-[80vh] rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Reason</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>From</TableHead>
-                    <TableHead>To</TableHead>
+                    <TableHead className="font-semibold">Reason</TableHead>
+                    <TableHead className="font-semibold">Description</TableHead>
+                    <TableHead className="font-semibold">From</TableHead>
+                    <TableHead className="font-semibold">To</TableHead>
                     {isAuthorized && (
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="font-semibold">Actions</TableHead>
                     )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {holidays.map((holiday) => (
                     <TableRow key={holiday.id}>
-                      <TableCell className="font-medium">
-                        {holiday.reason}
+                      <TableCell>{holiday.reason}</TableCell>
+                      <TableCell>
+                        {holiday.description || "No description available"}
                       </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {holiday.description || "—"}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums">
+                      <TableCell>
                         {format(
                           new Date(holiday.startDate),
-                          "EEE, MMM d, yyyy",
+                          "MMMM d, yyyy, EEEE",
                         )}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums">
-                        {format(new Date(holiday.endDate), "EEE, MMM d, yyyy")}
+                      <TableCell>
+                        {format(
+                          new Date(holiday.endDate),
+                          "MMMM d, yyyy, EEEE",
+                        )}
                       </TableCell>
                       {isAuthorized && (
                         <TableCell>
-                          <div className="flex justify-end gap-2">
+                          <div className="flex gap-2">
                             <Dialog>
                               <DialogTrigger asChild>
                                 <Button
@@ -334,11 +338,12 @@ export const Calendar = ({
                                   Edit
                                 </Button>
                               </DialogTrigger>
-                              <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                              <DialogContent>
                                 <DialogHeader>
-                                  <DialogTitle>Edit holiday</DialogTitle>
+                                  <DialogTitle>Edit Holiday</DialogTitle>
                                   <DialogDescription>
-                                    Update the reason, description or dates.
+                                    Make changes to the holiday details here.
+                                    Click save when you&apos;re done.
                                   </DialogDescription>
                                 </DialogHeader>
                                 <form
@@ -346,13 +351,13 @@ export const Calendar = ({
                                     e.preventDefault();
                                     handleEditSubmit(editingHoliday);
                                   }}
-                                  className="space-y-4"
                                 >
-                                  <div className="space-y-4">
-                                    <div className="space-y-2">
-                                      <Label htmlFor="reason">Reason</Label>
+                                  <ScrollArea className="h-full overflow-auto">
+                                    <div className="p-3">
+                                      <label htmlFor="reason">Reason</label>
                                       <Input
                                         id="reason"
+                                        className="mt-2"
                                         value={editingHoliday?.reason || ""}
                                         onChange={(e) =>
                                           setEditingHoliday((prev) =>
@@ -367,12 +372,13 @@ export const Calendar = ({
                                         required
                                       />
                                     </div>
-                                    <div className="space-y-2">
-                                      <Label htmlFor="description">
+                                    <div className="p-3">
+                                      <label htmlFor="description">
                                         Description
-                                      </Label>
+                                      </label>
                                       <Textarea
                                         id="description"
+                                        className="mt-2"
                                         value={
                                           editingHoliday?.description || ""
                                         }
@@ -388,10 +394,10 @@ export const Calendar = ({
                                         }
                                       />
                                     </div>
-                                    <div className="space-y-2">
-                                      <Label htmlFor="startDate">
-                                        Start date
-                                      </Label>
+                                    <div className="p-3">
+                                      <label htmlFor="startDate">
+                                        Start Date
+                                      </label>
                                       <CalendarPicker
                                         id="startDate"
                                         mode="single"
@@ -410,10 +416,11 @@ export const Calendar = ({
                                               : prev,
                                           )
                                         }
+                                        className="mt-2"
                                       />
                                     </div>
-                                    <div className="space-y-2">
-                                      <Label htmlFor="endDate">End date</Label>
+                                    <div className="p-3">
+                                      <label htmlFor="endDate">End Date</label>
                                       <CalendarPicker
                                         id="endDate"
                                         mode="single"
@@ -432,16 +439,14 @@ export const Calendar = ({
                                               : prev,
                                           )
                                         }
+                                        className="mt-2"
                                       />
                                     </div>
-                                  </div>
+                                  </ScrollArea>
                                   <DialogFooter>
-                                    <DialogClose asChild>
-                                      <Button type="button" variant="outline">
-                                        Cancel
-                                      </Button>
-                                    </DialogClose>
-                                    <Button type="submit">Save changes</Button>
+                                    <Button type="submit" className="mt-4">
+                                      Save changes
+                                    </Button>
                                   </DialogFooter>
                                 </form>
                               </DialogContent>
@@ -449,18 +454,14 @@ export const Calendar = ({
 
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-destructive hover:bg-destructive/12 hover:text-destructive"
-                                >
+                                <Button variant="destructive" size="sm">
                                   Delete
                                 </Button>
                               </AlertDialogTrigger>
-                              <AlertDialogContent className="sm:max-w-md">
+                              <AlertDialogContent>
                                 <AlertDialogHeader>
                                   <AlertDialogTitle>
-                                    Delete this holiday?
+                                    Are you absolutely sure?
                                   </AlertDialogTitle>
                                   <AlertDialogDescription>
                                     This action cannot be undone. This will
@@ -471,9 +472,6 @@ export const Calendar = ({
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                                   <AlertDialogAction
                                     onClick={() => handleDelete(holiday.id)}
-                                    className={buttonVariants({
-                                      variant: "destructive",
-                                    })}
                                   >
                                     Delete
                                   </AlertDialogAction>
@@ -489,11 +487,10 @@ export const Calendar = ({
               </Table>
             </ScrollArea>
           ) : (
-            <EmptyState
-              icon={<CalendarOff />}
-              title="No holidays scheduled"
-              description="Add a holiday to block out days on the calendar."
-            />
+            <div className="flex flex-col items-center justify-center rounded-lg p-8">
+              <MdHolidayVillage className="text-muted-foreground mb-4 h-16 w-16 md:h-24 md:w-24" />
+              <h1 className="text-base font-semibold">No holidays scheduled</h1>
+            </div>
           )}
         </div>
       )}

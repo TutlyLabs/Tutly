@@ -9,7 +9,7 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import { eventDot, type Event } from "./types";
+import type { Event } from "./types";
 
 interface MonthCalendarProps {
   month: Date;
@@ -57,7 +57,7 @@ export function MonthCalendar({
   return (
     <div className={`${compact ? "text-xs" : "text-sm"}`}>
       <h2
-        className={`${compact ? "text-sm" : "text-base"} text-foreground mb-3 font-semibold`}
+        className={`${compact ? "text-sm" : "text-xl"} text-foreground mb-3 font-semibold`}
       >
         {format(month, "MMMM yyyy")}
       </h2>
@@ -65,7 +65,7 @@ export function MonthCalendar({
         {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((dayName) => (
           <div
             key={dayName}
-            className={`${compact ? "h-7" : "h-9"} text-muted-foreground flex items-center justify-center text-center text-xs font-medium`}
+            className={`${compact ? "h-7" : "h-9"} text-muted-foreground flex items-center justify-center text-center text-[11px] font-medium tracking-wide uppercase`}
           >
             {dayName}
           </div>
@@ -79,21 +79,21 @@ export function MonthCalendar({
             return (
               <div
                 key={`${weekIndex}-${dayIndex}`}
-                className={`${compact ? "h-7 w-7" : "h-9 w-9"} relative mx-auto my-0.5 flex flex-col items-center justify-center rounded-full tabular-nums ${
+                className={`${compact ? "h-7 w-7" : "h-9 w-9"} relative mx-auto my-0.5 flex flex-col items-center justify-center rounded-full ${
                   isToday
-                    ? "ring-primary text-primary font-semibold ring-2"
+                    ? "bg-primary text-primary-foreground font-semibold"
                     : isCurrentMonth
                       ? "text-foreground"
-                      : "text-muted-foreground/60"
+                      : "text-muted-foreground/50"
                 }`}
               >
                 <span>{getDate(day)}</span>
                 {dayEvents.length > 0 && (
-                  <button
-                    type="button"
-                    className={`absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 cursor-pointer rounded-full ${eventDot(dayEvents[0]!.type)}`}
+                  <span
+                    className={`absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${
+                      isToday ? "bg-primary-foreground" : "bg-primary"
+                    }`}
                     title={dayEvents.map((e) => e.name).join(", ")}
-                    aria-label={dayEvents.map((e) => e.name).join(", ")}
                     onClick={() => onEventClick(dayEvents[0]!)}
                   />
                 )}

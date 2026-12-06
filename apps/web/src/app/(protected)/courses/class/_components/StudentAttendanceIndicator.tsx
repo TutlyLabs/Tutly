@@ -1,6 +1,5 @@
 "use client";
 
-import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@tutly/ui/badge";
 import {
@@ -9,6 +8,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@tutly/ui/tooltip";
+import { FaCheckCircle, FaTimesCircle, FaClock } from "react-icons/fa";
 
 interface StudentAttendanceIndicatorProps {
   courseId: string;
@@ -35,9 +35,15 @@ function StatusChip({
   href: string;
   icon: React.ReactNode;
   label: string;
-  tone: "success" | "danger" | "muted";
+  tone: "emerald" | "rose" | "muted";
   tooltip?: string;
 }) {
+  const toneClasses: Record<typeof tone, string> = {
+    emerald:
+      "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400",
+    rose: "bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-400",
+    muted: "bg-muted/60 text-muted-foreground hover:bg-muted",
+  };
   const chip = (
     <Link
       href={href}
@@ -46,10 +52,13 @@ function StatusChip({
       aria-label={label}
       title={label}
     >
-      <Badge variant={tone} className="cursor-pointer">
+      <Badge
+        variant="outline"
+        className={`flex h-7 cursor-pointer items-center gap-1.5 ${toneClasses[tone]}`}
+      >
         {icon}
         {/* Full label desktop, icon-only mobile */}
-        <span className="hidden sm:inline">{label}</span>
+        <span className="hidden text-xs font-medium sm:inline">{label}</span>
       </Badge>
     </Link>
   );
@@ -78,8 +87,8 @@ export default function StudentAttendanceIndicator({
       <StatusChip
         href={href}
         tone="muted"
-        icon={<Clock />}
-        label="Attendance not marked"
+        icon={<FaClock className="h-3 w-3" />}
+        label="Not Marked Yet"
       />
     );
   }
@@ -88,8 +97,8 @@ export default function StudentAttendanceIndicator({
     return (
       <StatusChip
         href={href}
-        tone="success"
-        icon={<CheckCircle2 />}
+        tone="emerald"
+        icon={<FaCheckCircle className="h-3 w-3" />}
         label={
           attendance.attendedDuration
             ? `Present (${attendance.attendedDuration}m)`
@@ -106,8 +115,8 @@ export default function StudentAttendanceIndicator({
   return (
     <StatusChip
       href={href}
-      tone="danger"
-      icon={<XCircle />}
+      tone="rose"
+      icon={<FaTimesCircle className="h-3 w-3" />}
       label={label}
       tooltip={
         attendance?.attendedDuration

@@ -13,9 +13,6 @@ import { UserMenu } from "./UserMenu";
 import Notifications from "../Notifications";
 import { CommandPalette, CommandPaletteTrigger } from "../CommandPalette";
 import { usePathname } from "next/navigation";
-import { LifeBuoy } from "lucide-react";
-import { Button } from "@tutly/ui/button";
-import { openCrispChat } from "../Crisp";
 
 interface AppHeaderProps {
   user: SessionUser;
@@ -48,32 +45,31 @@ export function AppHeader({ user, crumbReplacement = {} }: AppHeaderProps) {
     <>
       <header
         className={[
-          "bg-background sticky top-0 z-40 flex shrink-0 items-center border-b",
-          "h-[calc(3.5rem+env(safe-area-inset-top))]",
+          "bg-background/85 supports-[backdrop-filter]:bg-background/65",
+          "sticky top-0 z-40 flex shrink-0 items-center backdrop-blur",
+          "h-[calc(3.5rem+env(safe-area-inset-top))] sm:h-[calc(4rem+env(safe-area-inset-top))]",
+          "border-border/80 border-b",
           "pt-[env(safe-area-inset-top)]",
-          "pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]",
-          "sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))]",
+          "pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))]",
+          "sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))]",
         ].join(" ")}
       >
-        <div className="flex w-full items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-center">
+        <div className="flex w-full items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center pl-12 sm:pl-4">
             {isMobile ? (
               <Link
                 href="/dashboard"
                 aria-label="Tutly home"
-                className="flex items-center gap-2 select-none"
+                className="flex items-center select-none"
               >
                 <Image
                   src="/icon.png"
-                  alt=""
+                  alt="Tutly"
                   width={28}
                   height={28}
-                  className="size-7 rounded-md object-contain"
+                  className="h-7 w-7 rounded-lg object-contain"
                   priority
                 />
-                <span className="text-foreground truncate text-[15px] font-semibold tracking-tight">
-                  {user.organization?.name ?? "Tutly"}
-                </span>
               </Link>
             ) : (
               <DynamicBreadcrumbs
@@ -82,25 +78,17 @@ export function AppHeader({ user, crumbReplacement = {} }: AppHeaderProps) {
               />
             )}
           </div>
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-4">
             {!isMobile && (
               <CommandPaletteTrigger
                 onClick={() => setCommandPaletteOpen(true)}
-                className="mr-1 w-[240px]"
+                className="w-[260px]"
               />
             )}
-            {!isMobile && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Help and support"
-                title="Help and support"
-                onClick={() => openCrispChat()}
-                className="text-muted-foreground hover:text-foreground size-9"
-              >
-                <LifeBuoy className="size-[18px]" />
-              </Button>
+            {user.role && (
+              <span className="text-foreground hidden text-base font-medium tracking-wide sm:inline-block">
+                {user.role}
+              </span>
             )}
             <ModeToggle />
             <Notifications user={user} />

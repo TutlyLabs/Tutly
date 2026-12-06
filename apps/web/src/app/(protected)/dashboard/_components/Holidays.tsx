@@ -11,7 +11,6 @@ import { Calendar } from "@tutly/ui/calendar";
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -58,77 +57,80 @@ export default function AddHolidayDialog() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="default">Add holiday</Button>
+        <Button variant="default">Add Holiday</Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add holiday</DialogTitle>
+          <DialogTitle>Add Holiday</DialogTitle>
+          <form
+            onSubmit={handleSubmit}
+            className="mx-auto w-full space-y-4 rounded-lg pt-4 shadow-md"
+          >
+            <div className="space-y-1">
+              <Label htmlFor="reason">Reason</Label>
+              <Input id="reason" name="reason" required />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="description">Description</Label>
+              <Textarea id="description" name="description" required />
+            </div>
+            <div className="space-y-1">
+              <Label>Start Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-left font-normal"
+                  >
+                    {startDate ? (
+                      day(startDate).format("DD-MM-YYYY")
+                    ) : (
+                      <span>Pick a date</span>
+                    )}
+                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={startDate}
+                    onSelect={setStartDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="space-y-1">
+              <Label>End Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-left font-normal"
+                  >
+                    {endDate ? (
+                      day(endDate).format("DD-MM-YYYY")
+                    ) : (
+                      <span>Pick a date</span>
+                    )}
+                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={endDate}
+                    onSelect={setEndDate}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <Button type="submit" className="w-full">
+              Submit
+            </Button>
+          </form>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="reason">Reason</Label>
-            <Input id="reason" name="reason" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea id="description" name="description" required />
-          </div>
-          <div className="space-y-2">
-            <Label>Start date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="w-full justify-start text-left font-normal"
-                >
-                  {startDate ? (
-                    day(startDate).format("DD-MM-YYYY")
-                  ) : (
-                    <span>Pick a date</span>
-                  )}
-                  <CalendarIcon className="text-muted-foreground ml-auto" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={startDate}
-                  onSelect={setStartDate}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-          <div className="space-y-2">
-            <Label>End date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="w-full justify-start text-left font-normal"
-                >
-                  {endDate ? (
-                    day(endDate).format("DD-MM-YYYY")
-                  ) : (
-                    <span>Pick a date</span>
-                  )}
-                  <CalendarIcon className="text-muted-foreground ml-auto" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={endDate}
-                  onSelect={setEndDate}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-          <DialogFooter>
-            <Button type="submit">Add holiday</Button>
-          </DialogFooter>
-        </form>
       </DialogContent>
     </Dialog>
   );

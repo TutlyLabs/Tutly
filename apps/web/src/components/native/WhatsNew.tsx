@@ -94,18 +94,18 @@ export default function WhatsNew() {
     >
       <SheetContent
         side="bottom"
-        className="max-h-[85vh] overflow-y-auto rounded-t-xl border-t p-0 sm:mx-auto sm:max-w-md"
+        className="rounded-t-2xl border-t p-0 sm:mx-auto sm:max-w-md"
       >
-        <div className="flex flex-col gap-4 px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="flex flex-col gap-4 px-5 pt-6 pb-5">
           <div className="flex items-center gap-3">
-            <div className="bg-primary/10 text-primary grid size-11 shrink-0 place-items-center rounded-xl">
-              <Sparkles className="size-5" />
+            <div className="bg-primary/10 text-primary flex h-11 w-11 items-center justify-center rounded-2xl">
+              <Sparkles className="h-5 w-5" />
             </div>
             <SheetHeader className="space-y-0.5 p-0 text-left">
-              <SheetTitle className="text-foreground text-base font-semibold">
+              <SheetTitle className="text-foreground text-lg">
                 What&apos;s new in v{version}
               </SheetTitle>
-              <SheetDescription className="text-muted-foreground text-sm">
+              <SheetDescription className="text-muted-foreground text-xs">
                 The latest improvements to Tutly.
               </SheetDescription>
             </SheetHeader>
@@ -113,13 +113,13 @@ export default function WhatsNew() {
           <ul className="flex flex-col gap-3">
             {entries.map((e, i) => (
               <li key={i} className="flex items-start gap-3">
-                <CheckCircle2 className="text-success mt-0.5 size-4 shrink-0" />
-                <div className="min-w-0">
+                <CheckCircle2 className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+                <div>
                   <p className="text-foreground text-sm font-medium">
                     {e.title}
                   </p>
                   {e.detail && (
-                    <p className="text-muted-foreground mt-0.5 text-sm">
+                    <p className="text-muted-foreground mt-0.5 text-xs">
                       {e.detail}
                     </p>
                   )}
@@ -127,7 +127,7 @@ export default function WhatsNew() {
               </li>
             ))}
           </ul>
-          <Button onClick={handleDismiss} className="mt-2 h-11 w-full">
+          <Button onClick={handleDismiss} className="mt-2 h-10 w-full text-sm">
             Got it
           </Button>
         </div>
