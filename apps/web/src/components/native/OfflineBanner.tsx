@@ -44,9 +44,9 @@ export default function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="bg-destructive text-destructive-foreground fixed top-[env(safe-area-inset-top)] right-0 left-0 z-[60] flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-medium"
+      className="bg-destructive text-destructive-foreground fixed top-0 right-0 left-0 z-[60] flex items-center justify-center gap-2 pt-[calc(env(safe-area-inset-top)+0.375rem)] pr-[max(1rem,env(safe-area-inset-right))] pb-1.5 pl-[max(1rem,env(safe-area-inset-left))] text-xs font-medium"
     >
-      <WifiOff className="h-3.5 w-3.5" />
+      <WifiOff className="size-4 shrink-0" />
       <span>You&apos;re offline. Changes will sync when you reconnect.</span>
     </div>
   );

@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FaFolder, FaFolderOpen } from "react-icons/fa6";
-import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
-import { MdOndemandVideo } from "react-icons/md";
-import { IoStatsChart } from "react-icons/io5";
-import { Clock } from "lucide-react";
+import {
+  BarChart3,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Folder,
+  FolderOpen,
+  MonitorPlay,
+} from "lucide-react";
 import Link from "next/link";
 
+import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
 import { ScrollArea } from "@tutly/ui/scroll-area";
 import {
@@ -92,23 +97,37 @@ function ClassSidebar({
     return (
       <div key={classItem.id} className="relative flex items-center gap-1">
         <Button
-          variant={currentClassId === classItem.id ? "secondary" : "ghost"}
+          variant="ghost"
           asChild
-          className="w-full justify-start gap-2"
+          className={cn(
+            "h-auto min-h-9 w-full justify-start gap-2 py-2 font-normal",
+            currentClassId === classItem.id &&
+              "bg-accent text-foreground font-medium",
+          )}
         >
-          <Link href={`/courses/class?id=${courseId}&classId=${classItem.id}`}>
-            <MdOndemandVideo className="h-4 w-4" />
+          <Link
+            href={`/courses/class?id=${courseId}&classId=${classItem.id}`}
+            aria-current={currentClassId === classItem.id ? "page" : undefined}
+          >
+            <MonitorPlay
+              className={cn(
+                currentClassId === classItem.id
+                  ? "text-primary"
+                  : "text-muted-foreground",
+              )}
+            />
             <span className="flex-1 truncate text-left">{classItem.title}</span>
             {liveStatus === "live" && (
-              <span className="ml-auto flex items-center gap-1 rounded-full bg-red-500/20 px-1.5 py-0.5 text-[10px] font-bold text-red-400">
-                <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" />
-                LIVE
-              </span>
+              <Badge variant="danger" className="ml-auto">
+                <span className="bg-destructive inline-block size-1.5 animate-pulse rounded-full" />
+                Live
+              </Badge>
             )}
             {liveStatus === "upcoming" && (
-              <span className="text-muted-foreground ml-auto">
-                <Clock className="h-3 w-3" />
-              </span>
+              <Clock
+                className="text-muted-foreground ml-auto"
+                aria-label="Upcoming"
+              />
             )}
           </Link>
         </Button>
@@ -124,22 +143,27 @@ function ClassSidebar({
           mobileFull ? "w-full" : isCollapsed ? "w-0" : "w-[220px]",
           mobileFull
             ? "bg-background flex h-full flex-col"
-            : "bg-background flex h-full flex-col border-r shadow-sm",
+            : "bg-background flex h-full flex-col border-r",
         )}
       >
         {!mobileFull && (
-          <div className={cn("border-b px-3 py-2", isCollapsed && "hidden")}>
+          <div className={cn("border-b px-4 py-3", isCollapsed && "hidden")}>
             <Link
               href={`/courses/detail?id=${courseId}`}
-              className="hover:opacity-80"
+              className="underline-offset-4 hover:underline"
             >
-              <h1 className="text-foreground text-sm font-semibold">{title}</h1>
+              <h2 className="text-foreground text-sm font-semibold">{title}</h2>
             </Link>
           </div>
         )}
         {(currentUser?.role === "INSTRUCTOR" || isCourseAdmin) && (
           <TooltipProvider>
-            <div className="flex justify-around border-b py-2">
+            <div
+              className={cn(
+                "flex items-center justify-around border-b px-2 py-2",
+                isCollapsed && !mobileFull && "hidden",
+              )}
+            >
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div>
@@ -147,7 +171,7 @@ function ClassSidebar({
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Manage Folders</p>
+                  <p>Manage folders</p>
                 </TooltipContent>
               </Tooltip>
 
@@ -158,7 +182,7 @@ function ClassSidebar({
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>New Class</p>
+                  <p>New class</p>
                 </TooltipContent>
               </Tooltip>
 
@@ -169,26 +193,28 @@ function ClassSidebar({
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>New Assignment</p>
+                  <p>New assignment</p>
                 </TooltipContent>
               </Tooltip>
 
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div>
-                    <Link
-                      href={`/tutor/statistics/detail?id=${courseId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
                     >
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-8 w-8 cursor-pointer"
+                      <Link
+                        href={`/tutor/statistics/detail?id=${courseId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Statistics"
                       >
-                        <IoStatsChart className="h-4 w-4" />
-                      </Button>
-                    </Link>
+                        <BarChart3 />
+                      </Link>
+                    </Button>
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -223,16 +249,20 @@ function ClassSidebar({
                       )
                     }
                     className="w-full justify-start gap-2 font-medium"
+                    aria-expanded={isOpen}
                   >
                     {isOpen ? (
-                      <FaFolderOpen className="h-4 w-4" />
+                      <FolderOpen className="text-muted-foreground" />
                     ) : (
-                      <FaFolder className="h-4 w-4" />
+                      <Folder className="text-muted-foreground" />
                     )}
-                    {folder.title}
+                    <span className="truncate">{folder.title}</span>
+                    <span className="text-muted-foreground ml-auto text-xs font-normal tabular-nums">
+                      {classItems.length}
+                    </span>
                   </Button>
                   {isOpen && (
-                    <div className="ml-4 space-y-1">
+                    <div className="ml-4 space-y-1 border-l pl-2">
                       {classItems.map(renderClassButton)}
                     </div>
                   )}
@@ -253,11 +283,10 @@ function ClassSidebar({
             variant="outline"
             size="icon"
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className={cn(
-              "absolute top-[350px] -right-4 h-8 w-8 rounded-full shadow-md transition-all duration-300",
-            )}
+            aria-label={isCollapsed ? "Show class list" : "Hide class list"}
+            className="bg-background absolute top-1/2 -right-4 size-8 rounded-full shadow-sm"
           >
-            {isCollapsed ? <IoIosArrowForward /> : <IoIosArrowBack />}
+            {isCollapsed ? <ChevronRight /> : <ChevronLeft />}
           </Button>
         )}
       </div>

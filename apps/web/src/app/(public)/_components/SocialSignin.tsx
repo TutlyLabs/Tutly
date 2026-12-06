@@ -78,50 +78,54 @@ export function SocialSignin({
   }
 
   return (
-    <div className="mt-4 space-y-3">
-      <div className="relative">
-        <div className="border-border absolute inset-0 flex items-center">
-          <span className="w-full border-t" />
-        </div>
-        <div className="relative flex justify-center text-[11px] tracking-wide uppercase">
-          <span className="bg-card text-muted-foreground px-2">
-            Or continue with
-          </span>
-        </div>
+    <div className="mt-6 space-y-3">
+      <div className="flex items-center gap-3">
+        <span className="bg-border h-px flex-1" />
+        <span className="text-muted-foreground text-xs">Or continue with</span>
+        <span className="bg-border h-px flex-1" />
       </div>
       {isGoogleSignInEnabled && (
         <Button
+          type="button"
           variant="outline"
-          className="bg-background hover:bg-accent flex h-10 w-full items-center justify-center gap-2 text-sm"
+          className="h-11 w-full lg:h-10"
           onClick={handleGoogleSignIn}
           disabled={isGoogleLoading || isLoading}
         >
-          <Image
-            src="/integrations/google.png"
-            alt="Google logo"
-            width={20}
-            height={20}
-          />
-          {isGoogleLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isGoogleLoading ? "Connecting..." : "Continue with Google"}
+          {isGoogleLoading ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <Image
+              src="/integrations/google.png"
+              alt=""
+              width={18}
+              height={18}
+              className="size-[18px]"
+            />
+          )}
+          {isGoogleLoading ? "Connecting…" : "Continue with Google"}
         </Button>
       )}
       {isGithubSignInEnabled && (
         <Button
+          type="button"
           variant="outline"
-          className="bg-background hover:bg-accent flex h-10 w-full items-center justify-center gap-2 text-sm"
+          className="h-11 w-full lg:h-10"
           onClick={handleGithubSignIn}
           disabled={isGithubLoading || isLoading}
         >
-          <Image
-            src="/integrations/github.png"
-            alt="GitHub logo"
-            width={20}
-            height={20}
-            className="rounded-full bg-white"
-          />
-          {isGithubLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isGithubLoading ? "Connecting..." : "Continue with GitHub"}
+          {isGithubLoading ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <Image
+              src="/integrations/github.png"
+              alt=""
+              width={18}
+              height={18}
+              className="size-[18px] rounded-full bg-white"
+            />
+          )}
+          {isGithubLoading ? "Connecting…" : "Continue with GitHub"}
         </Button>
       )}
     </div>

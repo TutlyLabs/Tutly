@@ -9,15 +9,15 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "@/trpc/react";
-import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
 import type { ChartConfig } from "@tutly/ui/chart";
 import { ChartContainer, ChartTooltip } from "@tutly/ui/chart";
-import { InboxIcon } from "lucide-react";
+
+import { ChartCard, ChartEmpty } from "./chart-card";
 
 const chartConfig = {
   attendees: {
     label: "Present",
-    color: "var(--color-chart-1)",
+    color: "var(--chart-1)",
   },
 } satisfies ChartConfig;
 
@@ -53,7 +53,7 @@ function AttendanceTooltip({ active, payload }: any) {
           {d.totalEligible}
         </span>
       </div>
-      <div className="text-muted-foreground mt-2 border-t pt-1.5 text-[11px]">
+      <div className="text-muted-foreground mt-2 border-t pt-1.5 text-xs">
         Attendance rate · {rate}%
       </div>
     </div>
@@ -79,64 +79,51 @@ export function Linechart({
 
   if (data.length === 0) {
     return (
-      <Card className="h-[300px] w-full shadow-sm">
-        <CardHeader>
-          <CardTitle>Attendance</CardTitle>
-        </CardHeader>
-        <CardContent className="flex h-[250px] w-full items-center justify-center">
-          <div className="text-muted-foreground text-center">
-            <InboxIcon className="mx-auto mb-2 h-8 w-8" />
-            <p>No attendance data available</p>
-          </div>
-        </CardContent>
-      </Card>
+      <ChartCard title="Attendance">
+        <ChartEmpty message="No attendance data yet" />
+      </ChartCard>
     );
   }
 
   return (
-    <Card className="h-[300px] w-full shadow-sm">
-      <CardHeader>
-        <CardTitle>Attendance</CardTitle>
-      </CardHeader>
-      <CardContent className="h-[250px] w-full">
-        <ChartContainer config={chartConfig} className="h-full w-full">
-          <BarChart
-            data={data}
-            margin={{
-              top: 20,
-              right: 30,
-              left: 20,
-              bottom: 5,
-            }}
+    <ChartCard title="Attendance">
+      <ChartContainer config={chartConfig} className="h-full w-full">
+        <BarChart
+          data={data}
+          margin={{
+            top: 20,
+            right: 30,
+            left: 20,
+            bottom: 5,
+          }}
+        >
+          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <XAxis
+            dataKey="class"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+          />
+          <YAxis tickLine={false} axisLine={false} tickMargin={8} />
+          <ChartTooltip
+            cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+            content={<AttendanceTooltip />}
+          />
+          <Bar
+            dataKey="attendees"
+            fill="var(--color-attendees)"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={50}
           >
-            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis
-              dataKey="class"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-            />
-            <YAxis tickLine={false} axisLine={false} tickMargin={8} />
-            <ChartTooltip
-              cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-              content={<AttendanceTooltip />}
-            />
-            <Bar
+            <LabelList
               dataKey="attendees"
-              fill="var(--color-attendees)"
-              radius={[4, 4, 0, 0]}
-              maxBarSize={50}
-            >
-              <LabelList
-                dataKey="attendees"
-                position="top"
-                className="fill-foreground"
-                fontSize={12}
-              />
-            </Bar>
-          </BarChart>
-        </ChartContainer>
-      </CardContent>
-    </Card>
+              position="top"
+              className="fill-foreground"
+              fontSize={12}
+            />
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+    </ChartCard>
   );
 }

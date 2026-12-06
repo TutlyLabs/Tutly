@@ -16,6 +16,7 @@ import {
   AccordionTrigger,
 } from "@tutly/ui/accordion";
 import { Button } from "@tutly/ui/button";
+import { Badge } from "@tutly/ui/badge";
 import {
   Form,
   FormControl,
@@ -142,26 +143,35 @@ export const GeminiIntegration = ({
   }
 
   return (
-    <Accordion type="single" collapsible className="mt-8 w-full">
+    <Accordion
+      type="single"
+      collapsible
+      className="bg-card w-full rounded-xl border shadow-xs"
+    >
       <AccordionItem value="gemini">
-        <AccordionTrigger className="flex flex-row items-center gap-4 p-4">
-          <div className="flex flex-row items-center gap-4">
+        <AccordionTrigger className="items-center px-4 py-3 hover:no-underline sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
             <Image
               src="/integrations/gemini.png"
               alt="Gemini"
               width={28}
               height={28}
-              className="h-7 w-7"
+              className="size-8 shrink-0 object-contain"
             />
-            <span className="text-lg font-semibold">Gemini API</span>
+            <span className="text-foreground truncate text-sm font-semibold">
+              Gemini API
+            </span>
+            <Badge variant={gemini ? "success" : "muted"}>
+              {gemini ? "Connected" : "Not connected"}
+            </Badge>
           </div>
         </AccordionTrigger>
-        <AccordionContent className="p-4 pt-0">
-          <div className="flex flex-col gap-2">
-            <div className="border-primary bg-primary/10 text-foreground mb-4 rounded-md border-l-4 p-4">
-              <strong className="mb-2 block">
-                How to set up Gemini API Integration:
-              </strong>
+        <AccordionContent className="px-4 sm:px-5">
+          <div className="flex flex-col">
+            <div className="bg-muted/50 text-muted-foreground mb-4 rounded-lg border p-4 text-sm">
+              <p className="text-foreground mb-2 font-medium">
+                How to set up the Gemini API integration
+              </p>
               <ol className="list-inside list-decimal space-y-1">
                 <li>
                   Go to{" "}
@@ -169,14 +179,14 @@ export const GeminiIntegration = ({
                     href="https://aistudio.google.com/app/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary hover:text-primary/80 underline underline-offset-2"
+                    className="text-primary underline-offset-4 hover:underline"
                   >
                     Google AI Studio
                   </Link>{" "}
                   and create an API key.
                 </li>
                 <li>Copy the API key and paste it below.</li>
-                <li>Click on validate button to validate the API key.</li>
+                <li>Select Validate to check the key.</li>
               </ol>
             </div>
           </div>
@@ -186,13 +196,13 @@ export const GeminiIntegration = ({
               className="flex flex-col gap-2"
               autoComplete="off"
             >
-              <div className="flex flex-row items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <FormField
                   control={form.control}
                   name="apiKey"
                   render={({ field }) => (
-                    <FormItem className="w-full">
-                      <FormLabel>Enter Gemini API Key</FormLabel>
+                    <FormItem className="w-full space-y-2">
+                      <FormLabel>Gemini API key</FormLabel>
                       <FormControl>
                         <Input
                           id="gemini-api-key"
@@ -211,40 +221,35 @@ export const GeminiIntegration = ({
                 {(!gemini || editMode) && (
                   <Button
                     type="submit"
-                    className="mt-auto shrink-0"
+                    className="shrink-0"
                     disabled={checking || !editMode}
                   >
-                    {checking ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      "Validate"
-                    )}
+                    {checking && <Loader2 className="animate-spin" />}
+                    Validate
                   </Button>
                 )}
 
                 {gemini && !editMode && (
-                  <div className="mt-auto flex flex-row items-center gap-2">
-                    <div className="flex-1" />
-                    <Button
-                      type="button"
-                      className="mt-auto shrink-0"
-                      onClick={handleEdit}
-                    >
-                      Edit
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0"
+                    onClick={handleEdit}
+                  >
+                    Edit
+                  </Button>
                 )}
               </div>
             </form>
           </Form>
           {showChecks && editMode && (
-            <div className="mt-6 flex flex-col items-center justify-center">
-              <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border bg-transparent p-6">
-                <h4 className="mb-2 text-center text-base font-semibold">
-                  API Validation
+            <div className="mt-4">
+              <div className="flex w-full flex-col gap-3 rounded-lg border p-4">
+                <h4 className="text-foreground text-sm font-semibold">
+                  API validation
                 </h4>
                 <ValidationCheck
-                  label="API Key Validation"
+                  label="API key validation"
                   result={results.validation}
                 />
               </div>
@@ -268,43 +273,40 @@ function ValidationCheck({
     models?: string[];
   } | null;
 }) {
-  let icon = <Loader2 className="h-4 w-4 animate-spin text-gray-400" />;
+  let icon = <Loader2 className="text-muted-foreground size-4 animate-spin" />;
   let errorMsg = "";
   let successContent = null;
 
   if (result && result.ok === true) {
-    icon = <CheckCircle2 className="h-4 w-4 text-green-600" />;
+    icon = <CheckCircle2 className="text-success size-4" />;
     if (result.models && result.models.length > 0) {
       successContent = (
-        <div className="mt-2 text-xs text-green-600">
-          <div className="mb-1 font-medium">
-            Available models ({result.modelsCount}):
+        <div className="text-xs">
+          <div className="text-muted-foreground mb-2 font-medium tabular-nums">
+            Available models ({result.modelsCount})
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {result.models.map((model, index) => (
-              <span
-                key={index}
-                className="rounded border border-green-200 bg-green-50 px-2 py-1 text-green-700"
-              >
+              <Badge key={index} variant="success" className="font-mono">
                 {model}
-              </span>
+              </Badge>
             ))}
           </div>
         </div>
       );
     }
   } else if (result && result.ok === false) {
-    icon = <XCircle className="h-4 w-4 text-red-600" />;
+    icon = <XCircle className="text-destructive size-4" />;
     errorMsg = result.error || "";
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="flex-shrink-0">{icon}</span>
-        <span className="font-medium">{label}</span>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="shrink-0">{icon}</span>
+        <span className="text-foreground font-medium">{label}</span>
         {errorMsg && (
-          <span className="ml-2 text-xs text-red-500">{errorMsg}</span>
+          <span className="text-destructive text-xs">{errorMsg}</span>
         )}
       </div>
       {successContent}

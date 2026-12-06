@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import {
   Bell,
@@ -17,6 +16,11 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
+import { Card } from "@tutly/ui/card";
+import { EmptyState } from "@tutly/ui/empty-state";
+import { PageHeader } from "@tutly/ui/page-header";
+import { Skeleton } from "@tutly/ui/skeleton";
+import { UserAvatar } from "@/components/UserAvatar";
 import { cn } from "@tutly/utils";
 import { toast } from "sonner";
 
@@ -37,57 +41,57 @@ const EVENT_META: Record<
 > = {
   CLASS_CREATED: {
     icon: BookOpen,
-    label: "New Class",
-    color: "text-sky-600",
-    bg: "bg-sky-100 dark:bg-sky-900/30",
+    label: "New class",
+    color: "text-info",
+    bg: "bg-info/12",
   },
   ASSIGNMENT_CREATED: {
     icon: ClipboardList,
     label: "Assignment",
-    color: "text-amber-600",
-    bg: "bg-amber-100 dark:bg-amber-900/30",
+    color: "text-warning",
+    bg: "bg-warning/12",
   },
   ASSIGNMENT_REVIEWED: {
     icon: CheckCheck,
     label: "Reviewed",
-    color: "text-emerald-600",
-    bg: "bg-emerald-100 dark:bg-emerald-900/30",
+    color: "text-success",
+    bg: "bg-success/12",
   },
   LEADERBOARD_UPDATED: {
     icon: Trophy,
     label: "Leaderboard",
-    color: "text-violet-600",
-    bg: "bg-violet-100 dark:bg-violet-900/30",
+    color: "text-primary",
+    bg: "bg-primary/10",
   },
   DOUBT_RESPONDED: {
     icon: MessageSquare,
     label: "Doubt",
-    color: "text-blue-600",
-    bg: "bg-blue-100 dark:bg-blue-900/30",
+    color: "text-primary",
+    bg: "bg-primary/10",
   },
   ATTENDANCE_MISSED: {
     icon: AlertCircle,
     label: "Attendance",
-    color: "text-red-600",
-    bg: "bg-red-100 dark:bg-red-900/30",
+    color: "text-destructive",
+    bg: "bg-destructive/12",
   },
   CUSTOM_MESSAGE: {
     icon: Bell,
     label: "Message",
-    color: "text-primary",
-    bg: "bg-primary/10",
+    color: "text-muted-foreground",
+    bg: "bg-muted",
   },
   CHAT_MENTION: {
     icon: MessageSquare,
     label: "Mention",
-    color: "text-indigo-600",
-    bg: "bg-indigo-100 dark:bg-indigo-900/30",
+    color: "text-primary",
+    bg: "bg-primary/10",
   },
   DIRECT_MESSAGE: {
     icon: MessageSquare,
-    label: "Direct Message",
-    color: "text-teal-600",
-    bg: "bg-teal-100 dark:bg-teal-900/30",
+    label: "Direct message",
+    color: "text-info",
+    bg: "bg-info/12",
   },
 };
 
@@ -142,58 +146,52 @@ export default function NotificationsPage() {
   const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <Bell className="text-primary h-5 w-5" />
-            <h1 className="text-foreground text-xl font-bold">Notifications</h1>
-            {unreadCount > 0 && (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                {unreadCount}
-              </span>
-            )}
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {notifications.length} notification
-            {notifications.length !== 1 ? "s" : ""}
-          </p>
-        </div>
-        {unreadCount > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => markAll.mutate()}
-            disabled={markAll.isPending}
-          >
-            <Check className="h-3.5 w-3.5" />
-            Mark all read
-          </Button>
-        )}
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Notifications"
+        description={
+          isLoading
+            ? "Loading your notifications…"
+            : unreadCount > 0
+              ? `${unreadCount} unread of ${notifications.length}`
+              : `${notifications.length} notification${notifications.length !== 1 ? "s" : ""}`
+        }
+        actions={
+          unreadCount > 0 ? (
+            <Button
+              variant="outline"
+              onClick={() => markAll.mutate()}
+              disabled={markAll.isPending}
+            >
+              <Check />
+              Mark all read
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {/* List */}
       {isLoading ? (
-        <div className="space-y-2">
+        <Card className="divide-y overflow-hidden">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="bg-card h-20 animate-pulse rounded-xl border"
-            />
+            <div key={i} className="flex items-start gap-3 p-4">
+              <Skeleton className="size-9 shrink-0 rounded-lg" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-32" />
+              </div>
+            </div>
           ))}
-        </div>
+        </Card>
       ) : notifications.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-16 text-center">
-          <div className="bg-muted flex h-16 w-16 items-center justify-center rounded-full">
-            <BellOff className="text-muted-foreground h-8 w-8" />
-          </div>
-          <h2 className="text-foreground font-semibold">All caught up!</h2>
-          <p className="text-muted-foreground text-sm">No notifications yet.</p>
-        </div>
+        <Card>
+          <EmptyState
+            icon={<BellOff />}
+            title="You're all caught up"
+            description="Updates about classes, assignments and doubts will show up here."
+          />
+        </Card>
       ) : (
-        <div className="space-y-1.5">
+        <Card className="divide-y overflow-hidden">
           {notifications.map((n) => {
             const meta =
               EVENT_META[n.eventType as NotificationEvent] ??
@@ -211,94 +209,78 @@ export default function NotificationsPage() {
             const content = (
               <div
                 className={cn(
-                  "bg-card flex items-start gap-3 rounded-xl border p-4 transition-all",
-                  isUnread
-                    ? "border-primary/20 bg-primary/5 shadow-sm"
-                    : "opacity-80 hover:opacity-100",
-                  link && "cursor-pointer hover:shadow-md",
+                  "flex items-start gap-3 p-4 transition-colors",
+                  link && "hover:bg-muted/60 cursor-pointer",
                 )}
                 onClick={() => {
                   if (isUnread) toggle.mutate({ id: n.id });
                 }}
               >
-                {/* Event icon */}
                 <div
                   className={cn(
-                    "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full",
-                    meta.bg,
+                    "grid size-9 shrink-0 place-items-center rounded-lg",
+                    isUnread
+                      ? cn(meta.bg, meta.color)
+                      : "bg-muted text-muted-foreground",
                   )}
                 >
-                  <Icon className={cn("h-5 w-5", meta.color)} />
+                  <Icon className="size-4" />
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      {/* Sender */}
-                      {sender && (
-                        <div className="mb-1 flex items-center gap-1.5">
-                          {sender.image ? (
-                            <Image
-                              src={sender.image}
-                              alt={sender.name}
-                              width={16}
-                              height={16}
-                              className="rounded-full"
-                            />
-                          ) : (
-                            <div className="bg-muted flex h-4 w-4 items-center justify-center rounded-full text-[8px] font-bold">
-                              {sender.name[0]}
-                            </div>
-                          )}
-                          <Link
-                            href={`/u/${sender.username}`}
-                            className="text-foreground/70 text-xs font-medium hover:underline"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {sender.name}
-                          </Link>
-                        </div>
-                      )}
-                      {/* Message */}
-                      <p
-                        className={cn(
-                          "text-sm leading-snug",
-                          isUnread
-                            ? "text-foreground font-medium"
-                            : "text-foreground/80",
-                        )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  {sender && (
+                    <div className="flex items-center gap-1.5">
+                      <UserAvatar
+                        src={sender.image}
+                        name={sender.name}
+                        size={16}
+                      />
+                      <Link
+                        href={`/u/${sender.username}`}
+                        className="text-muted-foreground truncate text-xs font-medium underline-offset-4 hover:underline"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        {n.message ?? meta.label}
-                      </p>
+                        {sender.name}
+                      </Link>
                     </div>
-                    <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
-                      <span className="text-muted-foreground text-[10px] whitespace-nowrap">
-                        {formatDistanceToNow(new Date(n.createdAt), {
-                          addSuffix: true,
-                        })}
-                      </span>
-                      {isUnread && (
-                        <span className="bg-primary h-2 w-2 rounded-full" />
-                      )}
-                    </div>
-                  </div>
-                  <span
+                  )}
+                  <p
                     className={cn(
-                      "mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium",
-                      meta.bg,
-                      meta.color,
+                      "text-sm leading-snug break-words",
+                      isUnread
+                        ? "text-foreground font-medium"
+                        : "text-muted-foreground",
                     )}
                   >
-                    {meta.label}
-                  </span>
+                    {n.message ?? meta.label}
+                  </p>
+                  <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs">
+                    <span>{meta.label}</span>
+                    <span aria-hidden>·</span>
+                    <span className="tabular-nums">
+                      {formatDistanceToNow(new Date(n.createdAt), {
+                        addSuffix: true,
+                      })}
+                    </span>
+                  </p>
                 </div>
+
+                {isUnread && (
+                  <span
+                    className="bg-primary mt-1.5 size-2 shrink-0 rounded-full"
+                    aria-label="Unread"
+                  />
+                )}
               </div>
             );
 
             return (
               <div key={n.id}>
                 {link ? (
-                  <Link href={link} className="block">
+                  <Link
+                    href={link}
+                    className="focus-visible:ring-ring block focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                  >
                     {content}
                   </Link>
                 ) : (
@@ -307,7 +289,7 @@ export default function NotificationsPage() {
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
     </div>
   );

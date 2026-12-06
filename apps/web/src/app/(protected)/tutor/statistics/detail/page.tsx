@@ -6,11 +6,15 @@ import { Suspense } from "react";
 import { Navigate } from "@/components/auth/Navigate";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
+import { CalendarDays, Users } from "lucide-react";
+
+import NoDataFound from "@/components/NoDataFound";
+import { Card } from "@tutly/ui/card";
+import { PageHeader } from "@tutly/ui/page-header";
 import { Barchart } from "../_components/barchart";
 import { Linechart } from "../_components/linechart";
 import { Piechart } from "../_components/piechart";
 import Header from "../_components/header";
-import { Card, CardContent, CardHeader } from "@tutly/ui/card";
 import StudentStats from "../_components/studentStats";
 import TabView from "../_components/TabView";
 import { EvaluationStats } from "../_components/evaluationStats";
@@ -30,7 +34,15 @@ export default function StatisticsDetailPage() {
   });
   if (q.isLoading) return <PageLoader />;
   if (q.isError) return <Navigate to="/" />;
-  if (!q.data) return <div>No statistics data found!</div>;
+  if (!q.data)
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Statistics" />
+        <Card>
+          <NoDataFound message="No statistics found for this course" />
+        </Card>
+      </div>
+    );
 
   const {
     courseId: id,
@@ -41,7 +53,17 @@ export default function StatisticsDetailPage() {
   } = q.data;
 
   return (
-    <>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Statistics"
+        description={
+          student
+            ? `Progress for @${student}.`
+            : mentor
+              ? `Submissions, evaluations and attendance for @${mentor}'s mentees.`
+              : "Submissions, evaluations and attendance by course."
+        }
+      />
       <Header courseId={id} userRole={userRole} username={username} />
       {student ? (
         <Suspense fallback={<StatisticsLoadingSkeleton />}>
@@ -49,143 +71,96 @@ export default function StatisticsDetailPage() {
         </Suspense>
       ) : (
         <>
-          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="lg:col-span-4">
-              <Suspense fallback={<PiechartLoadingSkeleton />}>
+              <Suspense fallback={<ChartSkeleton />}>
                 <Piechart courseId={id} mentorUsername={mentor} />
               </Suspense>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-1">
-              <MetricCard label="Total Students">
+            <div className="grid grid-cols-2 gap-4 lg:col-span-2 lg:grid-cols-1">
+              <MetricCard label="Total students" icon={<Users />}>
                 <MenteeCount courseId={id} mentorUsername={mentor} />
               </MetricCard>
-              <MetricCard label="Total Sessions">13</MetricCard>
+              <MetricCard label="Total sessions" icon={<CalendarDays />}>
+                13
+              </MetricCard>
             </div>
             <div className="lg:col-span-6">
-              <Suspense fallback={<LinechartLoadingSkeleton />}>
+              <Suspense fallback={<ChartSkeleton />}>
                 <Linechart courseId={id} mentorUsername={mentor} />
               </Suspense>
             </div>
             <div className="lg:col-span-8">
-              <Suspense fallback={<BarchartLoadingSkeleton />}>
+              <Suspense fallback={<ChartSkeleton />}>
                 <Barchart courseId={id} mentorUsername={mentor} />
               </Suspense>
             </div>
             <div className="lg:col-span-4">
-              <Suspense fallback={<EvaluationLoadingSkeleton />}>
+              <Suspense fallback={<ChartSkeleton />}>
                 <EvaluationStats courseId={id} mentorUsername={mentor} />
               </Suspense>
             </div>
           </div>
-          <div className="mt-8">
-            <Suspense fallback={<TabViewLoadingSkeleton />}>
-              <TabView
-                mentorName={mentor || ""}
-                menteeName={student || ""}
-                courseId={id}
-                userRole={userRole}
-              />
-            </Suspense>
-          </div>
+          <Suspense fallback={<TabViewLoadingSkeleton />}>
+            <TabView
+              mentorName={mentor || ""}
+              menteeName={student || ""}
+              courseId={id}
+              userRole={userRole}
+            />
+          </Suspense>
         </>
       )}
-    </>
+    </div>
   );
 }
 
 function MetricCard({
   label,
+  icon,
   children,
 }: {
   label: string;
+  icon: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-card flex h-full flex-col justify-between rounded-xl border p-4 shadow-sm">
-      <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-        {label}
-      </span>
-      <span className="text-foreground text-3xl font-semibold tabular-nums">
-        {children}
-      </span>
-    </div>
+    <Card className="flex h-full flex-col justify-between gap-3 p-4 sm:p-5">
+      <div className="bg-primary/10 text-primary grid size-9 place-items-center rounded-lg [&_svg]:size-5">
+        {icon}
+      </div>
+      <div>
+        <p className="text-2xl font-semibold tabular-nums">{children}</p>
+        <p className="text-muted-foreground text-sm">{label}</p>
+      </div>
+    </Card>
   );
 }
 
 function StatisticsLoadingSkeleton() {
   return (
-    <div className="flex flex-col gap-4 md:gap-6">
-      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-        <Skeleton className="h-[300px] w-full rounded-xl md:w-1/3" />
-        <Skeleton className="h-[300px] w-full rounded-xl md:w-2/3" />
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 md:grid-cols-3">
+        <Skeleton className="h-[300px] w-full rounded-xl" />
+        <Skeleton className="h-[300px] w-full rounded-xl" />
+        <Skeleton className="h-[300px] w-full rounded-xl" />
       </div>
-      <Skeleton className="h-[400px] w-full rounded-xl" />
+      <Skeleton className="h-[280px] w-full rounded-xl" />
     </div>
   );
 }
 
-function PiechartLoadingSkeleton() {
-  return (
-    <Card className="flex h-full w-full flex-col">
-      <CardHeader className="items-center pb-2">
-        <Skeleton className="h-6 w-24" />
-      </CardHeader>
-      <CardContent className="flex-1">
-        <Skeleton className="h-[200px] w-full rounded-full" />
-      </CardContent>
-    </Card>
-  );
-}
-
-function LinechartLoadingSkeleton() {
-  return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-6 w-24" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-[250px] w-full" />
-      </CardContent>
-    </Card>
-  );
-}
-
-function BarchartLoadingSkeleton() {
-  return (
-    <Card className="h-full w-full">
-      <CardHeader>
-        <Skeleton className="h-6 w-24" />
-      </CardHeader>
-      <CardContent className="h-[190px] w-full">
-        <Skeleton className="h-[190px] w-full" />
-      </CardContent>
-    </Card>
-  );
-}
-
-function EvaluationLoadingSkeleton() {
-  return (
-    <>
-      <div className="px-4 text-center font-semibold text-blue-500 md:px-16">
-        <Skeleton className="mx-auto h-8 w-24" />
-      </div>
-      <div className="border-border m-auto my-4 w-4/5 rounded-full border">
-        <Skeleton className="h-[10px] w-1/2 rounded-full" />
-      </div>
-      <Skeleton className="mx-auto h-4 w-48" />
-    </>
-  );
+function ChartSkeleton() {
+  return <Skeleton className="h-[300px] w-full rounded-xl" />;
 }
 
 function TabViewLoadingSkeleton() {
   return (
-    <div className="mt-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-10 w-[400px]" />
-      </div>
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-9 w-full sm:w-[400px]" />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[...Array(6)].map((_, i) => (
-          <Skeleton key={i} className="h-[120px] w-full" />
+          <Skeleton key={i} className="h-[120px] w-full rounded-xl" />
         ))}
       </div>
     </div>

@@ -5,6 +5,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   UserX,
   X,
@@ -12,7 +13,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { MdLockReset } from "react-icons/md";
 import { useRouter } from "next/navigation";
 
 import DisplayTable, { type Column } from "@/components/table/DisplayTable";
@@ -55,13 +55,13 @@ const columns: Column[] = [
     render: (value: string, row: any) => (
       <div className="flex items-center gap-2">
         {row.disabledAt && (
-          <div title="Account Disabled">
-            <AlertCircle className="text-destructive h-4 w-4" />
+          <div title="Account disabled">
+            <AlertCircle className="text-destructive size-4" />
           </div>
         )}
         <a
           href={`/u/${row.username}`}
-          className={`hover:underline ${row.disabledAt ? "text-muted-foreground line-through" : ""}`}
+          className={`font-medium underline-offset-4 hover:underline ${row.disabledAt ? "text-muted-foreground line-through" : ""}`}
         >
           {value}
         </a>
@@ -148,10 +148,7 @@ const columns: Column[] = [
     filterable: true,
     render: (value: string) => {
       return (
-        <Badge
-          variant={value ? "destructive" : "default"}
-          className={value ? "bg-red-500" : "bg-green-500"}
-        >
+        <Badge variant={value ? "muted" : "success"}>
           {value ? "Disabled" : "Active"}
         </Badge>
       );
@@ -258,10 +255,10 @@ const UserPage = ({
 
   const getStrengthColor = (score: number) => {
     if (score === 0) return "bg-border";
-    if (score <= 1) return "bg-red-500";
-    if (score <= 2) return "bg-orange-500";
-    if (score === 3) return "bg-amber-500";
-    return "bg-emerald-500";
+    if (score <= 1) return "bg-destructive";
+    if (score <= 2) return "bg-warning";
+    if (score === 3) return "bg-warning";
+    return "bg-success";
   };
 
   const getStrengthText = (score: number) => {
@@ -320,28 +317,28 @@ const UserPage = ({
             ? (data) => bulkUpsertMutation.mutateAsync(data)
             : null
         }
-        title="Users Management"
+        title="Users management"
         actions={
           shouldAllowActions
             ? [
                 {
-                  label: "Reset Password",
-                  icon: <MdLockReset className="mr-2 h-5 w-5 text-red-500" />,
+                  label: "Reset password",
+                  icon: <KeyRound className="mr-2 size-4" />,
                   onClick: (user: any) => {
                     setSelectedUser(user);
                     setOpen(true);
                   },
                 },
                 {
-                  label: "Impersonate User",
-                  icon: <UserCheck className="mr-2 h-5 w-5 text-blue-500" />,
+                  label: "Impersonate user",
+                  icon: <UserCheck className="mr-2 size-4" />,
                   onClick: (user: any) => {
                     handleImpersonateUser(user.id);
                   },
                 },
                 {
-                  label: "Disable/Enable User",
-                  icon: <UserX className="mr-2 h-5 w-5 text-red-500" />,
+                  label: "Disable or enable user",
+                  icon: <UserX className="mr-2 size-4" />,
                   onClick: async (user: any) => {
                     try {
                       const result = await disableUserMutation.mutateAsync({
@@ -365,14 +362,14 @@ const UserPage = ({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Reset Password</DialogTitle>
+            <DialogTitle>Reset password</DialogTitle>
             <DialogDescription>
               Reset password for user: {selectedUser?.username}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="new-password">New Password</Label>
+              <Label htmlFor="new-password">New password</Label>
               <div className="relative">
                 <Input
                   id="new-password"
@@ -389,7 +386,10 @@ const UserPage = ({
                 <button
                   type="button"
                   onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="text-muted-foreground/80 hover:text-foreground absolute inset-y-0 right-0 flex h-full w-9 items-center justify-center"
+                  aria-label={
+                    showNewPassword ? "Hide password" : "Show password"
+                  }
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute inset-y-0 right-0 flex h-full w-9 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-[3px]"
                 >
                   {showNewPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -422,12 +422,12 @@ const UserPage = ({
                     {newPasswordStrength.map((req, index) => (
                       <li key={index} className="flex items-center gap-2">
                         {req.met ? (
-                          <Check className="h-4 w-4 text-emerald-500" />
+                          <Check className="text-success size-4" />
                         ) : (
-                          <X className="text-muted-foreground/80 h-4 w-4" />
+                          <X className="text-muted-foreground size-4" />
                         )}
                         <span
-                          className={`text-xs ${req.met ? "text-emerald-600" : "text-muted-foreground"}`}
+                          className={`text-xs ${req.met ? "text-success" : "text-muted-foreground"}`}
                         >
                           {req.text}
                         </span>
@@ -439,7 +439,7 @@ const UserPage = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirm-password">Confirm Password</Label>
+              <Label htmlFor="confirm-password">Confirm password</Label>
               <div className="relative">
                 <Input
                   id="confirm-password"
@@ -451,7 +451,10 @@ const UserPage = ({
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="text-muted-foreground/80 hover:text-foreground absolute inset-y-0 right-0 flex h-full w-9 items-center justify-center"
+                  aria-label={
+                    showConfirmPassword ? "Hide password" : "Show password"
+                  }
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute inset-y-0 right-0 flex h-full w-9 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-[3px]"
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -463,11 +466,11 @@ const UserPage = ({
             </div>
 
             {newPassword !== confirmPassword && confirmPassword && (
-              <p className="text-destructive text-sm">Passwords do not match</p>
+              <p className="text-destructive text-xs">Passwords do not match</p>
             )}
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
@@ -483,11 +486,11 @@ const UserPage = ({
             >
               {resetPasswordMutation.isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="animate-spin" />
                   Resetting...
                 </>
               ) : (
-                "Reset Password"
+                "Reset password"
               )}
             </Button>
           </DialogFooter>

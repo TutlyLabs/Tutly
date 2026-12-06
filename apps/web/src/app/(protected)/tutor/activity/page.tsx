@@ -3,6 +3,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 
+import NoDataFound from "@/components/NoDataFound";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
 import UserCards from "./_components/UserCards";
@@ -41,7 +42,12 @@ export default function ActivityPage() {
   );
   if (!q.data && q.isLoading) return <PageLoader />;
   if (q.error) {
-    return <div>Failed to load activity data or access denied.</div>;
+    return (
+      <NoDataFound
+        message="Could not load activity"
+        description="Failed to load activity data or access denied."
+      />
+    );
   }
   const data = q.data;
   return (

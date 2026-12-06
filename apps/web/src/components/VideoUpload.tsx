@@ -6,7 +6,6 @@ import {
   Clock,
   FileVideo,
   Loader2,
-  Sparkles,
   Upload,
   X,
   XCircle,
@@ -474,19 +473,19 @@ export function VideoUpload({
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
         className={cn(
-          "border-border bg-muted/30 hover:bg-muted/50 relative flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors",
+          "bg-muted/40 hover:bg-muted/60 relative flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center transition-colors",
           isDragging && "border-primary bg-primary/5",
         )}
       >
         <div
           className={cn(
-            "rounded-full p-3 shadow-sm transition-colors",
+            "ring-border grid size-11 place-items-center rounded-xl ring-1 transition-colors",
             isDragging
               ? "bg-primary/10 text-primary"
               : "bg-background text-muted-foreground",
           )}
         >
-          <Upload className="h-5 w-5" />
+          <Upload className="size-5" />
         </div>
         <div>
           <p className="text-foreground text-sm font-medium">
@@ -494,18 +493,12 @@ export function VideoUpload({
               ? "Drop to upload"
               : "Drop a video here, or click to browse"}
           </p>
-          <p className="text-muted-foreground mt-1 text-[11px]">
-            MP4 · MOV · MKV · WebM &nbsp;·&nbsp; up to {formatBytes(MAX_BYTES)}{" "}
-            &nbsp;·&nbsp; transcoded to HLS automatically
+          <p className="text-muted-foreground mt-1 text-xs">
+            MP4, MOV, MKV or WebM, up to {formatBytes(MAX_BYTES)}. Transcoded to
+            HLS automatically.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onPick}
-          className="mt-1 rounded-full"
-        >
+        <Button type="button" variant="outline" size="sm" onClick={onPick}>
           Choose file
         </Button>
         <input
@@ -520,7 +513,7 @@ export function VideoUpload({
           }}
         />
         {error && (
-          <p className="text-destructive mt-1 text-[11px] font-medium">
+          <p className="text-destructive text-xs font-medium" role="alert">
             {error}
           </p>
         )}
@@ -538,32 +531,32 @@ export function VideoUpload({
       : null;
 
   return (
-    <div className="border-border bg-card overflow-hidden rounded-xl border shadow-sm">
-      <div className="flex gap-3 p-3">
+    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+      <div className="flex gap-3 p-3 sm:p-4">
         <div className="bg-muted relative flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md">
           {meta?.posterDataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={meta.posterDataUrl}
               alt=""
-              className="h-full w-full object-cover"
+              className="size-full object-cover"
             />
           ) : (
-            <FileVideo className="text-muted-foreground h-5 w-5" />
+            <FileVideo className="text-muted-foreground size-5" />
           )}
           {phase === "ready" && (
-            <div className="absolute inset-0 flex items-center justify-center bg-emerald-500/30 text-white">
-              <CheckCircle2 className="h-5 w-5" />
+            <div className="bg-success/85 text-success-foreground absolute inset-0 flex items-center justify-center">
+              <CheckCircle2 className="size-5" />
             </div>
           )}
           {phase === "error" && (
-            <div className="absolute inset-0 flex items-center justify-center bg-red-500/30 text-white">
-              <XCircle className="h-5 w-5" />
+            <div className="bg-destructive/85 text-destructive-foreground absolute inset-0 flex items-center justify-center">
+              <XCircle className="size-5" />
             </div>
           )}
           {(phase === "probing" || phase === "finalizing") && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="bg-foreground/50 text-background absolute inset-0 flex items-center justify-center">
+              <Loader2 className="size-4 animate-spin" />
             </div>
           )}
         </div>
@@ -574,7 +567,7 @@ export function VideoUpload({
               <p className="text-foreground truncate text-sm font-medium">
                 {file?.name ?? "video"}
               </p>
-              <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px]">
+              <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums">
                 <span>{file ? formatBytes(file.size) : ""}</span>
                 {meta?.durationSec ? (
                   <>
@@ -600,9 +593,9 @@ export function VideoUpload({
                 variant="ghost"
                 size="sm"
                 onClick={onCancel}
-                className="text-muted-foreground hover:text-destructive shrink-0 gap-1 rounded-full px-2.5 text-[11px]"
+                className="text-muted-foreground hover:text-destructive shrink-0"
               >
-                <X className="h-3 w-3" />
+                <X />
                 {phase === "uploading" || phase === "probing"
                   ? "Cancel"
                   : "Remove"}
@@ -620,7 +613,7 @@ export function VideoUpload({
                   className={cn(
                     "h-full rounded-full transition-[width] duration-500 ease-out",
                     phase === "finalizing"
-                      ? "bg-amber-500"
+                      ? "bg-warning"
                       : phase === "probing"
                         ? "bg-muted-foreground/30"
                         : "bg-primary",
@@ -636,7 +629,7 @@ export function VideoUpload({
                   }}
                 />
               </div>
-              <p className="text-muted-foreground mt-1 flex items-center justify-between font-mono text-[10px]">
+              <p className="text-muted-foreground mt-1.5 flex flex-wrap items-center justify-between gap-x-2 text-xs tabular-nums">
                 <span>
                   {phase === "probing"
                     ? "Reading file…"
@@ -650,14 +643,18 @@ export function VideoUpload({
                   )}
                   {etaSec !== null && (
                     <>
-                      <span className="text-muted-foreground/40 mx-1">·</span>
-                      <Clock className="-mt-0.5 mr-1 inline h-2.5 w-2.5" />
+                      <span className="mx-1" aria-hidden>
+                        ·
+                      </span>
+                      <Clock className="-mt-0.5 mr-1 inline size-3" />
                       {formatDurationSeconds(etaSec)} left
                     </>
                   )}
                   {(phase === "uploading" || phase === "probing") && (
                     <>
-                      <span className="text-muted-foreground/40 mx-1">·</span>
+                      <span className="mx-1" aria-hidden>
+                        ·
+                      </span>
                       <span>{pct}%</span>
                     </>
                   )}
@@ -667,14 +664,16 @@ export function VideoUpload({
           )}
 
           {phase === "ready" && (
-            <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-              <Sparkles className="h-3 w-3" />
-              Uploaded · transcoding starts in the background
+            <p className="text-success mt-2 inline-flex items-center gap-1.5 text-xs font-medium">
+              <CheckCircle2 className="size-3.5" />
+              Uploaded. Transcoding starts in the background.
             </p>
           )}
 
           {phase === "error" && error && (
-            <p className="text-destructive mt-2 text-[11px]">{error}</p>
+            <p className="text-destructive mt-2 text-xs" role="alert">
+              {error}
+            </p>
           )}
         </div>
       </div>
@@ -684,7 +683,7 @@ export function VideoUpload({
 
 function Dot() {
   return (
-    <span aria-hidden className="text-muted-foreground/40 select-none">
+    <span aria-hidden className="select-none">
       ·
     </span>
   );

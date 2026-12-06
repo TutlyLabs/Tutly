@@ -1,8 +1,8 @@
 "use client";
 
 import { api } from "@/trpc/react";
-import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
-import { InboxIcon } from "lucide-react";
+
+import { ChartCard, ChartEmpty } from "./chart-card";
 
 export function EvaluationStats({
   courseId,
@@ -25,56 +25,41 @@ export function EvaluationStats({
 
   if (total === 0) {
     return (
-      <Card className="h-full w-full">
-        <CardHeader>
-          <CardTitle>Evaluation Stats</CardTitle>
-        </CardHeader>
-        <CardContent className="flex h-[190px] w-full items-center justify-center">
-          <div className="text-muted-foreground text-center">
-            <InboxIcon className="mx-auto mb-2 h-8 w-8" />
-            <p>No evaluation data available</p>
-          </div>
-        </CardContent>
-      </Card>
+      <ChartCard title="Evaluation" className="h-full min-h-[300px]">
+        <ChartEmpty message="No submissions to evaluate yet" />
+      </ChartCard>
     );
   }
 
   const averageScore = total > 0 ? Math.round((completed * 100) / total) : 0;
 
   return (
-    <Card className="h-full w-full shadow-sm">
-      <CardHeader>
-        <CardTitle>Evaluation Stats</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="bg-muted/40 border-border flex items-center justify-between rounded-lg border px-4 py-3">
-          <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-            Total Submissions
-          </span>
-          <span className="text-foreground text-xl font-semibold tabular-nums">
-            {total}
+    <ChartCard
+      title="Evaluation"
+      className="h-full min-h-[300px]"
+      contentClassName="flex flex-col justify-center gap-5"
+    >
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="text-muted-foreground text-sm">Total submissions</span>
+        <span className="text-2xl font-semibold tabular-nums">{total}</span>
+      </div>
+      <div className="border-t pt-5">
+        <div className="mb-3 flex items-baseline justify-between gap-4">
+          <span className="text-muted-foreground text-sm">Evaluation rate</span>
+          <span className="text-2xl font-semibold tabular-nums">
+            {averageScore}%
           </span>
         </div>
-        <div className="border-border rounded-lg border px-4 py-3">
-          <div className="mb-2 flex items-baseline justify-between">
-            <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-              Evaluation Rate
-            </span>
-            <span className="text-foreground text-xl font-semibold tabular-nums">
-              {averageScore}%
-            </span>
-          </div>
-          <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
-            <div
-              className="bg-primary h-full rounded-full transition-[width] duration-500"
-              style={{ width: `${averageScore}%` }}
-            />
-          </div>
-          <p className="text-muted-foreground mt-2 text-[11px]">
-            {completed} of {total} submissions evaluated
-          </p>
+        <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
+          <div
+            className="bg-primary h-full rounded-full transition-[width] duration-500"
+            style={{ width: `${averageScore}%` }}
+          />
         </div>
-      </CardContent>
-    </Card>
+        <p className="text-muted-foreground mt-2 text-xs">
+          {completed} of {total} submissions evaluated
+        </p>
+      </div>
+    </ChartCard>
   );
 }

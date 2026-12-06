@@ -75,13 +75,13 @@ export default function Address({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormField
               control={form.control}
               name="building"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Building/House No.</FormLabel>
+                  <FormLabel>Building or house no.</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="Enter building/house number"
@@ -99,7 +99,7 @@ export default function Address({
               name="street"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Street/Area</FormLabel>
+                  <FormLabel>Street or area</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="Enter street/area"
@@ -186,8 +186,8 @@ export default function Address({
           </div>
 
           {isEditing && (
-            <Button type="submit" className="w-full md:w-auto">
-              Save Changes
+            <Button type="submit" className="w-full sm:w-auto">
+              Save changes
             </Button>
           )}
         </form>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { api } from "@/trpc/react";
+import { PageHeader } from "@tutly/ui/page-header";
 import { UserLink } from "@/components/UserLink";
 import CourseSelector from "./CourseSelector";
 import { InstructorCards } from "./InstructorCards";
@@ -54,49 +55,35 @@ const Dashboard = ({ name, currentUser }: Props) => {
     return null;
   };
 
-  const hasOverlapCards =
-    currentUser.role === "STUDENT" ||
-    currentUser.role === "MENTOR" ||
-    currentUser.role === "INSTRUCTOR";
-
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
-      <div
-        className={`relative overflow-hidden rounded-xl bg-gradient-to-l from-blue-400 to-blue-600 shadow-md ${
-          hasOverlapCards ? "sm:pb-20" : "sm:h-40"
-        }`}
-      >
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-white/10" />
-        <div className="relative flex h-full flex-col items-start justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-6 sm:px-8 sm:py-6">
-          <div className="min-w-0 text-white">
-            <p className="text-[11px] font-medium tracking-[0.18em] text-white/80 uppercase">
-              {getGreeting()}
-            </p>
-            <h1 className="mt-1 line-clamp-2 text-xl font-semibold tracking-tight sm:text-2xl">
-              {name ? `Hi, ${name} 👋` : "Welcome back 👋"}
-            </h1>
-            {mentorUsername && (
-              <p className="mt-1 text-xs text-white/80 sm:text-sm">
-                Mentored by{" "}
-                <UserLink
-                  username={mentorUsername}
-                  className="font-medium text-white hover:text-white"
-                >
-                  @{mentorUsername}
-                </UserLink>
-              </p>
-            )}
-          </div>
-          <div className="w-full shrink-0 sm:w-auto">
-            <CourseSelector
-              selectedCourse={selectedCourse}
-              onCourseChange={handleCourseChange}
-            />
-          </div>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={name ? `${getGreeting()}, ${name}` : getGreeting()}
+        description={
+          mentorUsername ? (
+            <>
+              Mentored by{" "}
+              <UserLink
+                username={mentorUsername}
+                className="text-primary font-medium underline-offset-4 hover:underline"
+              >
+                @{mentorUsername}
+              </UserLink>
+            </>
+          ) : (
+            "Your course at a glance."
+          )
+        }
+        actions={
+          <CourseSelector
+            selectedCourse={selectedCourse}
+            onCourseChange={handleCourseChange}
+          />
+        }
+        className="[&_[data-slot=page-header-actions]]:w-full sm:[&_[data-slot=page-header-actions]]:w-auto"
+      />
 
-      <div className={hasOverlapCards ? "sm:-mt-16" : ""}>{renderCards()}</div>
+      {renderCards()}
     </div>
   );
 };

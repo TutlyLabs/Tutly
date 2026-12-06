@@ -2,8 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
-import { Plus, Video, Phone, Radio } from "lucide-react";
-import { MdOndemandVideo } from "react-icons/md";
+import { MonitorPlay, Phone, Plus, Radio, Video } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { VideoUpload } from "@/components/VideoUpload";
@@ -223,18 +222,19 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
         {trigger ?? (
           <Button
             size="icon"
-            variant="outline"
-            className="h-8 w-8 cursor-pointer"
+            variant="ghost"
+            className="size-8"
+            aria-label="New class"
           >
-            <MdOndemandVideo className="h-4 w-4" />
+            <MonitorPlay />
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[550px]">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Add New Class</DialogTitle>
+          <DialogTitle>New class</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3 py-3">
+        <div className="grid gap-4">
           {/* Class Type */}
           <RadioGroup
             value={classType}
@@ -245,24 +245,24 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
               htmlFor="type-recorded"
               className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                 classType === "RECORDED"
-                  ? "border-foreground/30 bg-muted"
-                  : "border-border hover:bg-muted/50"
+                  ? "border-primary bg-primary/10"
+                  : "border-border hover:bg-muted/60"
               }`}
             >
               <RadioGroupItem value="RECORDED" id="type-recorded" />
-              <Video className="h-4 w-4" />
+              <Video className="size-4" />
               Recorded
             </label>
             <label
               htmlFor="type-live"
               className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                 classType === "LIVE"
-                  ? "border-foreground/30 bg-muted"
-                  : "border-border hover:bg-muted/50"
+                  ? "border-primary bg-primary/10"
+                  : "border-border hover:bg-muted/60"
               }`}
             >
               <RadioGroupItem value="LIVE" id="type-live" />
-              <Radio className="h-4 w-4" />
+              <Radio className="size-4" />
               Live
             </label>
           </RadioGroup>
@@ -433,7 +433,7 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
           {classType === "RECORDED" &&
             videoType === "HLS" &&
             !uploadedVideoId && (
-              <p className="text-muted-foreground -mt-1 text-[11px]">
+              <p className="text-muted-foreground -mt-1 text-xs">
                 Upload a video file above to enable Create.
               </p>
             )}
@@ -446,10 +446,10 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
                 videoType === "HLS" &&
                 !uploadedVideoId)
             }
-            className="w-full cursor-pointer gap-2"
+            className="w-full"
             onClick={handleCreateClass}
           >
-            <Plus className="h-4 w-4" />
+            <Plus />
             {textValue}
           </Button>
         </div>

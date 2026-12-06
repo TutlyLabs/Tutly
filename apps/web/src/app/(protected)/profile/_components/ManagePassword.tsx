@@ -1,8 +1,17 @@
 "use client";
 
-import { Check, Eye, EyeOff, Loader2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Eye,
+  EyeOff,
+  Loader2,
+  MailCheck,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@tutly/ui/button";
@@ -55,10 +64,10 @@ const ManagePassword = ({
 
   const getStrengthColor = (score: number) => {
     if (score === 0) return "bg-border";
-    if (score <= 1) return "bg-red-500";
-    if (score <= 2) return "bg-orange-500";
-    if (score === 3) return "bg-amber-500";
-    return "bg-emerald-500";
+    if (score <= 1) return "bg-destructive";
+    if (score <= 2) return "bg-warning";
+    if (score === 3) return "bg-warning";
+    return "bg-success";
   };
 
   const getStrengthText = (score: number) => {
@@ -121,10 +130,10 @@ const ManagePassword = ({
 
   const renderEmailStep = () => (
     <div className="space-y-6">
-      <div className="text-center">
-        <h2 className="text-foreground mb-2 text-xl font-semibold tracking-tight sm:text-2xl">
-          Reset Your Password
-        </h2>
+      <div className="space-y-1.5">
+        <h1 className="text-foreground text-2xl font-semibold tracking-tight">
+          Reset your password
+        </h1>
         <p className="text-muted-foreground text-sm">
           Enter your email address and we&apos;ll send you a link to reset your
           password.
@@ -137,21 +146,27 @@ const ManagePassword = ({
           <Input
             id="email"
             type="email"
-            placeholder="Enter your email"
+            placeholder="you@example.com"
+            autoComplete="email"
+            className="bg-card h-11 lg:h-10"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
             disabled={isLoading}
           />
         </div>
-        <Button type="submit" className="w-full" disabled={isLoading}>
+        <Button
+          type="submit"
+          className="h-11 w-full lg:h-10"
+          disabled={isLoading}
+        >
           {isLoading ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Sending Reset Link...
+              <Loader2 className="animate-spin" />
+              Sending reset link…
             </>
           ) : (
-            "Send Reset Link"
+            "Send reset link"
           )}
         </Button>
       </form>
@@ -159,47 +174,47 @@ const ManagePassword = ({
   );
 
   const renderEmailSentStep = () => (
-    <div className="space-y-6 text-center">
-      <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
-        <Check className="h-8 w-8 text-green-600 dark:text-green-400" />
+    <div className="space-y-6">
+      <div className="bg-success/12 text-success grid size-11 place-items-center rounded-xl">
+        <MailCheck className="size-5" />
       </div>
-      <h2 className="text-foreground mb-2 text-xl font-semibold tracking-tight sm:text-2xl">
-        Check Your Email
-      </h2>
-      <p className="text-muted-foreground mb-4 text-sm">
-        We&apos;ve sent a password reset link to <strong>{email}</strong>
-      </p>
-      <p className="text-muted-foreground mb-6 text-xs">
-        Click the link in your email to continue with resetting your password.
-        The link will expire in 1 hour.
-      </p>
+      <div className="space-y-1.5">
+        <h1 className="text-foreground text-2xl font-semibold tracking-tight">
+          Check your email
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          We&apos;ve sent a password reset link to{" "}
+          <span className="text-foreground font-medium break-all">{email}</span>
+          . Open it to choose a new password. The link expires in 1 hour.
+        </p>
+      </div>
       <Button
         variant="outline"
         onClick={() => {
           setEmailSent(false);
           setEmail("");
         }}
-        className="w-full"
+        className="h-11 w-full lg:h-10"
       >
-        Use Different Email
+        Use a different email
       </Button>
     </div>
   );
 
   const renderPasswordStep = () => (
     <div className="space-y-6">
-      <div className="text-center">
-        <h2 className="text-foreground mb-2 text-xl font-semibold tracking-tight sm:text-2xl">
-          Set New Password
-        </h2>
+      <div className="space-y-1.5">
+        <h1 className="text-foreground text-2xl font-semibold tracking-tight">
+          Set a new password
+        </h1>
         <p className="text-muted-foreground text-sm">
-          Enter your new password below.
+          Choose a strong password you don&apos;t use anywhere else.
         </p>
       </div>
 
       <form onSubmit={handlePasswordSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="new-password">New Password</Label>
+          <Label htmlFor="new-password">New password</Label>
           <div className="relative">
             <Input
               id="new-password"
@@ -209,7 +224,8 @@ const ManagePassword = ({
                 setNewPassword(e.target.value);
                 setShowPasswordStrength(true);
               }}
-              className="pe-9"
+              autoComplete="new-password"
+              className="bg-card h-11 pe-10 lg:h-10"
               aria-invalid={newPasswordScore < 4}
               aria-describedby="password-strength"
               required
@@ -218,13 +234,13 @@ const ManagePassword = ({
             <button
               type="button"
               onClick={() => setShowNewPassword(!showNewPassword)}
-              className="text-muted-foreground/80 hover:text-foreground absolute inset-y-0 end-0 flex h-full w-9 items-center justify-center"
+              className="text-muted-foreground hover:text-foreground absolute inset-y-0 end-0 flex h-full w-10 cursor-pointer items-center justify-center rounded-md transition-colors"
               aria-label={showNewPassword ? "Hide password" : "Show password"}
             >
               {showNewPassword ? (
-                <EyeOff className="h-4 w-4" />
+                <EyeOff className="size-4" />
               ) : (
-                <Eye className="h-4 w-4" />
+                <Eye className="size-4" />
               )}
             </button>
           </div>
@@ -232,7 +248,7 @@ const ManagePassword = ({
           {showPasswordStrength && (
             <>
               <div
-                className="bg-border mt-3 mb-4 h-1 w-full overflow-hidden rounded-full"
+                className="bg-muted mt-3 h-1 w-full overflow-hidden rounded-full"
                 role="progressbar"
                 aria-valuenow={newPasswordScore}
                 aria-valuemin={0}
@@ -240,34 +256,37 @@ const ManagePassword = ({
                 aria-label="Password strength"
               >
                 <div
-                  className={`h-full ${getStrengthColor(newPasswordScore)} transition-all duration-500 ease-out`}
+                  className={`h-full ${getStrengthColor(newPasswordScore)} transition-[width,background-color] duration-300`}
                   style={{ width: `${(newPasswordScore / 4) * 100}%` }}
                 />
               </div>
 
               <p
                 id="password-strength"
-                className="text-foreground mb-2 text-sm font-medium"
+                className="text-foreground mt-3 text-xs font-medium"
               >
                 {getStrengthText(newPasswordScore)}. Must contain:
               </p>
 
-              <ul className="space-y-1.5" aria-label="Password requirements">
+              <ul
+                className="mt-2 space-y-1.5"
+                aria-label="Password requirements"
+              >
                 {newPasswordStrength.map((req, index) => (
                   <li key={index} className="flex items-center gap-2">
                     {req.met ? (
                       <Check
-                        className="h-4 w-4 text-emerald-500"
+                        className="text-success size-4"
                         aria-hidden="true"
                       />
                     ) : (
                       <X
-                        className="text-muted-foreground/80 h-4 w-4"
+                        className="text-muted-foreground size-4"
                         aria-hidden="true"
                       />
                     )}
                     <span
-                      className={`text-xs ${req.met ? "text-emerald-600" : "text-muted-foreground"}`}
+                      className={`text-xs ${req.met ? "text-success" : "text-muted-foreground"}`}
                     >
                       {req.text}
                       <span className="sr-only">
@@ -284,41 +303,42 @@ const ManagePassword = ({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="confirm-password">Confirm Password</Label>
+          <Label htmlFor="confirm-password">Confirm password</Label>
           <div className="relative">
             <Input
               id="confirm-password"
               type={showConfirmPassword ? "text" : "password"}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="pe-9"
+              autoComplete="new-password"
+              className="bg-card h-11 pe-10 lg:h-10"
               required
               disabled={isResetting}
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="text-muted-foreground/80 hover:text-foreground absolute inset-y-0 end-0 flex h-full w-9 items-center justify-center"
+              className="text-muted-foreground hover:text-foreground absolute inset-y-0 end-0 flex h-full w-10 cursor-pointer items-center justify-center rounded-md transition-colors"
               aria-label={
                 showConfirmPassword ? "Hide password" : "Show password"
               }
             >
               {showConfirmPassword ? (
-                <EyeOff className="h-4 w-4" />
+                <EyeOff className="size-4" />
               ) : (
-                <Eye className="h-4 w-4" />
+                <Eye className="size-4" />
               )}
             </button>
           </div>
         </div>
 
         {newPassword !== confirmPassword && confirmPassword && (
-          <p className="text-destructive text-sm">Passwords do not match</p>
+          <p className="text-destructive text-xs">Passwords do not match</p>
         )}
 
         <Button
           type="submit"
-          className="w-full"
+          className="h-11 w-full lg:h-10"
           disabled={
             isResetting ||
             !newPassword ||
@@ -329,11 +349,11 @@ const ManagePassword = ({
         >
           {isResetting ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Resetting Password...
+              <Loader2 className="animate-spin" />
+              Resetting password…
             </>
           ) : (
-            "Reset Password"
+            "Reset password"
           )}
         </Button>
       </form>
@@ -341,12 +361,17 @@ const ManagePassword = ({
   );
 
   return (
-    <div className="mx-auto w-full max-w-md py-6 sm:py-10">
-      <div className="bg-card space-y-5 rounded-2xl border p-5 shadow-sm sm:p-7">
-        {!emailSent && !token && renderEmailStep()}
-        {emailSent && !token && renderEmailSentStep()}
-        {token && renderPasswordStep()}
-      </div>
+    <div className="space-y-6">
+      {!emailSent && !token && renderEmailStep()}
+      {emailSent && !token && renderEmailSentStep()}
+      {token && renderPasswordStep()}
+      <Link
+        href="/sign-in"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm font-medium transition-colors"
+      >
+        <ArrowLeft className="size-4" />
+        Back to sign in
+      </Link>
     </div>
   );
 };

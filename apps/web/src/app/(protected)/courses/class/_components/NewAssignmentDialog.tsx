@@ -1,10 +1,11 @@
 "use client";
 
+import { ClipboardList } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MdAssignment } from "react-icons/md";
 
 import { Button } from "@tutly/ui/button";
+import { EmptyState } from "@tutly/ui/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -56,17 +57,18 @@ const NewAssignmentDialog = ({ courseId }: NewAssignmentDialogProps) => {
       <DialogTrigger asChild>
         <Button
           size="icon"
-          variant="outline"
-          className="h-8 w-8 cursor-pointer"
+          variant="ghost"
+          className="size-8"
+          aria-label="New assignment"
         >
-          <MdAssignment className="h-4 w-4" />
+          <ClipboardList />
         </Button>
       </DialogTrigger>
-      <DialogContent className="!max-h-[90vh] !max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
-          <DialogTitle>Create New Assignment</DialogTitle>
+          <DialogTitle>Create assignment</DialogTitle>
         </DialogHeader>
-        <div className="mt-4">
+        <div>
           {classes && classes.length > 0 ? (
             <NewAttachmentPage
               classes={classes}
@@ -76,12 +78,12 @@ const NewAssignmentDialog = ({ courseId }: NewAssignmentDialogProps) => {
               onCancel={handleCancel}
             />
           ) : (
-            <div className="py-6 text-center">
-              <p className="text-muted-foreground">
-                No classes found. Please create a class first before creating
-                assignments.
-              </p>
-            </div>
+            <EmptyState
+              icon={<ClipboardList />}
+              title="No classes yet"
+              description="Create a class first, then add assignments to it."
+              className="py-8"
+            />
           )}
         </div>
       </DialogContent>

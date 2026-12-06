@@ -20,8 +20,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
+import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
-import { Download, Columns3 } from "lucide-react";
+import { Card } from "@tutly/ui/card";
+import { PageHeader } from "@tutly/ui/page-header";
+import { Skeleton } from "@tutly/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@tutly/ui/table";
+import { ArrowDown, ArrowUp, Columns3, Download } from "lucide-react";
 import day from "@tutly/utils/dayjs";
 
 import type { Course } from "@tutly/db/browser";
@@ -53,7 +65,9 @@ const Report = ({
   allCourses?: (Course | null)[];
   courseId: string;
 }) => {
-  const { data: reportData } = api.report.generateReport.useQuery({ courseId });
+  const { data: reportData, isLoading } = api.report.generateReport.useQuery({
+    courseId,
+  });
   const [data, setData] = useState<DataItem[]>([]);
 
   useEffect(() => {
@@ -286,74 +300,91 @@ const Report = ({
   };
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      {/* Course navigation pills */}
-      <div className="-mx-1 overflow-x-auto px-1">
-        <div className="bg-muted/40 inline-flex min-w-max items-center gap-1 rounded-full p-1">
-          <Link
-            href="/tutor/report/detail?id=all"
-            className={`rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-              isAllView
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Report"
+        description="Submissions, scores and attendance for every student, ready to export."
+      />
+
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="flex min-w-max items-center gap-2 pb-1">
+          <Button
+            asChild
+            size="sm"
+            variant={isAllView ? "default" : "outline"}
+            className="rounded-full"
           >
-            All Courses
-          </Link>
-          {allCourses?.map(
-            (course: any) =>
+            <Link
+              href="/tutor/report/detail?id=all"
+              aria-current={isAllView ? "page" : undefined}
+            >
+              All courses
+            </Link>
+          </Button>
+          {allCourses?.map((course: any) => {
+            const active = !isAllView && currentCourse?.id === course?.id;
+            return (
               course.isPublished === true && (
-                <Link
-                  href={`/tutor/report/detail?id=${course.id}`}
-                  className={`rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-                    !isAllView && currentCourse?.id === course?.id
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                <Button
+                  asChild
+                  size="sm"
+                  variant={active ? "default" : "outline"}
+                  className="rounded-full"
                   key={course?.id}
                 >
-                  <span className="block max-w-[160px] truncate sm:max-w-xs">
-                    {course.title}
-                  </span>
-                </Link>
-              ),
-          )}
+                  <Link
+                    href={`/tutor/report/detail?id=${course.id}`}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <span className="block max-w-[160px] truncate sm:max-w-xs">
+                      {course.title}
+                    </span>
+                  </Link>
+                </Button>
+              )
+            );
+          })}
         </div>
       </div>
 
-      {data.length === 0 ? (
-        <div>
-          <p className="mt-20 mb-5 flex items-center justify-center text-xl font-semibold">
-            No data available to generate report!
-          </p>
-          <NoDataFound message="No data available to generate report!" />
-        </div>
+      {isLoading ? (
+        <Card className="space-y-3 p-4 sm:p-5">
+          <Skeleton className="h-9 w-full sm:w-[200px]" />
+          {[...Array(8)].map((_, i) => (
+            <Skeleton key={i} className="h-9 w-full" />
+          ))}
+        </Card>
+      ) : data.length === 0 ? (
+        <Card>
+          <NoDataFound
+            message="Nothing to report yet"
+            description="Student activity for this course will appear here once there are enrolments."
+          />
+        </Card>
       ) : (
-        <div className="bg-card relative overflow-hidden rounded-xl border shadow-sm">
-          {/* Filter and control section */}
-          <div className="flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <Card className="overflow-hidden">
+          <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
             {isMentor ? (
-              <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                <span className="font-medium tracking-wide uppercase">
-                  Mentor
-                </span>
-                <span className="bg-muted text-foreground rounded-md px-2 py-1 text-xs font-medium">
-                  {uniqueMentors.join(", ") || "—"}
-                </span>
+              <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                <span>Mentor</span>
+                <Badge variant="muted">{uniqueMentors.join(", ") || "—"}</Badge>
               </div>
             ) : (
               <Select
                 value={selectedMentor || "all"}
                 onValueChange={handleMentorChange}
               >
-                <SelectTrigger className="h-9 w-full text-sm sm:w-[200px]">
-                  <SelectValue placeholder="All Mentors" />
+                <SelectTrigger
+                  className="h-9 w-full sm:w-[200px]"
+                  aria-label="Filter by mentor"
+                >
+                  <SelectValue placeholder="All mentors" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Mentors</SelectItem>
+                  <SelectItem value="all">All mentors</SelectItem>
                   {uniqueMentors.map((mentor) => (
                     <SelectItem key={mentor} value={mentor ?? "none"}>
-                      {mentor ?? "No Mentor"}
+                      {mentor ?? "No mentor"}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -365,11 +396,10 @@ const Report = ({
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-9 w-full justify-start gap-2 sm:w-auto"
+                    className="w-full justify-start sm:w-auto"
                   >
-                    <Columns3 className="h-3.5 w-3.5" />
-                    View Columns
+                    <Columns3 />
+                    Columns
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -392,12 +422,15 @@ const Report = ({
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              <div className="flex w-full overflow-hidden rounded-md border sm:w-auto">
+              <div className="flex w-full items-center gap-2 sm:w-auto">
                 <Select
                   value={selectedFormat}
                   onValueChange={handleFormatChange}
                 >
-                  <SelectTrigger className="h-9 w-full rounded-none border-0 border-r text-sm shadow-none sm:w-[88px]">
+                  <SelectTrigger
+                    className="h-9 w-full sm:w-[88px]"
+                    aria-label="Export format"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -405,79 +438,70 @@ const Report = ({
                     <SelectItem value="csv">CSV</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button
-                  onClick={handleDownload}
-                  size="sm"
-                  className="h-9 flex-1 gap-2 rounded-none whitespace-nowrap"
-                >
-                  <Download className="h-3.5 w-3.5" />
+                <Button onClick={handleDownload} className="shrink-0">
+                  <Download />
                   Download
                 </Button>
               </div>
             </div>
           </div>
 
-          {/* Table section */}
-          <div className="w-full overflow-x-auto">
-            <table className="text-foreground w-full border-collapse text-left text-sm">
-              <thead className="bg-muted/60 text-muted-foreground text-[11px] tracking-wide uppercase">
-                <tr>
-                  <th className="border-border cursor-pointer truncate border-b px-3 py-2.5 font-medium sm:px-4 sm:py-3">
-                    S.No
-                  </th>
-                  {Object.keys(columnMapping).map(
-                    (column) =>
-                      visibleColumns[column] && (
-                        <th
-                          key={column}
-                          onClick={() => handleSort(column)}
-                          className="border-border hover:text-foreground cursor-pointer truncate border-b px-3 py-2.5 font-medium transition-colors sm:px-4 sm:py-3"
-                        >
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="text-xs">S.No</TableHead>
+                {Object.keys(columnMapping).map(
+                  (column) =>
+                    visibleColumns[column] && (
+                      <TableHead
+                        key={column}
+                        onClick={() => handleSort(column)}
+                        className="hover:text-foreground cursor-pointer text-xs transition-colors select-none"
+                      >
+                        <span className="inline-flex items-center gap-1">
                           {column}
                           {sortColumn === columnMapping[column] &&
-                            (sortOrder === "asc" ? " ↑" : " ↓")}
-                        </th>
+                            (sortOrder === "asc" ? (
+                              <ArrowUp className="size-3.5" />
+                            ) : (
+                              <ArrowDown className="size-3.5" />
+                            ))}
+                        </span>
+                      </TableHead>
+                    ),
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredData.map((row, index) => (
+                <TableRow key={index}>
+                  <TableCell className="text-muted-foreground tabular-nums">
+                    {index + 1}
+                  </TableCell>
+                  {Object.entries(columnMapping).map(
+                    ([column, key]) =>
+                      visibleColumns[column] && (
+                        <TableCell key={column} className="tabular-nums">
+                          {column === "Attendance" ? (
+                            formatAttendance(row[key])
+                          ) : column === "Username" ? (
+                            <Link
+                              href={`/u/${row[key]}`}
+                              className="text-primary underline-offset-4 hover:underline"
+                            >
+                              {row[key]}
+                            </Link>
+                          ) : (
+                            (row[key] ?? "—")
+                          )}
+                        </TableCell>
                       ),
                   )}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredData.map((row, index) => (
-                  <tr
-                    key={index}
-                    className="hover:bg-muted/40 border-border border-b transition-colors last:border-0"
-                  >
-                    <td className="text-muted-foreground px-3 py-2.5 tabular-nums sm:px-4 sm:py-3">
-                      {index + 1}
-                    </td>
-                    {Object.entries(columnMapping).map(
-                      ([column, key]) =>
-                        visibleColumns[column] && (
-                          <td
-                            key={column}
-                            className="px-3 py-2.5 sm:px-4 sm:py-3"
-                          >
-                            {column === "Attendance" ? (
-                              formatAttendance(row[key])
-                            ) : column === "Username" ? (
-                              <Link
-                                href={`/u/${row[key]}`}
-                                className="text-primary hover:underline"
-                              >
-                                {row[key]}
-                              </Link>
-                            ) : (
-                              row[key]
-                            )}
-                          </td>
-                        ),
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       )}
     </div>
   );

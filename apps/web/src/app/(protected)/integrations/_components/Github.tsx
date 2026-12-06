@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@tutly/ui/button";
+import { Badge } from "@tutly/ui/badge";
 import {
   Accordion,
   AccordionContent,
@@ -59,33 +60,42 @@ export const GithubIntegration = ({
   const displayName = github?.accountId || "GitHub Account";
 
   return (
-    <Accordion type="single" collapsible className="mt-8 w-full">
+    <Accordion
+      type="single"
+      collapsible
+      className="bg-card w-full rounded-xl border shadow-xs"
+    >
       <AccordionItem value="github">
-        <AccordionTrigger className="flex flex-row items-center gap-4 p-4">
-          <div className="flex flex-row items-center gap-4">
+        <AccordionTrigger className="items-center px-4 py-3 hover:no-underline sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
             <Image
               src="/integrations/github.png"
               alt="github"
               width={32}
               height={32}
-              className="h-8 w-8 rounded-full bg-white"
+              className="size-8 shrink-0 rounded-full bg-white"
             />
-            <span className="text-lg font-semibold">GitHub</span>
+            <span className="text-foreground truncate text-sm font-semibold">
+              GitHub
+            </span>
+            <Badge variant={github ? "success" : "muted"}>
+              {github ? "Connected" : "Not connected"}
+            </Badge>
           </div>
         </AccordionTrigger>
-        <AccordionContent className="p-4 pt-0">
+        <AccordionContent className="px-4 sm:px-5">
           <div className="flex flex-col gap-4">
             {github ? (
-              <div className="bg-card flex items-center justify-between rounded-lg border p-4 shadow-sm">
-                <div className="flex items-center gap-3">
+              <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <Image
                     src={avatar}
                     alt="github avatar"
                     width={28}
                     height={28}
-                    className="h-7 w-7 rounded-full border"
+                    className="size-7 shrink-0 rounded-full border"
                   />
-                  <span className="font-mono text-sm text-blue-600">
+                  <span className="text-foreground truncate font-mono text-sm">
                     {displayName}
                   </span>
                 </div>
@@ -94,21 +104,17 @@ export const GithubIntegration = ({
                   disabled={isUnlinking}
                   variant="outline"
                   size="sm"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 rounded border px-3 py-1 text-xs font-medium disabled:opacity-60"
                 >
-                  {isUnlinking ? "Unlinking..." : "Unlink"}
+                  {isUnlinking ? "Unlinking…" : "Unlink"}
                 </Button>
               </div>
             ) : (
-              <div className="bg-card flex items-center justify-between rounded-lg border p-4 shadow-sm">
-                <span className="text-foreground/80">Not linked</span>
-                <Button
-                  onClick={handleLink}
-                  disabled={isLinking}
-                  size="sm"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-block rounded px-4 py-2 text-xs font-medium transition-colors"
-                >
-                  {isLinking ? "Linking..." : "Link GitHub"}
+              <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-lg border p-3">
+                <span className="text-muted-foreground text-sm">
+                  No account linked yet.
+                </span>
+                <Button onClick={handleLink} disabled={isLinking} size="sm">
+                  {isLinking ? "Linking…" : "Link GitHub"}
                 </Button>
               </div>
             )}

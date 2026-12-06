@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   Globe,
   Sparkles,
+  BookOpen,
   ExternalLink,
+  Link2,
   FileCode2,
   Terminal,
   GitBranch,
@@ -25,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
 import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
@@ -43,44 +46,44 @@ const MODE_META: Record<
   HTML_CSS_JS: {
     label: "HTML / CSS / JS",
     Icon: Globe,
-    bg: "bg-orange-500/10",
-    text: "text-orange-600 dark:text-orange-400",
-    ring: "ring-orange-500/20",
+    bg: "bg-primary/10",
+    text: "text-primary",
+    ring: "ring-border",
   },
   REACT: {
     label: "React",
     Icon: Sparkles,
-    bg: "bg-sky-500/10",
-    text: "text-sky-600 dark:text-sky-400",
-    ring: "ring-sky-500/20",
+    bg: "bg-primary/10",
+    text: "text-primary",
+    ring: "ring-border",
   },
   EXTERNAL_LINK: {
     label: "External link",
     Icon: ExternalLink,
-    bg: "bg-violet-500/10",
-    text: "text-violet-600 dark:text-violet-400",
-    ring: "ring-violet-500/20",
+    bg: "bg-primary/10",
+    text: "text-primary",
+    ring: "ring-border",
   },
   SANDBOX: {
     label: "Sandbox",
     Icon: FileCode2,
-    bg: "bg-emerald-500/10",
-    text: "text-emerald-600 dark:text-emerald-400",
-    ring: "ring-emerald-500/20",
+    bg: "bg-primary/10",
+    text: "text-primary",
+    ring: "ring-border",
   },
   WORKSPACE: {
     label: "Workspace",
     Icon: Terminal,
-    bg: "bg-indigo-500/10",
-    text: "text-indigo-600 dark:text-indigo-400",
-    ring: "ring-indigo-500/20",
+    bg: "bg-primary/10",
+    text: "text-primary",
+    ring: "ring-border",
   },
   GIT: {
     label: "Git",
     Icon: GitBranch,
-    bg: "bg-rose-500/10",
-    text: "text-rose-600 dark:text-rose-400",
-    ring: "ring-rose-500/20",
+    bg: "bg-primary/10",
+    text: "text-primary",
+    ring: "ring-border",
   },
 };
 
@@ -166,7 +169,7 @@ export default function LinkAssignmentDialog({
         </DialogHeader>
 
         <div className="relative">
-          <Search className="text-muted-foreground/70 absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+          <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -183,14 +186,13 @@ export default function LinkAssignmentDialog({
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <div className="text-muted-foreground py-12 text-center text-sm">
-              No unlinked assignments found.
-              <div className="mt-1 text-xs">
-                Pre-create assignments without a class to use this flow.
-              </div>
-            </div>
+            <EmptyState
+              icon={<Link2 />}
+              title="No unlinked assignments"
+              description="Create an assignment without a class first, then link it here."
+            />
           ) : (
-            <ul className="divide-border divide-y">
+            <ul className="divide-y">
               {filtered.map((a) => {
                 const meta = getModeMeta(a.submissionMode);
                 const Icon = meta.Icon;
@@ -201,32 +203,37 @@ export default function LinkAssignmentDialog({
                     <button
                       type="button"
                       onClick={() => setSelectedId(a.id)}
+                      aria-pressed={isSelected}
                       className={cn(
-                        "hover:bg-accent/40 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors",
-                        isSelected && "bg-primary/5",
+                        "hover:bg-muted/60 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors",
+                        isSelected && "bg-primary/10 hover:bg-primary/10",
                       )}
                     >
                       <div
-                        className="bg-muted/60 text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
+                        className={cn(
+                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          meta.bg,
+                          meta.text,
+                        )}
                         aria-hidden
                       >
-                        <Icon className="h-3.5 w-3.5" />
+                        <Icon className="size-4" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-foreground truncate text-sm font-medium">
                           {a.title}
                         </div>
-                        <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
-                          <span className={meta.text}>{meta.label}</span>
+                        <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                          <span>{meta.label}</span>
                           {a.course?.title && (
                             <span className="inline-flex items-center gap-1">
-                              <ExternalLink className="h-3 w-3" />
+                              <BookOpen className="size-3.5" />
                               {a.course.title}
                             </span>
                           )}
                           {dueDate && (
-                            <span className="inline-flex items-center gap-1">
-                              <CalendarDays className="h-3 w-3" />
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <CalendarDays className="size-3.5" />
                               {dueDate.toLocaleDateString(undefined, {
                                 month: "short",
                                 day: "numeric",
@@ -236,7 +243,7 @@ export default function LinkAssignmentDialog({
                         </div>
                       </div>
                       {isSelected && (
-                        <CheckCircle2 className="text-primary h-5 w-5 shrink-0" />
+                        <CheckCircle2 className="text-primary size-5 shrink-0" />
                       )}
                     </button>
                   </li>

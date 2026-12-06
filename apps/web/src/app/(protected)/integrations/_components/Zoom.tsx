@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@tutly/ui/button";
+import { Badge } from "@tutly/ui/badge";
 import {
   Accordion,
   AccordionContent,
@@ -55,33 +56,42 @@ export const ZoomIntegration = ({ zoom }: { zoom?: Account | undefined }) => {
   const displayName = zoom?.providerId || "Zoom Account";
 
   return (
-    <Accordion type="single" collapsible className="mt-8 w-full">
+    <Accordion
+      type="single"
+      collapsible
+      className="bg-card w-full rounded-xl border shadow-xs"
+    >
       <AccordionItem value="zoom">
-        <AccordionTrigger className="flex flex-row items-center gap-4 p-4">
-          <div className="flex flex-row items-center gap-4">
+        <AccordionTrigger className="items-center px-4 py-3 hover:no-underline sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
             <Image
               src="/integrations/zoom.png"
               alt="zoom"
               width={32}
               height={32}
-              className="h-8 w-8 rounded-full border"
+              className="size-8 shrink-0 rounded-full border"
             />
-            <span className="text-lg font-semibold">Zoom</span>
+            <span className="text-foreground truncate text-sm font-semibold">
+              Zoom
+            </span>
+            <Badge variant={zoom ? "success" : "muted"}>
+              {zoom ? "Connected" : "Not connected"}
+            </Badge>
           </div>
         </AccordionTrigger>
-        <AccordionContent className="p-4 pt-0">
+        <AccordionContent className="px-4 sm:px-5">
           <div className="flex flex-col gap-4">
             {zoom ? (
-              <div className="bg-card flex items-center justify-between rounded-lg border p-4 shadow-sm">
-                <div className="flex items-center gap-3">
+              <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <Image
                     src={avatar}
                     alt="zoom avatar"
                     width={28}
                     height={28}
-                    className="h-7 w-7 rounded-full border"
+                    className="size-7 shrink-0 rounded-full border"
                   />
-                  <span className="font-mono text-sm text-blue-600">
+                  <span className="text-foreground truncate font-mono text-sm">
                     {displayName}
                   </span>
                 </div>
@@ -90,21 +100,17 @@ export const ZoomIntegration = ({ zoom }: { zoom?: Account | undefined }) => {
                   disabled={isUnlinking}
                   variant="outline"
                   size="sm"
-                  className="rounded border border-gray-300 bg-gray-100 px-3 py-1 text-xs text-gray-700 hover:bg-gray-200 disabled:opacity-60"
                 >
-                  {isUnlinking ? "Unlinking..." : "Unlink"}
+                  {isUnlinking ? "Unlinking…" : "Unlink"}
                 </Button>
               </div>
             ) : (
-              <div className="bg-card flex items-center justify-between rounded-lg border p-4 shadow-sm">
-                <span className="text-foreground/80">Not linked</span>
-                <Button
-                  onClick={handleLink}
-                  disabled={isLinking}
-                  size="sm"
-                  className="inline-block rounded bg-[#2D8CFF] px-4 py-2 text-xs text-white transition-colors hover:bg-[#1a6ed8]"
-                >
-                  {isLinking ? "Linking..." : "Link Zoom"}
+              <div className="bg-muted/50 flex items-center justify-between gap-3 rounded-lg border p-3">
+                <span className="text-muted-foreground text-sm">
+                  No account linked yet.
+                </span>
+                <Button onClick={handleLink} disabled={isLinking} size="sm">
+                  {isLinking ? "Linking…" : "Link Zoom"}
                 </Button>
               </div>
             )}

@@ -7,6 +7,8 @@ import { useClientSession } from "@/lib/auth/client";
 import { GroupSidebar } from "./GroupSidebar";
 import { ChatView } from "./ChatView";
 import { cn } from "@tutly/utils";
+import { EmptyState } from "@tutly/ui/empty-state";
+import { MessagesSquare } from "lucide-react";
 
 export function CommunityPage() {
   const router = useRouter();
@@ -48,11 +50,11 @@ export function CommunityPage() {
   const activeGroup = groups.find((g) => g.id === activeGroupId) ?? null;
 
   return (
-    <div className="bg-card flex h-[calc(100vh-4rem)] overflow-hidden sm:rounded-xl sm:border sm:shadow-sm">
+    <div className="bg-card flex h-[calc(100dvh_-_7.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] overflow-hidden md:h-[calc(100vh-4rem)] md:rounded-xl md:border md:shadow-xs">
       <div
         className={cn(
-          "bg-background flex flex-col border-r",
-          "w-full md:w-80 md:flex-shrink-0 lg:w-96",
+          "bg-card flex flex-col md:border-r",
+          "w-full md:w-80 md:shrink-0 lg:w-96",
           activeGroupId ? "hidden md:flex" : "flex",
         )}
       >
@@ -82,38 +84,14 @@ export function CommunityPage() {
             onBack={() => setActiveGroupId(null)}
           />
         ) : (
-          <EmptyState />
+          <EmptyState
+            className="flex-1"
+            icon={<MessagesSquare />}
+            title="Select a conversation"
+            description="Pick a conversation from the list to start chatting with your classmates and mentors."
+          />
         )}
       </div>
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-      <div className="bg-primary/10 flex h-20 w-20 items-center justify-center rounded-full">
-        <svg
-          className="text-primary h-10 w-10"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.5}
-            d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-          />
-        </svg>
-      </div>
-      <h3 className="text-foreground text-lg font-semibold">
-        Select a conversation
-      </h3>
-      <p className="text-muted-foreground max-w-xs text-sm">
-        Pick a group from the left to start chatting with your classmates and
-        peers.
-      </p>
     </div>
   );
 }

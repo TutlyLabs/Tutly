@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { Download, RefreshCw } from "lucide-react";
 
 import NoDataFound from "@/components/NoDataFound";
+import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
 import { SandboxEmbed } from "../../playgrounds/sandbox/_components/SandboxEmbed";
 import "../../playgrounds/sandbox/_components/styles.css";
@@ -79,42 +80,42 @@ function WorkspaceSubmissionReview({ submission }: { submission: any }) {
   };
 
   return (
-    <div className="bg-background h-full overflow-auto p-5">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="bg-background flex h-full flex-col gap-4 overflow-auto p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-foreground text-lg font-semibold">
-            Workspace Submission
+          <h2 className="text-foreground text-base font-semibold">
+            Workspace submission
           </h2>
           <p className="text-muted-foreground text-sm">
             Review submitted files, visible/hidden test runs, logs, and score
             history.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() =>
               enqueueOfficial.mutate({ submissionId: submission.id })
             }
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw />
             Rerun official
           </Button>
           <Button onClick={handleDownload} disabled={!latestSubmissionArtifact}>
-            <Download className="mr-2 h-4 w-4" />
+            <Download />
             Download artifact
           </Button>
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
-        <section className="rounded-lg border p-4">
+        <section className="bg-card rounded-xl border p-4 shadow-xs sm:p-5">
           <h3 className="text-foreground mb-3 text-sm font-semibold">Score</h3>
           <div className="space-y-2 text-sm">
             {submission.points?.map((point: any) => (
               <div key={point.id} className="flex justify-between gap-3">
                 <span className="text-muted-foreground">{point.category}</span>
-                <span className="text-foreground font-medium">
+                <span className="text-foreground font-mono font-medium tabular-nums">
                   {point.score}
                   {point.maxScore ? `/${point.maxScore}` : ""}
                 </span>
@@ -125,37 +126,57 @@ function WorkspaceSubmissionReview({ submission }: { submission: any }) {
                 <div className="text-muted-foreground text-xs">
                   Review state
                 </div>
-                <div className="text-foreground text-sm font-medium">
+                <Badge
+                  variant={
+                    submission.review.status === "REVIEWED" ||
+                    submission.review.status === "AUTO_SCORED"
+                      ? "info"
+                      : "warning"
+                  }
+                  className="mt-1"
+                >
                   {submission.review.status}
-                </div>
+                </Badge>
               </div>
             )}
           </div>
         </section>
 
-        <section className="rounded-lg border p-4">
+        <section className="bg-card rounded-xl border p-4 shadow-xs sm:p-5">
           <h3 className="text-foreground mb-3 text-sm font-semibold">
             Test runs
           </h3>
           <div className="space-y-3">
             {submission.testRuns?.length ? (
               submission.testRuns.map((run: any) => (
-                <div key={run.id} className="bg-muted/30 rounded-md border p-3">
+                <div key={run.id} className="bg-muted/40 rounded-md border p-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="text-foreground text-sm font-medium">
                       {run.trigger} · {run.provider}
                     </div>
-                    <div className="text-muted-foreground text-xs">
+                    <Badge
+                      variant={
+                        run.status === "PASSED"
+                          ? "success"
+                          : run.status === "FAILED"
+                            ? "warning"
+                            : run.status === "ERROR"
+                              ? "danger"
+                              : run.status === "RUNNING"
+                                ? "info"
+                                : "muted"
+                      }
+                    >
                       {run.status}
-                    </div>
+                    </Badge>
                   </div>
-                  <div className="text-muted-foreground mt-1 text-xs">
+                  <div className="text-muted-foreground mt-1 text-xs tabular-nums">
                     Visible {run.visiblePassed}/{run.visibleTotal} · Hidden{" "}
                     {run.hiddenPassed}/{run.hiddenTotal} · Score {run.score}/
                     {run.maxScore}
                   </div>
                   {run.outputSummary && (
-                    <pre className="bg-background text-muted-foreground mt-3 max-h-48 overflow-auto rounded border p-2 text-xs">
+                    <pre className="bg-background text-muted-foreground mt-3 max-h-48 overflow-auto rounded-md border p-2 font-mono text-xs">
                       {JSON.stringify(run.outputSummary, null, 2)}
                     </pre>
                   )}

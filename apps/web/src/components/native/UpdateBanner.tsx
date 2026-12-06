@@ -78,18 +78,24 @@ export default function UpdateBanner() {
     >
       <SheetContent
         side="bottom"
-        className="rounded-t-2xl border-t p-0 sm:mx-auto sm:max-w-md"
+        className="rounded-t-xl border-t p-0 sm:mx-auto sm:max-w-md"
       >
-        <div className="flex flex-col items-center gap-4 px-5 pt-6 pb-5 text-center">
-          <div className="bg-primary/10 text-primary flex h-14 w-14 items-center justify-center rounded-2xl">
+        <div className="flex flex-col items-center gap-4 px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
+          <div
+            className={
+              forced
+                ? "bg-warning/12 text-warning grid size-11 place-items-center rounded-xl"
+                : "bg-info/12 text-info grid size-11 place-items-center rounded-xl"
+            }
+          >
             {forced ? (
-              <ArrowUpCircle className="h-7 w-7" />
+              <ArrowUpCircle className="size-5" />
             ) : (
-              <Sparkles className="h-7 w-7" />
+              <Sparkles className="size-5" />
             )}
           </div>
           <SheetHeader className="space-y-1.5 p-0 text-center">
-            <SheetTitle className="text-foreground text-lg sm:text-xl">
+            <SheetTitle className="text-foreground text-base font-semibold">
               {forced ? "Update required" : "A new version is available"}
             </SheetTitle>
             <SheetDescription className="text-muted-foreground text-sm">
@@ -99,14 +105,14 @@ export default function UpdateBanner() {
             </SheetDescription>
           </SheetHeader>
           <div className="mt-2 flex w-full flex-col gap-2">
-            <Button onClick={handleUpdate} className="h-11 w-full text-sm">
+            <Button onClick={handleUpdate} className="h-11 w-full">
               Update now
             </Button>
             {!forced && (
               <Button
                 variant="ghost"
                 onClick={handleLater}
-                className="text-muted-foreground hover:text-foreground h-10 w-full text-sm"
+                className="text-muted-foreground hover:text-foreground h-11 w-full"
               >
                 Maybe later
               </Button>

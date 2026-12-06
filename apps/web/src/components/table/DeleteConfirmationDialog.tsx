@@ -1,6 +1,8 @@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
@@ -24,20 +26,26 @@ export const DeleteConfirmation = ({
   onDelete,
 }: DeleteConfirmationProps) => (
   <Dialog open={isDeleteModalOpen} onOpenChange={handleDialogClose}>
-    <DialogContent>
+    <DialogContent className="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>Delete Record</DialogTitle>
+        <DialogTitle>Delete record</DialogTitle>
+        <DialogDescription>
+          Are you sure you want to delete this record? This cannot be undone.
+        </DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
-        <p>Are you sure you want to delete this record?</p>
-        <div className="bg-muted space-y-2 rounded-md border p-4">
-          <div className="font-medium">Record ID: {selectedRow?.id}</div>
+        <div className="bg-muted space-y-1.5 rounded-lg border p-3 text-sm break-words">
+          <div className="text-muted-foreground font-mono text-xs">
+            ID {selectedRow?.id}
+          </div>
           {columns
             .filter((col) => !col.hidden)
             .slice(0, 3)
             .map((col) => (
               <div key={col.key} className="text-sm">
-                <span className="font-medium">{col.label || col.name}:</span>{" "}
+                <span className="text-muted-foreground">
+                  {col.label || col.name}:
+                </span>{" "}
                 {col.type === "date"
                   ? new Date(selectedRow?.[col.key]).toLocaleDateString()
                   : col.render
@@ -46,27 +54,27 @@ export const DeleteConfirmation = ({
               </div>
             ))}
         </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={handleDialogClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={async () => {
-              if (selectedRow) {
-                try {
-                  await onDelete(selectedRow);
-                  handleDialogClose();
-                } catch (error) {
-                  toast.error("Failed to delete record");
-                }
-              }
-            }}
-          >
-            Delete
-          </Button>
-        </div>
       </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={handleDialogClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="destructive"
+          onClick={async () => {
+            if (selectedRow) {
+              try {
+                await onDelete(selectedRow);
+                handleDialogClose();
+              } catch (error) {
+                toast.error("Failed to delete record");
+              }
+            }
+          }}
+        >
+          Delete
+        </Button>
+      </DialogFooter>
     </DialogContent>
   </Dialog>
 );

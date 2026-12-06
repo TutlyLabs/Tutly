@@ -68,7 +68,7 @@ export default function PersonalDetails({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Personal Details"
+        title="Personal details"
         description="Date of birth, hobbies and a short bio."
         isEditing={isEditing}
         onToggle={() => setIsEditing(!isEditing)}
@@ -76,13 +76,13 @@ export default function PersonalDetails({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 gap-6">
+          <div className="grid grid-cols-1 gap-4">
             <FormField
               control={form.control}
               name="dateOfBirth"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Date of Birth</FormLabel>
+                  <FormLabel>Date of birth</FormLabel>
                   <FormControl>
                     <Input
                       type="date"
@@ -123,7 +123,7 @@ export default function PersonalDetails({
               name="aboutMe"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>About Me</FormLabel>
+                  <FormLabel>About me</FormLabel>
                   <FormControl>
                     <Textarea
                       placeholder="Tell us about yourself..."
@@ -139,8 +139,8 @@ export default function PersonalDetails({
           </div>
 
           {isEditing && (
-            <Button type="submit" className="w-full md:w-auto">
-              Save Changes
+            <Button type="submit" className="w-full sm:w-auto">
+              Save changes
             </Button>
           )}
         </form>

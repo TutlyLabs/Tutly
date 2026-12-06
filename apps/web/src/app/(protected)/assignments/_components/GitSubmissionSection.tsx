@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { FiRefreshCw, FiTerminal } from "react-icons/fi";
+import { RefreshCw, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@tutly/ui/button";
 import {
@@ -96,15 +96,9 @@ export const GitSubmissionSection = ({ assignment }: { assignment: any }) => {
     <Button
       onClick={createSubmissionRepo}
       disabled={isCreating || !hasTemplateRepo}
-      size="sm"
-      className="bg-primary text-primary-foreground hover:bg-primary/90 h-9 cursor-pointer border-transparent text-xs disabled:cursor-not-allowed disabled:opacity-50"
     >
-      {isCreating ? (
-        <FiRefreshCw className="mr-2 h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <FiTerminal className="mr-2 h-3.5 w-3.5" />
-      )}
-      Initialize Workspace
+      {isCreating ? <RefreshCw className="animate-spin" /> : <Terminal />}
+      Initialize workspace
     </Button>
   );
 
@@ -156,15 +150,13 @@ export const GitSubmissionSection = ({ assignment }: { assignment: any }) => {
               }
             }}
             disabled={isLaunching}
-            size="sm"
-            className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 cursor-pointer border-transparent px-4 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLaunching ? (
-              <FiRefreshCw className="mr-2 h-3.5 w-3.5 animate-spin" />
+              <RefreshCw className="animate-spin" />
             ) : (
-              <FiTerminal className="mr-2 h-3.5 w-3.5" />
+              <Terminal />
             )}
-            {isLaunching ? "Loading..." : "Launch Playground"}
+            {isLaunching ? "Loading..." : "Launch playground"}
           </Button>
         </div>
       )}

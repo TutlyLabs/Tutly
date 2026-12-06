@@ -7,7 +7,9 @@ import { toast } from "sonner";
 
 import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
+import { PageHeader } from "@tutly/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { useFileUpload } from "@/components/useFileUpload";
 import { openExternalUrl } from "@/lib/native-files";
@@ -91,6 +93,8 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
       variant="ghost"
       size="icon"
       title="Delete"
+      aria-label="Delete file"
+      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8"
       onClick={async () => {
         const reason = window.prompt("Please enter a reason for deletion:");
         if (reason !== null) {
@@ -99,86 +103,88 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
         }
       }}
     >
-      <Trash2 className="h-4 w-4 text-red-500" />
+      <Trash2 />
     </Button>
   );
 
   const FileCard = ({ file }: { file: DriveFile }) => (
-    <Card
-      key={file.id}
-      className="bg-card flex items-start gap-3 rounded-xl border p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-4"
-    >
-      <div className="bg-primary/10 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
-        <FileText className="text-primary h-5 w-5" />
+    <Card key={file.id} className="flex items-center gap-3 p-4">
+      <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
+        <FileText className="size-5" />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="text-foreground truncate text-sm font-medium sm:text-base">
+        <h3
+          className="text-foreground truncate text-sm font-medium"
+          title={file.name}
+        >
           {file.name}
         </h3>
-        <p className="text-muted-foreground text-[11px]">
+        <p className="text-muted-foreground text-xs">
           {formatDistanceToNow(new Date(file.createdAt), {
             addSuffix: true,
           })}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center">
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8"
+          className="text-muted-foreground size-8"
           onClick={() => void handleDownload(file.id)}
           aria-label="Download"
+          title="Download"
         >
-          <Download className="h-4 w-4" />
+          <Download />
         </Button>
         <DeleteDialog fileId={file.id} />
       </div>
     </Card>
   );
 
-  const EmptyState = ({ fileType }: { fileType?: string }) => (
-    <div className="bg-card flex flex-col items-center rounded-xl border px-6 py-12 text-center shadow-sm">
-      <div className="bg-muted mb-3 flex h-12 w-12 items-center justify-center rounded-full">
-        <FileText className="text-muted-foreground/70 h-5 w-5" />
-      </div>
-      <h3 className="text-foreground text-base font-semibold">
-        No {fileType ? `${fileType.toLowerCase()} ` : ""}files yet
-      </h3>
-      <p className="text-muted-foreground text-sm">
-        Your uploaded {fileType ? `${fileType.toLowerCase()} ` : ""}files will
-        appear here.
-      </p>
-    </div>
+  const DriveEmptyState = ({ fileType }: { fileType?: string }) => (
+    <Card>
+      <EmptyState
+        icon={<FileText />}
+        title={`No ${fileType ? `${fileType.toLowerCase()} ` : ""}files yet`}
+        description={`Your uploaded ${fileType ? `${fileType.toLowerCase()} ` : ""}files will appear here.`}
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+          >
+            <Upload />
+            Upload a file
+          </Button>
+        }
+      />
+    </Card>
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
-      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
-            My Drive
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            Upload, browse, and manage your files.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isUploading}
-            className="cursor-pointer gap-2"
-          >
-            <Upload className="h-4 w-4" />
-            Upload File
-          </Button>
-          <Input
-            ref={fileInputRef}
-            type="file"
-            onChange={handleUpload}
-            className="hidden"
-          />
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Drive"
+        description="Upload, browse and manage your files."
+        actions={
+          <>
+            <Button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+            >
+              <Upload />
+              {isUploading ? "Uploading..." : "Upload file"}
+            </Button>
+            <Input
+              ref={fileInputRef}
+              type="file"
+              onChange={handleUpload}
+              className="hidden"
+            />
+          </>
+        }
+      />
 
       {isUploading && (
         <div className="bg-muted h-1.5 overflow-hidden rounded-full">
@@ -186,20 +192,14 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
         </div>
       )}
 
-      <Tabs defaultValue="ALL" className="space-y-3">
-        <div className="-mx-3 overflow-x-auto pb-2 sm:mx-0">
-          <TabsList className="bg-muted/40 mx-3 inline-flex h-9 w-max items-center gap-1 rounded-lg p-1 sm:mx-0">
-            {fileTypes.map((type) => (
-              <TabsTrigger
-                key={type}
-                value={type}
-                className="data-[state=active]:bg-background data-[state=active]:text-foreground h-7 rounded-md px-3 text-xs font-medium whitespace-nowrap data-[state=active]:shadow-sm"
-              >
-                {type.charAt(0) + type.slice(1).toLowerCase()}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
+      <Tabs defaultValue="ALL" className="flex flex-col gap-4">
+        <TabsList className="max-w-full self-start">
+          {fileTypes.map((type) => (
+            <TabsTrigger key={type} value={type}>
+              {type.charAt(0) + type.slice(1).toLowerCase()}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
         {fileTypes.map((fileType) => {
           const filteredFiles =
@@ -210,9 +210,11 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
           return (
             <TabsContent key={fileType} value={fileType} className="m-0">
               {filteredFiles.length === 0 ? (
-                <EmptyState fileType={fileType !== "ALL" ? fileType : ""} />
+                <DriveEmptyState
+                  fileType={fileType !== "ALL" ? fileType : ""}
+                />
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {filteredFiles.map((file) => (
                     <FileCard key={file.id} file={file} />
                   ))}

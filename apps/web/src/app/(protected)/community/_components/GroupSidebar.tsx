@@ -9,11 +9,17 @@ import {
   MessageSquare,
   UserPlus,
   User,
+  Image as ImageIcon,
+  Paperclip,
 } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserLink } from "@/components/UserLink";
 import { Input } from "@tutly/ui/input";
 import { Button } from "@tutly/ui/button";
+import { Badge } from "@tutly/ui/badge";
+import { EmptyState } from "@tutly/ui/empty-state";
+import { Skeleton } from "@tutly/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -83,28 +89,28 @@ export function GroupSidebar({
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b px-4 py-3">
-        <h2 className="text-foreground text-lg font-semibold">Community</h2>
+      <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
+        <h2 className="text-foreground text-base font-semibold">Community</h2>
         <div className="flex items-center gap-1">
           {activeTab === "chats" && (
             <>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8"
                 onClick={() => setShowNewDM(true)}
                 title="New direct message"
+                aria-label="New direct message"
               >
-                <UserPlus className="h-4 w-4" />
+                <UserPlus />
               </Button>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8"
                 onClick={() => setShowCreate(true)}
                 title="New group"
+                aria-label="New group"
               >
-                <Plus className="h-4 w-4" />
+                <Plus />
               </Button>
             </>
           )}
@@ -112,42 +118,36 @@ export function GroupSidebar({
       </div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 border-b px-3 pt-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("chats")}
-          className={cn(
-            "flex-1 rounded-t-md pb-2 text-xs font-medium transition-colors",
-            activeTab === "chats"
-              ? "text-primary border-primary border-b-2"
-              : "text-muted-foreground hover:text-foreground",
-          )}
+      <div className="px-3 pt-3">
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) =>
+            setActiveTab(value === "people" ? "people" : "chats")
+          }
         >
-          Chats
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("people")}
-          className={cn(
-            "flex-1 rounded-t-md pb-2 text-xs font-medium transition-colors",
-            activeTab === "people"
-              ? "text-primary border-primary border-b-2"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          People
-        </button>
+          <TabsList className="w-full">
+            <TabsTrigger value="chats" className="flex-1">
+              Chats
+            </TabsTrigger>
+            <TabsTrigger value="people" className="flex-1">
+              People
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Search */}
-      <div className="px-3 py-2">
+      <div className="px-3 py-3">
         <div className="relative">
-          <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
             placeholder={
               activeTab === "chats" ? "Search conversations…" : "Search people…"
             }
-            className="h-8 pl-8 text-sm"
+            aria-label={
+              activeTab === "chats" ? "Search conversations" : "Search people"
+            }
+            className="pl-9"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -175,8 +175,8 @@ export function GroupSidebar({
               <>
                 {courseGroups.length > 0 && (
                   <GroupSection
-                    label="Course Channels"
-                    icon={<BookOpen className="h-3 w-3" />}
+                    label="Course channels"
+                    icon={<BookOpen className="size-3.5" />}
                     groups={courseGroups}
                     activeGroupId={activeGroupId}
                     onSelect={onSelect}
@@ -185,8 +185,8 @@ export function GroupSidebar({
                 )}
                 {mentorGroups.length > 0 && (
                   <GroupSection
-                    label="Mentor Cohorts"
-                    icon={<Users className="h-3 w-3" />}
+                    label="Mentor cohorts"
+                    icon={<Users className="size-3.5" />}
                     groups={mentorGroups}
                     activeGroupId={activeGroupId}
                     onSelect={onSelect}
@@ -195,8 +195,8 @@ export function GroupSidebar({
                 )}
                 {dmGroups.length > 0 && (
                   <GroupSection
-                    label="Direct Messages"
-                    icon={<MessageSquare className="h-3 w-3" />}
+                    label="Direct messages"
+                    icon={<MessageSquare className="size-3.5" />}
                     groups={dmGroups}
                     activeGroupId={activeGroupId}
                     onSelect={onSelect}
@@ -206,7 +206,7 @@ export function GroupSidebar({
                 {customGroups.length > 0 && (
                   <GroupSection
                     label="Groups"
-                    icon={<Users className="h-3 w-3" />}
+                    icon={<Users className="size-3.5" />}
                     groups={customGroups}
                     activeGroupId={activeGroupId}
                     onSelect={onSelect}
@@ -214,12 +214,29 @@ export function GroupSidebar({
                   />
                 )}
                 {filtered.length === 0 && (
-                  <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-                    <MessageSquare className="text-muted-foreground/40 h-8 w-8" />
-                    <p className="text-muted-foreground text-sm">
-                      {search ? "No groups found" : "No conversations yet"}
-                    </p>
-                  </div>
+                  <EmptyState
+                    icon={<MessageSquare />}
+                    title={
+                      search ? "No conversations found" : "No conversations yet"
+                    }
+                    description={
+                      search
+                        ? "Try a different name."
+                        : "Start a direct message or create a group to get going."
+                    }
+                    action={
+                      search ? undefined : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setShowNewDM(true)}
+                        >
+                          <UserPlus />
+                          New message
+                        </Button>
+                      )
+                    }
+                  />
                 )}
               </>
             )}
@@ -264,7 +281,7 @@ function GroupSection({
 }) {
   return (
     <div className="py-1">
-      <div className="text-muted-foreground flex items-center gap-1.5 px-4 py-1.5 text-[10px] font-semibold tracking-wider uppercase">
+      <div className="text-muted-foreground flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium">
         {icon}
         {label}
       </div>
@@ -308,78 +325,78 @@ function GroupItem({
 
   return (
     <button
+      type="button"
       onClick={() => onSelect(group.id)}
+      aria-current={isActive ? "true" : undefined}
       className={cn(
-        "flex w-full items-center gap-3 px-3 py-2.5 transition-colors",
-        "hover:bg-accent/60",
-        isActive && "bg-primary/10 hover:bg-primary/10",
+        "focus-visible:ring-ring flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+        isActive ? "bg-accent" : "hover:bg-muted/60",
       )}
     >
-      {/* Avatar */}
-      <div className="relative flex-shrink-0">
-        <GroupAvatar name={displayName} image={avatar} size={42} />
-      </div>
+      <GroupAvatar name={displayName} image={avatar} size={40} />
 
-      {/* Content */}
-      <div className="min-w-0 flex-1 text-left">
-        <div className="flex items-baseline justify-between gap-1">
-          <span
-            className={cn(
-              "truncate text-sm",
-              isActive
-                ? "text-primary font-medium"
-                : hasUnread
-                  ? "text-foreground font-semibold"
-                  : "text-foreground font-medium",
-            )}
-          >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-foreground truncate text-sm font-medium">
             {displayName}
           </span>
-          <div className="flex flex-shrink-0 items-center gap-1.5">
-            {lastMsg && (
-              <span
-                className={cn(
-                  "text-[10px]",
-                  hasUnread
-                    ? "text-primary font-medium"
-                    : "text-muted-foreground",
-                )}
-              >
-                {formatDistanceToNow(new Date(lastMsg.createdAt), {
-                  addSuffix: false,
-                })}
-              </span>
-            )}
-            {hasUnread && (
-              <span className="bg-primary flex h-4 min-w-4 flex-shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white">
-                {group.unreadCount > 99 ? "99+" : group.unreadCount}
-              </span>
-            )}
-          </div>
+          {lastMsg && (
+            <span
+              className={cn(
+                "shrink-0 text-xs tabular-nums",
+                hasUnread
+                  ? "text-primary font-medium"
+                  : "text-muted-foreground",
+              )}
+            >
+              {formatDistanceToNow(new Date(lastMsg.createdAt), {
+                addSuffix: false,
+              })}
+            </span>
+          )}
         </div>
-        {lastMsg && (
+        <div className="mt-0.5 flex items-center justify-between gap-2">
           <p
             className={cn(
-              "truncate text-xs",
-              hasUnread
-                ? "text-foreground/80 font-medium"
-                : "text-muted-foreground",
+              "flex min-w-0 flex-1 items-center gap-1 text-sm",
+              hasUnread ? "text-foreground" : "text-muted-foreground",
             )}
           >
-            {lastMsg.type === "ACTIVITY" ? (
-              <span className="italic">{lastMsg.content}</span>
+            {lastMsg ? (
+              lastMsg.type === "ACTIVITY" ? (
+                <span className="truncate italic">{lastMsg.content}</span>
+              ) : (
+                <>
+                  <span className="shrink-0">
+                    {isOwnLast
+                      ? "You:"
+                      : `${lastMsg.sender.name.split(" ")[0]}:`}
+                  </span>
+                  {lastMsg.type === "IMAGE" ? (
+                    <>
+                      <ImageIcon className="size-3.5 shrink-0" />
+                      <span className="truncate">Photo</span>
+                    </>
+                  ) : lastMsg.type === "FILE" ? (
+                    <>
+                      <Paperclip className="size-3.5 shrink-0" />
+                      <span className="truncate">File</span>
+                    </>
+                  ) : (
+                    <span className="truncate">{lastMsg.content}</span>
+                  )}
+                </>
+              )
             ) : (
-              <>
-                {isOwnLast ? "You: " : `${lastMsg.sender.name.split(" ")[0]}: `}
-                {lastMsg.type === "IMAGE"
-                  ? "📷 Photo"
-                  : lastMsg.type === "FILE"
-                    ? "📎 File"
-                    : lastMsg.content}
-              </>
+              <span className="truncate">No messages yet</span>
             )}
           </p>
-        )}
+          {hasUnread && (
+            <span className="bg-primary text-primary-foreground flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums">
+              {group.unreadCount > 99 ? "99+" : group.unreadCount}
+            </span>
+          )}
+        </div>
       </div>
     </button>
   );
@@ -404,14 +421,11 @@ export function GroupAvatar({
     .toUpperCase();
 
   const colors = [
-    "bg-blue-500",
-    "bg-emerald-500",
-    "bg-violet-500",
-    "bg-amber-500",
-    "bg-rose-500",
-    "bg-cyan-500",
-    "bg-indigo-500",
-    "bg-pink-500",
+    "bg-primary/10 text-primary",
+    "bg-success/12 text-success",
+    "bg-warning/12 text-warning",
+    "bg-info/12 text-info",
+    "bg-muted text-muted-foreground",
   ];
   const color = colors[name.charCodeAt(0) % colors.length];
 
@@ -424,7 +438,7 @@ export function GroupAvatar({
         height={size}
         loading="lazy"
         referrerPolicy="no-referrer"
-        className="flex-shrink-0 rounded-full object-cover"
+        className="shrink-0 rounded-full object-cover"
         style={{ width: size, height: size, minWidth: size, minHeight: size }}
         onError={() => setImgError(true)}
       />
@@ -434,7 +448,7 @@ export function GroupAvatar({
   return (
     <div
       className={cn(
-        "flex flex-shrink-0 items-center justify-center rounded-full font-semibold text-white",
+        "flex shrink-0 items-center justify-center rounded-full font-medium",
         color,
       )}
       style={{
@@ -487,14 +501,15 @@ function NewDMDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New Direct Message</DialogTitle>
+          <DialogTitle>New direct message</DialogTitle>
         </DialogHeader>
         <div className="relative">
-          <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
             placeholder="Search people…"
+            aria-label="Search people"
             className="pl-9"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -504,20 +519,21 @@ function NewDMDialog({
         <div className="-mx-1 max-h-64 overflow-y-auto">
           {query.length < 2 && (
             <p className="text-muted-foreground px-1 py-6 text-center text-sm">
-              Type a name or username to search
+              Type a name or username to search.
             </p>
           )}
           {query.length >= 2 && results.length === 0 && (
             <p className="text-muted-foreground px-1 py-6 text-center text-sm">
-              No users found
+              No people found.
             </p>
           )}
           {results.map((user: any) => (
             <button
               key={user.id}
+              type="button"
               onClick={() => createDM.mutate({ targetUserId: user.id })}
               disabled={createDM.isPending}
-              className="hover:bg-accent flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors disabled:opacity-50"
+              className="hover:bg-muted/60 focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
             >
               <UserAvatar src={user.image} name={user.name} size={36} />
               <div className="min-w-0 flex-1">
@@ -536,11 +552,14 @@ function NewDMDialog({
   );
 }
 
-const ROLE_COLORS: Record<string, string> = {
-  INSTRUCTOR: "text-amber-600 bg-amber-100",
-  MENTOR: "text-blue-600 bg-blue-100",
-  STUDENT: "text-emerald-600 bg-emerald-100",
-  ADMIN: "text-purple-600 bg-purple-100",
+const ROLE_VARIANTS: Record<
+  string,
+  "warning" | "info" | "muted" | "secondary"
+> = {
+  INSTRUCTOR: "warning",
+  MENTOR: "info",
+  STUDENT: "muted",
+  ADMIN: "secondary",
 };
 
 function PeopleList({
@@ -570,12 +589,15 @@ function PeopleList({
 
   if (users.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-        <User className="text-muted-foreground/40 h-8 w-8" />
-        <p className="text-muted-foreground text-sm">
-          {query ? "No people found" : "No members yet"}
-        </p>
-      </div>
+      <EmptyState
+        icon={<User />}
+        title={query ? "No people found" : "No members yet"}
+        description={
+          query
+            ? "Try a different name or username."
+            : "People in your courses will appear here."
+        }
+      />
     );
   }
 
@@ -584,7 +606,7 @@ function PeopleList({
       {users.map((u: any) => (
         <div
           key={u.id}
-          className="hover:bg-accent/50 group/person flex items-center gap-3 px-3 py-2 transition-colors"
+          className="hover:bg-muted/60 flex min-h-14 items-center gap-3 px-4 py-2 transition-colors"
         >
           <UserLink
             username={u.username}
@@ -595,28 +617,27 @@ function PeopleList({
               <p className="text-foreground truncate text-sm font-medium">
                 {u.name}
               </p>
-              <p className="text-muted-foreground text-xs">@{u.username}</p>
+              <p className="text-muted-foreground truncate text-xs">
+                @{u.username}
+              </p>
             </div>
           </UserLink>
-          <div className="flex flex-shrink-0 items-center gap-1.5">
-            <span
-              className={cn(
-                "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-                ROLE_COLORS[u.role] ?? "text-muted-foreground bg-muted",
-              )}
-            >
+          <div className="flex shrink-0 items-center gap-1">
+            <Badge variant={ROLE_VARIANTS[u.role] ?? "muted"}>
               {u.role.charAt(0) + u.role.slice(1).toLowerCase()}
-            </span>
+            </Badge>
             {u.id !== currentUserId && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => createDM.mutate({ targetUserId: u.id })}
                 disabled={createDM.isPending}
-                className="text-muted-foreground hover:text-primary opacity-0 transition-all group-hover/person:opacity-100"
                 title="Send message"
+                aria-label={`Message ${u.name}`}
               >
-                <MessageSquare className="h-3.5 w-3.5" />
-              </button>
+                <MessageSquare />
+              </Button>
             )}
           </div>
         </div>
@@ -627,13 +648,13 @@ function PeopleList({
 
 function GroupListSkeleton() {
   return (
-    <div className="space-y-1 p-2">
+    <div className="py-1">
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3 rounded-lg p-2.5">
-          <div className="bg-muted h-10 w-10 flex-shrink-0 animate-pulse rounded-full" />
-          <div className="flex-1 space-y-1.5">
-            <div className="bg-muted h-3.5 w-24 animate-pulse rounded" />
-            <div className="bg-muted h-3 w-36 animate-pulse rounded" />
+        <div key={i} className="flex items-center gap-3 px-4 py-2.5">
+          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3 w-40" />
           </div>
         </div>
       ))}

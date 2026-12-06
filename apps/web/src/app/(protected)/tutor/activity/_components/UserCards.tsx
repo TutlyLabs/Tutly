@@ -8,6 +8,7 @@ import { UserLink } from "@/components/UserLink";
 import DisplayTable, { type Column } from "@/components/table/DisplayTable";
 import { Avatar, AvatarFallback, AvatarImage } from "@tutly/ui/avatar";
 import { Badge } from "@tutly/ui/badge";
+import { Button } from "@tutly/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -35,7 +36,7 @@ const renderOnlineStatus = ({ lastSeen }: { lastSeen: Date | null }) => {
       <TooltipProvider>
         <Tooltip delayDuration={50}>
           <TooltipTrigger asChild>
-            <div className="ring-background absolute top-0 right-0 h-3 w-3 rounded-full bg-red-500 ring-2" />
+            <div className="ring-card bg-destructive absolute top-0 right-0 size-2.5 rounded-full ring-2" />
           </TooltipTrigger>
           <TooltipContent side="top" align="center" sideOffset={5}>
             <p>Never logged in</p>
@@ -55,7 +56,7 @@ const renderOnlineStatus = ({ lastSeen }: { lastSeen: Date | null }) => {
       <Tooltip delayDuration={50}>
         <TooltipTrigger asChild>
           <div
-            className={`ring-background absolute top-0 right-0 h-3 w-3 rounded-full ring-2 ${isOnline ? "animate-pulse bg-green-500" : "bg-gray-500"}`}
+            className={`ring-card absolute top-0 right-0 size-2.5 rounded-full ring-2 ${isOnline ? "bg-success animate-pulse" : "bg-muted-foreground/50"}`}
           />
         </TooltipTrigger>
         <TooltipContent side="top" align="center" sideOffset={5}>
@@ -86,15 +87,15 @@ const columns: Column[] = [
     render: (_, row) => (
       <UserLink
         username={row.username}
-        className="flex items-center gap-4 transition-opacity hover:opacity-80"
+        className="flex items-center gap-3 transition-opacity hover:opacity-80"
       >
         <div className="relative">
-          <Avatar className="ring-primary/20 h-10 w-10 ring-2">
+          <Avatar className="ring-border size-8 ring-1">
             <AvatarImage
               src={row.image ?? "/placeholder.jpg"}
               alt={row.name ?? ""}
             />
-            <AvatarFallback className="bg-primary/20 text-primary text-sm">
+            <AvatarFallback className="bg-muted text-muted-foreground text-xs font-medium">
               {row.name
                 ?.split(" ")
                 .map((n: string) => n[0])
@@ -105,7 +106,7 @@ const columns: Column[] = [
         </div>
         <div>
           <div className="font-medium">{row.name ?? row.username}</div>
-          <div className="text-muted-foreground text-sm">{row.username}</div>
+          <div className="text-muted-foreground text-xs">{row.username}</div>
         </div>
       </UserLink>
     ),
@@ -150,13 +151,11 @@ const columns: Column[] = [
         : null;
       const isOnline = diffInMinutes !== null && diffInMinutes < 2;
 
+      if (isOnline) return <Badge variant="success">Online</Badge>;
+      if (!lastSeenTime) return <Badge variant="muted">Never logged in</Badge>;
       return (
         <span className="text-muted-foreground text-sm">
-          {!lastSeenTime
-            ? "Never logged in"
-            : isOnline
-              ? "Online"
-              : lastSeenTime.fromNow()}
+          {lastSeenTime.fromNow()}
         </span>
       );
     },
@@ -172,7 +171,7 @@ const columns: Column[] = [
 ];
 
 const gridViewRender = (data: Record<string, any>[]) => (
-  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {data.map((user) => {
       const now = day();
       const lastSeenTime = user.lastSeen ? day(user.lastSeen) : null;
@@ -188,7 +187,7 @@ const gridViewRender = (data: Record<string, any>[]) => (
       return (
         <div
           key={user.id}
-          className="group bg-card hover:border-primary/30 relative flex flex-col gap-3 rounded-xl border p-4 shadow-sm transition-all hover:shadow-md"
+          className="bg-card relative flex flex-col gap-3 rounded-xl border p-4 shadow-xs"
         >
           <div className="absolute top-3 right-3">{user.__actions}</div>
           <div className="flex items-center gap-3">
@@ -208,10 +207,10 @@ const gridViewRender = (data: Record<string, any>[]) => (
               <div
                 className={`ring-card absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ${
                   isOnline
-                    ? "animate-pulse bg-emerald-500"
+                    ? "bg-success animate-pulse"
                     : lastSeenTime
                       ? "bg-muted-foreground/40"
-                      : "bg-rose-500"
+                      : "bg-destructive"
                 }`}
               />
             </div>
@@ -226,11 +225,8 @@ const gridViewRender = (data: Record<string, any>[]) => (
                 @{user.username}
               </p>
             </UserLink>
-            <Badge
-              variant="outline"
-              className="shrink-0 text-[10px] font-medium tracking-wide uppercase"
-            >
-              {user.role}
+            <Badge variant="outline" className="mr-8 shrink-0 capitalize">
+              {String(user.role ?? "").toLowerCase()}
             </Badge>
           </div>
           <div className="text-muted-foreground border-border space-y-1 border-t pt-3 text-xs">
@@ -238,9 +234,7 @@ const gridViewRender = (data: Record<string, any>[]) => (
               <span>Status</span>
               <span
                 className={`truncate font-medium ${
-                  isOnline
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-foreground"
+                  isOnline ? "text-success" : "text-foreground"
                 }`}
               >
                 {statusLabel}
@@ -260,7 +254,7 @@ const gridViewRender = (data: Record<string, any>[]) => (
                 <UserLink
                   username={user.mentorUsername}
                   target="_blank"
-                  className="text-primary truncate font-medium"
+                  className="text-primary truncate font-medium underline-offset-4 hover:underline"
                 >
                   @{user.mentorUsername}
                 </UserLink>
@@ -300,45 +294,18 @@ const UserCards = ({
     value: string;
     label: string;
     count: number;
-    tone: string;
   }[] = [
-    { value: "all", label: "All", count: totalItems, tone: "" },
-    {
-      value: "online",
-      label: "Online",
-      count: activeCount,
-      tone: "data-[active=true]:bg-emerald-500 data-[active=true]:text-white",
-    },
-    {
-      value: "1h",
-      label: "Last hour",
-      count: last1hCount,
-      tone: "data-[active=true]:bg-primary data-[active=true]:text-primary-foreground",
-    },
-    {
-      value: "24h",
-      label: "Last 24h",
-      count: last24hCount,
-      tone: "data-[active=true]:bg-primary data-[active=true]:text-primary-foreground",
-    },
-    {
-      value: "7d",
-      label: "Last 7d",
-      count: last7dCount,
-      tone: "data-[active=true]:bg-primary data-[active=true]:text-primary-foreground",
-    },
+    { value: "all", label: "All", count: totalItems },
+    { value: "online", label: "Online", count: activeCount },
+    { value: "1h", label: "Last hour", count: last1hCount },
+    { value: "24h", label: "Last 24h", count: last24hCount },
+    { value: "7d", label: "Last 7d", count: last7dCount },
     {
       value: "stale-24h",
       label: "Idle 24h+",
       count: Math.max(0, totalItems - last24hCount - neverSeenCount),
-      tone: "data-[active=true]:bg-amber-500 data-[active=true]:text-white",
     },
-    {
-      value: "never",
-      label: "Never logged in",
-      count: neverSeenCount,
-      tone: "data-[active=true]:bg-rose-500 data-[active=true]:text-white",
-    },
+    { value: "never", label: "Never logged in", count: neverSeenCount },
   ];
 
   const createDM = api.chat.createOrGetDM.useMutation({
@@ -368,90 +335,65 @@ const UserCards = ({
   });
 
   return (
-    <div className="space-y-3">
-      <div className="-mx-1 overflow-x-auto px-1">
-        <div className="bg-muted/40 inline-flex max-w-full items-center gap-1 rounded-full p-1">
-          {presets.map((p) => {
-            const active = currentPreset === p.value;
-            return (
-              <button
-                key={p.value}
-                type="button"
-                data-active={active}
-                onClick={() => setPreset(p.value)}
-                className={cn(
-                  "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
-                  "text-foreground/70 hover:text-foreground",
-                  "data-[active=true]:shadow-sm",
-                  active && !p.tone && "bg-primary text-primary-foreground",
-                  p.tone,
-                )}
-              >
-                {p.label}
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums",
-                    active
-                      ? "bg-black/15 text-white dark:bg-white/15"
-                      : "bg-background/80 text-muted-foreground",
-                  )}
-                >
-                  {p.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <div
-        className={cn(
-          "transition-opacity",
-          isRefetching && "pointer-events-none opacity-60",
-        )}
-      >
-        <DisplayTable
-          data={sortedData}
-          columns={columns}
-          defaultView="table"
-          filterable={true}
-          clientSideProcessing={false}
-          totalItems={totalItems}
-          defaultPageSize={10}
-          gridViewRender={gridViewRender}
-          title="Users Management"
-          headerContent={
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">Total · {totalItems}</Badge>
-              <Badge
-                variant="outline"
-                className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-              >
-                Online · {activeCount}
-              </Badge>
-              <Badge variant="outline">Last 24h · {last24hCount}</Badge>
-              <Badge variant="outline">Last 7d · {last7dCount}</Badge>
-              {neverSeenCount > 0 && (
-                <Badge
-                  variant="outline"
-                  className="border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400"
-                >
-                  Never logged in · {neverSeenCount}
-                </Badge>
-              )}
+    <div
+      className={cn(
+        "transition-opacity",
+        isRefetching && "pointer-events-none opacity-60",
+      )}
+    >
+      <DisplayTable
+        data={sortedData}
+        columns={columns}
+        defaultView="table"
+        filterable={true}
+        clientSideProcessing={false}
+        totalItems={totalItems}
+        defaultPageSize={10}
+        gridViewRender={gridViewRender}
+        title="User activity"
+        headerContent={
+          <div className="pointer-events-auto -mx-1 overflow-x-auto px-1 py-0.5">
+            <div className="flex w-max items-center gap-2">
+              {presets.map((p) => {
+                const active = currentPreset === p.value;
+                return (
+                  <Button
+                    key={p.value}
+                    type="button"
+                    size="sm"
+                    variant={active ? "default" : "outline"}
+                    aria-pressed={active}
+                    onClick={() => setPreset(p.value)}
+                    className="rounded-full"
+                  >
+                    {p.label}
+                    <span
+                      className={cn(
+                        "text-xs tabular-nums",
+                        active
+                          ? "text-primary-foreground/80"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {p.count}
+                    </span>
+                  </Button>
+                );
+              })}
             </div>
-          }
-          actions={[
-            {
-              label: "Message",
-              icon: <MessageCircle className="mr-2 h-4 w-4" />,
-              onClick: (user: any) => {
-                if (!user?.id) return;
-                createDM.mutate({ targetUserId: user.id });
-              },
+          </div>
+        }
+        actions={[
+          {
+            label: "Message",
+            icon: <MessageCircle className="mr-2 h-4 w-4" />,
+            onClick: (user: any) => {
+              if (!user?.id) return;
+              createDM.mutate({ targetUserId: user.id });
             },
-          ]}
-        />
-      </div>
+          },
+        ]}
+      />
     </div>
   );
 };

@@ -17,7 +17,7 @@ export function UserLink({
   return (
     <Link
       href={`/u/${username}`}
-      className={cn("hover:underline", className)}
+      className={cn("underline-offset-4 hover:underline", className)}
       target={target}
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
     >
