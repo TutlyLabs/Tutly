@@ -32,14 +32,14 @@ export default function ClassPage() {
         {!isMobile && (
           <ClassSidebar
             courseId={id}
-            title="Assignments"
+            title="Classes"
             currentUser={user}
             isCourseAdmin={isCourseAdmin}
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex-1 overflow-y-auto">
-            <div className="w-full p-4 sm:p-6 lg:px-8 xl:px-10">
+            <div className="w-full px-4 pb-6 sm:p-6">
               <Class
                 key={classId}
                 courseId={id}
@@ -66,7 +66,7 @@ export default function ClassPage() {
             <div className="flex-1 overflow-hidden">
               <ClassSidebar
                 courseId={id}
-                title="Assignments"
+                title="Classes"
                 currentUser={user}
                 isCourseAdmin={isCourseAdmin}
                 mobileFull

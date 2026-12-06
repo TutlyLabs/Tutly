@@ -2,8 +2,16 @@
 
 import { api } from "@/trpc/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
+
+import { Button } from "@tutly/ui/button";
+import { Input } from "@tutly/ui/input";
+import { Label } from "@tutly/ui/label";
+import { PageHeader } from "@tutly/ui/page-header";
+import { Textarea } from "@tutly/ui/textarea";
+
+import { NativeSelect } from "../../_components/NativeSelect";
 
 export default function NewOrganizationPage() {
   const router = useRouter();
@@ -41,29 +49,25 @@ export default function NewOrganizationPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
-          New Organization
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Onboard a new organization to the platform.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="New organization"
+        description="Onboard a new organization to the platform."
+      />
 
       <form
         onSubmit={handleSubmit}
-        className="bg-card space-y-6 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800"
+        className="bg-card w-full max-w-2xl space-y-4 rounded-xl border p-4 shadow-xs sm:p-5"
       >
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField
-            label="Organization Name *"
+            label="Organization name *"
             value={formData.name}
             onChange={(v) => setFormData({ ...formData, name: v })}
             required
           />
           <FormField
-            label="Org Code *"
+            label="Org code *"
             value={formData.orgCode}
             onChange={(v) =>
               setFormData({ ...formData, orgCode: v.toUpperCase() })
@@ -80,15 +84,15 @@ export default function NewOrganizationPage() {
           multiline
         />
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField
-            label="Contact Email"
+            label="Contact email"
             type="email"
             value={formData.contactEmail}
             onChange={(v) => setFormData({ ...formData, contactEmail: v })}
           />
           <FormField
-            label="Contact Phone"
+            label="Contact phone"
             value={formData.contactPhone}
             onChange={(v) => setFormData({ ...formData, contactPhone: v })}
           />
@@ -114,37 +118,27 @@ export default function NewOrganizationPage() {
           hint="Will be accessible at acme.tutly.in (can be set later)"
         />
 
-        <div>
-          <label className="text-foreground/80 mb-1 block text-sm font-medium">
-            Initial Status
-          </label>
-          <select
+        <div className="space-y-2">
+          <Label htmlFor="org-initial-status">Initial status</Label>
+          <NativeSelect
+            id="org-initial-status"
             value={formData.status}
             onChange={(e) =>
               setFormData({ ...formData, status: e.target.value as any })
             }
-            className="bg-muted text-foreground w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none dark:border-gray-700"
           >
             <option value="PENDING">Pending</option>
             <option value="ACTIVE">Active</option>
-          </select>
+          </NativeSelect>
         </div>
 
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="text-foreground/80 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-          >
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={createOrg.isPending}
-            className="bg-primary hover:bg-primary/90 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {createOrg.isPending ? "Creating..." : "Create Organization"}
-          </button>
+          </Button>
+          <Button type="submit" disabled={createOrg.isPending}>
+            {createOrg.isPending ? "Creating..." : "Create organization"}
+          </Button>
         </div>
       </form>
     </div>
@@ -170,34 +164,31 @@ function FormField({
   multiline?: boolean;
   hint?: string;
 }) {
-  const className =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 bg-muted text-foreground";
+  const id = useId();
 
   return (
-    <div>
-      <label className="text-foreground/80 mb-1 block text-sm font-medium">
-        {label}
-      </label>
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
       {multiline ? (
-        <textarea
+        <Textarea
+          id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           required={required}
           rows={3}
-          className={className}
         />
       ) : (
-        <input
+        <Input
+          id={id}
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           required={required}
-          className={className}
         />
       )}
-      {hint && <p className="text-muted-foreground/70 mt-1 text-xs">{hint}</p>}
+      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
     </div>
   );
 }

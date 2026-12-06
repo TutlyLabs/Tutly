@@ -13,7 +13,7 @@ export function ScoreFormulaHint() {
           aria-label="Scoring formula"
           className="text-muted-foreground hover:text-foreground ml-1 inline-flex align-middle"
         >
-          <Info className="h-3 w-3" />
+          <Info className="size-3.5" />
         </button>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-xs text-xs">

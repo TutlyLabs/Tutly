@@ -192,9 +192,8 @@ export default function BulkImport({
           HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
         >,
       ) => handleCellChange(rowIndex, column.key, e.target.value),
-      className: `w-full outline-none bg-transparent ${
-        errors[`${rowIndex}-${column.key}`] ? "border-red-500" : ""
-      }`,
+      className:
+        "placeholder:text-muted-foreground focus-visible:ring-ring/50 w-full min-w-32 rounded-sm bg-transparent px-1 py-1 text-base outline-none focus-visible:ring-[3px] md:text-sm",
       placeholder: column.placeholder,
       min: column.min,
       max: column.max,
@@ -210,7 +209,7 @@ export default function BulkImport({
               handleCellChange(rowIndex, column.key, newValue)
             }
           >
-            <SelectTrigger className="w-full border-none shadow-none">
+            <SelectTrigger className="w-full min-w-32 border-none bg-transparent shadow-none dark:bg-transparent">
               <SelectValue placeholder={`Select ${column.name}`} />
             </SelectTrigger>
             <SelectContent>
@@ -234,7 +233,7 @@ export default function BulkImport({
             onChange={(e) =>
               handleCellChange(rowIndex, column.key, e.target.value)
             }
-            className="m-2 h-4 w-4"
+            className="accent-primary m-2 size-4"
           />
         );
 
@@ -242,7 +241,10 @@ export default function BulkImport({
         return (
           <div className="flex gap-2">
             {column.options?.map((option) => (
-              <label key={option.value} className="flex items-center gap-1">
+              <label
+                key={option.value}
+                className="flex items-center gap-1 text-sm"
+              >
                 <input
                   type="radio"
                   value={option.value}
@@ -250,7 +252,7 @@ export default function BulkImport({
                   onChange={(e) =>
                     handleCellChange(rowIndex, column.key, e.target.value)
                   }
-                  className="h-4 w-4"
+                  className="accent-primary size-4"
                 />
                 {option.label}
               </label>
@@ -358,44 +360,45 @@ export default function BulkImport({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="flex items-center gap-1">
-          <ImportIcon size={16} className="inline" />
-          <span className="hidden lg:ml-auto lg:inline lg:w-[80px]">
-            Bulk Import
-          </span>
+        <Button variant="outline" size="sm" aria-label="Bulk import">
+          <ImportIcon />
+          <span className="hidden lg:inline">Bulk import</span>
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="flex !max-h-[90vh] !max-w-[90vw] flex-col p-0">
+      <DialogContent className="flex !max-h-[90vh] !max-w-[90vw] flex-col gap-0 p-0">
         <DialogHeader className="p-6 pb-0">
-          <DialogTitle>Bulk Import Data</DialogTitle>
+          <DialogTitle>Bulk import</DialogTitle>
           <DialogDescription>
-            Supports Copy/Paste from Excel, CSV, and other spreadsheet formats.
+            Paste rows copied from Excel, a CSV or any other spreadsheet.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 pt-4" onPaste={handlePaste}>
+        <div className="flex-1 overflow-auto p-6 pt-4" onPaste={handlePaste}>
           <div className="min-h-[300px]">
-            <table className="w-full border-collapse border-gray-100">
-              <thead className="sticky top-0 z-10 bg-white shadow-sm">
+            <table className="w-full border-collapse text-sm">
+              <thead className="bg-card sticky top-0 z-10">
                 <tr>
                   {columns.map((col) => (
-                    <th key={col.key} className="border bg-gray-50 p-2">
-                      <div className="flex items-center gap-1 dark:text-gray-950">
+                    <th
+                      key={col.key}
+                      className="bg-muted text-muted-foreground border p-2 text-left text-xs font-medium whitespace-nowrap"
+                    >
+                      <div className="flex items-center gap-1">
                         {col.name}
                         {col.validation?.required && (
-                          <span className="text-red-500">*</span>
+                          <span className="text-destructive">*</span>
                         )}
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Info
-                                size={14}
-                                className="cursor-help text-gray-400 hover:text-gray-600"
+                                aria-label={`${col.name} rules`}
+                                className="hover:text-foreground size-3.5 cursor-help"
                               />
                             </TooltipTrigger>
                             <TooltipContent>
-                              <pre className="text-sm whitespace-pre-wrap">
+                              <pre className="font-sans text-xs whitespace-pre-wrap">
                                 {getValidationRules(col)}
                               </pre>
                             </TooltipContent>
@@ -404,8 +407,8 @@ export default function BulkImport({
                       </div>
                     </th>
                   ))}
-                  <th className="w-16 border bg-gray-50 p-2 dark:text-gray-950">
-                    Action
+                  <th className="bg-muted w-12 border p-2">
+                    <span className="sr-only">Remove</span>
                   </th>
                 </tr>
               </thead>
@@ -415,25 +418,28 @@ export default function BulkImport({
                     {columns.map((col) => (
                       <td
                         key={`${rowIndex}-${col.key}`}
-                        className={`relative border p-2 dark:border-gray-100 ${
-                          errors[`${rowIndex}-${col.key}`] ? "bg-red-50" : ""
+                        className={`relative border p-1.5 align-top ${
+                          errors[`${rowIndex}-${col.key}`]
+                            ? "bg-destructive/12"
+                            : ""
                         }`}
                       >
-                        <div className="min-h-[40px]">
+                        <div className="min-h-9">
                           {renderInput(col, row[col.key], rowIndex)}
                           {errors[`${rowIndex}-${col.key}`] && (
-                            <div className="mt-1 text-xs text-red-700">
+                            <div className="text-destructive mt-1 px-1 text-xs">
                               {errors[`${rowIndex}-${col.key}`]?.[0]}
                             </div>
                           )}
                         </div>
                       </td>
                     ))}
-                    <td className="w-16 border p-2 dark:border-gray-100">
+                    <td className="w-12 border p-1.5 text-center align-top">
                       <Button
                         variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 hover:bg-red-100"
+                        size="icon"
+                        className="text-muted-foreground hover:bg-destructive/12 hover:text-destructive size-8"
+                        aria-label={`Remove row ${rowIndex + 1}`}
                         onClick={() => {
                           setGridData((prevData) => {
                             const newData = [...prevData];
@@ -461,7 +467,7 @@ export default function BulkImport({
                           });
                         }}
                       >
-                        <Trash2 size={16} className="text-red-500" />
+                        <Trash2 />
                       </Button>
                     </td>
                   </tr>
@@ -471,14 +477,9 @@ export default function BulkImport({
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-md border-t bg-gray-50 p-6 dark:bg-gray-500">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleAddRow}
-            className="flex items-center gap-1"
-          >
-            <Plus size={16} /> Add Row
+        <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t px-6 py-4">
+          <Button variant="outline" size="sm" onClick={handleAddRow}>
+            <Plus /> Add row
           </Button>
 
           <div className="flex gap-2">

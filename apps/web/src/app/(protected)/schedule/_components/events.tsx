@@ -2,22 +2,22 @@
 
 import dayjs from "dayjs";
 import isBetween from "dayjs/plugin/isBetween";
-import { ChevronDown } from "lucide-react";
+import { CalendarX2, ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { CiStreamOn } from "react-icons/ci";
-import { MdEventRepeat } from "react-icons/md";
-import { PiTagChevronBold } from "react-icons/pi";
 
+import { Badge } from "@tutly/ui/badge";
 import { Card } from "@tutly/ui/card";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@tutly/ui/collapsible";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { ScrollArea } from "@tutly/ui/scroll-area";
+import { cn } from "@tutly/utils";
 
 import { EventDetails } from "./event-details";
-import type { Event } from "./types";
+import { eventDot, type Event } from "./types";
 
 dayjs.extend(isBetween);
 
@@ -40,66 +40,88 @@ export const EventsSidebar = ({
 
     if (type === "Holiday" || type === "Assignment") {
       return (
-        <span className="bg-primary/10 text-primary border-primary/30 ml-auto inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium">
-          {type}
-        </span>
+        <Badge
+          variant={type === "Holiday" ? "info" : "warning"}
+          className="ml-auto"
+        >
+          {type === "Assignment" ? "Due" : type}
+        </Badge>
       );
     }
     if (now.isBetween(start, end, null, "[]")) {
       return (
-        <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-purple-500/30 bg-purple-500/15 px-2.5 py-1 text-[11px] font-medium text-purple-600 dark:text-purple-400">
-          <CiStreamOn className="h-3 w-3" /> Live
-        </span>
+        <Badge variant="danger" className="ml-auto">
+          <span className="bg-destructive inline-block size-1.5 animate-pulse rounded-full" />
+          Live
+        </Badge>
       );
     }
     if (end.isBefore(now)) {
       return (
-        <span className="ml-auto inline-flex items-center rounded-full border border-rose-500/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-700 dark:text-rose-400">
+        <Badge variant="muted" className="ml-auto">
           Completed
-        </span>
+        </Badge>
       );
     } else {
       return (
-        <span className="ml-auto inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+        <Badge variant="success" className="ml-auto">
           Upcoming
-        </span>
+        </Badge>
       );
     }
   };
 
   const renderEventItem = (event: Event) => (
-    <div
+    <button
+      type="button"
       key={eventKey(event)}
-      className="bg-muted/40 hover:bg-muted/70 mb-2 flex cursor-pointer items-center gap-3 rounded-md p-3 transition-colors"
+      className="hover:bg-muted/60 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors"
       onClick={() => setSelectedEvent(event)}
     >
-      <PiTagChevronBold className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-      <div>
-        <h1 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+      <span
+        aria-hidden
+        className={cn("size-2 shrink-0 rounded-full", eventDot(event.type))}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="text-foreground block truncate text-sm font-medium">
           {event.name}
-        </h1>
-      </div>
+        </span>
+        <span className="text-muted-foreground block text-xs tabular-nums">
+          {dayjs(event.startDate).format("MMM D, YYYY")}
+        </span>
+      </span>
       {getStatusBadge(event.startDate, event.endDate, event.type)}
-    </div>
+    </button>
   );
 
   const renderAssignmentItem = (assignment: Event) => (
-    <div
+    <button
+      type="button"
       key={eventKey(assignment)}
-      className="bg-muted/40 hover:bg-muted/70 mb-2 flex cursor-pointer items-center gap-3 rounded-md p-3 transition-colors"
+      className="hover:bg-muted/60 flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors"
       onClick={() => setSelectedEvent(assignment)}
     >
-      <div>
-        <h1 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+      <span
+        aria-hidden
+        className={cn(
+          "size-2 shrink-0 rounded-full",
+          eventDot(assignment.type),
+        )}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="text-foreground block truncate text-sm font-medium">
           {assignment.name}
-        </h1>
-      </div>
+        </span>
+        <span className="text-muted-foreground block text-xs tabular-nums">
+          Due {dayjs(assignment.endDate).format("MMM D, YYYY")}
+        </span>
+      </span>
       {getStatusBadge(
         assignment.startDate,
         assignment.endDate,
         assignment.type,
       )}
-    </div>
+    </button>
   );
 
   const now = dayjs();
@@ -122,12 +144,7 @@ export const EventsSidebar = ({
   );
 
   const renderEmptyState = (message: string) => (
-    <div className="flex flex-col items-center justify-center gap-2 py-4">
-      <MdEventRepeat className="text-muted-foreground/50 h-12 w-12 md:h-16 md:w-16" />
-      <span className="text-muted-foreground text-center text-xs">
-        {message}
-      </span>
-    </div>
+    <p className="text-muted-foreground px-2 py-2 text-xs">{message}</p>
   );
 
   const renderEventSection = (
@@ -137,11 +154,16 @@ export const EventsSidebar = ({
     defaultOpen = false,
   ) => (
     <Collapsible defaultOpen={defaultOpen} className="space-y-1">
-      <CollapsibleTrigger className="hover:bg-accent flex w-full items-center justify-between rounded-md p-2 text-left">
-        <h2 className="text-foreground text-base font-bold">{title}</h2>
-        <ChevronDown className="text-muted-foreground h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+      <CollapsibleTrigger className="group hover:bg-muted/60 flex w-full cursor-pointer items-center justify-between rounded-md p-2 text-left transition-colors">
+        <h2 className="text-foreground text-sm font-semibold">
+          {title}
+          <span className="text-muted-foreground ml-2 text-xs font-medium tabular-nums">
+            {eventList.length}
+          </span>
+        </h2>
+        <ChevronDown className="text-muted-foreground size-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
       </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-1">
+      <CollapsibleContent>
         {eventList.length === 0
           ? renderEmptyState(emptyMessage)
           : eventList.map(renderEventItem)}
@@ -154,11 +176,16 @@ export const EventsSidebar = ({
     defaultOpen = false,
   ) => (
     <Collapsible defaultOpen={defaultOpen} className="space-y-1">
-      <CollapsibleTrigger className="hover:bg-accent flex w-full items-center justify-between rounded-md p-2 text-left">
-        <h2 className="text-foreground text-base font-bold">Assignments</h2>
-        <ChevronDown className="text-muted-foreground h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+      <CollapsibleTrigger className="group hover:bg-muted/60 flex w-full cursor-pointer items-center justify-between rounded-md p-2 text-left transition-colors">
+        <h2 className="text-foreground text-sm font-semibold">
+          Assignments
+          <span className="text-muted-foreground ml-2 text-xs font-medium tabular-nums">
+            {assignments.length}
+          </span>
+        </h2>
+        <ChevronDown className="text-muted-foreground size-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
       </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-1">
+      <CollapsibleContent>
         {assignments.length === 0
           ? renderEmptyState("No assignments available")
           : assignments.map(renderAssignmentItem)}
@@ -174,41 +201,38 @@ export const EventsSidebar = ({
     assignments.length > 0;
 
   return (
-    <div className={fullWidth ? "h-full w-full" : "w-full"}>
+    <div className="h-full w-full">
       <Card
         className={
           fullWidth
-            ? "bg-card h-full rounded-none border-0 p-3 shadow-none"
-            : "bg-card h-full rounded-xl p-3 shadow-sm"
+            ? "h-full rounded-none border-0 p-2 shadow-none"
+            : "h-full overflow-hidden p-2"
         }
       >
-        <ScrollArea className={fullWidth ? "h-full" : "h-[calc(100vh-8rem)]"}>
-          <div className="space-y-2 pb-1">
+        <ScrollArea className="h-full">
+          <div className="space-y-1 pb-1">
+            {renderEventSection("Live now", liveEvents, "No live events", true)}
             {renderEventSection(
-              "Live Events",
-              liveEvents,
-              "No live events",
-              true,
-            )}
-            {renderEventSection(
-              "Upcoming Events",
+              "Upcoming",
               upcomingEvents,
               "No upcoming events",
               true,
             )}
             {renderAssignmentSection(assignments, false)}
             {renderEventSection(
-              "Completed Events",
+              "Completed",
               completedEvents,
               "No completed events",
               false,
             )}
 
             {!hasEvents && (
-              <div className="text-muted-foreground flex flex-col items-center justify-center py-4">
-                <MdEventRepeat className="text-muted-foreground/50 h-8 w-8" />
-                <p className="mt-2 text-center text-sm">No events scheduled</p>
-              </div>
+              <EmptyState
+                icon={<CalendarX2 />}
+                title="Nothing scheduled"
+                description="Classes, assignment deadlines and holidays will appear here."
+                className="px-2 py-8"
+              />
             )}
           </div>
         </ScrollArea>

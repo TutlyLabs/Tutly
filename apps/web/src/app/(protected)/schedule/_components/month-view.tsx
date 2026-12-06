@@ -8,7 +8,9 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import type { Event } from "./types";
+import { cn } from "@tutly/utils";
+
+import { eventTone, type Event } from "./types";
 
 interface MonthViewProps {
   selectedDate: Date;
@@ -51,12 +53,12 @@ export function MonthView({
   const dayLabelsLong = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   return (
-    <div className="h-full p-2 sm:p-4">
-      <div className="grid grid-cols-7 gap-px">
+    <div className="p-2 sm:p-4">
+      <div className="grid grid-cols-7">
         {dayLabelsLong.map((dayName, i) => (
           <div
             key={dayName + i}
-            className="text-muted-foreground h-8 text-center text-[11px] font-medium tracking-wide uppercase sm:text-sm"
+            className="text-muted-foreground h-8 text-center text-xs font-medium"
           >
             <span className="sm:hidden">{dayLabels[i]}</span>
             <span className="hidden sm:inline">{dayName}</span>
@@ -64,67 +66,72 @@ export function MonthView({
         ))}
       </div>
 
-      {weeks.map((week, weekIndex) => (
-        <div key={weekIndex} className="grid grid-cols-7 gap-px">
-          {week.map((day, dayIndex) => {
-            const isToday = isSameDay(day, today);
-            const isCurrentMonth = isSameMonth(day, selectedDate);
-            const dayEvents = getEventsForDay(day);
+      <div className="overflow-hidden rounded-lg border">
+        {weeks.map((week, weekIndex) => (
+          <div
+            key={weekIndex}
+            className="grid grid-cols-7 divide-x border-b last:border-b-0"
+          >
+            {week.map((day, dayIndex) => {
+              const isToday = isSameDay(day, today);
+              const isCurrentMonth = isSameMonth(day, selectedDate);
+              const dayEvents = getEventsForDay(day);
 
-            return (
-              <div
-                key={dayIndex}
-                className={`border-border flex h-[64px] flex-col items-start overflow-hidden border p-1 sm:h-[110px] sm:p-2 ${
-                  isCurrentMonth
-                    ? "bg-background"
-                    : "bg-muted/40 text-muted-foreground"
-                }`}
-              >
+              return (
                 <div
-                  className={`mb-0.5 text-xs sm:mb-1 sm:text-sm ${
-                    isToday
-                      ? "bg-primary text-primary-foreground flex h-6 w-6 items-center justify-center rounded-full font-semibold sm:h-7 sm:w-7"
-                      : "text-foreground"
-                  }`}
-                >
-                  {getDate(day)}
-                </div>
-
-                <div className="flex w-full min-w-0 flex-col gap-0.5 sm:gap-1">
-                  {dayEvents.slice(0, 2).map((event, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      className="w-full cursor-pointer overflow-hidden text-left"
-                      onClick={() => onEventClick(event)}
-                      title={event.name}
-                    >
-                      {event.type === "Holiday" ? (
-                        <span className="block w-full truncate rounded border border-rose-500/30 bg-rose-500/15 px-1 py-0.5 text-[10px] font-medium text-rose-700 sm:text-[11px] dark:text-rose-400">
-                          {event.type}
-                        </span>
-                      ) : event.type === "Assignment" ? (
-                        <span className="bg-primary/10 text-primary border-primary/30 block w-full truncate rounded border px-1 py-0.5 text-[10px] font-medium sm:text-[11px]">
-                          {event.name}
-                        </span>
-                      ) : (
-                        <span className="block w-full truncate rounded border border-violet-500/30 bg-violet-500/15 px-1 py-0.5 text-[10px] font-medium text-violet-700 sm:text-[11px] dark:text-violet-400">
-                          {event.name}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                  {dayEvents.length > 2 && (
-                    <span className="text-muted-foreground text-[10px]">
-                      +{dayEvents.length - 2} more
-                    </span>
+                  key={dayIndex}
+                  className={cn(
+                    "flex min-h-20 min-w-0 flex-col items-start gap-1 overflow-hidden p-1 sm:min-h-28 sm:p-2",
+                    isCurrentMonth ? "bg-card" : "bg-muted/50",
+                    isToday && "bg-primary/5",
                   )}
+                >
+                  <div
+                    aria-current={isToday ? "date" : undefined}
+                    className={cn(
+                      "grid size-6 place-items-center rounded-full text-xs tabular-nums sm:text-sm",
+                      isToday
+                        ? "ring-primary text-primary font-semibold ring-2"
+                        : isCurrentMonth
+                          ? "text-foreground"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {getDate(day)}
+                  </div>
+
+                  <div className="flex w-full min-w-0 flex-col gap-0.5">
+                    {dayEvents.slice(0, 2).map((event, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        className="w-full cursor-pointer overflow-hidden text-left"
+                        onClick={() => onEventClick(event)}
+                        title={event.name}
+                      >
+                        <span
+                          className={cn(
+                            "block w-full truncate rounded px-1 py-0.5 text-xs font-medium",
+                            eventTone(event.type),
+                          )}
+                        >
+                          {event.type === "Holiday" ? event.type : event.name}
+                        </span>
+                      </button>
+                    ))}
+                    {dayEvents.length > 2 && (
+                      <span className="text-muted-foreground px-1 text-xs tabular-nums">
+                        +{dayEvents.length - 2}
+                        <span className="hidden sm:inline"> more</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      ))}
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

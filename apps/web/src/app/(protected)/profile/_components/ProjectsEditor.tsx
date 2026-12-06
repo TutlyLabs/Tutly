@@ -36,17 +36,17 @@ export function ProjectsEditor({
     <div className="space-y-4">
       {!hideHeader && (
         <div>
-          <h3 className="text-foreground mb-1 text-sm font-semibold">
-            Portfolio Projects
-          </h3>
-          <p className="text-muted-foreground mb-3 text-xs">
+          <h2 className="text-foreground text-base font-semibold">
+            Portfolio projects
+          </h2>
+          <p className="text-muted-foreground mt-0.5 text-sm">
             Showcase your work. Projects appear on your public profile.
           </p>
         </div>
       )}
 
       {projects.map((proj, i) => (
-        <div key={i} className="bg-accent/20 space-y-3 rounded-xl border p-4">
+        <div key={i} className="space-y-3 rounded-lg border p-4">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-foreground text-sm font-medium">
               Project {i + 1}
@@ -54,12 +54,13 @@ export function ProjectsEditor({
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-foreground hover:text-destructive h-7 w-7"
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8"
+              aria-label={`Remove project ${i + 1}`}
               onClick={() =>
                 setProjects((prev) => prev.filter((_, j) => j !== i))
               }
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 />
             </Button>
           </div>
           <Input
@@ -76,7 +77,7 @@ export function ProjectsEditor({
           <Textarea
             placeholder="Brief description"
             rows={2}
-            className="resize-none text-sm"
+            className="resize-none"
             value={proj.description}
             onChange={(e) =>
               setProjects((prev) =>
@@ -87,10 +88,10 @@ export function ProjectsEditor({
             }
           />
           <div className="relative">
-            <Link2 className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
+            <Link2 className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input
               placeholder="Project URL (optional)"
-              className="pl-8 text-sm"
+              className="pl-9"
               value={proj.url}
               onChange={(e) =>
                 setProjects((prev) =>
@@ -123,11 +124,9 @@ export function ProjectsEditor({
         </div>
       ))}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
-          size="sm"
-          className="gap-1.5"
           disabled={projects.length >= 10}
           onClick={() =>
             setProjects((prev) => [
@@ -136,17 +135,16 @@ export function ProjectsEditor({
             ])
           }
         >
-          <Plus className="h-3.5 w-3.5" />
-          Add Project
+          <Plus />
+          Add project
         </Button>
         <Button
-          size="sm"
           onClick={() =>
             void onSave(projects.filter((p) => p.title.trim().length > 0))
           }
           disabled={isSaving}
         >
-          {isSaving ? "Saving…" : "Save Projects"}
+          {isSaving ? "Saving…" : "Save projects"}
         </Button>
       </div>
     </div>

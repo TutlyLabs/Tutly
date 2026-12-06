@@ -114,9 +114,9 @@ export default function Experience({
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <div className="space-y-4">
             {form.watch("experiences").map((_, index) => (
-              <Card key={index}>
-                <CardContent className="pt-6">
-                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <Card key={index} className="shadow-none">
+                <CardContent className="p-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <FormField
                       control={form.control}
                       name={`experiences.${index}.company`}
@@ -158,7 +158,7 @@ export default function Experience({
                       name={`experiences.${index}.workLocation`}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Work Location</FormLabel>
+                          <FormLabel>Work location</FormLabel>
                           <FormControl>
                             <Input
                               placeholder="Enter work location"
@@ -194,7 +194,7 @@ export default function Experience({
                       name={`experiences.${index}.startDate`}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Start Date</FormLabel>
+                          <FormLabel>Start date</FormLabel>
                           <FormControl>
                             <DatePicker
                               date={field.value}
@@ -212,7 +212,7 @@ export default function Experience({
                       name={`experiences.${index}.endDate`}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>End Date</FormLabel>
+                          <FormLabel>End date</FormLabel>
                           <FormControl>
                             <DatePicker
                               date={field.value}
@@ -229,13 +229,13 @@ export default function Experience({
                   {isEditing && index > 0 && (
                     <Button
                       type="button"
-                      variant="destructive"
+                      variant="ghost"
                       size="sm"
-                      className="mt-4"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive mt-4"
                       onClick={() => removeExperience(index)}
                     >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Remove Experience
+                      <Trash2 />
+                      Remove experience
                     </Button>
                   )}
                 </CardContent>
@@ -244,12 +244,12 @@ export default function Experience({
           </div>
 
           {isEditing && (
-            <div className="flex flex-col gap-4 sm:flex-row">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Button type="button" variant="outline" onClick={addExperience}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add Experience
+                <Plus />
+                Add experience
               </Button>
-              <Button type="submit">Save Changes</Button>
+              <Button type="submit">Save changes</Button>
             </div>
           )}
         </form>

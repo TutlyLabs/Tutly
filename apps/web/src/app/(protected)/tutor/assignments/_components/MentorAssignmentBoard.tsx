@@ -10,7 +10,6 @@ import {
   Clock,
   Filter,
   Search,
-  Users,
   XCircle,
 } from "lucide-react";
 import Image from "next/image";
@@ -18,6 +17,7 @@ import { useRouter } from "next/navigation";
 
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
+import { Card } from "@tutly/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,14 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
 import { Input } from "@tutly/ui/input";
-import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@tutly/ui/select";
+import { PageHeader } from "@tutly/ui/page-header";
 import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
 import { UserLink } from "@/components/UserLink";
@@ -195,72 +188,37 @@ const MentorAssignmentBoard = ({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5">
-      {/* Hero band */}
-      <div className="bg-card relative overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-6">
-        <div className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-linear-to-br from-emerald-500/10 via-sky-500/10 to-transparent blur-2xl" />
-        <div className="flex flex-col gap-4">
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wider uppercase">
-                <Users className="h-3.5 w-3.5 text-emerald-500" />
-                Submissions
-              </div>
-              <h1 className="text-foreground mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-                {currentCourseTitle}
-              </h1>
-              <p className="text-muted-foreground mt-0.5 text-sm">
-                {aggregate.totalStudents}{" "}
-                {aggregate.totalStudents === 1 ? "student" : "students"} ·{" "}
-                {totalAssignments}{" "}
-                {totalAssignments === 1 ? "assignment" : "assignments"} in this
-                course
-              </p>
-            </div>
-            <div className="shrink-0 sm:hidden">
-              <Select value={currentCourse} onValueChange={setCurrentCourse}>
-                <SelectTrigger
-                  size="sm"
-                  className="bg-background h-9 max-w-40 rounded-full"
-                >
-                  <SelectValue placeholder="Select course" />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {courses.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Submissions"
+        title={currentCourseTitle}
+        description={
+          <span className="tabular-nums">
+            {aggregate.totalStudents}{" "}
+            {aggregate.totalStudents === 1 ? "student" : "students"} ·{" "}
+            {totalAssignments}{" "}
+            {totalAssignments === 1 ? "assignment" : "assignments"} in this
+            course
+          </span>
+        }
+      >
+        {totalAssignments > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-2">
+            <Badge variant="success" className="tabular-nums">
+              <CheckCircle />
+              {aggregate.fullySubmitted} fully submitted
+            </Badge>
+            <Badge variant="danger" className="tabular-nums">
+              <XCircle />
+              {aggregate.noSubmissions} no submissions
+            </Badge>
           </div>
+        )}
+      </PageHeader>
 
-          {totalAssignments > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              <span className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium">
-                <CheckCircle className="h-3 w-3 text-emerald-500" />
-                <span className="text-foreground">
-                  {aggregate.fullySubmitted}
-                </span>{" "}
-                fully submitted
-              </span>
-              <span className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium">
-                <XCircle className="h-3 w-3 text-rose-500" />
-                <span className="text-foreground">
-                  {aggregate.noSubmissions}
-                </span>{" "}
-                no submissions
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Controls: course chips · search · sort — single row on desktop */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
-        <ScrollArea className="-mx-3 min-w-0 flex-1 sm:mx-0">
-          <div className="flex gap-2 px-3 pb-1 sm:px-0">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
+        <div className="-mx-4 min-w-0 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-1 lg:flex-1">
+          <div className="flex w-max gap-2">
             {courses
               .filter((c) => c.isPublished !== false)
               .map((course) => (
@@ -269,23 +227,23 @@ const MentorAssignmentBoard = ({
                   variant={currentCourse === course.id ? "default" : "outline"}
                   size="sm"
                   onClick={() => setCurrentCourse(course.id)}
-                  className="h-8 shrink-0 rounded-full whitespace-nowrap"
+                  className="shrink-0 rounded-full"
                 >
                   {course.title}
                 </Button>
               ))}
           </div>
-          <ScrollBar orientation="horizontal" className="hidden" />
-        </ScrollArea>
+        </div>
 
         <div className="flex shrink-0 items-center gap-2">
           <div className="relative flex-1 lg:w-56 lg:flex-none">
-            <Search className="text-muted-foreground/70 absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+            <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search students..."
-              className="bg-background h-9 rounded-full pl-9 text-sm"
+              aria-label="Search students"
+              className="pl-9"
             />
           </div>
           <DropdownMenu>
@@ -294,19 +252,19 @@ const MentorAssignmentBoard = ({
                 variant="outline"
                 size="icon"
                 className={cn(
-                  "relative h-9 w-9 shrink-0 rounded-full",
+                  "relative shrink-0",
                   filterBy !== "all" && "border-primary/40 text-primary",
                 )}
-                aria-label="Filter"
+                aria-label="Filter and sort"
               >
-                <Filter className="h-4 w-4" />
+                <Filter />
                 {filterBy !== "all" && (
-                  <span className="bg-primary absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full" />
+                  <span className="bg-primary absolute top-1.5 right-1.5 size-1.5 rounded-full" />
                 )}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel className="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">
+              <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
                 Filter
               </DropdownMenuLabel>
               {(
@@ -331,12 +289,12 @@ const MentorAssignmentBoard = ({
                     {opt.label}
                   </span>
                   {filterBy === opt.key && (
-                    <Check className="text-primary h-3.5 w-3.5" />
+                    <Check className="text-primary size-4" />
                   )}
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">
+              <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
                 Sort by
               </DropdownMenuLabel>
               {(
@@ -360,9 +318,9 @@ const MentorAssignmentBoard = ({
                   </span>
                   {sortBy === opt.key &&
                     (sortOrder === "asc" ? (
-                      <ArrowUp className="text-primary h-3.5 w-3.5" />
+                      <ArrowUp className="text-primary size-4" />
                     ) : (
-                      <ArrowDown className="text-primary h-3.5 w-3.5" />
+                      <ArrowDown className="text-primary size-4" />
                     ))}
                 </DropdownMenuItem>
               ))}
@@ -371,7 +329,7 @@ const MentorAssignmentBoard = ({
                 onSelect={() =>
                   setSortOrder(sortOrder === "asc" ? "desc" : "asc")
                 }
-                className="text-muted-foreground text-[11px]"
+                className="text-muted-foreground text-xs"
               >
                 Toggle order ({sortOrder === "asc" ? "ascending" : "descending"}
                 )
@@ -381,138 +339,139 @@ const MentorAssignmentBoard = ({
         </div>
       </div>
 
-      {/* List */}
       {statsQuery.isLoading ? (
-        <div className="bg-card divide-border divide-y rounded-xl border shadow-sm">
+        <Card className="divide-border divide-y">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-              <Skeleton className="h-10 w-10 rounded-full" />
+              <Skeleton className="size-9 rounded-full" />
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-4 w-1/3" />
                 <Skeleton className="h-3 w-1/4" />
               </div>
-              <Skeleton className="h-6 w-32 rounded-full" />
+              <Skeleton className="h-5 w-32" />
             </div>
           ))}
-        </div>
+        </Card>
       ) : visibleStudents.length === 0 ? (
-        <div className="bg-card rounded-xl border py-12 shadow-sm">
-          <NoDataFound message="No students found" />
-        </div>
+        <Card>
+          <NoDataFound
+            message="No students found"
+            description="Try a different course, search or filter."
+          />
+        </Card>
       ) : (
-        <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border shadow-sm">
-          {visibleStudents.map((student: any, index: number) => {
-            const total = totalAssignments;
-            const submitted = student._submitted;
-            const evaluated = student._evaluated;
-            const underReview = student._underReview;
-            const completionPct =
-              total > 0 ? Math.round((submitted / total) * 100) : 0;
-            return (
-              <li key={student.id ?? student.username}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    router.push(
-                      `/tutor/assignments/student?id=${student.username}`,
-                    )
-                  }
-                  className="hover:bg-accent/40 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors sm:gap-4 sm:px-5 sm:py-3.5"
-                >
-                  <span className="text-muted-foreground/70 hidden w-6 text-center text-[11px] font-medium tabular-nums sm:inline">
-                    {index + 1}
-                  </span>
-                  <UserLink username={student.username} stopPropagation>
-                    <Image
-                      src={student.image || "/placeholder.jpg"}
-                      width={40}
-                      height={40}
-                      alt={student.name}
-                      className="h-10 w-10 shrink-0 rounded-full object-cover transition-opacity hover:opacity-80"
-                    />
-                  </UserLink>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-foreground truncate text-sm font-medium sm:text-[15px]">
-                      {student.name}
+        <Card className="overflow-hidden">
+          <ul className="divide-border divide-y">
+            {visibleStudents.map((student: any, index: number) => {
+              const total = totalAssignments;
+              const submitted = student._submitted;
+              const evaluated = student._evaluated;
+              const underReview = student._underReview;
+              const completionPct =
+                total > 0 ? Math.round((submitted / total) * 100) : 0;
+              return (
+                <li key={student.id ?? student.username}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        `/tutor/assignments/student?id=${student.username}`,
+                      )
+                    }
+                    className="hover:bg-muted/60 focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:gap-4 sm:px-5"
+                  >
+                    <span className="text-muted-foreground hidden w-6 text-center text-xs font-medium tabular-nums sm:inline">
+                      {index + 1}
+                    </span>
+                    <UserLink username={student.username} stopPropagation>
+                      <Image
+                        src={student.image || "/placeholder.jpg"}
+                        width={36}
+                        height={36}
+                        alt={student.name}
+                        className="size-9 shrink-0 rounded-full object-cover transition-opacity hover:opacity-80"
+                      />
+                    </UserLink>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-foreground truncate text-sm font-medium">
+                        {student.name}
+                      </div>
+                      <div className="text-muted-foreground truncate text-xs">
+                        @{student.username}
+                      </div>
                     </div>
-                    <div className="text-muted-foreground truncate text-[11px]">
-                      @{student.username}
-                    </div>
-                  </div>
-                  <div className="hidden w-40 shrink-0 flex-col gap-1 sm:flex">
-                    <div className="text-muted-foreground flex items-center justify-between text-[10px] font-medium">
-                      <span>{completionPct}%</span>
-                      <span>
-                        {submitted}/{total}
-                      </span>
-                    </div>
-                    <div className="bg-muted flex h-1.5 w-full overflow-hidden rounded-full">
-                      {total > 0 && evaluated > 0 && (
-                        <div
-                          className="h-full bg-emerald-500"
-                          style={{
-                            width: `${(evaluated / total) * 100}%`,
-                          }}
-                        />
-                      )}
-                      {total > 0 && underReview > 0 && (
-                        <div
-                          className="h-full bg-amber-500"
-                          style={{
-                            width: `${(underReview / total) * 100}%`,
-                          }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="hidden w-28 shrink-0 justify-end sm:flex">
-                    <Badge className="h-6 gap-1 rounded-full bg-emerald-500/15 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400">
-                      <CheckCircle className="h-3 w-3" />
-                      {evaluated} evaluated
-                    </Badge>
-                  </div>
-                  <div className="hidden w-25 shrink-0 justify-end sm:flex">
-                    {underReview > 0 ? (
-                      <Badge className="h-6 gap-1 rounded-full bg-amber-500/15 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-400">
-                        <Clock className="h-3 w-3" />
-                        {underReview} pending
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className="hidden w-24 shrink-0 justify-end sm:flex">
-                    {student._testsPassed + student._testsFailed > 0 ? (
-                      <Badge
-                        className={cn(
-                          "h-6 gap-1 rounded-full text-[11px] font-medium",
-                          student._testsFailed === 0
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                            : "bg-rose-500/15 text-rose-700 dark:text-rose-400",
+                    <div className="hidden w-40 shrink-0 flex-col gap-1 md:flex">
+                      <div className="text-muted-foreground flex items-center justify-between text-xs font-medium tabular-nums">
+                        <span>{completionPct}%</span>
+                        <span>
+                          {submitted}/{total}
+                        </span>
+                      </div>
+                      <div className="bg-muted flex h-1.5 w-full overflow-hidden rounded-full">
+                        {total > 0 && evaluated > 0 && (
+                          <div
+                            className="bg-success h-full"
+                            style={{
+                              width: `${(evaluated / total) * 100}%`,
+                            }}
+                          />
                         )}
-                        title={`${student._testsPassed} passed · ${student._testsFailed} failed`}
-                      >
-                        <CheckCircle className="h-3 w-3" />
-                        {student._testsPassed}/
-                        {student._testsPassed + student._testsFailed} tests
+                        {total > 0 && underReview > 0 && (
+                          <div
+                            className="bg-warning h-full"
+                            style={{
+                              width: `${(underReview / total) * 100}%`,
+                            }}
+                          />
+                        )}
+                      </div>
+                    </div>
+                    <div className="hidden w-28 shrink-0 justify-end lg:flex">
+                      <Badge variant="info" className="tabular-nums">
+                        <CheckCircle />
+                        {evaluated} evaluated
                       </Badge>
-                    ) : null}
-                  </div>
-                  <div className="hidden w-30 shrink-0 justify-end sm:flex">
-                    <Badge className="bg-muted text-muted-foreground hover:bg-muted/80 h-6 gap-1 rounded-full text-[11px] font-medium">
-                      {submitted}/{total} submitted
-                    </Badge>
-                  </div>
-                  {/* Mobile: just show stacked badges */}
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:hidden">
-                    <Badge className="h-6 gap-1 rounded-full bg-emerald-500/15 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                      {evaluated}/{total}
-                    </Badge>
-                  </div>
-                  <ChevronRight className="text-muted-foreground/60 h-5 w-5 shrink-0" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    </div>
+                    <div className="hidden w-24 shrink-0 justify-end lg:flex">
+                      {underReview > 0 ? (
+                        <Badge variant="warning" className="tabular-nums">
+                          <Clock />
+                          {underReview} pending
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className="hidden w-24 shrink-0 justify-end xl:flex">
+                      {student._testsPassed + student._testsFailed > 0 ? (
+                        <Badge
+                          variant={
+                            student._testsFailed === 0 ? "success" : "danger"
+                          }
+                          className="tabular-nums"
+                          title={`${student._testsPassed} passed · ${student._testsFailed} failed`}
+                        >
+                          <CheckCircle />
+                          {student._testsPassed}/
+                          {student._testsPassed + student._testsFailed} tests
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className="hidden w-28 shrink-0 justify-end sm:flex">
+                      <Badge variant="muted" className="tabular-nums">
+                        {submitted}/{total} submitted
+                      </Badge>
+                    </div>
+                    <div className="flex shrink-0 items-center justify-end sm:hidden">
+                      <Badge variant="info" className="tabular-nums">
+                        {evaluated}/{total}
+                      </Badge>
+                    </div>
+                    <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
       )}
     </div>
   );

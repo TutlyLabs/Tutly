@@ -14,28 +14,29 @@ export default function SandboxTemplates() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {templates.map((template) => {
         const IconComponent = template.icon;
 
         return (
-          <div
+          <button
+            type="button"
             key={template.template}
-            className="flex cursor-pointer items-center gap-6 rounded-lg border-2 border-slate-300 p-3 px-5 transition-colors hover:border-gray-500 dark:bg-white dark:text-black"
+            className="bg-card text-card-foreground focus-visible:ring-ring hover:border-foreground/20 flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left shadow-xs transition-[border-color,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:outline-none sm:p-5"
             onClick={() => handleTemplateClick(template)}
           >
-            <div>
-              <div
-                className={`flex h-20 w-20 items-center justify-center rounded-md bg-slate-200 p-2 ${template.color}`}
-              >
-                <IconComponent className="h-12 w-12" />
-              </div>
+            <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
+              <IconComponent className="size-5" />
             </div>
-            <div>
-              <h1 className="text-lg font-bold">{template.name}</h1>
-              <p className="text-sm text-slate-500">{template.description}</p>
+            <div className="min-w-0">
+              <h3 className="text-foreground text-sm font-semibold">
+                {template.name}
+              </h3>
+              <p className="text-muted-foreground mt-0.5 line-clamp-1 text-sm">
+                {template.description}
+              </p>
             </div>
-          </div>
+          </button>
         );
       })}
     </div>

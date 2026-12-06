@@ -80,7 +80,7 @@ export default function EditAttendanceDialog({
 
   return (
     <Dialog open={!!record} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-[95vw] sm:max-w-md">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Edit attendance record</DialogTitle>
           <DialogDescription>
@@ -96,7 +96,7 @@ export default function EditAttendanceDialog({
             update.mutate({ id: record.id, username: trimmed });
           }}
         >
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label htmlFor="attendance-username">Username</Label>
             <Input
               id="attendance-username"
@@ -115,11 +115,11 @@ export default function EditAttendanceDialog({
             </datalist>
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 text-sm">
+          <dl className="bg-muted/50 grid grid-cols-2 gap-3 rounded-lg border p-3 text-sm">
             {readOnlyFields.map((field) => (
               <div key={field.label} className="space-y-0.5">
                 <dt className="text-muted-foreground text-xs">{field.label}</dt>
-                <dd className="font-medium">{field.value}</dd>
+                <dd className="font-medium tabular-nums">{field.value}</dd>
               </div>
             ))}
           </dl>
@@ -140,7 +140,7 @@ export default function EditAttendanceDialog({
             >
               {confirmDelete ? "Confirm delete" : "Delete record"}
             </Button>
-            <div className="flex gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button
                 type="button"
                 variant="outline"

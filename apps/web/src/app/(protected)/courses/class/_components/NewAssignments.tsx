@@ -273,18 +273,15 @@ const NewAttachmentPage = ({
             control={form.control}
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-base" htmlFor="title">
-                  Title
-                </FormLabel>
+                <FormLabel htmlFor="title">Title</FormLabel>
                 <FormControl>
                   <Input
-                    className="text-base"
                     disabled={isSubmitting}
                     placeholder="eg., Assignment 1"
                     {...field}
                   />
                 </FormControl>
-                <FormMessage className="font-bold text-red-700" />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -293,7 +290,7 @@ const NewAttachmentPage = ({
             name="attachmentType"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-base">Attachment type</FormLabel>
+                <FormLabel>Attachment type</FormLabel>
                 <Select
                   onValueChange={field.onChange}
                   defaultValue={field.value}
@@ -301,40 +298,25 @@ const NewAttachmentPage = ({
                 >
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue
-                        className="text-base"
-                        placeholder="Select a type"
-                      />
+                      <SelectValue placeholder="Select a type" />
                     </SelectTrigger>
                   </FormControl>
-                  <SelectContent className="bg-popover text-popover-foreground text-base">
-                    <SelectItem
-                      className="cursor-pointer text-base"
-                      value="ASSIGNMENT"
-                    >
+                  <SelectContent>
+                    <SelectItem className="cursor-pointer" value="ASSIGNMENT">
                       Assignment
                     </SelectItem>
-                    <SelectItem
-                      className="cursor-pointer text-base"
-                      value="ZOOM"
-                    >
+                    <SelectItem className="cursor-pointer" value="ZOOM">
                       Zoom
                     </SelectItem>
-                    <SelectItem
-                      className="cursor-pointer text-base"
-                      value="GITHUB"
-                    >
+                    <SelectItem className="cursor-pointer" value="GITHUB">
                       Github
                     </SelectItem>
-                    <SelectItem
-                      className="cursor-pointer text-base"
-                      value="OTHERS"
-                    >
+                    <SelectItem className="cursor-pointer" value="OTHERS">
                       Other
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                <FormMessage className="font-bold text-red-700" />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -343,18 +325,17 @@ const NewAttachmentPage = ({
             control={form.control}
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-base">Max Submissions</FormLabel>
+                <FormLabel>Max submissions</FormLabel>
                 <FormControl>
                   <Input
                     type="number"
-                    className="text-base"
                     min="0"
                     disabled={isSubmitting}
                     placeholder="eg., max Submissions..."
                     {...field}
                   />
                 </FormControl>
-                <FormMessage className="font-bold text-red-700" />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -363,7 +344,7 @@ const NewAttachmentPage = ({
             name="submissionMode"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-base">Submission Mode</FormLabel>
+                <FormLabel>Submission mode</FormLabel>
                 <Select
                   onValueChange={field.onChange}
                   defaultValue={field.value}
@@ -371,28 +352,22 @@ const NewAttachmentPage = ({
                 >
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue
-                        className="text-base"
-                        placeholder="Select a type"
-                      />
+                      <SelectValue placeholder="Select a type" />
                     </SelectTrigger>
                   </FormControl>
-                  <SelectContent className="bg-popover text-popover-foreground text-base">
-                    <SelectItem
-                      className="cursor-pointer text-base"
-                      value="SANDBOX"
-                    >
+                  <SelectContent>
+                    <SelectItem className="cursor-pointer" value="SANDBOX">
                       Sandbox
                     </SelectItem>
                     <SelectItem
-                      className="cursor-pointer text-base"
+                      className="cursor-pointer"
                       value="EXTERNAL_LINK"
                     >
                       External link
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                <FormMessage className="font-bold text-red-700" />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -401,19 +376,14 @@ const NewAttachmentPage = ({
             control={form.control}
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-base">
+                <FormLabel>
                   Due Date{" "}
                   <span className="text-sm opacity-80">(optional)</span>
                 </FormLabel>
                 <FormControl>
-                  <Input
-                    className="text-base"
-                    disabled={isSubmitting}
-                    type="date"
-                    {...field}
-                  />
+                  <Input disabled={isSubmitting} type="date" {...field} />
                 </FormControl>
-                <FormMessage className="font-bold text-red-700" />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -422,7 +392,7 @@ const NewAttachmentPage = ({
             name="class"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-base">
+                <FormLabel>
                   Assign a class{" "}
                   <span className="text-sm opacity-80">(optional)</span>
                 </FormLabel>
@@ -435,16 +405,13 @@ const NewAttachmentPage = ({
                 >
                   <FormControl>
                     <SelectTrigger>
-                      <SelectValue
-                        className="text-base"
-                        placeholder="Select a class"
-                      />
+                      <SelectValue placeholder="Select a class" />
                     </SelectTrigger>
                   </FormControl>
-                  <SelectContent className="bg-popover text-popover-foreground text-base">
+                  <SelectContent>
                     <SelectItem
                       value="__none__"
-                      className="text-muted-foreground cursor-pointer text-base"
+                      className="text-muted-foreground cursor-pointer"
                     >
                       No class — link later
                     </SelectItem>
@@ -452,14 +419,14 @@ const NewAttachmentPage = ({
                       <SelectItem
                         key={c.id}
                         value={c.id}
-                        className="cursor-pointer text-base"
+                        className="cursor-pointer"
                       >
                         {c.title}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <FormMessage className="font-bold text-red-700" />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -469,16 +436,15 @@ const NewAttachmentPage = ({
           control={form.control}
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-base">Link</FormLabel>
+              <FormLabel>Link</FormLabel>
               <FormControl>
                 <Input
-                  className="text-base"
                   disabled={isSubmitting}
                   placeholder="Paste Link here..."
                   {...field}
                 />
               </FormControl>
-              <FormMessage className="font-bold text-red-700" />
+              <FormMessage />
             </FormItem>
           )}
         />
@@ -489,7 +455,7 @@ const NewAttachmentPage = ({
               control={form.control}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-base">Setup command</FormLabel>
+                  <FormLabel>Setup command</FormLabel>
                   <FormControl>
                     <Input disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -501,7 +467,7 @@ const NewAttachmentPage = ({
               control={form.control}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-base">Dev command</FormLabel>
+                  <FormLabel>Dev command</FormLabel>
                   <FormControl>
                     <Input disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -513,9 +479,7 @@ const NewAttachmentPage = ({
               control={form.control}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-base">
-                    Default test command
-                  </FormLabel>
+                  <FormLabel>Default test command</FormLabel>
                   <FormControl>
                     <Input disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -527,7 +491,7 @@ const NewAttachmentPage = ({
               control={form.control}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-base">Preview ports</FormLabel>
+                  <FormLabel>Preview ports</FormLabel>
                   <FormControl>
                     <Input
                       disabled={isSubmitting}
@@ -543,9 +507,7 @@ const NewAttachmentPage = ({
               control={form.control}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-base">
-                    Visible test command
-                  </FormLabel>
+                  <FormLabel>Visible test command</FormLabel>
                   <FormControl>
                     <Input disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -557,9 +519,7 @@ const NewAttachmentPage = ({
               control={form.control}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-base">
-                    Hidden test command
-                  </FormLabel>
+                  <FormLabel>Hidden test command</FormLabel>
                   <FormControl>
                     <Input
                       disabled={isSubmitting}
@@ -571,7 +531,7 @@ const NewAttachmentPage = ({
               )}
             />
             <div className="space-y-2 md:col-span-2">
-              <FormLabel className="text-base">Starter template ZIP</FormLabel>
+              <FormLabel>Starter template ZIP</FormLabel>
               <Input
                 type="file"
                 accept=".zip,application/zip"
@@ -588,7 +548,7 @@ const NewAttachmentPage = ({
           control={form.control}
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-base">Details</FormLabel>
+              <FormLabel>Details</FormLabel>
               <FormControl>
                 <RichTextEditor
                   initialValue={
@@ -615,25 +575,20 @@ const NewAttachmentPage = ({
                   }}
                 />
               </FormControl>
-              <FormMessage className="font-bold text-red-700" />
+              <FormMessage />
             </FormItem>
           )}
         />
-        <div className="flex items-center gap-x-3">
+        <div className="flex items-center justify-end gap-2">
           <Button
-            className="bg-red-700 hover:bg-red-800"
+            variant="outline"
             type="button"
             disabled={isSubmitting}
             onClick={onCancel ?? (() => router.back())}
-            // variant="destructive"
           >
             Cancel
           </Button>
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="bg-gray-600 hover:bg-gray-700"
-          >
+          <Button type="submit" disabled={isSubmitting}>
             {isEditing ? "Update" : "Create"}
           </Button>
         </div>

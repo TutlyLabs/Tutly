@@ -4,16 +4,12 @@ import { useState } from "react";
 import { cn } from "@tutly/utils";
 
 const COLORS = [
-  "bg-blue-500",
-  "bg-emerald-500",
-  "bg-violet-500",
-  "bg-amber-500",
-  "bg-rose-500",
-  "bg-cyan-500",
-  "bg-indigo-500",
-  "bg-pink-500",
-  "bg-teal-500",
-  "bg-orange-500",
+  "bg-[color-mix(in_oklab,var(--primary)_14%,var(--card))] text-primary",
+  "bg-[color-mix(in_oklab,var(--success)_14%,var(--card))] text-success",
+  "bg-[color-mix(in_oklab,var(--chart-4)_14%,var(--card))] text-chart-4",
+  "bg-[color-mix(in_oklab,var(--warning)_14%,var(--card))] text-warning",
+  "bg-[color-mix(in_oklab,var(--info)_14%,var(--card))] text-info",
+  "bg-[color-mix(in_oklab,var(--destructive)_12%,var(--card))] text-destructive",
 ];
 
 function colorFor(name: string) {
@@ -48,7 +44,7 @@ export function UserAvatar({
         height={size}
         loading="lazy"
         referrerPolicy="no-referrer"
-        className={cn("flex-shrink-0 rounded-full object-cover", className)}
+        className={cn("bg-muted shrink-0 rounded-full object-cover", className)}
         style={{ width: size, height: size, minWidth: size, minHeight: size }}
         onError={() => setError(true)}
       />
@@ -58,7 +54,7 @@ export function UserAvatar({
   return (
     <div
       className={cn(
-        "flex flex-shrink-0 items-center justify-center rounded-full font-semibold text-white",
+        "flex shrink-0 items-center justify-center rounded-full font-semibold select-none",
         colorFor(name),
         className,
       )}

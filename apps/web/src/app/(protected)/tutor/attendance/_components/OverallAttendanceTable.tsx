@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowUpDown, Search } from "lucide-react";
+import { ArrowUpDown, ClipboardList, Search } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
 import { UserLink } from "@/components/UserLink";
 import type { RouterOutputs } from "@/trpc/react";
 
+import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
 import {
   Table,
@@ -69,217 +71,181 @@ const OverallAttendanceTable = ({
     }));
   };
 
+  const sortButtonClass = "-ml-2 h-8 gap-1.5 px-2 text-[13px] font-medium";
+
   return (
-    <div className="w-full max-w-[100vw] px-2 pt-2 sm:px-3 sm:pt-4 md:px-4 md:pt-6 lg:px-6 lg:pt-8 xl:px-8 2xl:px-12">
-      <div className="flex flex-col gap-2 sm:gap-3 md:gap-4">
-        <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center sm:gap-3 md:gap-4">
-          <h1 className="text-primary text-base font-bold sm:text-lg md:text-xl lg:text-2xl">
-            Overall Attendance
-          </h1>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <h2 className="text-base font-semibold">Overall attendance</h2>
 
-          <div className="xs:flex-col xs:gap-3 flex w-full flex-col items-start gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-4 md:gap-5 lg:gap-6">
-            <div className="order-1 mb-2 flex w-full items-center gap-2 sm:mb-0 sm:w-auto">
-              <div className="relative w-full flex-1 sm:w-40 sm:flex-none md:w-48 lg:w-64">
-                <Search className="text-muted-foreground absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 sm:h-4 sm:w-4" />
-                <Input
-                  placeholder="Search students..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-8 w-full pl-8 text-xs sm:h-9 sm:text-sm md:h-10"
-                />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSortConfig(null)}
-                className="h-8 px-2 text-xs whitespace-nowrap sm:h-9 sm:px-3 sm:text-sm md:h-10 md:px-4"
-              >
-                Reset
-              </Button>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 sm:w-64 sm:flex-none">
+              <Search
+                aria-hidden
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+              />
+              <Input
+                aria-label="Search students"
+                placeholder="Search students..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8"
+              />
             </div>
+            <Button variant="outline" onClick={() => setSortConfig(null)}>
+              Reset
+            </Button>
+          </div>
 
-            <div className="order-2 flex w-full flex-wrap items-center justify-start gap-3 sm:w-auto sm:justify-end sm:gap-4 md:gap-5">
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-emerald-500 sm:h-2.5 sm:w-2.5 md:h-3 md:w-3" />
-                <span className="text-muted-foreground text-xs whitespace-nowrap sm:text-sm">
-                  Above 75%
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-2 rounded-full bg-red-500 sm:h-2.5 sm:w-2.5 md:h-3 md:w-3" />
-                <span className="text-muted-foreground text-xs whitespace-nowrap sm:text-sm">
-                  Below 75%
-                </span>
-              </div>
-            </div>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-4 text-xs">
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span aria-hidden className="bg-success size-2 rounded-full" />
+              75% and above
+            </span>
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <span
+                aria-hidden
+                className="bg-destructive size-2 rounded-full"
+              />
+              Below 75%
+            </span>
           </div>
         </div>
       </div>
 
-      <div className="scrollbar-thumb-muted relative mt-3 w-full scrollbar-thin scrollbar-track-transparent overflow-x-auto sm:mt-4 md:mt-5">
-        <div className="inline-block min-w-full align-middle">
-          <div className="overflow-hidden">
-            <Table className="divide-border min-w-full divide-y">
-              <TableHeader>
-                <TableRow className="hover:bg-muted/50">
-                  <TableHead className="w-10 py-2 text-xs sm:w-12 sm:py-2.5 sm:text-sm md:w-14 md:py-3 lg:w-16">
-                    S.No
-                  </TableHead>
-                  <TableHead className="py-2 sm:py-2.5 md:py-3">
-                    <Button
-                      variant="ghost"
-                      onClick={() => handleSort("name")}
-                      className="flex h-auto items-center gap-1 py-1 text-xs sm:gap-2 sm:text-sm"
-                    >
-                      Name
-                      <ArrowUpDown className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead className="hidden py-2 sm:table-cell sm:py-2.5 md:py-3">
-                    <Button
-                      variant="ghost"
-                      onClick={() => handleSort("username")}
-                      className="flex h-auto items-center gap-1 py-1 text-xs sm:gap-2 sm:text-sm"
-                    >
-                      Roll Number
-                      <ArrowUpDown className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead className="py-2 sm:py-2.5 md:py-3">
-                    <Button
-                      variant="ghost"
-                      onClick={() => handleSort("percentage")}
-                      className="flex h-auto items-center gap-1 py-1 text-xs sm:gap-2 sm:text-sm"
-                    >
-                      <span className="whitespace-nowrap">Attendance %</span>
-                      <ArrowUpDown className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead className="py-2 text-xs whitespace-nowrap sm:py-2.5 sm:text-sm md:py-3">
-                    Classes Attended
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedData.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="text-muted-foreground py-8 text-center sm:py-12 md:py-16"
-                    >
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="text-muted-foreground/60 h-8 w-8 sm:h-10 sm:w-10 md:h-12 md:w-12"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={1.5}
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+      <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-12">S.No</TableHead>
+              <TableHead>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleSort("name")}
+                  className={sortButtonClass}
+                >
+                  Name
+                  <ArrowUpDown aria-hidden className="size-3.5" />
+                </Button>
+              </TableHead>
+              <TableHead className="hidden sm:table-cell">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleSort("username")}
+                  className={sortButtonClass}
+                >
+                  Roll number
+                  <ArrowUpDown aria-hidden className="size-3.5" />
+                </Button>
+              </TableHead>
+              <TableHead>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleSort("percentage")}
+                  className={sortButtonClass}
+                >
+                  Attendance
+                  <ArrowUpDown aria-hidden className="size-3.5" />
+                </Button>
+              </TableHead>
+              <TableHead>Classes attended</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedData.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={5} className="whitespace-normal">
+                  <EmptyState
+                    icon={<ClipboardList />}
+                    title="No attendance data available"
+                    description="Student attendance records will appear here when available."
+                  />
+                </TableCell>
+              </TableRow>
+            ) : (
+              sortedData.map((item: StudentAttendance, index: number) => {
+                const belowThreshold = item.percentage < 75;
+                return (
+                  <TableRow key={item.username}>
+                    <TableCell className="text-muted-foreground">
+                      {index + 1}
+                    </TableCell>
+                    <TableCell>
+                      <UserLink
+                        username={item.username}
+                        className="flex items-center gap-3 transition-opacity hover:opacity-80"
+                      >
+                        <div className="bg-muted relative size-8 shrink-0 overflow-hidden rounded-full">
+                          <Image
+                            src={
+                              item.image ||
+                              "https://i.postimg.cc/zXj77wQG/image.png"
+                            }
+                            fill
+                            sizes="32px"
+                            alt={`${item.name}'s profile image`}
+                            className="object-cover"
                           />
-                        </svg>
-                        <p className="text-sm sm:text-base">
-                          No attendance data available
-                        </p>
-                        <p className="text-muted-foreground/80 text-xs sm:text-sm">
-                          Student attendance records will appear here when
-                          available
-                        </p>
-                      </div>
+                        </div>
+                        <span className="font-medium">{item.name}</span>
+                      </UserLink>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground hidden font-mono text-xs sm:table-cell">
+                      {item.username}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={belowThreshold ? "danger" : "success"}>
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            belowThreshold ? "bg-destructive" : "bg-success",
+                          )}
+                        />
+                        {Number.isFinite(item.percentage)
+                          ? Math.round(item.percentage)
+                          : 0}
+                        %
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      <span
+                        className={cn(
+                          item.classesAttended / item.totalClasses < 0.75
+                            ? "text-destructive"
+                            : "text-success",
+                        )}
+                      >
+                        {item.classesAttended || 0}
+                      </span>
+                      <span className="text-muted-foreground mx-0.5">/</span>
+                      <span>{item.totalClasses || 0}</span>
                     </TableCell>
                   </TableRow>
-                ) : (
-                  sortedData.map((item: StudentAttendance, index: number) => (
-                    <TableRow key={item.username} className="hover:bg-muted/50">
-                      <TableCell className="py-2 text-xs font-medium sm:py-2.5 sm:text-sm md:py-3">
-                        {index + 1}
-                      </TableCell>
-                      <TableCell className="py-2 sm:py-2.5 md:py-3">
-                        <UserLink
-                          username={item.username}
-                          className="flex items-center gap-2 transition-opacity hover:opacity-80 sm:gap-3 md:gap-4"
-                        >
-                          <div className="relative h-6 w-6 flex-shrink-0 overflow-hidden rounded-full sm:h-8 sm:w-8 md:h-10 md:w-10">
-                            <Image
-                              src={
-                                item.image ||
-                                "https://i.postimg.cc/zXj77wQG/image.png"
-                              }
-                              fill
-                              sizes="(max-width: 640px) 24px, (max-width: 768px) 32px, 40px"
-                              alt={`${item.name}'s profile image`}
-                              className="object-cover"
-                            />
-                          </div>
-                          <span className="text-xs font-medium sm:text-sm md:text-base">
-                            {item.name}
-                          </span>
-                        </UserLink>
-                      </TableCell>
-                      <TableCell className="hidden py-2 text-xs sm:table-cell sm:py-2.5 sm:text-sm md:py-3">
-                        {item.username}
-                      </TableCell>
-                      <TableCell className="py-2 sm:py-2.5 md:py-3">
-                        <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2">
-                          <div
-                            className={cn(
-                              "h-2 w-2 rounded-full sm:h-2.5 sm:w-2.5 md:h-3 md:w-3",
-                              item.percentage < 75
-                                ? "bg-red-500"
-                                : "bg-emerald-500",
-                            )}
-                          />
-                          <span
-                            className={cn(
-                              "rounded-md px-1.5 py-0.5 text-xs font-medium sm:px-2 sm:py-0.5 md:px-2.5 md:py-1",
-                              item.percentage < 75
-                                ? "bg-red-500/10 text-red-600 dark:text-red-400"
-                                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-                            )}
-                          >
-                            {Math.round(item.percentage)}%
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-2 text-xs font-medium whitespace-nowrap sm:py-2.5 sm:text-sm md:py-3">
-                        <span
-                          className={cn(
-                            item.classesAttended / item.totalClasses < 0.75
-                              ? "text-red-600 dark:text-red-400"
-                              : "text-emerald-600 dark:text-emerald-400",
-                          )}
-                        >
-                          {item.classesAttended || 0}
-                        </span>
-                        <span className="text-muted-foreground mx-0.5">/</span>
-                        <span>{item.totalClasses || 0}</span>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
       </div>
 
       {sortedData.length > 0 && (
-        <div className="text-muted-foreground mt-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:mt-4 sm:text-sm md:mt-5">
+        <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
           <span>
             Showing {sortedData.length}{" "}
             {sortedData.length === 1 ? "student" : "students"}
           </span>
-          <span className="text-xs">
+          <span>
             {sortedData.filter((s) => s.percentage >= 75).length} students with
             attendance ≥75%
           </span>
         </div>
       )}
-    </div>
+    </section>
   );
 };
 

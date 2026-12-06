@@ -214,7 +214,7 @@ export default function HlsVideoPlayer({
           isStaff ? (
             <Link
               href="/tutor/video-runs"
-              className="text-muted-foreground hover:text-foreground text-[11px] font-medium underline-offset-2 hover:underline"
+              className="text-primary text-xs font-medium underline-offset-4 hover:underline"
             >
               View all runs →
             </Link>
@@ -243,12 +243,12 @@ export default function HlsVideoPlayer({
           isStaff ? (
             <Link
               href="/tutor/video-runs"
-              className="text-foreground bg-card hover:bg-accent inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium shadow-sm transition-colors"
+              className="text-foreground bg-card hover:bg-accent inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium shadow-xs transition-colors"
             >
               Open in Video Runs →
             </Link>
           ) : (
-            <span className="text-muted-foreground text-[11px]">
+            <span className="text-muted-foreground text-xs">
               Try again later, or contact your instructor.
             </span>
           )
@@ -351,14 +351,14 @@ type Accent = "primary" | "blue" | "destructive" | "muted";
 
 const ACCENT_BG: Record<Accent, string> = {
   primary: "bg-primary/10 text-primary",
-  blue: "bg-blue-500/10 text-blue-500",
+  blue: "bg-info/12 text-info",
   destructive: "bg-destructive/10 text-destructive",
   muted: "bg-muted/60 text-muted-foreground",
 };
 
 const ACCENT_BAR: Record<Accent, string> = {
   primary: "bg-primary",
-  blue: "bg-blue-500",
+  blue: "bg-info",
   destructive: "bg-destructive",
   muted: "bg-muted-foreground",
 };
@@ -387,16 +387,16 @@ function ProcessingCard({
   footer?: React.ReactNode;
 }) {
   const ORB_BG: Record<Accent, string> = {
-    primary: "bg-primary/15",
-    blue: "bg-blue-500/15",
-    destructive: "bg-destructive/15",
-    muted: "bg-muted-foreground/10",
+    primary: "bg-transparent",
+    blue: "bg-transparent",
+    destructive: "bg-transparent",
+    muted: "bg-transparent",
   };
   const ORB_BG_2: Record<Accent, string> = {
-    primary: "bg-amber-500/10",
-    blue: "bg-cyan-500/10",
-    destructive: "bg-orange-500/10",
-    muted: "bg-muted-foreground/5",
+    primary: "bg-transparent",
+    blue: "bg-transparent",
+    destructive: "bg-transparent",
+    muted: "bg-transparent",
   };
 
   return (
@@ -440,7 +440,7 @@ function ProcessingCard({
         {/* Icon disc */}
         <div
           className={cn(
-            "flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm",
+            "grid size-11 place-items-center rounded-xl",
             ACCENT_BG[accent],
           )}
         >
@@ -451,24 +451,22 @@ function ProcessingCard({
         <div className="max-w-md">
           <p
             className={cn(
-              "text-[10px] font-semibold tracking-[0.14em] uppercase",
+              "text-xs font-medium",
               ACCENT_BG[accent].split(" ")[1],
             )}
           >
             {eyebrow}
           </p>
-          <h3 className="text-foreground mt-1 text-base font-semibold sm:text-lg">
+          <h3 className="text-foreground mt-1 text-base font-semibold">
             {title}
           </h3>
-          <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed sm:text-[13px]">
-            {message}
-          </p>
+          <p className="text-muted-foreground mt-1 text-sm">{message}</p>
         </div>
 
         {/* Progress bar (only when we actually have a number) */}
         {progress !== null && (
           <div className="w-full max-w-sm">
-            <div className="bg-muted/70 relative h-1.5 w-full overflow-hidden rounded-full">
+            <div className="bg-muted relative h-1.5 w-full overflow-hidden rounded-full">
               <div
                 className={cn(
                   "h-full rounded-full transition-[width] duration-700 ease-out",
@@ -478,7 +476,7 @@ function ProcessingCard({
               />
               {progress < 100 && (
                 <div
-                  className="absolute inset-y-0 w-12 -translate-x-full rounded-full bg-white/10 mix-blend-overlay"
+                  className="bg-background/30 absolute inset-y-0 w-12 -translate-x-full rounded-full"
                   style={{
                     animation: "shimmer 2.2s linear infinite",
                   }}
@@ -487,7 +485,7 @@ function ProcessingCard({
               )}
             </div>
 
-            <div className="text-muted-foreground mt-2 flex items-center justify-between font-mono text-[11px]">
+            <div className="text-muted-foreground mt-2 flex items-center justify-between font-mono text-xs">
               <span>{step ?? "Preparing…"}</span>
               <span className="tabular-nums">
                 {progress < 100 ? (
@@ -500,7 +498,7 @@ function ProcessingCard({
         )}
 
         {startedAt && (
-          <p className="text-muted-foreground inline-flex items-center gap-1.5 font-mono text-[11px]">
+          <p className="text-muted-foreground inline-flex items-center gap-1.5 font-mono text-xs">
             <Clock className="h-3 w-3" />
             <ElapsedSince date={startedAt} />
           </p>

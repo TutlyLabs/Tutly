@@ -6,11 +6,9 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import Image from "next/image";
 import Link from "next/link";
 
 import { Button } from "@tutly/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
 import {
   Form,
   FormControl,
@@ -121,109 +119,93 @@ export function SignIn() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="bg-card/95 w-full max-w-[400px] border shadow-xl backdrop-blur-sm">
-        <CardHeader className="space-y-2 text-center">
-          <Image
-            src="/icon.png"
-            alt="Tutly"
-            width={56}
-            height={56}
-            priority
-            className="mx-auto h-14 w-14 rounded-2xl shadow-md"
+    <div className="space-y-6">
+      <div className="space-y-1.5">
+        <h1 className="text-foreground text-2xl font-semibold tracking-tight">
+          Welcome back
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Sign in with your email or username to continue.
+        </p>
+      </div>
+      <Form {...form}>
+        <form className="space-y-4" onSubmit={form.handleSubmit(handleSubmit)}>
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Email or username</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    disabled={isLoading}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className="bg-card h-11 lg:h-10"
+                  />
+                </FormControl>
+                <FormMessage className="text-xs" />
+              </FormItem>
+            )}
           />
-          <CardTitle className="text-foreground text-2xl font-semibold tracking-tight">
-            Welcome back
-          </CardTitle>
-          <p className="text-muted-foreground text-sm">
-            Sign in to continue your learning journey.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={form.handleSubmit(handleSubmit)}
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Password</FormLabel>
+                <FormControl>
+                  <div className="relative">
+                    <Input
+                      type={showPassword ? "text" : "password"}
+                      {...field}
+                      disabled={isLoading}
+                      autoComplete="current-password"
+                      className="bg-card h-11 pr-11 lg:h-10 lg:pr-10"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      className="text-muted-foreground hover:text-foreground absolute top-0 right-0 size-11 hover:bg-transparent active:scale-100 lg:size-10 dark:hover:bg-transparent"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </Button>
+                  </div>
+                </FormControl>
+                <FormMessage className="text-xs" />
+              </FormItem>
+            )}
+          />
+          <div className="flex justify-end">
+            <Link
+              href="/reset-password"
+              className="text-primary text-sm font-medium underline-offset-4 hover:underline"
             >
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-foreground/80">
-                      Email or Username
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        disabled={isLoading}
-                        autoComplete="username"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-foreground/80">
-                      Password
-                    </FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Input
-                          type={showPassword ? "text" : "password"}
-                          {...field}
-                          disabled={isLoading}
-                          autoComplete="current-password"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute top-0 right-0 h-full px-3 py-2 hover:bg-transparent"
-                          onClick={() => setShowPassword(!showPassword)}
-                        >
-                          {showPassword ? (
-                            <EyeOff className="text-muted-foreground h-4 w-4" />
-                          ) : (
-                            <Eye className="text-muted-foreground h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="mt-1 flex items-center justify-start">
-                <Link
-                  href="/reset-password"
-                  className="text-primary text-sm hover:underline"
-                >
-                  Forgot Password?
-                </Link>
-              </div>
-              <Button
-                type="submit"
-                className="mt-3 h-10 w-full text-sm font-medium"
-                disabled={isLoading}
-              >
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isLoading ? "Signing in…" : "Sign in"}
-              </Button>
-            </form>
-            <SocialSignin
-              isGoogleSignInEnabled={isGoogleSignInEnabled}
-              isGithubSignInEnabled={isGithubSignInEnabled}
-              isLoading={isLoading}
-            />
-          </Form>
-        </CardContent>
-      </Card>
+              Forgot password?
+            </Link>
+          </div>
+          <Button
+            type="submit"
+            className="h-11 w-full lg:h-10"
+            disabled={isLoading}
+          >
+            {isLoading && <Loader2 className="animate-spin" />}
+            {isLoading ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
+        <SocialSignin
+          isGoogleSignInEnabled={isGoogleSignInEnabled}
+          isGithubSignInEnabled={isGithubSignInEnabled}
+          isLoading={isLoading}
+        />
+      </Form>
     </div>
   );
 }

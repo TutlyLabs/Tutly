@@ -4,6 +4,8 @@ import html2canvas from "html2canvas";
 import Image from "next/image";
 import { useState } from "react";
 
+import { Button } from "@tutly/ui/button";
+
 import { saveDataUrl } from "@/lib/native-files";
 
 type GenerateProps = {
@@ -32,18 +34,18 @@ export default function Generate({ user }: GenerateProps) {
   return (
     <div>
       {isLoading && (
-        <div className="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black text-lg font-bold text-white">
-          Download in progreess...
+        <div className="bg-background/80 text-foreground fixed inset-0 z-50 flex items-center justify-center text-sm font-medium backdrop-blur-sm">
+          Download in progress...
         </div>
       )}
-      <button
+      <Button
         type="button"
         onClick={() => void downloadCertificate()}
-        className="bg-primary text-primary-foreground hover:bg-primary/90 mb-4 inline-flex h-9 cursor-pointer items-center rounded-md px-4 text-sm font-medium shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+        className="mb-4"
         disabled={isLoading}
       >
-        {isLoading ? "Downloading…" : "Download Certificate"}
-      </button>
+        {isLoading ? "Downloading…" : "Download certificate"}
+      </Button>
       <div
         id="certificate"
         className="relative mx-auto h-[566px] w-[800px] border border-gray-400"

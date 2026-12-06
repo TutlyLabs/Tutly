@@ -17,7 +17,7 @@ export const MobileInput = ({
 }) => {
   return (
     <RPNInput.default
-      className="flex rounded-lg shadow-sm shadow-black/5"
+      className="flex rounded-md shadow-xs"
       international
       flagComponent={FlagComponent}
       countrySelectComponent={CountrySelect}
@@ -66,10 +66,10 @@ const CountrySelect = ({
   };
 
   return (
-    <div className="border-input bg-background text-muted-foreground focus-within:border-ring focus-within:ring-ring/20 hover:bg-accent hover:text-foreground relative inline-flex items-center self-stretch rounded-s-lg border py-2 ps-3 pe-2 transition-shadow focus-within:z-10 focus-within:ring-[3px] focus-within:outline-none has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50">
+    <div className="border-input dark:bg-input/30 text-muted-foreground focus-within:border-ring focus-within:ring-ring/50 hover:bg-accent hover:text-foreground relative inline-flex h-9 items-center rounded-s-md border ps-3 pe-2 transition-[color,box-shadow] focus-within:z-10 focus-within:ring-[3px] focus-within:outline-none has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50">
       <div className="inline-flex items-center gap-1" aria-hidden="true">
         <FlagComponent country={value} countryName={value} aria-hidden="true" />
-        <span className="text-muted-foreground/80">
+        <span className="text-muted-foreground">
           <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
         </span>
       </div>

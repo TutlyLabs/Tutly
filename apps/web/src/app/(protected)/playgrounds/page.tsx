@@ -1,75 +1,73 @@
 "use client";
 
-import { RiReactjsFill } from "react-icons/ri";
-import { IoLogoHtml5 } from "react-icons/io5";
+import { Atom, FileCode2 } from "lucide-react";
 import Link from "next/link";
 
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
+import { PageHeader } from "@tutly/ui/page-header";
 import SandboxTemplates from "./_components/SandboxTemplates";
+
+const LOCAL_PLAYGROUNDS = [
+  {
+    href: "/playgrounds/html-css-js",
+    icon: FileCode2,
+    title: "HTML / CSS / JS",
+    description: "Build and preview a web page in the browser.",
+  },
+  {
+    href: "/playgrounds/react",
+    icon: Atom,
+    title: "React",
+    description: "Prototype React components with live preview.",
+  },
+];
 
 export default function PlaygroundsPage() {
   const q = api.featureFlags.isEnabled.useQuery({ key: "sandbox_templates" });
   if (q.isLoading) return <PageLoader />;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
-      <div>
-        <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
-          Playgrounds
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          Run code experiments without leaving Tutly.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Playgrounds"
+        description="Run code experiments without leaving Tutly."
+      />
 
       {q.data ? (
-        <div className="space-y-3">
-          <h2 className="text-foreground text-base font-semibold sm:text-lg">
-            Framework Templates
+        <section className="flex flex-col gap-3">
+          <h2 className="text-foreground text-base font-semibold">
+            Framework templates
           </h2>
           <SandboxTemplates />
-        </div>
+        </section>
       ) : (
-        <div className="space-y-3">
-          <h2 className="text-foreground text-base font-semibold sm:text-lg">
-            Local Playgrounds
+        <section className="flex flex-col gap-3">
+          <h2 className="text-foreground text-base font-semibold">
+            Local playgrounds
           </h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Link
-              href="/playgrounds/html-css-js"
-              className="bg-card hover:border-primary/40 hover:bg-accent/30 group flex items-center gap-4 rounded-xl border p-4 shadow-sm transition-colors"
-            >
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-orange-500/10">
-                <IoLogoHtml5 className="h-8 w-8 text-orange-500" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-foreground text-sm font-semibold sm:text-base">
-                  HTML / CSS / JS
-                </h3>
-                <p className="text-muted-foreground truncate text-xs sm:text-sm">
-                  Playground for HTML, CSS and JavaScript.
-                </p>
-              </div>
-            </Link>
-            <Link
-              href="/playgrounds/react"
-              className="bg-card hover:border-primary/40 hover:bg-accent/30 group flex items-center gap-4 rounded-xl border p-4 shadow-sm transition-colors"
-            >
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-sky-500/10">
-                <RiReactjsFill className="h-8 w-8 text-sky-500" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-foreground text-sm font-semibold sm:text-base">
-                  React.js
-                </h3>
-                <p className="text-muted-foreground truncate text-xs sm:text-sm">
-                  Playground for React components.
-                </p>
-              </div>
-            </Link>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {LOCAL_PLAYGROUNDS.map((playground) => (
+              <Link
+                key={playground.href}
+                href={playground.href}
+                className="bg-card text-card-foreground focus-visible:ring-ring hover:border-foreground/20 flex items-start gap-3 rounded-xl border p-4 shadow-xs transition-[border-color,box-shadow] hover:shadow-sm focus-visible:ring-2 focus-visible:outline-none sm:p-5"
+              >
+                <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
+                  <playground.icon className="size-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-foreground text-sm font-semibold">
+                    {playground.title}
+                  </h3>
+                  <p className="text-muted-foreground mt-0.5 line-clamp-1 text-sm">
+                    {playground.description}
+                  </p>
+                </div>
+              </Link>
+            ))}
           </div>
-        </div>
+        </section>
       )}
     </div>
   );

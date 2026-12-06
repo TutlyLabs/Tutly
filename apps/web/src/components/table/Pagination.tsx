@@ -26,16 +26,18 @@ export function Pagination({
   onPageSizeChange,
 }: PaginationProps) {
   return (
-    <div className="flex items-center justify-between px-2">
-      <div className="flex items-center gap-1">
-        <p className="text-muted-foreground text-sm max-sm:text-xs">
-          Rows per page
-        </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex items-center gap-2">
+        <p className="text-muted-foreground text-sm">Rows per page</p>
         <Select
           value={pageSize.toString()}
           onValueChange={(value) => onPageSizeChange(Number(value))}
         >
-          <SelectTrigger className="h-8 w-[70px]">
+          <SelectTrigger
+            size="sm"
+            className="w-[72px]"
+            aria-label="Rows per page"
+          >
             <SelectValue placeholder={pageSize} />
           </SelectTrigger>
           <SelectContent>
@@ -48,28 +50,30 @@ export function Pagination({
         </Select>
       </div>
 
-      <div className="flex items-center gap-2">
-        <p className="text-muted-foreground text-sm max-sm:text-xs">
+      <div className="flex items-center gap-3">
+        <p className="text-muted-foreground text-sm tabular-nums">
           Page {currentPage} of {totalPages}
         </p>
         <div className="flex items-center gap-1">
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="size-8"
+            aria-label="Previous page"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage <= 1}
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft />
           </Button>
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="size-8"
+            aria-label="Next page"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage >= totalPages}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight />
           </Button>
         </div>
       </div>

@@ -222,11 +222,11 @@ const EditClassDialog = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[550px]">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Edit Class</DialogTitle>
+          <DialogTitle>Edit class</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3 py-3">
+        <div className="grid gap-4">
           {/* Class Type */}
           <RadioGroup
             value={classType}
@@ -237,24 +237,24 @@ const EditClassDialog = ({
               htmlFor="edit-type-recorded"
               className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                 classType === "RECORDED"
-                  ? "border-foreground/30 bg-muted"
-                  : "border-border hover:bg-muted/50"
+                  ? "border-primary bg-primary/10"
+                  : "border-border hover:bg-muted/60"
               }`}
             >
               <RadioGroupItem value="RECORDED" id="edit-type-recorded" />
-              <Video className="h-4 w-4" />
+              <Video className="size-4" />
               Recorded
             </label>
             <label
               htmlFor="edit-type-live"
               className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                 classType === "LIVE"
-                  ? "border-foreground/30 bg-muted"
-                  : "border-border hover:bg-muted/50"
+                  ? "border-primary bg-primary/10"
+                  : "border-border hover:bg-muted/60"
               }`}
             >
               <RadioGroupItem value="LIVE" id="edit-type-live" />
-              <Radio className="h-4 w-4" />
+              <Radio className="size-4" />
               Live
             </label>
           </RadioGroup>
@@ -432,7 +432,7 @@ const EditClassDialog = ({
             videoType === "HLS" &&
             classDetails.video?.videoType !== "HLS" &&
             !uploadedVideoId && (
-              <p className="text-muted-foreground -mt-1 text-[11px]">
+              <p className="text-muted-foreground -mt-1 text-xs">
                 Upload a video file above before saving.
               </p>
             )}
@@ -446,10 +446,10 @@ const EditClassDialog = ({
                 classDetails.video?.videoType !== "HLS" &&
                 !uploadedVideoId)
             }
-            className="w-full cursor-pointer gap-2"
+            className="w-full"
             onClick={handleUpdateClass}
           >
-            <Plus className="h-4 w-4" />
+            <Plus />
             {textValue}
           </Button>
         </div>

@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 
+import NoDataFound from "@/components/NoDataFound";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
 import UserPage from "./_components/UserPage";
@@ -25,7 +26,12 @@ export default function ManageUsersPage() {
   });
   if (q.isLoading) return <PageLoader />;
   if (!q.data) {
-    return <div>Failed to load users data or access denied.</div>;
+    return (
+      <NoDataFound
+        message="Could not load users"
+        description="Failed to load users data or access denied."
+      />
+    );
   }
   const { users, totalItems, userRole, isAdmin } = q.data;
   return (

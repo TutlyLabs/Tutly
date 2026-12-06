@@ -1,10 +1,24 @@
 "use client";
 
 import { api } from "@/trpc/react";
-import { StatusBadge } from "../_components/StatusBadge";
 import { Globe } from "lucide-react";
 import Link from "next/link";
 import { useQueryState } from "nuqs";
+
+import { Badge } from "@tutly/ui/badge";
+import { PageHeader } from "@tutly/ui/page-header";
+import { Skeleton } from "@tutly/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@tutly/ui/table";
+
+import { NativeSelect } from "../_components/NativeSelect";
+import { StatusBadge } from "../_components/StatusBadge";
 
 export default function DomainsPage() {
   const [statusFilter, setStatusFilter] = useQueryState("status", {
@@ -16,116 +30,98 @@ export default function DomainsPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
-          Domains
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Overview of all provisioned domains across organizations.
-        </p>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Domains"
+        description="Overview of all provisioned domains across organizations."
+      />
 
-      {/* Filter */}
-      <div className="flex items-center gap-3">
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="bg-background border-border focus:border-primary rounded-lg border px-3 py-2 text-sm focus:outline-none"
-        >
-          <option value="">All Statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="PENDING_VERIFICATION">Pending Verification</option>
-          <option value="FAILED">Failed</option>
-          <option value="REMOVED">Removed</option>
-        </select>
-      </div>
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-2">
+          <NativeSelect
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full sm:w-52"
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="PENDING_VERIFICATION">Pending verification</option>
+            <option value="FAILED">Failed</option>
+            <option value="REMOVED">Removed</option>
+          </NativeSelect>
+        </div>
 
-      {/* Table */}
-      <div className="bg-card overflow-hidden rounded-xl border">
-        {isLoading ? (
-          <div className="space-y-4 p-6">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-muted h-12 animate-pulse rounded" />
-            ))}
-          </div>
-        ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="bg-muted/30 border-b">
-                <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                  Domain
-                </th>
-                <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                  Type
-                </th>
-                <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                  Organization
-                </th>
-                <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                  Status
-                </th>
-                <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                  Created
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-border divide-y">
-              {domains?.map((domain) => (
-                <tr
-                  key={domain.id}
-                  className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                >
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-2">
-                      <Globe className="text-muted-foreground/70 h-4 w-4" />
-                      <span className="text-foreground font-medium">
-                        {domain.domain}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                        domain.domainType === "SUBDOMAIN"
-                          ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400"
-                          : "bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
-                      }`}
-                    >
-                      {domain.domainType === "SUBDOMAIN"
-                        ? "Subdomain"
-                        : "Custom"}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm">
-                    <Link
-                      href={`/super-admin/organizations/detail?id=${domain.organization.id}`}
-                      className="hover:text-primary/80 text-indigo-600"
-                    >
-                      {domain.organization.name}
-                    </Link>
-                  </td>
-                  <td className="px-6 py-4">
-                    <StatusBadge status={domain.status} />
-                  </td>
-                  <td className="text-muted-foreground px-6 py-4 text-sm">
-                    {new Date(domain.createdAt).toLocaleDateString()}
-                  </td>
-                </tr>
+        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+          {isLoading ? (
+            <div className="space-y-3 p-4 sm:p-5">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-10" />
               ))}
-              {domains?.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="text-muted-foreground px-6 py-8 text-center text-sm"
-                  >
-                    No domains found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        )}
+            </div>
+          ) : (
+            <Table>
+              <TableHeader className="bg-muted/50">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Domain</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Organization</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Created</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {domains?.map((domain) => (
+                  <TableRow key={domain.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Globe className="text-muted-foreground size-4" />
+                        <span className="font-medium">{domain.domain}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          domain.domainType === "SUBDOMAIN"
+                            ? "secondary"
+                            : "outline"
+                        }
+                      >
+                        {domain.domainType === "SUBDOMAIN"
+                          ? "Subdomain"
+                          : "Custom"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/super-admin/organizations/detail?id=${domain.organization.id}`}
+                        className="text-primary underline-offset-4 hover:underline"
+                      >
+                        {domain.organization.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={domain.status} />
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {new Date(domain.createdAt).toLocaleDateString()}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {domains?.length === 0 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell
+                      colSpan={5}
+                      className="text-muted-foreground h-32 text-center"
+                    >
+                      No domains found.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </div>
       </div>
     </div>
   );
