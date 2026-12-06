@@ -237,9 +237,9 @@ export function AppShellSkeleton({ className }: PageProps) {
   return (
     <div className={cn("flex h-screen w-full overflow-hidden", className)}>
       {/* Sidebar — desktop only */}
-      <aside className="bg-sidebar/80 hidden w-[212px] shrink-0 flex-col border-r p-3 sm:flex">
-        <div className="mb-4 flex items-center gap-2 px-1.5">
-          <Skeleton className="h-8 w-8 rounded-lg" />
+      <aside className="bg-sidebar hidden w-[240px] shrink-0 flex-col border-r p-2 md:flex">
+        <div className="mb-3 flex h-10 items-center gap-2.5 px-1.5">
+          <Skeleton className="size-7 rounded-md" />
           <Skeleton className="h-3 w-20" />
         </div>
         <div className="space-y-1.5">
@@ -255,20 +255,20 @@ export function AppShellSkeleton({ className }: PageProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
         <header
-          className="bg-background/85 supports-[backdrop-filter]:bg-background/65 sticky top-0 z-40 flex shrink-0 items-center justify-between gap-2 border-b px-3 backdrop-blur sm:px-4"
+          className="bg-background sticky top-0 z-40 flex shrink-0 items-center justify-between gap-2 border-b px-4 sm:px-6"
           style={{
             paddingTop: "env(safe-area-inset-top)",
             height: "calc(3.5rem + env(safe-area-inset-top))",
           }}
         >
-          <div className="flex items-center gap-2 pl-12 sm:pl-0">
-            <Skeleton className="h-7 w-7 rounded-lg sm:hidden" />
-            <Skeleton className="hidden h-3 w-32 sm:block" />
+          <div className="flex items-center gap-2">
+            <Skeleton className="size-7 rounded-md md:hidden" />
+            <Skeleton className="h-3 w-24 md:w-32" />
           </div>
           <div className="flex items-center gap-2">
             <Skeleton className="h-8 w-8 rounded-md" />
             <Skeleton className="h-8 w-8 rounded-md" />
-            <Skeleton className="h-8 w-16 rounded-xl" />
+            <Skeleton className="size-8 rounded-full" />
           </div>
         </header>
         {/* Body */}

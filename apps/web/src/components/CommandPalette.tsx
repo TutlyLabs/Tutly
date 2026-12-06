@@ -1224,14 +1224,14 @@ export function CommandPaletteTrigger({
     <button
       onClick={onClick}
       className={cn(
-        "border-input bg-background hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none",
+        "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm transition-colors",
         className,
       )}
     >
-      <SearchIcon className="text-muted-foreground h-4 w-4" />
-      <span className="text-muted-foreground flex-1 text-left">Search...</span>
-      <kbd className="bg-muted text-muted-foreground pointer-events-none inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium opacity-100 select-none">
-        <span className="text-xs">⌘</span>K
+      <SearchIcon className="size-4" />
+      <span className="flex-1 text-left">Search…</span>
+      <kbd className="bg-background text-muted-foreground pointer-events-none inline-flex h-5 items-center gap-0.5 rounded border px-1.5 font-mono text-[11px] font-medium select-none">
+        <span>⌘</span>K
       </kbd>
     </button>
   );
