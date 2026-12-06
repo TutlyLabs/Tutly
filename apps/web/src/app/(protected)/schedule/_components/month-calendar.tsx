@@ -89,11 +89,9 @@ export function MonthCalendar({
               >
                 <span>{getDate(day)}</span>
                 {dayEvents.length > 0 && (
-                  <button
-                    type="button"
+                  <span
                     className={`absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 cursor-pointer rounded-full ${eventDot(dayEvents[0]!.type)}`}
                     title={dayEvents.map((e) => e.name).join(", ")}
-                    aria-label={dayEvents.map((e) => e.name).join(", ")}
                     onClick={() => onEventClick(dayEvents[0]!)}
                   />
                 )}

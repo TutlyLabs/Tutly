@@ -452,12 +452,12 @@ export const Calendar = ({
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="text-destructive hover:bg-destructive/12 hover:text-destructive"
+                                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 >
                                   Delete
                                 </Button>
                               </AlertDialogTrigger>
-                              <AlertDialogContent className="sm:max-w-md">
+                              <AlertDialogContent>
                                 <AlertDialogHeader>
                                   <AlertDialogTitle>
                                     Delete this holiday?

@@ -20,7 +20,7 @@ export function CardSkeleton({ className }: PageProps) {
   return (
     <div
       className={cn(
-        "bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-xs",
+        "bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-sm",
         className,
       )}
     >
@@ -41,7 +41,7 @@ export function StatGridSkeleton({
   return (
     <div
       className={cn(
-        "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4",
+        "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4",
         className,
       )}
     >
@@ -62,7 +62,7 @@ export function ListSkeleton({
   return (
     <div
       className={cn(
-        "bg-card divide-border divide-y rounded-xl border shadow-xs",
+        "bg-card divide-border divide-y rounded-xl border shadow-sm",
         className,
       )}
     >
@@ -97,7 +97,7 @@ export function GridSkeleton({
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="bg-card flex flex-col gap-3 overflow-hidden rounded-xl border shadow-xs"
+          className="bg-card flex flex-col gap-3 overflow-hidden rounded-xl border shadow-sm"
         >
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="space-y-2 p-4">
@@ -126,7 +126,7 @@ export function TableSkeleton({
   return (
     <div
       className={cn(
-        "bg-card overflow-hidden rounded-xl border shadow-xs",
+        "bg-card overflow-hidden rounded-xl border shadow-sm",
         className,
       )}
     >
@@ -158,11 +158,13 @@ export function TableSkeleton({
 
 export function DashboardSkeleton({ className }: PageProps) {
   return (
-    <div className={cn("flex w-full flex-col gap-6", className)}>
+    <div
+      className={cn("mx-auto flex w-full max-w-7xl flex-col gap-6", className)}
+    >
       <PageHeaderSkeleton />
       <StatGridSkeleton count={4} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="bg-card rounded-xl border p-4 shadow-xs lg:col-span-2">
+        <div className="bg-card rounded-xl border p-4 shadow-sm lg:col-span-2">
           <Skeleton className="mb-4 h-4 w-32" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -176,7 +178,7 @@ export function FormSkeleton({ className }: PageProps) {
   return (
     <div
       className={cn(
-        "bg-card mx-auto w-full max-w-xl space-y-4 rounded-xl border p-4 shadow-xs sm:p-5",
+        "bg-card mx-auto w-full max-w-xl space-y-4 rounded-xl border p-6 shadow-sm",
         className,
       )}
     >
@@ -195,7 +197,7 @@ export function FormSkeleton({ className }: PageProps) {
 export function CalendarSkeleton({ className }: PageProps) {
   return (
     <div className={cn("flex h-full gap-4", className)}>
-      <div className="bg-card hidden w-72 shrink-0 rounded-xl border p-4 shadow-xs md:block">
+      <div className="bg-card hidden w-72 shrink-0 rounded-xl border p-4 shadow-sm md:block">
         <Skeleton className="mb-4 h-5 w-24" />
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="mb-3 space-y-2">
@@ -204,7 +206,7 @@ export function CalendarSkeleton({ className }: PageProps) {
           </div>
         ))}
       </div>
-      <div className="bg-card flex-1 rounded-xl border p-4 shadow-xs">
+      <div className="bg-card flex-1 rounded-xl border p-4 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-8 w-24" />
@@ -221,7 +223,9 @@ export function CalendarSkeleton({ className }: PageProps) {
 
 export function FullPageSpinnerSkeleton({ className }: PageProps) {
   return (
-    <div className={cn("flex w-full flex-col gap-6", className)}>
+    <div
+      className={cn("mx-auto flex w-full max-w-7xl flex-col gap-6", className)}
+    >
       <PageHeaderSkeleton />
       <StatGridSkeleton count={4} />
       <ListSkeleton rows={6} />

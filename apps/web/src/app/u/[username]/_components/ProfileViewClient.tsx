@@ -58,7 +58,7 @@ function ProfileSkeleton() {
       </div>
 
       <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-6">
-        <div className="bg-card rounded-xl border p-4 shadow-xs sm:p-5">
+        <div className="bg-card rounded-xl border p-4 shadow-xs sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
             <Skeleton className="size-[88px] shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-2">
