@@ -11,8 +11,6 @@ import {
   CheckCircle2,
   ChevronDown,
   Eye,
-  Folder,
-  FolderOpen,
   Layers,
   Link2,
   ListChecks,
@@ -20,9 +18,11 @@ import {
   MessagesSquare,
   MonitorPlay,
   NotebookPen,
+  PenSquare,
   Play,
   Plus,
   Radio,
+  Sparkles,
   UserCheck,
   UserX,
   XCircle,
@@ -34,7 +34,6 @@ import { useRouter } from "next/navigation";
 import type { SessionUser } from "@/lib/auth";
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,8 +42,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
-import { EmptyState } from "@tutly/ui/empty-state";
-import { PageHeader } from "@tutly/ui/page-header";
 import { Skeleton } from "@tutly/ui/skeleton";
 import {
   Tooltip,
@@ -345,41 +342,62 @@ export default function CourseDetailsClient({
       : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <CourseHero
-        course={course}
-        loading={courseLoading}
-        totalClasses={totalClasses}
-        totalAssignments={totalAssignments}
-        isStudent={isStudent}
-        progressPct={progressPct}
-        submitted={submittedAssignments}
-        continueHref={continueHref}
-        lessonsHref={firstClassHref}
-        assignmentsHref={allAssignmentsHref}
-        submittedHref={submittedAssignmentsHref}
-        onBack={() => router.back()}
-        actions={
-          canAddClass ? (
-            <NewClassDialog
-              courseId={courseId}
-              trigger={
-                <Button variant="outline">
-                  <Plus />
-                  Add class
-                </Button>
-              }
-            />
-          ) : null
-        }
-      />
+    <div className="bg-background min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)]">
+      <div className="border-border/60 border-b">
+        <div className="mx-auto w-full max-w-7xl px-4 pt-5 pb-3 sm:px-6">
+          <button
+            onClick={() => router.back()}
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to courses
+          </button>
+        </div>
+        <div className="mx-auto w-full max-w-7xl px-4 pt-2 pb-8 sm:px-6 sm:pt-4 sm:pb-10">
+          <CourseHero
+            course={course}
+            loading={courseLoading}
+            totalClasses={totalClasses}
+            totalAssignments={totalAssignments}
+            isStudent={isStudent}
+            progressPct={progressPct}
+            submitted={submittedAssignments}
+            continueHref={continueHref}
+            lessonsHref={firstClassHref}
+            assignmentsHref={allAssignmentsHref}
+            submittedHref={submittedAssignmentsHref}
+          />
+        </div>
+      </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_320px]">
-        <main className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-foreground text-base font-semibold">
-              Course content
-            </h2>
+      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_320px]">
+          <main className="min-w-0 space-y-6">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-foreground text-lg font-semibold tracking-tight sm:text-xl">
+                  Course content
+                </h2>
+                <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">
+                  {totalClasses} {totalClasses === 1 ? "lesson" : "lessons"}
+                  {" · "}
+                  {totalAssignments}{" "}
+                  {totalAssignments === 1 ? "assignment" : "assignments"}
+                </p>
+              </div>
+              {canAddClass && (
+                <NewClassDialog
+                  courseId={courseId}
+                  trigger={
+                    <Button size="sm" className="gap-1.5">
+                      <Plus className="h-3.5 w-3.5" />
+                      Add class
+                    </Button>
+                  }
+                />
+              )}
+            </div>
+
             {!isLoading && groups.length > 0 && (
               <ContentToolbar
                 view={view}
@@ -389,129 +407,106 @@ export default function CourseDetailsClient({
                 isStudent={isStudent}
               />
             )}
-          </div>
 
-          {isLoading && <ContentSkeleton />}
+            {isLoading && <ContentSkeleton />}
 
-          {!isLoading && groups.length === 0 && (
-            <Card>
+            {!isLoading && groups.length === 0 && (
               <EmptyState
-                icon={<Layers />}
-                title="Nothing here yet"
-                description={
-                  canAddClass
-                    ? "Add a class to start filling out this course."
-                    : "Lessons and assignments will appear here once they are added."
-                }
-                action={
+                cta={
                   canAddClass ? (
                     <NewClassDialog
                       courseId={courseId}
                       trigger={
-                        <Button size="sm">
-                          <Plus />
+                        <Button size="sm" className="mt-4 gap-1.5">
+                          <Plus className="h-3.5 w-3.5" />
                           Add your first class
                         </Button>
                       }
                     />
-                  ) : undefined
+                  ) : null
                 }
               />
-            </Card>
-          )}
+            )}
 
-          {!isLoading &&
-            groups.length > 0 &&
-            (isFiltered || isSorted) &&
-            (flatRows.length === 0 ? (
-              <Card>
-                <EmptyState
-                  icon={<ListFilter />}
-                  title="No items match these filters"
-                  description="Try a different filter or go back to all content."
-                  action={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setView("all");
-                        setSortBy("default");
-                      }}
-                    >
-                      Clear filters
-                    </Button>
-                  }
-                />
-              </Card>
-            ) : (
-              <Card className="overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
-                  <h3 className="text-foreground text-sm font-semibold">
-                    {VIEW_LABEL[view]}
-                  </h3>
-                  <span className="text-muted-foreground text-xs tabular-nums">
-                    {flatRows.length} {flatRows.length === 1 ? "item" : "items"}
-                  </span>
+            {!isLoading &&
+              groups.length > 0 &&
+              (isFiltered || isSorted) &&
+              (flatRows.length === 0 ? (
+                <div className="bg-card text-muted-foreground rounded-xl border px-6 py-12 text-center text-sm">
+                  No items match the current filters.
                 </div>
-                <ul className="divide-y">
-                  {flatRows.map((row) => (
-                    <ItemRow
-                      key={`${row.kind}-${row.id}`}
-                      row={row}
-                      isStudent={isStudent}
-                    />
-                  ))}
-                </ul>
-              </Card>
-            ))}
-
-          {!isLoading && groups.length > 0 && !isFiltered && !isSorted && (
-            <div className="flex flex-col gap-4">
-              {groups.map((g, idx) => (
-                <FolderSection
-                  key={g.id}
-                  group={g}
-                  isStudent={isStudent}
-                  defaultOpen={idx === 0}
-                />
+              ) : (
+                <section className="bg-card overflow-hidden rounded-xl border">
+                  <div className="border-b px-4 py-2.5 sm:px-5">
+                    <h3 className="text-foreground text-sm font-semibold sm:text-base">
+                      {VIEW_LABEL[view]}
+                    </h3>
+                    <p className="text-muted-foreground mt-0.5 text-[11px] sm:text-xs">
+                      {flatRows.length}{" "}
+                      {flatRows.length === 1 ? "item" : "items"}
+                    </p>
+                  </div>
+                  <ul>
+                    {flatRows.map((row, i) => (
+                      <ItemRow
+                        key={`${row.kind}-${row.id}`}
+                        row={row}
+                        index={i + 1}
+                        isStudent={isStudent}
+                      />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </div>
-          )}
-        </main>
 
-        <aside className="flex flex-col gap-4">
-          <SummaryCard
-            totalClasses={totalClasses}
-            totalAssignments={totalAssignments}
-            isStudent={isStudent}
-            submittedAssignments={submittedAssignments}
-            progressPct={progressPct}
-            startDate={course?.startDate ?? null}
-            endDate={course?.endDate ?? null}
-          />
-          {courseGroup && (
-            <Link
-              href={`/community?g=${courseGroup.groupId}`}
-              className="bg-card hover:border-foreground/20 block rounded-xl border p-4 shadow-xs transition-[border-color,box-shadow] hover:shadow-sm sm:p-5"
-            >
-              <div className="flex items-center gap-3">
-                <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
-                  <MessagesSquare className="size-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-foreground text-sm font-semibold">
-                    Course discussion
-                  </p>
-                  <p className="text-muted-foreground text-xs">
-                    Ask questions, share progress
-                  </p>
-                </div>
-                <ArrowRight className="text-muted-foreground size-4 shrink-0" />
+            {!isLoading && groups.length > 0 && !isFiltered && !isSorted && (
+              <div className="space-y-3">
+                {groups.map((g, idx) => (
+                  <FolderSection
+                    key={g.id}
+                    group={g}
+                    isStudent={isStudent}
+                    defaultOpen={idx === 0}
+                  />
+                ))}
               </div>
-            </Link>
-          )}
-          <AwardCard isStudent={isStudent} progressPct={progressPct} />
-        </aside>
+            )}
+          </main>
+
+          <aside className="space-y-4">
+            <SummaryCard
+              totalClasses={totalClasses}
+              totalAssignments={totalAssignments}
+              isStudent={isStudent}
+              submittedAssignments={submittedAssignments}
+              progressPct={progressPct}
+              startDate={course?.startDate ?? null}
+              endDate={course?.endDate ?? null}
+            />
+            {courseGroup && (
+              <Link
+                href={`/community?g=${courseGroup.groupId}`}
+                className="bg-card group block rounded-xl border p-4 transition-all hover:border-sky-500/40 hover:bg-sky-500/5"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-300">
+                    <MessagesSquare className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-foreground text-sm font-semibold">
+                      Course discussion
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      Ask questions, share progress
+                    </p>
+                  </div>
+                  <ArrowRight className="text-muted-foreground group-hover:text-foreground mt-1 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </Link>
+            )}
+            <AwardCard isStudent={isStudent} progressPct={progressPct} />
+          </aside>
+        </div>
       </div>
     </div>
   );
@@ -570,23 +565,25 @@ function ContentToolbar({
   ];
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <div className="flex max-w-full items-center gap-2 overflow-x-auto">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-muted/40 inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1">
         {tabs.map((t) => {
           const active = view === t.value;
           return (
-            <Button
+            <button
               key={t.value}
               type="button"
-              size="sm"
-              variant={active ? "default" : "outline"}
-              aria-pressed={active}
               onClick={() => setView(t.value)}
-              className="shrink-0 rounded-full"
+              className={cn(
+                "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
+                active
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-foreground/70 hover:text-foreground",
+              )}
             >
-              <t.Icon />
+              <t.Icon className="h-3.5 w-3.5" />
               {t.label}
-            </Button>
+            </button>
           );
         })}
       </div>
@@ -597,17 +594,19 @@ function ContentToolbar({
             variant="outline"
             size="sm"
             className={cn(
-              "shrink-0 rounded-full",
+              "h-8 shrink-0 cursor-pointer gap-1.5 rounded-full px-3",
               sortBy !== "default" && "border-primary/40 text-primary",
             )}
             aria-label="Sort"
           >
-            <ListFilter />
-            <span className="hidden sm:inline">{SORT_LABEL[sortBy]}</span>
+            <ListFilter className="h-3.5 w-3.5" />
+            <span className="hidden text-xs sm:inline">
+              {SORT_LABEL[sortBy]}
+            </span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
+          <DropdownMenuLabel className="text-[10px] tracking-wide uppercase">
             Sort by
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
@@ -642,8 +641,6 @@ function CourseHero({
   lessonsHref,
   assignmentsHref,
   submittedHref,
-  onBack,
-  actions,
 }: {
   course:
     | { title: string; image: string | null; slug: string | null }
@@ -659,88 +656,73 @@ function CourseHero({
   lessonsHref: string | null;
   assignmentsHref: string | null;
   submittedHref: string | null;
-  onBack: () => void;
-  actions?: ReactNode;
 }) {
-  const backButton = (
-    <button
-      type="button"
-      onClick={onBack}
-      className="hover:text-foreground inline-flex cursor-pointer items-center gap-1 transition-colors"
-    >
-      <ArrowLeft className="size-3.5" />
-      Back to courses
-    </button>
-  );
-
   if (loading) {
     return (
-      <div className="flex items-start gap-4">
-        <Skeleton className="size-14 shrink-0 rounded-xl sm:size-16" />
-        <PageHeader
-          className="min-w-0 flex-1"
-          eyebrow={backButton}
-          title={<Skeleton className="h-7 w-56 max-w-full" />}
-        >
-          <Skeleton className="h-4 w-64 max-w-full" />
-        </PageHeader>
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+        <Skeleton className="h-20 w-20 shrink-0 rounded-2xl sm:h-24 sm:w-24" />
+        <div className="flex-1 space-y-3">
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+        <Skeleton className="h-10 w-32" />
       </div>
     );
   }
 
   return (
-    <div className="flex items-start gap-4">
-      <div className="bg-muted relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border sm:size-16">
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+      <div className="from-primary/15 to-primary/5 ring-primary/15 relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br shadow-sm ring-1 sm:h-24 sm:w-24">
         {course?.image ? (
           <Image
             src={course.image}
             alt={course.title}
             fill
-            sizes="64px"
+            sizes="96px"
             className="object-cover"
           />
         ) : (
-          <BookOpenText className="text-muted-foreground size-6" />
+          <BookOpenText className="text-primary h-9 w-9 sm:h-11 sm:w-11" />
         )}
       </div>
-      <PageHeader
-        className="min-w-0 flex-1"
-        eyebrow={backButton}
-        title={course?.title ?? "Course"}
-        actions={
-          <>
-            {actions}
-            {continueHref && (
-              <Button asChild>
-                <Link href={continueHref}>
-                  <Play className="fill-current" />
-                  {isStudent && submitted > 0 ? "Continue" : "Start learning"}
-                </Link>
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm tabular-nums">
+      <div className="min-w-0 flex-1">
+        <div className="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">
+          Course
+        </div>
+        <h1 className="text-foreground mt-1 text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
+          {course?.title ?? "Course"}
+        </h1>
+        <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm">
           <StatLink href={lessonsHref}>
-            <MonitorPlay className="size-4" />
+            <MonitorPlay className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
             {totalClasses} {totalClasses === 1 ? "lesson" : "lessons"}
           </StatLink>
           <StatLink href={assignmentsHref}>
-            <NotebookPen className="size-4" />
+            <NotebookPen className="h-3.5 w-3.5 text-violet-500 dark:text-violet-400" />
             {totalAssignments}{" "}
             {totalAssignments === 1 ? "assignment" : "assignments"}
           </StatLink>
           {isStudent && totalAssignments > 0 && (
             <StatLink href={submittedHref}>
-              <ListChecks className="size-4" />
+              <ListChecks className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
               {submitted}/{totalAssignments} submitted
             </StatLink>
           )}
         </div>
+      </div>
+      <div className="flex flex-col items-stretch gap-2 sm:items-end">
+        {continueHref && (
+          <Button asChild size="lg" className="gap-2 shadow-sm">
+            <Link href={continueHref}>
+              <Play className="h-4 w-4 fill-current" />
+              {isStudent && submitted > 0 ? "Continue" : "Start learning"}
+            </Link>
+          </Button>
+        )}
         {isStudent && totalAssignments > 0 && (
-          <div className="flex items-center gap-2 pt-1 text-xs">
-            <div className="bg-muted relative h-1.5 w-40 max-w-full overflow-hidden rounded-full">
+          <div className="flex items-center gap-2 text-xs">
+            <div className="bg-muted relative h-1.5 w-32 overflow-hidden rounded-full">
               <div
                 className="bg-primary absolute inset-y-0 left-0 rounded-full transition-[width]"
                 style={{ width: `${progressPct}%` }}
@@ -751,7 +733,7 @@ function CourseHero({
             </span>
           </div>
         )}
-      </PageHeader>
+      </div>
     </div>
   );
 }
@@ -771,7 +753,7 @@ function StatLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="hover:text-foreground inline-flex items-center gap-1.5 underline-offset-4 transition-colors hover:underline"
+      className="hover:text-foreground inline-flex items-center gap-1.5 transition-colors hover:underline hover:underline-offset-4"
     >
       {children}
     </Link>
@@ -798,25 +780,23 @@ function FolderSection({
   ).length;
 
   return (
-    <Card className="overflow-hidden">
+    <section className="bg-card overflow-hidden rounded-xl border shadow-sm">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="hover:bg-muted/60 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors sm:px-5"
+        className="hover:bg-accent/30 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors sm:px-5"
       >
-        <div className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
-          {open ? (
-            <FolderOpen className="size-4" />
-          ) : (
-            <Folder className="size-4" />
+        <ChevronDown
+          className={cn(
+            "text-muted-foreground h-4 w-4 shrink-0 transition-transform",
+            !open && "-rotate-90",
           )}
-        </div>
+        />
         <div className="min-w-0 flex-1">
-          <h3 className="text-foreground truncate text-sm font-semibold">
+          <h3 className="text-foreground text-sm font-semibold sm:text-base">
             {group.title}
           </h3>
-          <p className="text-muted-foreground text-xs tabular-nums">
+          <p className="text-muted-foreground mt-0.5 text-[11px] sm:text-xs">
             {total} {total === 1 ? "item" : "items"}
             {isStudent && totalAssignmentsInGroup > 0 && (
               <>
@@ -828,7 +808,7 @@ function FolderSection({
         </div>
         {isStudent && totalAssignmentsInGroup > 0 && (
           <div className="hidden sm:block">
-            <div className="bg-muted relative h-1.5 w-24 overflow-hidden rounded-full">
+            <div className="bg-muted relative h-1 w-24 overflow-hidden rounded-full">
               <div
                 className="bg-primary absolute inset-y-0 left-0 rounded-full"
                 style={{
@@ -842,29 +822,32 @@ function FolderSection({
             </div>
           </div>
         )}
-        <ChevronDown
-          className={cn(
-            "text-muted-foreground size-4 shrink-0 transition-transform",
-            !open && "-rotate-90",
-          )}
-        />
       </button>
       {open && (
-        <ul className="divide-y border-t">
-          {group.rows.map((row) => (
+        <ul className="border-t">
+          {group.rows.map((row, i) => (
             <ItemRow
               key={`${row.kind}-${row.id}`}
               row={row}
+              index={i + 1}
               isStudent={isStudent}
             />
           ))}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }
 
-function ItemRow({ row, isStudent }: { row: Row; isStudent: boolean }) {
+function ItemRow({
+  row,
+  index,
+  isStudent,
+}: {
+  row: Row;
+  index: number;
+  isStudent: boolean;
+}) {
   const isAssignment = row.kind === "assignment";
   const isComplete = isAssignment && (row as AssignmentRow).submitted;
 
@@ -872,8 +855,15 @@ function ItemRow({ row, isStudent }: { row: Row; isStudent: boolean }) {
     <li>
       <Link
         href={row.href}
-        className="hover:bg-muted/60 flex items-center gap-3 px-4 py-3 transition-colors sm:px-5"
+        className={cn(
+          "group flex items-center gap-3 px-4 py-3 transition-colors sm:gap-4 sm:px-5",
+          "hover:bg-accent/40 border-b last:border-b-0",
+        )}
       >
+        <div className="text-muted-foreground/70 hidden w-5 shrink-0 text-right text-[11px] tabular-nums sm:block">
+          {index}
+        </div>
+
         <StatusIndicator
           kind={row.kind}
           complete={isComplete}
@@ -882,25 +872,43 @@ function ItemRow({ row, isStudent }: { row: Row; isStudent: boolean }) {
         />
 
         <div className="min-w-0 flex-1">
-          <p className="text-foreground truncate text-sm font-medium">
-            {row.title}
-          </p>
-          <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "text-foreground line-clamp-1 text-sm font-medium sm:text-[0.95rem]",
+                isComplete && "text-muted-foreground line-through",
+              )}
+            >
+              {row.title}
+            </span>
+            {row.kind === "class" && row.liveStatus === "live" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />
+                LIVE
+              </span>
+            )}
+          </div>
+          <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] sm:text-xs">
             {row.kind === "class" ? (
               <>
-                <span>
+                <span className="inline-flex items-center gap-1">
+                  {row.classType === "LIVE" ? (
+                    <Radio className="h-3 w-3 text-rose-500" />
+                  ) : (
+                    <MonitorPlay className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
+                  )}
                   {row.classType === "LIVE" ? "Live class" : "Recorded lesson"}
                 </span>
-                <span className="inline-flex items-center gap-1 tabular-nums">
-                  <CalendarDays className="size-3.5" />
+                <span className="inline-flex items-center gap-1">
+                  <CalendarDays className="text-muted-foreground/70 h-3 w-3" />
                   {row.createdAt.toLocaleDateString(undefined, {
                     month: "short",
                     day: "numeric",
                   })}
                 </span>
                 {isStudent && row.attended === true && (
-                  <span className="text-success inline-flex items-center gap-1 tabular-nums">
-                    <UserCheck className="size-3.5" />
+                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                    <UserCheck className="h-3 w-3" />
                     {row.attendedDuration && row.attendedDuration > 0
                       ? `Attended · ${formatDuration(row.attendedDuration)}`
                       : "Attended"}
@@ -910,8 +918,8 @@ function ItemRow({ row, isStudent }: { row: Row; isStudent: boolean }) {
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <span className="text-destructive inline-flex cursor-help items-center gap-1 tabular-nums">
-                          <UserX className="size-3.5" />
+                        <span className="inline-flex cursor-help items-center gap-1 text-rose-600 dark:text-rose-400">
+                          <UserX className="h-3 w-3" />
                           {row.attendedDuration && row.attendedDuration > 0
                             ? `Absent · ${formatDuration(row.attendedDuration)}`
                             : "Absent"}
@@ -930,10 +938,13 @@ function ItemRow({ row, isStudent }: { row: Row; isStudent: boolean }) {
               </>
             ) : (
               <>
-                <span>Assignment</span>
+                <span className="inline-flex items-center gap-1">
+                  <NotebookPen className="h-3 w-3 text-violet-500 dark:text-violet-400" />
+                  Assignment
+                </span>
                 {row.dueDate && (
-                  <span className="inline-flex items-center gap-1 tabular-nums">
-                    <CalendarDays className="size-3.5" />
+                  <span className="inline-flex items-center gap-1">
+                    <CalendarDays className="h-3 w-3 text-amber-500" />
                     Due{" "}
                     {row.dueDate.toLocaleDateString(undefined, {
                       month: "short",
@@ -943,7 +954,7 @@ function ItemRow({ row, isStudent }: { row: Row; isStudent: boolean }) {
                 )}
                 {row.hasLink && (
                   <span className="inline-flex items-center gap-1">
-                    <Link2 className="size-3.5" />
+                    <Link2 className="h-3 w-3 text-sky-500" />
                     External link
                   </span>
                 )}
@@ -952,26 +963,36 @@ function ItemRow({ row, isStudent }: { row: Row; isStudent: boolean }) {
           </div>
         </div>
 
-        <div className="shrink-0">
+        <div className="hidden shrink-0 sm:block">
           {row.kind === "class" ? (
-            row.liveStatus === "live" ? (
-              <Badge variant="danger">
-                <span className="bg-destructive inline-block size-1.5 animate-pulse rounded-full" />
-                Live
-              </Badge>
-            ) : row.liveStatus === "upcoming" ? (
-              <Badge variant="info">Upcoming</Badge>
-            ) : (
-              <Badge variant="secondary">Class</Badge>
-            )
+            <Badge
+              variant="outline"
+              className="border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+            >
+              Class
+            </Badge>
           ) : isStudent ? (
-            <Badge variant={isComplete ? "success" : "warning"}>
+            <Badge
+              variant="outline"
+              className={cn(
+                isComplete
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+              )}
+            >
               {isComplete ? "Submitted" : "Pending"}
             </Badge>
           ) : (
-            <Badge variant="muted">Assignment</Badge>
+            <Badge
+              variant="outline"
+              className="border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+            >
+              Assignment
+            </Badge>
           )}
         </div>
+
+        <ArrowRight className="text-muted-foreground/0 group-hover:text-muted-foreground hidden h-4 w-4 shrink-0 transition-all group-hover:translate-x-0.5 sm:block" />
       </Link>
     </li>
   );
@@ -988,31 +1009,44 @@ function StatusIndicator({
   live: "live" | "upcoming" | null;
   isStudent: boolean;
 }) {
-  const tile = "grid size-9 shrink-0 place-items-center rounded-lg";
   if (kind === "class") {
     if (live === "live") {
       return (
-        <div className={cn(tile, "bg-destructive/12 text-destructive")}>
-          <Radio className="size-4" />
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-rose-500/40 bg-rose-500/15 text-rose-600 shadow-sm shadow-rose-500/10 dark:text-rose-400">
+          <Radio className="h-3.5 w-3.5" />
         </div>
       );
     }
     return (
-      <div className={cn(tile, "bg-primary/10 text-primary")}>
-        <MonitorPlay className="size-4" />
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 shadow-sm shadow-indigo-500/10 dark:text-indigo-300">
+        <MonitorPlay className="h-3.5 w-3.5" />
       </div>
     );
   }
-  if (isStudent && complete) {
+  if (!isStudent) {
     return (
-      <div className={cn(tile, "bg-success/12 text-success")}>
-        <Check className="size-4" />
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-violet-500/30 bg-violet-500/10 text-violet-600 shadow-sm shadow-violet-500/10 dark:text-violet-300">
+        <PenSquare className="h-3.5 w-3.5" />
       </div>
     );
   }
   return (
-    <div className={cn(tile, "bg-muted text-muted-foreground")}>
-      <NotebookPen className="size-4" />
+    <div
+      className={cn(
+        "group/cb mx-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all",
+        complete
+          ? "border-emerald-500 bg-emerald-500 text-white shadow-sm shadow-emerald-500/30"
+          : "border-muted-foreground/40 bg-background hover:border-emerald-500/60 hover:bg-emerald-500/5",
+      )}
+      aria-hidden
+    >
+      <Check
+        className={cn(
+          "h-2.5 w-2.5 transition-all",
+          complete ? "scale-100 opacity-100" : "scale-50 opacity-0",
+        )}
+        strokeWidth={3.5}
+      />
     </div>
   );
 }
@@ -1043,53 +1077,54 @@ function SummaryCard({
         })
       : null;
   return (
-    <Card className="p-4 sm:p-5">
-      <h3 className="text-foreground text-base font-semibold">Summary</h3>
-      <dl className="mt-3 space-y-2.5 text-sm">
+    <div className="bg-card rounded-xl border p-4 shadow-sm">
+      <div className="flex items-center gap-2">
+        <Sparkles className="text-primary h-4 w-4" />
+        <h3 className="text-foreground text-sm font-semibold">Summary</h3>
+      </div>
+      <div className="mt-3 space-y-2.5 text-xs sm:text-sm">
         <div className="flex items-center justify-between">
-          <dt className="text-muted-foreground">Lessons</dt>
-          <dd className="text-foreground font-medium tabular-nums">
+          <span className="text-muted-foreground">Lessons</span>
+          <span className="text-foreground font-semibold tabular-nums">
             {totalClasses}
-          </dd>
+          </span>
         </div>
         <div className="flex items-center justify-between">
-          <dt className="text-muted-foreground">Assignments</dt>
-          <dd className="text-foreground font-medium tabular-nums">
+          <span className="text-muted-foreground">Assignments</span>
+          <span className="text-foreground font-semibold tabular-nums">
             {totalAssignments}
-          </dd>
+          </span>
         </div>
         {isStudent && totalAssignments > 0 && (
           <div className="flex items-center justify-between">
-            <dt className="text-muted-foreground">Completed</dt>
-            <dd className="text-foreground font-medium tabular-nums">
+            <span className="text-muted-foreground">Completed</span>
+            <span className="text-foreground font-semibold tabular-nums">
               {submittedAssignments}/{totalAssignments}
-            </dd>
+            </span>
           </div>
         )}
         {fmt(startDate) && (
           <div className="flex items-center justify-between">
-            <dt className="text-muted-foreground">Started</dt>
-            <dd className="text-foreground font-medium tabular-nums">
+            <span className="text-muted-foreground">Started</span>
+            <span className="text-foreground font-medium">
               {fmt(startDate)}
-            </dd>
+            </span>
           </div>
         )}
         {fmt(endDate) && (
           <div className="flex items-center justify-between">
-            <dt className="text-muted-foreground">Ends</dt>
-            <dd className="text-foreground font-medium tabular-nums">
-              {fmt(endDate)}
-            </dd>
+            <span className="text-muted-foreground">Ends</span>
+            <span className="text-foreground font-medium">{fmt(endDate)}</span>
           </div>
         )}
-      </dl>
+      </div>
       {isStudent && totalAssignments > 0 && (
         <div className="mt-4">
-          <div className="text-muted-foreground mb-1.5 flex items-center justify-between text-xs">
+          <div className="text-muted-foreground mb-1.5 flex items-center justify-between text-[11px]">
             <span>Progress</span>
             <span className="tabular-nums">{progressPct}%</span>
           </div>
-          <div className="bg-muted relative h-1.5 overflow-hidden rounded-full">
+          <div className="bg-muted relative h-2 overflow-hidden rounded-full">
             <div
               className="bg-primary absolute inset-y-0 left-0 rounded-full transition-[width]"
               style={{ width: `${progressPct}%` }}
@@ -1097,7 +1132,7 @@ function SummaryCard({
           </div>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -1111,59 +1146,82 @@ function AwardCard({
   if (!isStudent) return null;
   const earned = progressPct >= 100;
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-center gap-3">
+    <div className="bg-card rounded-xl border p-4 shadow-sm">
+      <div className="flex items-center gap-2">
+        <Award className="h-4 w-4 text-amber-500" />
+        <h3 className="text-foreground text-sm font-semibold">Award</h3>
+      </div>
+      <div className="mt-3 flex items-start gap-3">
         <div
           className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-lg",
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors",
             earned
-              ? "bg-success/12 text-success"
-              : "bg-muted text-muted-foreground",
+              ? "border-amber-500/40 bg-linear-to-br from-amber-400/20 to-amber-500/10 text-amber-600 shadow-sm shadow-amber-500/20 dark:text-amber-400"
+              : "border-muted-foreground/20 bg-muted text-muted-foreground/70",
           )}
         >
-          <Award className="size-5" />
+          <Award className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-foreground text-sm font-semibold">
             {earned ? "Course complete" : "Course completion"}
           </p>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground mt-0.5 text-xs">
             {earned
-              ? "Nice work, every assignment is submitted."
+              ? "Nice work — every assignment submitted."
               : "Submit every assignment to unlock the badge."}
           </p>
         </div>
       </div>
-    </Card>
+    </div>
   );
 }
 
 function ContentSkeleton() {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="space-y-3">
       {[0, 1].map((s) => (
-        <Card key={s} className="overflow-hidden">
-          <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
-            <Skeleton className="size-9 rounded-lg" />
+        <div key={s} className="bg-card overflow-hidden rounded-xl border">
+          <div className="flex items-center gap-3 px-5 py-3">
+            <Skeleton className="h-4 w-4" />
             <Skeleton className="h-4 w-40" />
           </div>
-          <div className="divide-y border-t">
+          <div className="border-t">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="flex items-center gap-3 px-4 py-3 sm:px-5"
+                className="flex items-center gap-4 border-b px-5 py-3 last:border-b-0"
               >
-                <Skeleton className="size-9 rounded-lg" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3.5 w-1/2" />
-                  <Skeleton className="h-3 w-1/3" />
+                <Skeleton className="h-7 w-7 rounded-full" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-2 w-1/3" />
                 </div>
                 <Skeleton className="h-5 w-16 rounded-md" />
               </div>
             ))}
           </div>
-        </Card>
+        </div>
       ))}
+    </div>
+  );
+}
+
+function EmptyState({ cta }: { cta?: ReactNode }) {
+  return (
+    <div className="bg-card rounded-xl border p-10 text-center shadow-sm">
+      <div className="bg-primary/5 text-primary border-primary/15 mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border">
+        <Layers className="h-5 w-5" />
+      </div>
+      <p className="text-foreground mt-3 text-base font-semibold">
+        Nothing here yet
+      </p>
+      <p className="text-muted-foreground mt-1 text-sm">
+        {cta
+          ? "Add a class to start filling out this course."
+          : "Lessons and assignments will appear here once they're added."}
+      </p>
+      {cta}
     </div>
   );
 }

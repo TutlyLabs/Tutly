@@ -1,21 +1,17 @@
 "use client";
 
-import { Card } from "@tutly/ui/card";
-import { EmptyState } from "@tutly/ui/empty-state";
-import { PageHeader } from "@tutly/ui/page-header";
-import {
-  ArrowDownAZ,
-  ArrowDownZA,
-  ArrowUpDown,
-  MessageCircle,
-  Search,
-  UserPlus,
-  UserX,
-  Users,
-} from "lucide-react";
+import { MessageCircle, Search, UserPlus, UserX, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { UserLink } from "@/components/UserLink";
+import {
+  FaSort,
+  FaSortAlphaDown,
+  FaSortAlphaDownAlt,
+  FaUserPlus,
+} from "react-icons/fa";
+import { FaUserXmark } from "react-icons/fa6";
+import { MdOutlineBlock } from "react-icons/md";
 
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
@@ -231,50 +227,68 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
   });
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Manage students"
-        description="Manage enrollments and mentor assignments for this course."
-        actions={
-          <Button
-            variant="outline"
-            onClick={handleOpenCommunity}
-            disabled={courseGroupQuery.isLoading}
-          >
-            <MessageCircle />
-            Notify in community
-          </Button>
-        }
-      />
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+            User Management
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Manage enrollments and mentor assignments for this course.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleOpenCommunity}
+          disabled={courseGroupQuery.isLoading}
+          className="gap-2 self-start sm:self-auto"
+        >
+          <MessageCircle className="h-3.5 w-3.5" />
+          Notify in Community
+        </Button>
+      </div>
 
-      <Card className="overflow-hidden">
+      <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
         <div className="flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="max-w-full">
-              <TabsTrigger value="enrolled" className="gap-1.5">
-                <UserPlus className="size-4" />
+            <TabsList className="bg-muted/40 inline-flex h-9 items-center gap-1 rounded-lg p-1">
+              <TabsTrigger
+                value="enrolled"
+                className="data-[state=active]:bg-background data-[state=active]:text-foreground h-7 gap-1.5 rounded-md px-3 text-xs font-medium"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
                 Enrolled
-                <Badge variant="secondary" className="px-1.5 tabular-nums">
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                   {enrolledCount}
                 </Badge>
               </TabsTrigger>
-              <TabsTrigger value="not-enrolled" className="gap-1.5">
-                <UserX className="size-4" />
+              <TabsTrigger
+                value="not-enrolled"
+                className="data-[state=active]:bg-background data-[state=active]:text-foreground h-7 gap-1.5 rounded-md px-3 text-xs font-medium"
+              >
+                <UserX className="h-3.5 w-3.5" />
                 Not enrolled
-                <Badge variant="secondary" className="px-1.5 tabular-nums">
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                   {notEnrolledCount}
                 </Badge>
               </TabsTrigger>
-              <TabsTrigger value="mentors" className="gap-1.5">
+              <TabsTrigger
+                value="mentors"
+                className="data-[state=active]:bg-background data-[state=active]:text-foreground h-7 gap-1.5 rounded-md px-3 text-xs font-medium"
+              >
                 Mentors
-                <Badge variant="secondary" className="px-1.5 tabular-nums">
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                   {mentorCount}
                 </Badge>
               </TabsTrigger>
-              <TabsTrigger value="all" className="gap-1.5">
-                <Users className="size-4" />
+              <TabsTrigger
+                value="all"
+                className="data-[state=active]:bg-background data-[state=active]:text-foreground h-7 gap-1.5 rounded-md px-3 text-xs font-medium"
+              >
+                <Users className="h-3.5 w-3.5" />
                 All
-                <Badge variant="secondary" className="px-1.5 tabular-nums">
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                   {users.length}
                 </Badge>
               </TabsTrigger>
@@ -282,93 +296,99 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
           </Tabs>
 
           <div className="relative w-full sm:max-w-xs">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+            <Search className="text-muted-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
             <Input
               type="text"
               placeholder="Search username, name, email"
               value={searchBar}
               onChange={(e) => setSearchBar(e.target.value)}
-              className="pl-9"
+              className="h-9 pl-9 text-sm"
             />
           </div>
         </div>
 
         <div className="w-full overflow-x-auto">
           <Table>
-            <TableHeader className="bg-muted/50">
+            <TableHeader className="bg-muted/40">
               <TableRow>
-                <TableHead className="w-12">#</TableHead>
+                <TableHead className="text-muted-foreground w-12 text-[11px] font-medium tracking-wide uppercase">
+                  #
+                </TableHead>
                 <TableHead
                   onClick={() => handleSort("username")}
-                  className="hover:text-foreground cursor-pointer"
+                  className="text-muted-foreground hover:text-foreground cursor-pointer text-[11px] font-medium tracking-wide uppercase"
                 >
                   <span className="inline-flex items-center gap-1">
                     User
                     {sortColumn === "username" ? (
                       sortOrder === "asc" ? (
-                        <ArrowDownAZ className="size-3.5" />
+                        <FaSortAlphaDown className="h-3 w-3" />
                       ) : (
-                        <ArrowDownZA className="size-3.5" />
+                        <FaSortAlphaDownAlt className="h-3 w-3" />
                       )
                     ) : (
-                      <ArrowUpDown className="size-3.5 opacity-60" />
+                      <FaSort className="h-3 w-3 opacity-50" />
                     )}
                   </span>
                 </TableHead>
                 <TableHead
                   onClick={() => handleSort("role")}
-                  className="hover:text-foreground cursor-pointer"
+                  className="text-muted-foreground hover:text-foreground cursor-pointer text-[11px] font-medium tracking-wide uppercase"
                 >
                   <span className="inline-flex items-center gap-1">
                     Role
                     {sortColumn === "role" ? (
                       sortOrder === "asc" ? (
-                        <ArrowDownAZ className="size-3.5" />
+                        <FaSortAlphaDown className="h-3 w-3" />
                       ) : (
-                        <ArrowDownZA className="size-3.5" />
+                        <FaSortAlphaDownAlt className="h-3 w-3" />
                       )
                     ) : (
-                      <ArrowUpDown className="size-3.5 opacity-60" />
+                      <FaSort className="h-3 w-3 opacity-50" />
                     )}
                   </span>
                 </TableHead>
                 <TableHead
                   onClick={() => handleSort("email")}
-                  className="hover:text-foreground hidden cursor-pointer md:table-cell"
+                  className="text-muted-foreground hover:text-foreground hidden cursor-pointer text-[11px] font-medium tracking-wide uppercase md:table-cell"
                 >
                   <span className="inline-flex items-center gap-1">
                     Email
                     {sortColumn === "email" ? (
                       sortOrder === "asc" ? (
-                        <ArrowDownAZ className="size-3.5" />
+                        <FaSortAlphaDown className="h-3 w-3" />
                       ) : (
-                        <ArrowDownZA className="size-3.5" />
+                        <FaSortAlphaDownAlt className="h-3 w-3" />
                       )
                     ) : (
-                      <ArrowUpDown className="size-3.5 opacity-60" />
+                      <FaSort className="h-3 w-3 opacity-50" />
                     )}
                   </span>
                 </TableHead>
-                <TableHead>Mentor</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
+                  Mentor
+                </TableHead>
+                <TableHead className="text-muted-foreground text-right text-[11px] font-medium tracking-wide uppercase">
+                  Action
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sortedUsers.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center">
-                    <EmptyState
-                      icon={<Users />}
-                      title="No users found"
-                      description="Try a different search or switch tabs."
-                      className="py-8"
-                    />
+                  <TableCell colSpan={6} className="h-32 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <MdOutlineBlock className="text-muted-foreground h-6 w-6" />
+                      <span className="text-muted-foreground text-sm">
+                        No users found
+                      </span>
+                    </div>
                   </TableCell>
                 </TableRow>
               )}
 
               {sortedUsers.map((user, index) => (
-                <TableRow key={user.id} className="hover:bg-muted/60">
+                <TableRow key={user.id} className="hover:bg-muted/30">
                   <TableCell className="text-muted-foreground tabular-nums">
                     {index + 1}
                   </TableCell>
@@ -382,13 +402,13 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                         alt={user.username}
                         width={32}
                         height={32}
-                        className="ring-border size-8 rounded-full object-cover ring-1"
+                        className="ring-border h-8 w-8 rounded-full object-cover ring-1"
                       />
                       <div className="min-w-0">
                         <div className="text-foreground truncate text-sm font-medium">
                           {user.name ?? user.username}
                         </div>
-                        <div className="text-muted-foreground truncate text-xs">
+                        <div className="text-muted-foreground truncate text-[11px]">
                           @{user.username}
                         </div>
                       </div>
@@ -399,9 +419,9 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                       variant={
                         user.role === "INSTRUCTOR" ? "secondary" : "outline"
                       }
-                      className="capitalize"
+                      className="text-[10px] font-medium tracking-wide uppercase"
                     >
-                      {user.role.toLowerCase()}
+                      {user.role}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden text-sm md:table-cell">
@@ -426,7 +446,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                         }
                         disabled={loading}
                       >
-                        <SelectTrigger className="h-8 w-36">
+                        <SelectTrigger className="h-8 w-[140px] text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -450,22 +470,23 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                       ) ? (
                       <Button
                         size="sm"
+                        className="h-8 gap-1.5"
                         disabled={loading}
                         onClick={() => handleEnroll(user.username)}
                         variant="outline"
                       >
-                        <UserPlus />
+                        <FaUserPlus className="h-3.5 w-3.5" />
                         Enroll
                       </Button>
                     ) : (
                       <Button
                         size="sm"
-                        className="text-destructive hover:bg-destructive/12 hover:text-destructive"
+                        className="h-8 gap-1.5"
                         disabled={loading}
                         onClick={() => handleUnenroll(user.username)}
                         variant="ghost"
                       >
-                        <UserX />
+                        <FaUserXmark className="text-destructive h-3.5 w-3.5" />
                         Unenroll
                       </Button>
                     )}
@@ -475,7 +496,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
             </TableBody>
           </Table>
         </div>
-      </Card>
+      </div>
     </div>
   );
 };

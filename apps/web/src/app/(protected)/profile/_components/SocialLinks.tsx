@@ -105,7 +105,7 @@ export default function SocialLinks({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Social links"
+        title="Social Links"
         description="Public profiles you'd like to share."
         isEditing={isEditing}
         onToggle={() => setIsEditing(!isEditing)}
@@ -113,15 +113,15 @@ export default function SocialLinks({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <FormField
               control={form.control}
               name="facebook"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiFacebookBoxLine className="text-muted-foreground size-4" />
-                    Facebook username
+                    <RiFacebookBoxLine className="h-5 w-5" />
+                    Facebook Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -141,8 +141,8 @@ export default function SocialLinks({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiLinkedinBoxLine className="text-muted-foreground size-4" />
-                    LinkedIn username
+                    <RiLinkedinBoxLine className="h-5 w-5" />
+                    LinkedIn Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -162,8 +162,8 @@ export default function SocialLinks({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiTwitterLine className="text-muted-foreground size-4" />
-                    Twitter username
+                    <RiTwitterLine className="h-5 w-5" />
+                    Twitter Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -183,8 +183,8 @@ export default function SocialLinks({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <FaQuora className="text-muted-foreground size-4" />
-                    Quora username
+                    <FaQuora className="h-5 w-5" />
+                    Quora Username
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -204,8 +204,8 @@ export default function SocialLinks({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className="flex items-center gap-2">
-                    <RiGlobalLine className="text-muted-foreground size-4" />
-                    Personal website
+                    <RiGlobalLine className="h-5 w-5" />
+                    Personal Website
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -221,8 +221,8 @@ export default function SocialLinks({
           </div>
 
           {isEditing && (
-            <Button type="submit" className="w-full sm:w-auto">
-              Save changes
+            <Button type="submit" className="w-full md:w-auto">
+              Save Changes
             </Button>
           )}
         </form>

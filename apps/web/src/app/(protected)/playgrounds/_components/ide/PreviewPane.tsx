@@ -201,22 +201,22 @@ export default function PreviewPane({
     >
       <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between gap-2 border-b px-2.5 text-xs">
         <div className="flex items-center gap-1.5">
-          <span className="bg-success size-2 rounded-full" />
-          <span className="text-muted-foreground font-mono text-xs font-medium">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" />
+          <span className="text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
             Preview
           </span>
           {fullscreen && (
-            <span className="text-muted-foreground ml-1 text-xs">
+            <span className="text-muted-foreground/70 ml-1 text-[10px]">
               · fullscreen
             </span>
           )}
         </div>
         <div className="flex items-center gap-0.5">
-          <IconButton tooltip="Reload preview" onClick={handleReload}>
+          <IconButton tooltip="Reload Preview" onClick={handleReload}>
             <RotateCw className="h-3.5 w-3.5" />
           </IconButton>
           <IconButton
-            tooltip={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen"}
+            tooltip={fullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen"}
             onClick={() => setFullscreen((v) => !v)}
           >
             {fullscreen ? (

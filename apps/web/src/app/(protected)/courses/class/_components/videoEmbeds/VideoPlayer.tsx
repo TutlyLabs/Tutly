@@ -312,7 +312,6 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
                       size="icon"
                       className="text-white hover:bg-white/20"
                       onClick={togglePlay}
-                      aria-label={isPlaying ? "Pause" : "Play"}
                     >
                       {isPlaying ? (
                         <Pause className="h-5 w-5" />
@@ -335,7 +334,6 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
                       size="icon"
                       className="text-white hover:bg-white/20"
                       onClick={() => seek(-10)}
-                      aria-label="Back 10 seconds"
                     >
                       <SkipBack className="h-5 w-5" />
                     </Button>
@@ -354,7 +352,6 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
                       size="icon"
                       className="text-white hover:bg-white/20"
                       onClick={() => seek(10)}
-                      aria-label="Forward 10 seconds"
                     >
                       <SkipForward className="h-5 w-5" />
                     </Button>
@@ -377,7 +374,6 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
                   size="icon"
                   className="text-white hover:bg-white/20"
                   onClick={toggleMute}
-                  aria-label={isMuted ? "Unmute" : "Mute"}
                 >
                   {isMuted ? (
                     <VolumeX className="h-5 w-5" />
@@ -401,7 +397,6 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
                     variant="ghost"
                     size="icon"
                     className="text-white hover:bg-white/20"
-                    aria-label="Playback speed"
                   >
                     <Settings className="h-5 w-5" />
                   </Button>
@@ -439,7 +434,6 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
                 size="icon"
                 className="text-white hover:bg-white/20"
                 onClick={toggleFullscreen}
-                aria-label="Toggle fullscreen"
               >
                 <Maximize className="h-5 w-5" />
               </Button>

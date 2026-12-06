@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, Users } from "lucide-react";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
 import { api } from "@/trpc/react";
@@ -8,11 +8,8 @@ import type { RouterOutputs } from "@/trpc/react";
 import Link from "next/link";
 
 import { Card, CardContent } from "@tutly/ui/card";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
-import { Skeleton } from "@tutly/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
-import { cn } from "@tutly/utils";
 
 type Mentee = RouterOutputs["statistics"]["getAllMentees"][number];
 
@@ -77,7 +74,7 @@ export default function TabView({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mt-8 space-y-6">
       <div className="flex items-center justify-between">
         {userRole === "INSTRUCTOR" ? (
           <Tabs
@@ -85,16 +82,16 @@ export default function TabView({
             onValueChange={setActiveTab}
             className="w-full"
           >
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <TabsList className="grid w-full grid-cols-2 sm:w-[320px]">
+            <div className="mb-6 flex items-center justify-between">
+              <TabsList className="grid w-[400px] grid-cols-2">
                 <TabsTrigger value="mentors">Mentors</TabsTrigger>
                 <TabsTrigger value="students">Students</TabsTrigger>
               </TabsList>
 
-              <div className="relative w-full sm:w-[400px]">
-                <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+              <div className="relative w-[400px]">
+                <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                 <Input
-                  placeholder="Search by username or mobile"
+                  placeholder="Search by name, username or mobile..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10"
@@ -102,11 +99,11 @@ export default function TabView({
               </div>
             </div>
 
-            <TabsContent value="mentors" className="mt-0">
+            <TabsContent value="mentors" className="mt-4">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-semibold">All mentors</h2>
-                <p className="text-muted-foreground text-sm tabular-nums">
-                  {filteredMentors.length} mentors
+                <h3 className="text-lg font-medium">All Mentors</h3>
+                <p className="text-muted-foreground text-sm">
+                  {filteredMentors.length} mentors found
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -115,10 +112,10 @@ export default function TabView({
                       <Card key={i} className="h-[120px]">
                         <CardContent className="p-4">
                           <div className="flex items-start gap-4">
-                            <Skeleton className="size-12 rounded-full" />
+                            <div className="bg-muted h-12 w-12 animate-pulse rounded-full" />
                             <div className="flex-1 space-y-2">
-                              <Skeleton className="h-4 w-24" />
-                              <Skeleton className="h-3 w-32" />
+                              <div className="bg-muted h-4 w-24 animate-pulse rounded" />
+                              <div className="bg-muted h-3 w-32 animate-pulse rounded" />
                             </div>
                           </div>
                         </CardContent>
@@ -131,17 +128,17 @@ export default function TabView({
                         className="block h-[120px]"
                       >
                         <Card
-                          className={cn(
-                            "hover:border-foreground/20 h-full transition-[border-color,box-shadow] hover:shadow-sm",
-                            mentorName === mentor.username &&
-                              "border-primary bg-primary/5 hover:border-primary",
-                          )}
+                          className={`hover:border-primary/50 h-full cursor-pointer transition-all ${
+                            mentorName === mentor.username
+                              ? "border-primary"
+                              : ""
+                          }`}
                         >
                           <CardContent className="p-4">
                             <div className="flex items-start gap-4">
                               <button
                                 type="button"
-                                className="shrink-0 rounded-full"
+                                className="flex-shrink-0"
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -161,8 +158,8 @@ export default function TabView({
                                     className="rounded-full transition-opacity hover:opacity-80"
                                   />
                                 ) : (
-                                  <div className="bg-muted flex size-12 items-center justify-center rounded-full transition-opacity hover:opacity-80">
-                                    <span className="text-muted-foreground text-base font-medium">
+                                  <div className="bg-muted flex h-12 w-12 items-center justify-center rounded-full transition-opacity hover:opacity-80">
+                                    <span className="text-lg font-medium">
                                       {(mentor.name || mentor.username)
                                         .charAt(0)
                                         .toUpperCase()}
@@ -171,15 +168,15 @@ export default function TabView({
                                 )}
                               </button>
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">
+                                <p className="truncate font-medium">
                                   {mentor.name || mentor.username}
                                 </p>
                                 <p className="text-muted-foreground truncate text-sm">
-                                  @{mentor.username}
+                                  username: {mentor.username}
                                 </p>
                                 {mentor.mobile && (
                                   <p className="text-muted-foreground truncate text-sm">
-                                    Mobile {mentor.mobile}
+                                    mobile: {mentor.mobile}
                                   </p>
                                 )}
                               </div>
@@ -189,34 +186,23 @@ export default function TabView({
                       </Link>
                     ))}
               </div>
-              {!mentorsLoading && filteredMentors.length === 0 && (
-                <Card>
-                  <EmptyState
-                    icon={<Users />}
-                    title="No mentors found"
-                    description="Try a different search."
-                  />
-                </Card>
-              )}
             </TabsContent>
 
-            <TabsContent value="students" className="mt-0">
+            <TabsContent value="students" className="mt-4">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-semibold">All students</h2>
-                <p className="text-muted-foreground text-sm tabular-nums">
-                  {filteredMentees.length} students
+                <h3 className="text-lg font-medium">All Students</h3>
+                <p className="text-muted-foreground text-sm">
+                  {filteredMentees.length} students found
                 </p>
               </div>
               {mentorName && (
-                <div className="bg-muted mb-4 rounded-lg px-4 py-3">
+                <div className="bg-muted mb-4 rounded-lg p-4">
                   <p className="text-muted-foreground text-sm">
-                    Filtered by mentor{" "}
-                    <span className="text-foreground font-medium">
-                      @{mentorName}
-                    </span>
+                    Filtered by mentor:{" "}
+                    <span className="font-medium">{mentorName}</span>
                     <Link
                       href={`/tutor/statistics/detail?id=${courseId}`}
-                      className="text-primary ml-2 underline-offset-4 hover:underline"
+                      className="text-primary ml-2 hover:underline"
                     >
                       Clear filter
                     </Link>
@@ -231,17 +217,15 @@ export default function TabView({
                     className="block h-[120px]"
                   >
                     <Card
-                      className={cn(
-                        "hover:border-foreground/20 h-full transition-[border-color,box-shadow] hover:shadow-sm",
-                        menteeName === mentee.username &&
-                          "border-primary bg-primary/5 hover:border-primary",
-                      )}
+                      className={`hover:border-primary/50 h-full cursor-pointer transition-all ${
+                        menteeName === mentee.username ? "border-primary" : ""
+                      }`}
                     >
                       <CardContent className="p-4">
                         <div className="flex items-start gap-4">
                           <button
                             type="button"
-                            className="shrink-0 rounded-full"
+                            className="flex-shrink-0"
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -258,8 +242,8 @@ export default function TabView({
                                 className="rounded-full transition-opacity hover:opacity-80"
                               />
                             ) : (
-                              <div className="bg-muted flex size-12 items-center justify-center rounded-full transition-opacity hover:opacity-80">
-                                <span className="text-muted-foreground text-base font-medium">
+                              <div className="bg-muted flex h-12 w-12 items-center justify-center rounded-full transition-opacity hover:opacity-80">
+                                <span className="text-lg font-medium">
                                   {(mentee.name || mentee.username)
                                     .charAt(0)
                                     .toUpperCase()}
@@ -268,18 +252,17 @@ export default function TabView({
                             )}
                           </button>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">
+                            <p className="truncate font-medium">
                               {mentee.name || mentee.username}
                             </p>
                             <p className="text-muted-foreground truncate text-sm">
-                              @{mentee.username}
+                              username: {mentee.username}
                             </p>
                             {menteeMentor(mentee) && (
                               <p className="text-muted-foreground truncate text-sm">
-                                Mentor{" "}
+                                mentor:{" "}
                                 <button
-                                  type="button"
-                                  className="hover:text-primary underline-offset-4 hover:underline"
+                                  className="hover:text-primary hover:underline"
                                   onClick={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
@@ -295,7 +278,7 @@ export default function TabView({
                             )}
                             {mentee.mobile && (
                               <p className="text-muted-foreground truncate text-sm">
-                                Mobile {mentee.mobile}
+                                mobile: {mentee.mobile}
                               </p>
                             )}
                           </div>
@@ -305,24 +288,15 @@ export default function TabView({
                   </Link>
                 ))}
               </div>
-              {mentees && filteredMentees.length === 0 && (
-                <Card>
-                  <EmptyState
-                    icon={<Users />}
-                    title="No students found"
-                    description="Try a different search."
-                  />
-                </Card>
-              )}
             </TabsContent>
           </Tabs>
         ) : (
           <div className="w-full">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="relative w-full sm:w-[400px]">
-                <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+            <div className="mb-6 flex items-center justify-between">
+              <div className="relative w-[400px]">
+                <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                 <Input
-                  placeholder="Search by username or mobile"
+                  placeholder="Search by name, username or mobile..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10"
@@ -330,11 +304,11 @@ export default function TabView({
               </div>
             </div>
 
-            <div>
+            <div className="mt-4">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-base font-semibold">My students</h2>
-                <p className="text-muted-foreground text-sm tabular-nums">
-                  {filteredMentees.length} students
+                <h3 className="text-lg font-medium">My Students</h3>
+                <p className="text-muted-foreground text-sm">
+                  {filteredMentees.length} students found
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -345,17 +319,15 @@ export default function TabView({
                     className="block h-[120px]"
                   >
                     <Card
-                      className={cn(
-                        "hover:border-foreground/20 h-full transition-[border-color,box-shadow] hover:shadow-sm",
-                        menteeName === mentee.username &&
-                          "border-primary bg-primary/5 hover:border-primary",
-                      )}
+                      className={`hover:border-primary/50 h-full cursor-pointer transition-all ${
+                        menteeName === mentee.username ? "border-primary" : ""
+                      }`}
                     >
                       <CardContent className="p-4">
                         <div className="flex items-start gap-4">
                           <button
                             type="button"
-                            className="shrink-0 rounded-full"
+                            className="flex-shrink-0"
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -372,8 +344,8 @@ export default function TabView({
                                 className="rounded-full transition-opacity hover:opacity-80"
                               />
                             ) : (
-                              <div className="bg-muted flex size-12 items-center justify-center rounded-full transition-opacity hover:opacity-80">
-                                <span className="text-muted-foreground text-base font-medium">
+                              <div className="bg-muted flex h-12 w-12 items-center justify-center rounded-full transition-opacity hover:opacity-80">
+                                <span className="text-lg font-medium">
                                   {(mentee.name || mentee.username)
                                     .charAt(0)
                                     .toUpperCase()}
@@ -382,15 +354,15 @@ export default function TabView({
                             )}
                           </button>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">
+                            <p className="truncate font-medium">
                               {mentee.name || mentee.username}
                             </p>
                             <p className="text-muted-foreground truncate text-sm">
-                              @{mentee.username}
+                              username: {mentee.username}
                             </p>
                             {mentee.mobile && (
                               <p className="text-muted-foreground truncate text-sm">
-                                Mobile {mentee.mobile}
+                                mobile: {mentee.mobile}
                               </p>
                             )}
                           </div>
@@ -400,15 +372,6 @@ export default function TabView({
                   </Link>
                 ))}
               </div>
-              {mentees && filteredMentees.length === 0 && (
-                <Card>
-                  <EmptyState
-                    icon={<Users />}
-                    title="No students found"
-                    description="Try a different search."
-                  />
-                </Card>
-              )}
             </div>
           </div>
         )}

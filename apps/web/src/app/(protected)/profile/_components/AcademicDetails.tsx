@@ -82,7 +82,7 @@ export default function AcademicDetails({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Academic details"
+        title="Academic Details"
         description="Roll number, CGPA, and graduation year."
         isEditing={isEditing}
         onToggle={() => setIsEditing(!isEditing)}
@@ -90,13 +90,13 @@ export default function AcademicDetails({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <FormField
               control={form.control}
               name="rollNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Roll number</FormLabel>
+                  <FormLabel>Roll Number</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="Enter roll number"
@@ -215,7 +215,7 @@ export default function AcademicDetails({
               name="academicYear"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Academic year</FormLabel>
+                  <FormLabel>Academic Year</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="Enter academic year"
@@ -230,8 +230,8 @@ export default function AcademicDetails({
           </div>
 
           {isEditing && (
-            <Button type="submit" className="w-full sm:w-auto">
-              Save changes
+            <Button type="submit" className="w-full md:w-auto">
+              Save Changes
             </Button>
           )}
         </form>

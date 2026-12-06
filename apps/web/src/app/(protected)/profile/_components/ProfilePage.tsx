@@ -8,21 +8,22 @@ import {
   BookOpen,
   Briefcase,
   Camera,
-  Check,
-  CircleCheck,
-  Copy,
-  ExternalLink,
   Files,
-  FolderOpen,
   Globe,
   Home,
   IdCard,
   Loader2,
   Mail,
   Phone,
-  Sparkles,
   User as UserIcon,
-  X,
+  ExternalLink,
+  Sparkles,
+  Copy,
+  Check,
+  FolderOpen,
+  Plus,
+  Trash2,
+  Link2,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@tutly/ui/avatar";
@@ -30,11 +31,10 @@ import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
 import { Input } from "@tutly/ui/input";
-import { Label } from "@tutly/ui/label";
-import { PageHeader } from "@tutly/ui/page-header";
+import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
 import { Switch } from "@tutly/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
-import { cn } from "@tutly/utils";
+import { Textarea } from "@tutly/ui/textarea";
 import { useFileUpload } from "@/components/useFileUpload";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
@@ -51,7 +51,7 @@ import { ProjectsEditor } from "./ProjectsEditor";
 import SocialLinks from "./SocialLinks";
 
 const TABS = [
-  { value: "public", label: "Public profile", icon: Sparkles },
+  { value: "public", label: "Public Profile", icon: Sparkles },
   { value: "basic", label: "Basic", icon: IdCard },
   { value: "personal", label: "Personal", icon: UserIcon },
   { value: "professional", label: "Professional", icon: Briefcase },
@@ -341,55 +341,30 @@ export default function ProfilePage({
   const incomplete = completeness.items.filter((i) => !i.done);
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Profile"
-        description="Your details, public profile and documents."
-        actions={
-          <>
-            <Button variant="outline" onClick={copyProfileLink}>
-              {copied ? <Check className="text-success" /> : <Copy />}
-              {copied ? "Copied" : "Copy link"}
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/u/${userProfile?.username}`} target="_blank">
-                <ExternalLink />
-                View profile
-              </Link>
-            </Button>
-          </>
-        }
-      />
-
-      <Card className="p-4 sm:p-5">
-        <div className="flex items-center gap-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4">
+      {/* Identity hero */}
+      <Card className="bg-card overflow-hidden rounded-xl border shadow-sm">
+        <div className="from-primary/15 via-primary/5 h-20 bg-gradient-to-r to-transparent sm:h-24" />
+        <div className="-mt-10 flex flex-col items-start gap-4 px-4 pb-4 sm:-mt-12 sm:flex-row sm:items-end sm:gap-5 sm:px-6 sm:pb-6">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="group focus-visible:ring-ring ring-offset-background relative shrink-0 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="group focus-visible:ring-ring relative shrink-0 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             aria-label="Change profile picture"
           >
-            <Avatar className="size-16 rounded-full border sm:size-20">
+            <Avatar className="ring-background size-20 rounded-full ring-4 sm:size-24">
               <AvatarImage src={avatar} alt={name} />
               <AvatarFallback className="text-lg font-semibold">
                 {initials(name)}
               </AvatarFallback>
             </Avatar>
-            <span
-              className={cn(
-                "bg-foreground/60 text-background absolute inset-0 flex items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
-                isUploading && "opacity-100",
-              )}
-            >
+            <span className="bg-foreground/55 absolute inset-0 flex items-center justify-center rounded-full opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
               {isUploading ? (
-                <Loader2 className="size-5 animate-spin" />
+                <Loader2 className="h-5 w-5 animate-spin text-white" />
               ) : (
-                <Camera className="size-5" />
+                <Camera className="h-5 w-5 text-white" />
               )}
-            </span>
-            <span className="bg-card text-muted-foreground absolute -right-0.5 -bottom-0.5 grid size-6 place-items-center rounded-full border shadow-xs">
-              <Camera className="size-3" />
             </span>
             <input
               ref={fileInputRef}
@@ -399,53 +374,73 @@ export default function ProfilePage({
               className="hidden"
             />
           </button>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-foreground truncate text-base font-semibold sm:text-lg">
-                {name}
-              </h2>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-foreground truncate text-xl font-semibold tracking-tight sm:text-2xl">
+              {name}
+            </h1>
+            <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               {role && (
-                <Badge variant="secondary" className="capitalize">
-                  {role.toLowerCase().replace(/_/g, " ")}
-                </Badge>
+                <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase">
+                  {role}
+                </span>
               )}
-            </div>
-            <div className="text-muted-foreground flex flex-col gap-x-4 gap-y-1 text-sm sm:flex-row sm:flex-wrap sm:items-center">
               {email && (
-                <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <Mail className="size-4 shrink-0" />
-                  <span className="truncate">{email}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5" />
+                  <span className="max-w-[16rem] truncate">{email}</span>
                 </span>
               )}
               {mobile && (
-                <span className="inline-flex items-center gap-1.5 tabular-nums">
-                  <Phone className="size-4 shrink-0" />
+                <span className="inline-flex items-center gap-1.5">
+                  <Phone className="h-3.5 w-3.5" />
                   {mobile}
                 </span>
               )}
             </div>
           </div>
+          <div className="flex shrink-0 items-center gap-2 self-end pb-1 sm:pb-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5"
+              onClick={copyProfileLink}
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-green-500" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              {copied ? "Copied!" : "Share"}
+            </Button>
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href={`/u/${userProfile?.username}`} target="_blank">
+                <ExternalLink className="h-3.5 w-3.5" />
+                View Profile
+              </Link>
+            </Button>
+          </div>
         </div>
 
+        {/* Profile completeness */}
         {completeness.percentage < 100 && (
-          <div className="mt-4 border-t pt-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-foreground text-sm font-medium">
+          <div className="px-4 pb-4 sm:px-6 sm:pb-5">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-foreground text-xs font-medium">
                 Profile strength
               </span>
-              <span className="text-foreground text-sm font-medium tabular-nums">
+              <span className="text-primary text-xs font-semibold">
                 {completeness.percentage}%
               </span>
             </div>
             <div className="bg-muted h-1.5 overflow-hidden rounded-full">
               <div
-                className="bg-primary h-full rounded-full transition-[width] duration-300"
+                className="from-primary to-primary/70 h-full rounded-full bg-gradient-to-r transition-all duration-500"
                 style={{ width: `${completeness.percentage}%` }}
               />
             </div>
             {incomplete.length > 0 && (
-              <p className="text-muted-foreground mt-2 text-xs">
-                Next up:{" "}
+              <p className="text-muted-foreground mt-1.5 text-xs">
+                Complete:{" "}
                 {incomplete.slice(0, 3).map((i, idx) => (
                   <span key={i.label}>
                     {idx > 0 && ", "}
@@ -453,12 +448,12 @@ export default function ProfilePage({
                       <button
                         type="button"
                         onClick={() => setActiveTab(i.tab!)}
-                        className="text-primary cursor-pointer font-medium underline-offset-4 hover:underline"
+                        className="text-primary font-medium hover:underline"
                       >
                         {i.label}
                       </button>
                     ) : (
-                      <span className="text-foreground font-medium">
+                      <span className="text-foreground/70 font-medium">
                         {i.label}
                       </span>
                     )}
@@ -472,9 +467,13 @@ export default function ProfilePage({
           </div>
         )}
         {completeness.percentage === 100 && (
-          <div className="text-success mt-4 flex items-center gap-2 border-t pt-4">
-            <CircleCheck className="size-4" />
-            <span className="text-sm font-medium">Profile complete</span>
+          <div className="px-4 pb-4 sm:px-6 sm:pb-5">
+            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+              <div className="rounded-full bg-emerald-100 p-1 dark:bg-emerald-900/30">
+                <Check className="h-3 w-3" />
+              </div>
+              <span className="text-xs font-medium">Profile complete!</span>
+            </div>
           </div>
         )}
       </Card>
@@ -482,110 +481,129 @@ export default function ProfilePage({
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
-        className="flex min-w-0 flex-col gap-4"
+        className="space-y-4"
       >
-        <TabsList className="max-w-full [scrollbar-width:none] self-start [&::-webkit-scrollbar]:hidden">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            return (
-              <TabsTrigger key={t.value} value={t.value} className="gap-1.5">
-                <Icon className="size-4" />
-                {t.label}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
+        <ScrollArea className="-mx-3 sm:mx-0">
+          <TabsList className="bg-muted/40 mx-3 inline-flex h-10 w-max items-center gap-1 rounded-lg p-1 sm:mx-0">
+            {TABS.map((t) => {
+              const Icon = t.icon;
+              return (
+                <TabsTrigger
+                  key={t.value}
+                  value={t.value}
+                  className="data-[state=active]:bg-background data-[state=active]:text-foreground inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap transition-all data-[state=active]:shadow-sm"
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t.label}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+          <ScrollBar orientation="horizontal" className="hidden" />
+        </ScrollArea>
 
-        <TabsContent value="public" className="mt-0">
-          <Card className="p-4 sm:p-5">
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-foreground text-base font-semibold">
-                  Public profile
-                </h2>
-                <p className="text-muted-foreground mt-0.5 text-sm">
-                  What people see when they open your profile link.
+        <TabsContent value="public">
+          <Card className="bg-card space-y-6 rounded-xl border p-4 shadow-sm sm:p-6">
+            <div>
+              <h3 className="text-foreground mb-1 text-sm font-semibold">
+                Headline
+              </h3>
+              <p className="text-muted-foreground mb-2 text-xs">
+                A short line that appears under your name on your public
+                profile.
+              </p>
+              <Input
+                placeholder="e.g. Full-Stack Developer · Open to work"
+                maxLength={120}
+                value={headline}
+                onChange={(e) => setHeadline(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <h3 className="text-foreground mb-1 text-sm font-semibold">
+                Skills
+              </h3>
+              <p className="text-muted-foreground mb-2 text-xs">
+                Press Enter or comma to add. Up to 30 skills.
+              </p>
+              <div className="mb-2 flex flex-wrap gap-2">
+                {skills.map((s) => (
+                  <Badge key={s} variant="secondary" className="gap-1 pr-1">
+                    {s}
+                    <button
+                      type="button"
+                      onClick={() => removeSkill(s)}
+                      className="hover:text-destructive ml-0.5 rounded-sm"
+                    >
+                      ×
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+              <Input
+                placeholder="React, Node.js, Python…"
+                value={skillsInput}
+                onChange={(e) => setSkillsInput(e.target.value)}
+                onKeyDown={handleAddSkill}
+                disabled={skills.length >= 30}
+              />
+            </div>
+
+            <div className="bg-accent/30 flex items-center gap-2 rounded-lg border px-4 py-3">
+              <div className="flex-1">
+                <p className="text-foreground text-sm font-medium">
+                  Profile Visibility
+                </p>
+                <p className="text-muted-foreground mt-0.5 text-xs">
+                  {isPublic
+                    ? "Your profile is public — anyone with the link can view it."
+                    : "Your profile is private — only you can view it."}
                 </p>
               </div>
+              <Switch
+                checked={isPublic}
+                onCheckedChange={(checked) =>
+                  setProfilePublic({ isPublic: checked })
+                }
+              />
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="profile-headline">Headline</Label>
-                <Input
-                  id="profile-headline"
-                  placeholder="e.g. Full-stack developer · Open to work"
-                  maxLength={120}
-                  value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
-                />
-                <p className="text-muted-foreground text-xs">
-                  A short line shown under your name.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="profile-skills">Skills</Label>
-                {skills.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {skills.map((s) => (
-                      <Badge key={s} variant="secondary" className="pr-1">
-                        {s}
-                        <button
-                          type="button"
-                          onClick={() => removeSkill(s)}
-                          aria-label={`Remove ${s}`}
-                          className="text-muted-foreground hover:bg-destructive/12 hover:text-destructive grid size-4 cursor-pointer place-items-center rounded-sm transition-colors"
-                        >
-                          <X className="size-3" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-                <Input
-                  id="profile-skills"
-                  placeholder="React, Node.js, Python…"
-                  value={skillsInput}
-                  onChange={(e) => setSkillsInput(e.target.value)}
-                  onKeyDown={handleAddSkill}
-                  disabled={skills.length >= 30}
-                />
-                <p className="text-muted-foreground text-xs">
-                  Press Enter or comma to add.{" "}
-                  <span className="tabular-nums">{skills.length}/30</span>
-                </p>
-              </div>
-
-              <div className="flex items-center gap-4 rounded-lg border p-4">
-                <div className="min-w-0 flex-1">
-                  <Label htmlFor="profile-visibility">Public profile</Label>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {isPublic
-                      ? "Anyone with the link can view your profile."
-                      : "Only you can view your profile."}
-                  </p>
-                </div>
-                <Switch
-                  id="profile-visibility"
-                  checked={isPublic}
-                  onCheckedChange={(checked) =>
-                    setProfilePublic({ isPublic: checked })
-                  }
-                />
-              </div>
-
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button
-                className="w-full sm:w-auto"
                 onClick={() => updateExtended({ headline, skills })}
                 disabled={isSavingExtended}
               >
-                {isSavingExtended ? "Saving…" : "Save changes"}
+                {isSavingExtended ? "Saving…" : "Save Public Profile"}
+              </Button>
+              <Button asChild variant="outline">
+                <Link
+                  href={`/u/${userProfile?.username}`}
+                  target="_blank"
+                  className="gap-1.5"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Preview
+                </Link>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={copyProfileLink}
+                className="gap-1.5"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-green-500" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {copied ? "Copied!" : "Copy Link"}
               </Button>
             </div>
           </Card>
         </TabsContent>
 
-        <TabsContent value="basic" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="basic">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <BasicDetails
               defaultEditing={
                 !profile?.mobile?.trim() &&
@@ -603,8 +621,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="personal" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="personal">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <PersonalDetails
               defaultEditing={
                 !profile?.aboutMe?.trim() &&
@@ -619,8 +637,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="professional" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="professional">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <ProfessionalProfiles
               defaultEditing={
                 !Object.values(
@@ -636,8 +654,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="address" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="address">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <Address
               defaultEditing={
                 !Object.values(
@@ -650,8 +668,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="academic" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="academic">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <AcademicDetails
               defaultEditing={
                 !Object.values(
@@ -666,8 +684,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="experience" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="experience">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <Experience
               defaultEditing={
                 !((profile?.experiences as any[] | undefined)?.length ?? 0)
@@ -678,8 +696,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="social" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="social">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <SocialLinks
               defaultEditing={
                 !Object.values(
@@ -692,8 +710,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="projects" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="projects">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <ProjectsEditor
               initial={projects}
               isSaving={isSavingProjects}
@@ -705,8 +723,8 @@ export default function ProfilePage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="documents" className="mt-0">
-          <Card className="p-4 sm:p-5">
+        <TabsContent value="documents">
+          <Card className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
             <Documents
               documents={profile?.documents as Record<string, string>}
               onUpdate={handleUpdateProfile}

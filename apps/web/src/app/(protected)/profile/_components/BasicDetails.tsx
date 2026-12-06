@@ -103,7 +103,7 @@ export default function BasicDetails({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Basic details"
+        title="Basic Details"
         description="Contact details and preferences."
         isEditing={isEditing}
         onToggle={() => setIsEditing(!isEditing)}
@@ -111,7 +111,7 @@ export default function BasicDetails({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2">
             <FormField
               control={form.control}
               name="email"
@@ -135,7 +135,7 @@ export default function BasicDetails({
               name="secondaryEmail"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Secondary email</FormLabel>
+                  <FormLabel>Secondary Email</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="email@example.com"
@@ -153,7 +153,7 @@ export default function BasicDetails({
               name="mobile"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Mobile number</FormLabel>
+                  <FormLabel>Mobile Number</FormLabel>
                   <FormControl>
                     <MobileInput
                       value={field.value}
@@ -171,7 +171,7 @@ export default function BasicDetails({
               name="whatsapp"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>WhatsApp number</FormLabel>
+                  <FormLabel>WhatsApp Number</FormLabel>
                   <FormControl>
                     <MobileInput
                       value={field.value}
@@ -216,7 +216,7 @@ export default function BasicDetails({
               name="tshirtSize"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>T-shirt size</FormLabel>
+                  <FormLabel>T-Shirt Size</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
@@ -242,8 +242,8 @@ export default function BasicDetails({
           </div>
 
           {isEditing && (
-            <Button type="submit" className="w-full sm:w-auto">
-              Save changes
+            <Button type="submit" className="w-full md:w-auto">
+              Save Changes
             </Button>
           )}
         </form>

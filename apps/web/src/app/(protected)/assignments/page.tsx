@@ -8,15 +8,13 @@ import NoDataFound from "@/components/NoDataFound";
 import { PullToRefresh } from "@/components/native/PullToRefresh";
 import { api } from "@/trpc/react";
 import AssignmentBoard from "./_components/AssignmentBoard";
-import { PageHeader } from "@tutly/ui/page-header";
-import { Card } from "@tutly/ui/card";
 
 export default function AssignmentsPage() {
   const q = api.assignments.getAssignmentsPageData.useQuery();
 
   if (q.isLoading) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageHeaderSkeleton />
         <ListSkeleton rows={6} />
       </div>
@@ -24,11 +22,8 @@ export default function AssignmentsPage() {
   }
   if (!q.data) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Assignments" />
-        <Card>
-          <NoDataFound message="No assignments available" />
-        </Card>
+      <div className="mt-20 p-4 text-center font-semibold">
+        <NoDataFound message="No Assignments available" />
       </div>
     );
   }
@@ -38,11 +33,8 @@ export default function AssignmentsPage() {
   return (
     <PullToRefresh onRefresh={() => q.refetch()}>
       {!courses || courses.length === 0 ? (
-        <div className="flex flex-col gap-6">
-          <PageHeader title="Assignments" />
-          <Card>
-            <NoDataFound message="No courses available" />
-          </Card>
+        <div className="mt-20 p-4 text-center font-semibold">
+          <NoDataFound message="No Course available" />
         </div>
       ) : (
         <AssignmentBoard

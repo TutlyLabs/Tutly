@@ -35,13 +35,11 @@ export function FileFlagsBar({ filePath }: Props) {
 
   if (filePath === TUTLY_CONFIG_PATH) {
     return (
-      <InfoStrip icon={<Sparkles className="text-primary size-3.5" />}>
+      <InfoStrip icon={<Sparkles className="size-3.5 text-violet-400" />}>
         <strong className="text-foreground">Template config sidecar.</strong>{" "}
         Defines Sandpack template, options, customSetup, and fileMeta. Stored at{" "}
-        <code className="bg-muted rounded px-1 font-mono text-xs">
-          template/tutly.json
-        </code>{" "}
-        in the bucket.{" "}
+        <code className="font-mono text-[11px]">template/tutly.json</code> in
+        the bucket.{" "}
         <em className="text-foreground/80">
           Stripped server-side — students never receive it, nothing is stored in
           submissions.
@@ -53,35 +51,24 @@ export function FileFlagsBar({ filePath }: Props) {
 
   if (HIDDEN_PATH_RE.test(filePath)) {
     return (
-      <InfoStrip icon={<Lock className="text-destructive size-3.5" />}>
+      <InfoStrip icon={<Lock className="size-3.5 text-rose-400" />}>
         <strong className="text-foreground">Hidden by path.</strong> Anything
-        under{" "}
-        <code className="bg-muted rounded px-1 font-mono text-xs">
-          /__hidden__/
-        </code>{" "}
-        is stripped from the student view server-side and{" "}
+        under <code className="font-mono text-[11px]">/__hidden__/</code> is
+        stripped from the student view server-side and{" "}
         <em className="text-foreground/80">never stored in their submission</em>
         . The grading runner still receives it. Move the file out of{" "}
-        <code className="bg-muted rounded px-1 font-mono text-xs">
-          /__hidden__/
-        </code>{" "}
-        to unhide.
+        <code className="font-mono text-[11px]">/__hidden__/</code> to unhide.
       </InfoStrip>
     );
   }
 
   if (SOLUTION_PATH_RE.test(filePath)) {
     return (
-      <InfoStrip icon={<ShieldCheck className="text-warning size-3.5" />}>
+      <InfoStrip icon={<ShieldCheck className="size-3.5 text-amber-400" />}>
         <strong className="text-foreground">Solution file.</strong> Paths under{" "}
-        <code className="bg-muted rounded px-1 font-mono text-xs">
-          /solution/
-        </code>{" "}
-        or with{" "}
-        <code className="bg-muted rounded px-1 font-mono text-xs">
-          .solution.
-        </code>{" "}
-        in the name are stripped server-side.{" "}
+        <code className="font-mono text-[11px]">/solution/</code> or with{" "}
+        <code className="font-mono text-[11px]">.solution.</code> in the name
+        are stripped server-side.{" "}
         <em className="text-foreground/80">
           Students never see it; nothing is stored in their submission.
         </em>{" "}
@@ -99,8 +86,8 @@ export function FileFlagsBar({ filePath }: Props) {
   const isHidden = flags.hidden;
 
   return (
-    <div className="bg-card flex flex-col gap-1 border-b px-3 py-1.5 text-xs">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <div className="border-border/60 bg-card/40 flex flex-col gap-1 border-b px-3 py-1.5 text-xs">
+      <div className="flex items-center gap-4">
         <Toggle
           label="Visible by default"
           tooltip="Adds this path to options.visibleFiles. Sandpack opens it as a tab when the student first loads the assignment. File is sent to the student and stored in their submission."
@@ -127,8 +114,8 @@ export function FileFlagsBar({ filePath }: Props) {
         />
       </div>
       {isTest && (
-        <div className="text-muted-foreground flex items-start gap-1.5 text-xs">
-          <FileCode2 className="text-success size-3.5 shrink-0" />
+        <div className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+          <FileCode2 className="size-3 text-emerald-400" />
           <span>
             <strong className="text-foreground">Test file.</strong>{" "}
             {isHidden
@@ -149,13 +136,13 @@ function InfoStrip({
   children: ReactNode;
 }) {
   return (
-    <div className="bg-card text-muted-foreground flex items-start gap-2 border-b px-3 py-1.5 text-xs leading-snug">
+    <div className="border-border/60 bg-card/40 text-muted-foreground flex items-start gap-2 border-b px-3 py-1.5 text-[11px] leading-snug">
       <span className="mt-0.5 shrink-0">{icon}</span>
       <div className="flex-1">{children}</div>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className="text-muted-foreground mt-0.5 cursor-help">
-            <Info className="size-3.5" />
+          <span className="text-muted-foreground/60 mt-0.5 cursor-help">
+            <Info className="size-3" />
           </span>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="max-w-xs text-xs">

@@ -30,7 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
-import { Button, buttonVariants } from "@tutly/ui/button";
+import { Button } from "@tutly/ui/button";
 import { cn, formatBytes, formatDurationSeconds } from "@tutly/utils";
 
 import { isNative } from "@/lib/native";
@@ -209,14 +209,14 @@ export function OfflineDownloadButton({
     const total = progress?.estimatedTotalBytes ?? null;
     const eta = progress?.etaSec ?? null;
     return (
-      <div className="bg-card inline-flex items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-xs font-medium shadow-xs">
+      <div className="bg-background/90 inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium shadow-sm backdrop-blur">
         {phase === "downloading" ? (
-          <Loader2 className="text-primary size-4 animate-spin" />
+          <Loader2 className="text-primary h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Pause className="text-muted-foreground size-4" />
+          <Pause className="text-muted-foreground h-3.5 w-3.5" />
         )}
         <div className="flex min-w-[120px] flex-col gap-0.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="font-semibold tabular-nums">{pct}%</span>
             <span className="text-muted-foreground tabular-nums">
               {total
@@ -236,38 +236,38 @@ export function OfflineDownloadButton({
             />
           </div>
           {phase === "downloading" && eta !== null ? (
-            <span className="text-muted-foreground hidden text-xs tabular-nums sm:block">
+            <span className="text-muted-foreground hidden text-[10px] tabular-nums sm:block">
               ~{formatDurationSeconds(eta)} left
             </span>
           ) : null}
         </div>
-        <div className="flex items-center">
+        <div className="flex items-center gap-0.5">
           {phase === "downloading" ? (
             <button
               type="button"
               onClick={pauseDownload}
-              className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-8 place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="text-muted-foreground hover:text-foreground p-1"
               aria-label="Pause download"
             >
-              <Pause className="size-4" />
+              <Pause className="h-3.5 w-3.5" />
             </button>
           ) : (
             <button
               type="button"
               onClick={resumeDownload}
-              className="text-primary hover:bg-accent focus-visible:ring-ring grid size-8 place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="text-primary hover:text-primary p-1"
               aria-label="Resume download"
             >
-              <Play className="size-4" />
+              <Play className="h-3.5 w-3.5" />
             </button>
           )}
           <button
             type="button"
             onClick={cancelPending}
-            className="text-muted-foreground hover:bg-accent hover:text-destructive focus-visible:ring-ring grid size-8 place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="text-muted-foreground hover:text-destructive p-1"
             aria-label="Cancel download"
           >
-            <X className="size-4" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -277,22 +277,20 @@ export function OfflineDownloadButton({
   if (phase === "ready" && meta) {
     return (
       <>
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="sm"
           onClick={() => setConfirmDelete(true)}
-          className="text-success hover:text-success rounded-full text-xs"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 text-xs font-medium text-emerald-700 shadow-sm backdrop-blur hover:bg-emerald-500/25 dark:text-emerald-400"
           title="Available offline · click to remove"
         >
-          <CheckCircle2 />
+          <CheckCircle2 className="h-3.5 w-3.5" />
           Saved
-          <span className="text-muted-foreground hidden tabular-nums sm:inline">
+          <span className="hidden sm:inline">
             · {formatBytes(meta.totalBytes)} · {meta.rendition}
           </span>
-        </Button>
+        </button>
         <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-          <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Remove offline copy?</AlertDialogTitle>
               <AlertDialogDescription>
@@ -302,11 +300,8 @@ export function OfflineDownloadButton({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={doDelete}
-                className={buttonVariants({ variant: "destructive" })}
-              >
-                <Trash2 />
+              <AlertDialogAction onClick={doDelete} className="gap-1.5">
+                <Trash2 className="h-3.5 w-3.5" />
                 Remove
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -318,20 +313,18 @@ export function OfflineDownloadButton({
 
   return (
     <>
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="sm"
         onClick={openPicker}
-        className="rounded-full text-xs"
+        className="bg-background/80 text-foreground hover:bg-background inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium shadow-sm backdrop-blur"
         title="Save for offline viewing"
       >
-        <Download />
+        <Download className="h-3.5 w-3.5" />
         Save offline
-      </Button>
+      </button>
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Save for offline viewing</DialogTitle>
             <DialogDescription>
@@ -342,7 +335,7 @@ export function OfflineDownloadButton({
 
           {variantsLoading ? (
             <div className="text-muted-foreground flex items-center gap-2 py-4 text-sm">
-              <Loader2 className="size-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
               Loading qualities…
             </div>
           ) : !variants || variants.length === 0 ? (
@@ -350,7 +343,7 @@ export function OfflineDownloadButton({
               No qualities found for this video.
             </p>
           ) : (
-            <ul className="bg-card divide-y overflow-hidden rounded-lg border">
+            <ul className="divide-border bg-card divide-y rounded-lg border">
               {variants
                 .slice()
                 .sort((a, b) => (a.height ?? 0) - (b.height ?? 0))
@@ -362,30 +355,29 @@ export function OfflineDownloadButton({
                       <button
                         type="button"
                         onClick={() => setChosenRendition(v.name)}
-                        aria-pressed={selected}
                         className={cn(
-                          "focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-                          selected ? "bg-accent" : "hover:bg-muted/60",
+                          "flex w-full items-center justify-between px-3 py-2.5 text-left text-sm transition-colors",
+                          selected ? "bg-primary/10" : "hover:bg-muted/40",
                         )}
                       >
                         <span className="flex items-center gap-2 font-medium">
                           <span
                             aria-hidden
                             className={cn(
-                              "size-3.5 shrink-0 rounded-full border",
+                              "h-3 w-3 rounded-full border",
                               selected
-                                ? "border-primary bg-primary ring-background ring-2 ring-inset"
-                                : "border-input",
+                                ? "border-primary bg-primary"
+                                : "border-muted-foreground/40",
                             )}
                           />
                           {v.name}
                           {v.width && v.height ? (
-                            <span className="text-muted-foreground font-mono text-xs">
+                            <span className="text-muted-foreground font-mono text-[11px]">
                               {v.width}×{v.height}
                             </span>
                           ) : null}
                         </span>
-                        <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
+                        <span className="text-muted-foreground font-mono text-[11px] tabular-nums">
                           {est
                             ? `~${formatBytes(est)}`
                             : `~${Math.round(v.bandwidth / 1000)} kbps`}
@@ -398,14 +390,20 @@ export function OfflineDownloadButton({
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPickerOpen(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPickerOpen(false)}
+            >
               Cancel
             </Button>
             <Button
+              size="sm"
               onClick={confirmStart}
               disabled={variantsLoading || !chosenRendition}
+              className="gap-1.5"
             >
-              <Download />
+              <Download className="h-3.5 w-3.5" />
               Start download
             </Button>
           </DialogFooter>

@@ -319,10 +319,10 @@ function TabChip({
         if (e.button === 1 && closableTabs) onClose();
       }}
       className={cn(
-        "group border-border relative flex max-w-[220px] shrink-0 cursor-pointer items-center gap-2 border-r px-3 font-mono text-xs transition-colors select-none",
+        "group border-border/60 relative flex max-w-[220px] cursor-pointer items-center gap-2 border-r px-3 text-[12.5px] transition-colors select-none",
         active
           ? "bg-background text-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-foreground",
+          : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
       )}
     >
       {highlightLeft && (
@@ -350,10 +350,7 @@ function TabChip({
               e.stopPropagation();
               onClose();
             }}
-            className={cn(
-              "hover:bg-accent focus-visible:ring-ring/50 cursor-pointer rounded p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none",
-              active && "opacity-100",
-            )}
+            className="hover:bg-accent/80 cursor-pointer rounded p-0.5 opacity-0 group-hover:opacity-100"
             aria-label="Close tab"
             title="Close (⌘W)"
           >

@@ -116,12 +116,18 @@
 
     &.drag-active {
       border-color: var(--tiptap-image-upload-border-active);
-      background-color: color-mix(in oklab, var(--primary) 5%, transparent);
+      background-color: rgba(
+        var(--tiptap-image-upload-active-rgb, 0, 123, 255),
+        0.05
+      );
     }
 
     &.drag-over {
       border-color: var(--tiptap-image-upload-border-active);
-      background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+      background-color: rgba(
+        var(--tiptap-image-upload-active-rgb, 0, 123, 255),
+        0.1
+      );
     }
   }
 

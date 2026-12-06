@@ -2,9 +2,9 @@
 
 import html2canvas from "html2canvas";
 import Image from "next/image";
-import { Award, Download, Loader2, Lock } from "lucide-react";
-import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
+import { IoMdDownload } from "react-icons/io";
 
 import { saveDataUrl } from "@/lib/native-files";
 import type { RouterOutputs } from "@/trpc/react";
@@ -13,12 +13,8 @@ import {
   AlertDialog,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogTitle,
 } from "@tutly/ui/alert-dialog";
 import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
-import { EmptyState } from "@tutly/ui/empty-state";
-import { PageHeader } from "@tutly/ui/page-header";
 import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 
@@ -63,52 +59,24 @@ export default function StudentCertificate({
       course.totalAssignments <= 0
     ) {
       return (
-        <Card>
-          <EmptyState
-            icon={<Lock />}
-            title="Certificate locked"
-            description={`Complete all assignments to unlock the ${course.courseTitle} certificate.`}
-            action={
-              <div className="flex w-full max-w-xs flex-col items-center gap-4">
-                <div className="w-full">
-                  <div className="text-muted-foreground mb-1.5 flex items-center justify-between text-xs tabular-nums">
-                    <span>Assignments completed</span>
-                    <span>
-                      {course.assignmentsSubmitted}/{course.totalAssignments}
-                    </span>
-                  </div>
-                  <div className="bg-muted h-1.5 overflow-hidden rounded-full">
-                    <div
-                      className="bg-primary h-full rounded-full"
-                      style={{
-                        width: `${
-                          course.totalAssignments > 0
-                            ? Math.min(
-                                100,
-                                Math.round(
-                                  (course.assignmentsSubmitted /
-                                    course.totalAssignments) *
-                                    100,
-                                ),
-                              )
-                            : 0
-                        }%`,
-                      }}
-                    />
-                  </div>
-                </div>
-                <Button asChild size="sm" variant="outline">
-                  <Link href="/assignments">Go to assignments</Link>
-                </Button>
-              </div>
-            }
-          />
-        </Card>
+        <div className="mx-auto max-w-3xl rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-center">
+          <p className="text-foreground text-base font-semibold">
+            Almost there 🎯
+          </p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Complete all assignments to unlock the {course.courseTitle}{" "}
+            certificate.
+          </p>
+          <p className="text-foreground mt-3 text-xs font-medium tabular-nums">
+            {course.assignmentsSubmitted} / {course.totalAssignments}{" "}
+            assignments completed
+          </p>
+        </div>
       );
     }
 
     return (
-      <ScrollArea className="bg-card w-full rounded-xl border p-4 shadow-xs">
+      <ScrollArea className="w-full">
         <div className="mx-auto w-[800px]">
           <div
             id={`certificate-${course.courseTitle}`}
@@ -154,65 +122,60 @@ export default function StudentCertificate({
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Certificates"
-        description="Download your completion certificates."
-      />
+    <div className="mx-auto w-full max-w-7xl space-y-4">
+      <div>
+        <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+          Certificates
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Download your completion certificates.
+        </p>
+      </div>
 
       <AlertDialog open={isLoading}>
-        <AlertDialogContent className="flex items-center justify-center sm:max-w-md">
-          <AlertDialogTitle className="sr-only">
-            Downloading certificate
-          </AlertDialogTitle>
+        <AlertDialogContent className="flex items-center justify-center">
           <AlertDialogDescription className="text-center">
-            <Loader2 className="text-muted-foreground mx-auto mb-3 size-5 animate-spin" />
+            <Loader2 className="mx-auto mb-4 h-8 w-8 animate-spin" />
             Download in progress...
           </AlertDialogDescription>
         </AlertDialogContent>
       </AlertDialog>
 
-      {data.courses.length === 0 && (
-        <Card>
-          <EmptyState
-            icon={<Award />}
-            title="No certificates yet"
-            description="Certificates appear here once you are enrolled in a course and finish its assignments."
-            action={
-              <Button asChild size="sm" variant="outline">
-                <Link href="/courses">Go to courses</Link>
-              </Button>
-            }
-          />
-        </Card>
-      )}
-
       <Tabs
         value={activeCourse}
         onValueChange={setActiveCourse}
-        className={data.courses.length === 0 ? "hidden" : "flex flex-col gap-4"}
+        className="space-y-3"
       >
-        <TabsList className="max-w-full self-start">
-          {data.courses.map((course: Course) => (
-            <TabsTrigger key={course.courseId} value={course.courseId}>
-              {course.courseTitle}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <ScrollArea className="-mx-3 sm:mx-0">
+          <TabsList className="bg-muted/40 mx-3 inline-flex h-9 w-max items-center gap-1 rounded-lg p-1 sm:mx-0">
+            {data.courses.map((course: Course) => (
+              <TabsTrigger
+                key={course.courseId}
+                value={course.courseId}
+                className="data-[state=active]:bg-background data-[state=active]:text-foreground h-7 rounded-md px-3 text-xs font-medium whitespace-nowrap data-[state=active]:shadow-sm"
+              >
+                {course.courseTitle}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <ScrollBar orientation="horizontal" className="hidden" />
+        </ScrollArea>
 
         {data.courses.map((course: Course) => (
           <TabsContent
             key={course.courseId}
             value={course.courseId}
-            className="m-0 space-y-4"
+            className="m-0 space-y-3"
           >
             {course.assignmentsSubmitted === course.totalAssignments && (
               <div className="flex justify-end">
                 <Button
                   onClick={() => void downloadCertificate(course.courseTitle)}
+                  className="gap-2"
+                  size="sm"
                 >
-                  <Download />
-                  Download certificate
+                  <IoMdDownload className="h-4 w-4" />
+                  Download Certificate
                 </Button>
               </div>
             )}

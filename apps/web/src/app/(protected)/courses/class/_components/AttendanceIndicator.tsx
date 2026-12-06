@@ -2,13 +2,16 @@
 
 import { useState, useMemo, useRef } from "react";
 import {
-  ArrowUpDown,
-  CheckCircle2,
-  MinusCircle,
-  Search,
-  Users,
-  XCircle,
-} from "lucide-react";
+  FaUsers,
+  FaCheckCircle,
+  FaTimesCircle,
+  FaUpload,
+  FaSearch,
+  FaClock,
+  FaMinus,
+  FaMinusCircle,
+} from "react-icons/fa";
+import { ArrowUpDown } from "lucide-react";
 
 import { UserLink } from "@/components/UserLink";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";
@@ -262,30 +265,30 @@ export default function AttendanceIndicator({
     const mentorUsername = student.user?.enrolledUsers?.[0]?.mentorUsername;
 
     const getBackgroundColor = () => {
-      if (variant === "orange") return "bg-warning/5";
-      if (variant === "red") return "bg-destructive/5";
+      if (variant === "orange") return "bg-orange-500/5";
+      if (variant === "red") return "bg-red-500/5";
       if (showStatus && isAttendanceData) {
         if (student.attended) {
-          return "bg-success/5";
+          return "bg-emerald-500/5";
         } else if (student.attendedDuration && student.attendedDuration > 0) {
-          return "bg-warning/5"; // Has duration but didn't meet criteria
+          return "bg-orange-500/5"; // Has duration but didn't meet criteria
         } else {
-          return "bg-destructive/5"; // No duration at all
+          return "bg-red-500/5"; // No duration at all
         }
       }
       if (isAttendanceData) {
-        return student.attended ? "bg-success/5" : "bg-destructive/5";
+        return student.attended ? "bg-emerald-500/5" : "bg-red-500/5";
       }
-      return "bg-destructive/5"; // Not attended students
+      return "bg-red-500/5"; // Not attended students
     };
 
     return (
       <UserLink
         username={student.username}
         target="_blank"
-        className={`hover:bg-muted/60 flex items-center gap-3 rounded-lg border p-2 transition-colors ${getBackgroundColor()}`}
+        className={`hover:bg-accent flex items-center gap-3 rounded-lg border p-2 transition-colors ${getBackgroundColor()}`}
       >
-        <Avatar className="size-8 shrink-0">
+        <Avatar className="h-8 w-8 flex-shrink-0">
           <AvatarImage src={student.user?.image || ""} />
           <AvatarFallback className="text-xs">
             {(student.user?.name || student.username)
@@ -318,24 +321,24 @@ export default function AttendanceIndicator({
             )}
           </div>
         </div>
-        <div className="mr-1 ml-auto flex shrink-0 items-center gap-2">
+        <div className="mr-2 ml-auto flex flex-shrink-0 items-center gap-2">
           {showDuration && isAttendanceData && student.attendedDuration && (
-            <Badge variant="outline" className="tabular-nums">
+            <Badge variant="outline" className="text-xs">
               {student.attendedDuration}m
             </Badge>
           )}
           {showStatus && isAttendanceData ? (
             student.attended ? (
-              <CheckCircle2 className="text-success size-4" />
+              <FaCheckCircle className="h-4 w-4 text-emerald-600" />
             ) : student.attendedDuration && student.attendedDuration > 0 ? (
-              <MinusCircle className="text-warning size-4" />
+              <FaMinusCircle className="h-4 w-4 text-orange-600" />
             ) : (
-              <XCircle className="text-destructive size-4" />
+              <FaTimesCircle className="h-4 w-4 text-red-600" />
             )
           ) : variant === "orange" ? (
-            <MinusCircle className="text-warning size-4" />
+            <FaMinusCircle className="h-4 w-4 text-orange-600" />
           ) : variant === "red" ? (
-            <XCircle className="text-destructive size-4" />
+            <FaTimesCircle className="h-4 w-4 text-red-600" />
           ) : null}
         </div>
       </UserLink>
@@ -346,17 +349,20 @@ export default function AttendanceIndicator({
     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
       <PopoverTrigger asChild>
         <div
-          className="flex cursor-pointer flex-wrap items-center gap-2"
+          className="flex cursor-pointer items-center gap-2"
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Badge variant="secondary" className="tabular-nums">
-                  <Users />
-                  <span>
-                    {attendedCount}/{totalEnrolledStudents} attended (
+                <Badge
+                  variant="outline"
+                  className="bg-primary/10 text-primary border-primary/30 hover:bg-primary/15 flex items-center gap-2"
+                >
+                  <FaUsers className="h-3 w-3" />
+                  <span className="text-[10px] font-medium">
+                    {attendedCount}/{totalEnrolledStudents} Attended (
                     {attendedPercentage}%)
                   </span>
                 </Badge>
@@ -371,10 +377,13 @@ export default function AttendanceIndicator({
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Badge variant="success" className="tabular-nums">
-                  <CheckCircle2 />
-                  <span>
-                    {present}/{attendedCount} present ({presentPercentage}%)
+                <Badge
+                  variant="outline"
+                  className="flex items-center gap-1.5 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
+                >
+                  <FaCheckCircle className="h-3 w-3" />
+                  <span className="text-[10px] font-medium">
+                    {present}/{attendedCount} Present ({presentPercentage}%)
                   </span>
                 </Badge>
               </TooltipTrigger>
@@ -389,11 +398,14 @@ export default function AttendanceIndicator({
             {attendedButBelowCriteria.length > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Badge variant="warning" className="tabular-nums">
-                    <MinusCircle />
-                    <span>
-                      {attendedButBelowCriteria.length}/{attendedCount} below
-                      criteria ({belowCriteriaPercentage}%)
+                  <Badge
+                    variant="outline"
+                    className="flex items-center gap-1.5 bg-orange-500/10 text-orange-700 hover:bg-orange-500/20 dark:text-orange-400"
+                  >
+                    <FaMinusCircle className="h-3 w-3" />
+                    <span className="text-[10px] font-medium">
+                      {attendedButBelowCriteria.length}/{attendedCount} Below
+                      Criteria ({belowCriteriaPercentage}%)
                     </span>
                   </Badge>
                 </TooltipTrigger>
@@ -409,11 +421,14 @@ export default function AttendanceIndicator({
             {notAttendedStudents.length > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Badge variant="danger" className="tabular-nums">
-                    <XCircle />
-                    <span>
-                      {notAttendedStudents.length}/{totalEnrolledStudents} not
-                      attended ({notAttendedPercentage}%)
+                  <Badge
+                    variant="outline"
+                    className="flex items-center gap-1.5 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-400"
+                  >
+                    <FaTimesCircle className="h-3 w-3" />
+                    <span className="text-[10px] font-medium">
+                      {notAttendedStudents.length}/{totalEnrolledStudents} Not
+                      Attended ({notAttendedPercentage}%)
                     </span>
                   </Badge>
                 </TooltipTrigger>
@@ -428,7 +443,7 @@ export default function AttendanceIndicator({
         </div>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[550px] max-w-[calc(100vw-2rem)] p-0"
+        className="w-[550px] p-0"
         align="start"
         onMouseEnter={cancelClose}
         onMouseLeave={handleMouseLeave}
@@ -436,7 +451,9 @@ export default function AttendanceIndicator({
         <Tabs defaultValue="all" className="w-full">
           <div className="p-4 pb-2">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Class attendance</h3>
+              <h3 className="text-sm font-semibold">
+                Class Attendance Details
+              </h3>
               <Badge variant="secondary" className="text-xs">
                 {attendedCount}/{totalEnrolledStudents} Attended (
                 {attendedPercentage}%)
@@ -446,53 +463,50 @@ export default function AttendanceIndicator({
             {/* Search Input */}
             <div className="mb-3 flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                <FaSearch className="text-muted-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
                 <Input
                   type="text"
                   placeholder="Search students..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
+                  className="h-9 pl-9 text-sm"
                 />
               </div>
               <Select
                 value={sortBy}
                 onValueChange={(value: any) => setSortBy(value)}
               >
-                <SelectTrigger className="w-40 shrink-0">
-                  <ArrowUpDown className="size-4" />
+                <SelectTrigger className="h-9 w-[180px] text-xs">
+                  <ArrowUpDown className="h-3.5 w-3.5" />
                   <SelectValue placeholder="Sort" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="name">Name</SelectItem>
-                  <SelectItem value="username">Roll number</SelectItem>
+                  <SelectItem value="username">Roll Number</SelectItem>
                   <SelectItem value="duration">Duration</SelectItem>
                   <SelectItem value="mentor">Mentor</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
-            <TabsList className="w-full">
-              <TabsTrigger value="all" className="flex-1 tabular-nums">
+            <TabsList className="bg-muted/40 inline-flex h-9 w-full items-center gap-1 overflow-x-auto rounded-lg p-1">
+              <TabsTrigger value="all" className="text-xs">
                 All (
                 {filteredAllStudents.attendedStudents.length +
                   filteredAllStudents.notAttended.length}
                 )
               </TabsTrigger>
-              <TabsTrigger value="present" className="flex-1 tabular-nums">
+              <TabsTrigger value="present" className="text-xs">
                 Attended (
                 {filteredPresentAndBelowStudents.present.length +
                   filteredPresentAndBelowStudents.belowCriteria.length}
                 )
               </TabsTrigger>
-              <TabsTrigger
-                value="below-criteria"
-                className="flex-1 tabular-nums"
-              >
-                Below criteria ({filteredBelowCriteriaStudents.length})
+              <TabsTrigger value="below-criteria" className="text-xs">
+                Below Criteria ({filteredBelowCriteriaStudents.length})
               </TabsTrigger>
-              <TabsTrigger value="not-attended" className="flex-1 tabular-nums">
-                Not attended ({filteredNotAttendedStudents.length})
+              <TabsTrigger value="not-attended" className="text-xs">
+                Not Attended ({filteredNotAttendedStudents.length})
               </TabsTrigger>
             </TabsList>
           </div>
@@ -521,7 +535,7 @@ export default function AttendanceIndicator({
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground py-8 text-center text-sm">
+                <p className="text-muted-foreground text-center text-sm">
                   {searchQuery ? "No students found" : "No attendance data"}
                 </p>
               )}
@@ -552,7 +566,7 @@ export default function AttendanceIndicator({
                   )}
                 </div>
               ) : (
-                <p className="text-muted-foreground py-8 text-center text-sm">
+                <p className="text-muted-foreground text-center text-sm">
                   {searchQuery ? "No students found" : "No students present"}
                 </p>
               )}
@@ -570,7 +584,7 @@ export default function AttendanceIndicator({
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground py-8 text-center text-sm">
+                <p className="text-muted-foreground text-center text-sm">
                   {searchQuery
                     ? "No students found"
                     : "No students below attendance criteria"}
@@ -590,7 +604,7 @@ export default function AttendanceIndicator({
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground py-8 text-center text-sm">
+                <p className="text-muted-foreground text-center text-sm">
                   {searchQuery
                     ? "No students found"
                     : "All students attended for some duration"}

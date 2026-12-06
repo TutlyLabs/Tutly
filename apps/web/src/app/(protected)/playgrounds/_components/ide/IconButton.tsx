@@ -40,9 +40,9 @@ export default function IconButton({
             ariaLabel ?? (typeof tooltip === "string" ? tooltip : undefined)
           }
           className={cn(
-            "text-muted-foreground inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors",
+            "text-muted-foreground inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors",
             "hover:bg-accent hover:text-foreground",
-            "focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-none",
+            "focus-visible:ring-ring/40 focus-visible:ring-2 focus-visible:outline-none",
             "disabled:cursor-not-allowed disabled:opacity-50",
             active && "bg-accent text-foreground",
             className,
