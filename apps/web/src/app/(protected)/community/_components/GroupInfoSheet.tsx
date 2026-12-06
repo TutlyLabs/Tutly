@@ -379,7 +379,7 @@ export function GroupInfoSheet({
                 <div className="mt-4 border-t pt-3">
                   <Button
                     variant="outline"
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10 w-full"
+                    className="text-destructive hover:text-destructive hover:bg-destructive/12 w-full"
                     disabled={leaveGroup.isPending}
                     onClick={() => {
                       if (confirm("Leave this group?"))

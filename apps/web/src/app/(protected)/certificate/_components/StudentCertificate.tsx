@@ -13,6 +13,7 @@ import {
   AlertDialog,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogTitle,
 } from "@tutly/ui/alert-dialog";
 import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
@@ -161,6 +162,9 @@ export default function StudentCertificate({
 
       <AlertDialog open={isLoading}>
         <AlertDialogContent className="flex items-center justify-center sm:max-w-md">
+          <AlertDialogTitle className="sr-only">
+            Downloading certificate
+          </AlertDialogTitle>
           <AlertDialogDescription className="text-center">
             <Loader2 className="text-muted-foreground mx-auto mb-3 size-5 animate-spin" />
             Download in progress...

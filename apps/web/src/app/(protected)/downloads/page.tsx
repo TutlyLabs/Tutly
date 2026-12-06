@@ -115,7 +115,7 @@ export default function DownloadsPage() {
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Remove offline copy?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -208,7 +208,7 @@ function DownloadRow({
           variant="ghost"
           size="icon"
           onClick={onRemove}
-          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8"
+          className="text-muted-foreground hover:bg-destructive/12 hover:text-destructive size-8"
           aria-label="Remove offline copy"
         >
           <Trash2 />

@@ -30,7 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
-import { Button } from "@tutly/ui/button";
+import { Button, buttonVariants } from "@tutly/ui/button";
 import { cn, formatBytes, formatDurationSeconds } from "@tutly/utils";
 
 import { isNative } from "@/lib/native";
@@ -277,20 +277,22 @@ export function OfflineDownloadButton({
   if (phase === "ready" && meta) {
     return (
       <>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => setConfirmDelete(true)}
-          className="bg-card text-success hover:bg-accent focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="text-success hover:text-success rounded-full text-xs"
           title="Available offline · click to remove"
         >
-          <CheckCircle2 className="size-4" />
+          <CheckCircle2 />
           Saved
           <span className="text-muted-foreground hidden tabular-nums sm:inline">
             · {formatBytes(meta.totalBytes)} · {meta.rendition}
           </span>
-        </button>
+        </Button>
         <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-          <AlertDialogContent>
+          <AlertDialogContent className="sm:max-w-md">
             <AlertDialogHeader>
               <AlertDialogTitle>Remove offline copy?</AlertDialogTitle>
               <AlertDialogDescription>
@@ -302,9 +304,9 @@ export function OfflineDownloadButton({
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
                 onClick={doDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                className={buttonVariants({ variant: "destructive" })}
               >
-                <Trash2 className="size-4" />
+                <Trash2 />
                 Remove
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -316,15 +318,17 @@ export function OfflineDownloadButton({
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         onClick={openPicker}
-        className="bg-card text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="rounded-full text-xs"
         title="Save for offline viewing"
       >
-        <Download className="size-4" />
+        <Download />
         Save offline
-      </button>
+      </Button>
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
         <DialogContent className="sm:max-w-md">

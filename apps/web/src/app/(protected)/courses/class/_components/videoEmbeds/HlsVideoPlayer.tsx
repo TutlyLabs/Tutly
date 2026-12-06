@@ -352,7 +352,7 @@ type Accent = "primary" | "blue" | "destructive" | "muted";
 const ACCENT_BG: Record<Accent, string> = {
   primary: "bg-primary/10 text-primary",
   blue: "bg-info/12 text-info",
-  destructive: "bg-destructive/10 text-destructive",
+  destructive: "bg-destructive/12 text-destructive",
   muted: "bg-muted/60 text-muted-foreground",
 };
 

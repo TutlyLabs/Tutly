@@ -5,6 +5,8 @@ import AssignmentPage from "./AssignmentPage";
 import { api } from "@/trpc/react";
 import { Skeleton } from "@tutly/ui/skeleton";
 import NoDataFound from "@/components/NoDataFound";
+import { PageHeader } from "@tutly/ui/page-header";
+import { Card } from "@tutly/ui/card";
 
 interface Props {
   assignmentId: string;
@@ -64,10 +66,15 @@ export default function AssignmentDetailClient({
 
   if (!assignmentData) {
     return (
-      <NoDataFound
-        message="Assignment not found"
-        description="It may have been removed, or you don't have access to it."
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Assignment" />
+        <Card>
+          <NoDataFound
+            message="Assignment not found"
+            description="It may have been removed, or you don't have access to it."
+          />
+        </Card>
+      </div>
     );
   }
 
