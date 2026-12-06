@@ -27,6 +27,7 @@ import {
 import { useLogout } from "@/hooks/use-logout";
 import BiometricToggle from "@/components/native/BiometricToggle";
 import { openCrispChat } from "@/components/Crisp";
+import { useIsMobile } from "@tutly/hooks";
 
 interface UserMenuProps {
   user: SessionUser;
@@ -35,6 +36,7 @@ interface UserMenuProps {
 export function UserMenu({ user }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const logout = useLogout();
+  const isMobile = useIsMobile();
 
   return (
     <div className="relative">
@@ -147,19 +149,21 @@ export function UserMenu({ user }: UserMenuProps) {
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <BiometricToggle />
-          <DropdownMenuItem
-            className="flex cursor-pointer items-center gap-2"
-            onClick={() => openCrispChat()}
-          >
-            <LifeBuoy className="h-5 w-5" />
-            Help & Support
-          </DropdownMenuItem>
+          {isMobile && (
+            <DropdownMenuItem
+              className="flex cursor-pointer items-center gap-2"
+              onClick={() => openCrispChat()}
+            >
+              <LifeBuoy className="h-5 w-5" />
+              Help & Support
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={async () => {
               toast.info("Logging out...");
               await logout();
             }}
-            className="text-destructive focus:text-destructive [&_svg]:!text-destructive flex cursor-pointer items-center gap-2"
+            className="flex cursor-pointer items-center gap-2 text-red-600"
           >
             <LogOut className="h-5 w-5" />
             Log out

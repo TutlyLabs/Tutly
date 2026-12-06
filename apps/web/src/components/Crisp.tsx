@@ -37,68 +37,66 @@ export function resetCrispSession() {
   }
 }
 
-const HIDDEN_ATTR = "data-crisp-launcher-hidden";
-let launcherManaged = false;
-let listenersBound = false;
-
-const setLauncherHidden = (hidden: boolean) => {
-  if (hidden) document.documentElement.setAttribute(HIDDEN_ATTR, "true");
-  else document.documentElement.removeAttribute(HIDDEN_ATTR);
-};
-
-function bindLauncherListeners() {
-  if (listenersBound) return;
-  listenersBound = true;
-  window.$crisp.push([
-    "on",
-    "chat:closed",
-    () => {
-      if (launcherManaged) setLauncherHidden(true);
-    },
-  ]);
-  window.$crisp.push([
-    "on",
-    "message:received",
-    () => setLauncherHidden(false),
-  ]);
-}
-
 export function openCrispChat() {
   if (typeof window === "undefined") return;
   if (!window.$crisp) return;
-  bindLauncherListeners();
-  setLauncherHidden(false);
+  const isMobile = window.matchMedia("(max-width: 767px)").matches;
+  if (isMobile) {
+    // Temporarily allow Crisp to render so the panel can show.
+    document.documentElement.removeAttribute("data-crisp-mobile-hidden");
+  }
   window.$crisp.push(["do", "chat:show"]);
   window.$crisp.push(["do", "chat:open"]);
+  if (isMobile) {
+    // Re-hide once the chat is dismissed.
+    window.$crisp.push([
+      "on",
+      "chat:closed",
+      () => {
+        document.documentElement.setAttribute(
+          "data-crisp-mobile-hidden",
+          "true",
+        );
+      },
+    ]);
+  }
 }
 
 export default function Crisp({ user, organization }: CrispProps) {
   const { hideCrisp } = useLayout();
-  const signedIn = Boolean(user);
+  const hideOnMobile = Boolean(user);
 
-  // Signed-in users open support from the header, so the floating launcher
-  // never covers page content.
   useEffect(() => {
     if (typeof document === "undefined") return;
-    if (!document.getElementById("crisp-launcher-hide")) {
+    if (!document.getElementById("crisp-mobile-hide")) {
       const style = document.createElement("style");
-      style.id = "crisp-launcher-hide";
-      style.textContent = `html[${HIDDEN_ATTR}="true"] .crisp-client,
-html[${HIDDEN_ATTR}="true"] #crisp-chatbox {
+      style.id = "crisp-mobile-hide";
+      style.textContent = `html[data-crisp-mobile-hidden="true"] .crisp-client,
+html[data-crisp-mobile-hidden="true"] #crisp-chatbox {
   display: none !important;
 }`;
       document.head.appendChild(style);
     }
-    if (!signedIn) return;
-    launcherManaged = true;
-    setLauncherHidden(true);
-    if (!window.$crisp) window.$crisp = [];
-    bindLauncherListeners();
-    return () => {
-      launcherManaged = false;
-      setLauncherHidden(false);
+    if (!hideOnMobile) {
+      document.documentElement.removeAttribute("data-crisp-mobile-hidden");
+      return;
+    }
+    const apply = () => {
+      const isMobile = window.matchMedia("(max-width: 767px)").matches;
+      if (isMobile) {
+        document.documentElement.setAttribute(
+          "data-crisp-mobile-hidden",
+          "true",
+        );
+      } else {
+        document.documentElement.removeAttribute("data-crisp-mobile-hidden");
+      }
     };
-  }, [signedIn]);
+    apply();
+    const mq = window.matchMedia("(max-width: 767px)");
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [hideOnMobile]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
