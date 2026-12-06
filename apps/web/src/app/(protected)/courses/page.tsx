@@ -15,7 +15,7 @@ export default function CoursesPage() {
 
   if (!user || q.isLoading) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <PageHeaderSkeleton />
         <GridSkeleton count={8} />
       </div>

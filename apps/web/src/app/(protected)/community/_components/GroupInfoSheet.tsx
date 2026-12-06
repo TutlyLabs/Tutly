@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@tutly/ui/sheet";
 import { Input } from "@tutly/ui/input";
 import { Button } from "@tutly/ui/button";
-import { Badge } from "@tutly/ui/badge";
 import { api } from "@/trpc/react";
 import {
   Crown,
@@ -23,11 +22,10 @@ import { GroupAvatar } from "./GroupSidebar";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserLink } from "@/components/UserLink";
 
-const ROLE_BADGE: Record<string, "warning" | "info" | "muted" | "secondary"> = {
-  INSTRUCTOR: "warning",
-  MENTOR: "info",
-  STUDENT: "muted",
-  ADMIN: "secondary",
+const ROLE_BADGE: Record<string, string> = {
+  INSTRUCTOR: "bg-amber-100 text-amber-700",
+  MENTOR: "bg-blue-100 text-blue-700",
+  STUDENT: "bg-green-100 text-green-700",
 };
 
 export function GroupInfoSheet({
@@ -118,282 +116,270 @@ export function GroupInfoSheet({
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent
-        side="right"
-        className="w-full gap-0 overflow-y-auto sm:max-w-sm"
-      >
-        <SheetHeader className="border-b text-left">
-          <SheetTitle className="text-base">
-            {isDM ? "Direct message" : "Group info"}
-          </SheetTitle>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:w-80">
+        <SheetHeader className="pb-4 text-left">
+          <SheetTitle>{isDM ? "Direct Message" : "Group Info"}</SheetTitle>
         </SheetHeader>
 
-        <div className="flex flex-col gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {isDM && dmOther ? (
-            <UserLink
-              username={dmOther.user.username}
-              className="hover:bg-muted/60 flex flex-col items-center gap-3 rounded-xl py-6 no-underline transition-colors"
-            >
-              <GroupAvatar
-                name={dmOther.user.name}
-                image={dmOther.user.image}
-                size={80}
-              />
-              <div className="text-center">
-                <h3 className="text-foreground text-base font-semibold">
-                  {dmOther.user.name}
-                </h3>
-                <p className="text-muted-foreground text-sm">
-                  @{dmOther.user.username}
-                </p>
-                <span className="text-primary mt-2 inline-block text-sm font-medium">
-                  View profile
-                </span>
+        {isDM && dmOther ? (
+          <UserLink
+            username={dmOther.user.username}
+            className="hover:bg-accent/50 flex flex-col items-center gap-3 rounded-xl py-6 no-underline transition-colors"
+          >
+            <GroupAvatar
+              name={dmOther.user.name}
+              image={dmOther.user.image}
+              size={80}
+            />
+            <div className="text-center">
+              <h3 className="text-foreground text-lg font-semibold">
+                {dmOther.user.name}
+              </h3>
+              <p className="text-muted-foreground text-sm">
+                @{dmOther.user.username}
+              </p>
+              <span className="text-primary mt-1 inline-block text-xs hover:underline">
+                View profile →
+              </span>
+            </div>
+          </UserLink>
+        ) : (
+          <div className="flex flex-col items-center gap-3 py-4">
+            <GroupAvatar name={group.name} image={group.image} size={72} />
+            {isEditingGroup ? (
+              <div className="w-full space-y-2 px-2">
+                <Input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Group name"
+                  className="h-8 text-center text-sm"
+                  maxLength={100}
+                />
+                <Textarea
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  placeholder="Description (optional)"
+                  className="resize-none text-sm"
+                  rows={2}
+                  maxLength={300}
+                />
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="h-8 flex-1 gap-1.5 text-xs"
+                    disabled={!editName.trim() || updateGroup.isPending}
+                    onClick={() =>
+                      updateGroup.mutate({
+                        groupId,
+                        name: editName.trim(),
+                        description: editDesc.trim(),
+                      })
+                    }
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {updateGroup.isPending ? "Saving…" : "Save"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => setIsEditingGroup(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
               </div>
-            </UserLink>
-          ) : (
-            <div className="flex flex-col items-center gap-3 py-2">
-              <GroupAvatar name={group.name} image={group.image} size={72} />
-              {isEditingGroup ? (
-                <div className="w-full space-y-2">
-                  <Input
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    placeholder="Group name"
-                    aria-label="Group name"
-                    maxLength={100}
-                  />
-                  <Textarea
-                    value={editDesc}
-                    onChange={(e) => setEditDesc(e.target.value)}
-                    placeholder="Description (optional)"
-                    aria-label="Description"
-                    className="resize-none"
-                    rows={2}
-                    maxLength={300}
-                  />
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      className="flex-1"
-                      disabled={!editName.trim() || updateGroup.isPending}
-                      onClick={() =>
-                        updateGroup.mutate({
-                          groupId,
-                          name: editName.trim(),
-                          description: editDesc.trim(),
-                        })
-                      }
+            ) : (
+              <div className="text-center">
+                <div className="flex items-center justify-center gap-1.5">
+                  <h3 className="text-foreground text-lg font-semibold">
+                    {group.name}
+                  </h3>
+                  {isAdmin && group.type === "CUSTOM" && (
+                    <button
+                      type="button"
+                      className="text-muted-foreground hover:text-foreground transition-colors"
+                      onClick={() => {
+                        setEditName(group.name);
+                        setEditDesc(group.description ?? "");
+                        setIsEditingGroup(true);
+                      }}
                     >
-                      <Save />
-                      {updateGroup.isPending ? "Saving…" : "Save"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setIsEditingGroup(false)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center">
-                  <div className="flex items-center justify-center gap-1">
-                    <h3 className="text-foreground text-base font-semibold">
-                      {group.name}
-                    </h3>
-                    {isAdmin && group.type === "CUSTOM" && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground size-8"
-                        aria-label="Edit group"
-                        title="Edit group"
-                        onClick={() => {
-                          setEditName(group.name);
-                          setEditDesc(group.description ?? "");
-                          setIsEditingGroup(true);
-                        }}
-                      >
-                        <Pencil />
-                      </Button>
-                    )}
-                  </div>
-                  {group.description && (
-                    <p className="text-muted-foreground mt-1 text-sm">
-                      {group.description}
-                    </p>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
                   )}
-                  <p className="text-muted-foreground mt-1 text-xs tabular-nums">
-                    {group.members.length} members
-                  </p>
                 </div>
+                {group.description && (
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    {group.description}
+                  </p>
+                )}
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {group.members.length} members
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Posting policy (admin-only) */}
+        {!isDM && isAdmin && (
+          <div className="mt-2 mb-3 rounded-lg border p-3">
+            <p className="text-muted-foreground mb-2 text-[10px] font-semibold tracking-wider uppercase">
+              Who can post
+            </p>
+            <PostingPolicyToggle
+              groupId={groupId}
+              current={(group as any).postingPolicy ?? "EVERYONE"}
+              onChange={() => void refetch()}
+            />
+          </div>
+        )}
+
+        {/* Members list (for non-DM groups) */}
+        {!isDM && (
+          <div className="mt-2 space-y-1">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                Members
+              </p>
+              {isAdmin && !showAddMembers && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => setShowAddMembers(true)}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Add
+                </Button>
               )}
             </div>
-          )}
 
-          {/* Posting policy (admin-only) */}
-          {!isDM && isAdmin && (
-            <div>
-              <p className="text-muted-foreground mb-2 text-xs font-medium">
-                Who can post
-              </p>
-              <PostingPolicyToggle
-                groupId={groupId}
-                current={(group as any).postingPolicy ?? "EVERYONE"}
-                onChange={() => void refetch()}
-              />
-            </div>
-          )}
-
-          {/* Members list (for non-DM groups) */}
-          {!isDM && (
-            <div className="space-y-1">
-              <div className="mb-2 flex min-h-8 items-center justify-between">
-                <p className="text-muted-foreground text-xs font-medium">
-                  Members
-                </p>
-                {isAdmin && !showAddMembers && (
+            {/* Add members panel */}
+            {showAddMembers && (
+              <div className="bg-accent/20 mb-3 space-y-2 rounded-lg border p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-foreground text-xs font-medium">
+                    Add members
+                  </p>
                   <Button
                     variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAddMembers(true)}
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => {
+                      setShowAddMembers(false);
+                      setSearchQuery("");
+                      setSelectedIds([]);
+                    }}
                   >
-                    <UserPlus />
-                    Add
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+                <div className="relative">
+                  <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
+                  <Input
+                    autoFocus
+                    placeholder="Search by name or username…"
+                    className="h-8 pl-8 text-xs"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+
+                {searchResults.length > 0 && (
+                  <div className="max-h-48 space-y-1 overflow-y-auto">
+                    {searchResults.map((u: any) => {
+                      const selected = selectedIds.includes(u.id);
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => toggleSelect(u.id)}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors",
+                            selected ? "bg-primary/10" : "hover:bg-accent/50",
+                          )}
+                        >
+                          <UserAvatar src={u.image} name={u.name} size={28} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-medium">
+                              {u.name}
+                            </p>
+                            <p className="text-muted-foreground truncate text-[10px]">
+                              @{u.username}
+                            </p>
+                          </div>
+                          {selected && (
+                            <Check className="text-primary h-3.5 w-3.5 flex-shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {searchQuery.length >= 2 && searchResults.length === 0 && (
+                  <p className="text-muted-foreground py-2 text-center text-xs">
+                    No users found
+                  </p>
+                )}
+
+                {selectedIds.length > 0 && (
+                  <Button
+                    size="sm"
+                    className="h-8 w-full text-xs"
+                    disabled={addMembers.isPending}
+                    onClick={() =>
+                      addMembers.mutate({ groupId, userIds: selectedIds })
+                    }
+                  >
+                    {addMembers.isPending
+                      ? "Adding…"
+                      : `Add ${selectedIds.length} member${selectedIds.length !== 1 ? "s" : ""}`}
                   </Button>
                 )}
               </div>
+            )}
 
-              {/* Add members panel */}
-              {showAddMembers && (
-                <div className="bg-muted/50 mb-3 space-y-2 rounded-lg border p-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-foreground text-sm font-medium">
-                      Add members
-                    </p>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      aria-label="Close add members"
-                      onClick={() => {
-                        setShowAddMembers(false);
-                        setSearchQuery("");
-                        setSelectedIds([]);
-                      }}
-                    >
-                      <X />
-                    </Button>
-                  </div>
-                  <div className="relative">
-                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                    <Input
-                      autoFocus
-                      placeholder="Search by name or username…"
-                      aria-label="Search people to add"
-                      className="bg-background pl-9"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-
-                  {searchResults.length > 0 && (
-                    <div className="max-h-48 space-y-1 overflow-y-auto">
-                      {searchResults.map((u: any) => {
-                        const selected = selectedIds.includes(u.id);
-                        return (
-                          <button
-                            key={u.id}
-                            type="button"
-                            onClick={() => toggleSelect(u.id)}
-                            aria-pressed={selected}
-                            className={cn(
-                              "focus-visible:ring-ring flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                              selected ? "bg-accent" : "hover:bg-muted",
-                            )}
-                          >
-                            <UserAvatar src={u.image} name={u.name} size={28} />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium">
-                                {u.name}
-                              </p>
-                              <p className="text-muted-foreground truncate text-xs">
-                                @{u.username}
-                              </p>
-                            </div>
-                            {selected && (
-                              <Check className="text-primary size-4 shrink-0" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {searchQuery.length >= 2 && searchResults.length === 0 && (
-                    <p className="text-muted-foreground py-2 text-center text-xs">
-                      No people found.
-                    </p>
-                  )}
-
-                  {selectedIds.length > 0 && (
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      disabled={addMembers.isPending}
-                      onClick={() =>
-                        addMembers.mutate({ groupId, userIds: selectedIds })
-                      }
-                    >
-                      {addMembers.isPending
-                        ? "Adding…"
-                        : `Add ${selectedIds.length} member${selectedIds.length !== 1 ? "s" : ""}`}
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {group.members.map((m: any) => (
-                <MemberRow
-                  key={m.userId}
-                  member={m}
-                  isCurrentUser={m.userId === currentUserId}
-                  canRemove={
-                    isAdmin &&
-                    group.type === "CUSTOM" &&
-                    m.userId !== currentUserId
+            {group.members.map((m: any) => (
+              <MemberRow
+                key={m.userId}
+                member={m}
+                isCurrentUser={m.userId === currentUserId}
+                canRemove={
+                  isAdmin &&
+                  group.type === "CUSTOM" &&
+                  m.userId !== currentUserId
+                }
+                onRemove={() => {
+                  if (confirm(`Remove ${m.user.name} from the group?`)) {
+                    removeMember.mutate({ groupId, targetUserId: m.userId });
                   }
-                  onRemove={() => {
-                    if (confirm(`Remove ${m.user.name} from the group?`)) {
-                      removeMember.mutate({ groupId, targetUserId: m.userId });
-                    }
-                  }}
-                />
-              ))}
+                }}
+              />
+            ))}
 
-              {/* Leave group button — only for CUSTOM groups */}
-              {group.type === "CUSTOM" && (
-                <div className="mt-4 border-t pt-3">
-                  <Button
-                    variant="outline"
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10 w-full"
-                    disabled={leaveGroup.isPending}
-                    onClick={() => {
-                      if (confirm("Leave this group?"))
-                        leaveGroup.mutate({ groupId });
-                    }}
-                  >
-                    <LogOut />
-                    {leaveGroup.isPending ? "Leaving…" : "Leave group"}
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+            {/* Leave group button — only for CUSTOM groups */}
+            {group.type === "CUSTOM" && (
+              <div className="mt-4 border-t pt-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10 w-full gap-2"
+                  disabled={leaveGroup.isPending}
+                  onClick={() => {
+                    if (confirm("Leave this group?"))
+                      leaveGroup.mutate({ groupId });
+                  }}
+                >
+                  <LogOut className="h-4 w-4" />
+                  {leaveGroup.isPending ? "Leaving…" : "Leave Group"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );
@@ -414,14 +400,14 @@ function MemberRow({
   const roleLabel = user.role.charAt(0) + user.role.slice(1).toLowerCase();
 
   return (
-    <div className="hover:bg-muted/60 -mx-2 flex items-center gap-2 rounded-lg p-2 transition-colors">
+    <div className="group hover:bg-accent/50 flex items-center gap-3 rounded-lg p-2 transition-colors">
       <UserLink
         username={user.username}
         className="flex min-w-0 flex-1 items-center gap-3 no-underline"
       >
         <UserAvatar src={user.image} name={user.name} size={36} />
         <div className="min-w-0 flex-1">
-          <p className="text-foreground truncate text-sm font-medium">
+          <p className="text-foreground truncate text-sm font-medium hover:underline">
             {user.name}
             {isCurrentUser && (
               <span className="text-muted-foreground font-normal"> (You)</span>
@@ -432,25 +418,26 @@ function MemberRow({
           </p>
         </div>
       </UserLink>
-      <Badge variant={ROLE_BADGE[user.role] ?? "muted"}>{roleLabel}</Badge>
+      <span
+        className={cn(
+          "flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium",
+          ROLE_BADGE[user.role] ?? "bg-muted text-muted-foreground",
+        )}
+      >
+        {roleLabel}
+      </span>
       {member.role === "ADMIN" && (
-        <Crown
-          className="text-warning size-4 shrink-0"
-          aria-label="Group admin"
-        />
+        <Crown className="h-3.5 w-3.5 flex-shrink-0 text-amber-500" />
       )}
       {canRemove && (
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
           onClick={onRemove}
-          className="text-muted-foreground hover:text-destructive size-8 shrink-0"
+          className="text-muted-foreground hover:text-destructive flex-shrink-0 opacity-0 transition-all group-hover:opacity-100"
           title="Remove from group"
-          aria-label={`Remove ${user.name} from group`}
         >
-          <X />
-        </Button>
+          <X className="h-3.5 w-3.5" />
+        </button>
       )}
     </div>
   );
@@ -500,27 +487,26 @@ function PostingPolicyToggle({
   ];
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           disabled={updatePolicy.isPending}
           onClick={() => apply(o.value)}
-          aria-pressed={policy === o.value}
           className={cn(
-            "focus-visible:ring-ring flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60",
+            "flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors disabled:opacity-60",
             policy === o.value
               ? "border-primary bg-primary/5"
-              : "hover:bg-muted/60",
+              : "hover:bg-accent/40",
           )}
         >
           <div>
-            <p className="text-foreground text-sm font-medium">{o.label}</p>
-            <p className="text-muted-foreground text-xs">{o.hint}</p>
+            <p className="text-foreground text-xs font-medium">{o.label}</p>
+            <p className="text-muted-foreground text-[10px]">{o.hint}</p>
           </div>
           {policy === o.value && (
-            <Check className="text-primary size-4 shrink-0" />
+            <Check className="text-primary h-3.5 w-3.5 flex-shrink-0" />
           )}
         </button>
       ))}

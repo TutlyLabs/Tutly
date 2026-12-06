@@ -51,13 +51,8 @@ export default function GridView({
           {(actions.length > 0 || onEdit || onDelete || onView) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label="Row actions"
-                >
-                  <MoreHorizontal />
+                <Button variant="ghost" size="sm">
+                  <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -76,7 +71,7 @@ export default function GridView({
                   </DropdownMenuItem>
                 ))}
                 {actions.length > 0 && (onView || onEdit || onDelete) && (
-                  <DropdownMenuSeparator />
+                  <DropdownMenuSeparator className="my-2" />
                 )}
                 {onView && (
                   <DropdownMenuItem onClick={() => handleView(row)}>
@@ -101,7 +96,6 @@ export default function GridView({
                 )}
                 {onDelete && (
                   <DropdownMenuItem
-                    className="text-destructive"
                     onClick={() => {
                       setSelectedRow(row);
                       setIsDeleteModalOpen(true);
@@ -123,24 +117,24 @@ export default function GridView({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {data.map((row, index) => (
         <div
           key={index}
-          className="bg-card relative rounded-xl border p-4 shadow-xs sm:p-5"
+          className="bg-background relative rounded-lg border p-4 shadow-sm transition-shadow hover:shadow-md"
         >
-          <div className="space-y-2">
+          <div className="space-y-2 pt-4">
             {columns
               .filter((column) => !column.hidden)
               .map((column) => (
                 <div
                   key={column.key}
-                  className="flex items-center justify-between gap-3"
+                  className="flex items-center justify-between"
                 >
-                  <div className="text-muted-foreground shrink-0 text-xs font-medium">
-                    {column.label || column.name}
+                  <div className="text-muted-foreground text-sm font-medium">
+                    {column.label || column.name}:
                   </div>
-                  <div className="min-w-0 truncate text-sm">
+                  <div className="text-sm">
                     {column.render
                       ? column.render(row[column.key], row)
                       : row[column.key]}

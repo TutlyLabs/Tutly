@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, LogOut } from "lucide-react";
+import { AlertCircle, User, Shield, LogOut } from "lucide-react";
 import { Button } from "@tutly/ui/button";
 import { authClient } from "@/server/auth/client";
 import { toast } from "sonner";
@@ -30,31 +30,36 @@ export function ImpersonationBanner({
   };
 
   return (
-    <div
-      role="status"
-      className="bg-warning text-warning-foreground py-1.5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
-          <Eye className="size-4 shrink-0" />
-          <span className="shrink-0">Viewing as</span>
-          <span className="truncate font-semibold">
-            {user.name || user.email}
+    <div className="border-b border-slate-700 bg-slate-800 px-4 py-1.5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex max-w-full items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <AlertCircle className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
+          <span className="truncate text-xs font-normal text-slate-300">
+            Viewing as
           </span>
-          {user.username && (
-            <span className="hidden truncate sm:inline">@{user.username}</span>
-          )}
-          <span className="border-warning-foreground/40 shrink-0 rounded border px-1.5 py-0.5 leading-none font-medium">
-            {user.role}
-          </span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <User className="h-3 w-3 flex-shrink-0 text-slate-400" />
+            <span className="truncate text-xs font-medium text-slate-200">
+              {user.name || user.email}
+            </span>
+            {user.username && (
+              <span className="hidden truncate text-xs text-slate-400 sm:inline">
+                @{user.username}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-shrink-0 items-center gap-1 rounded border border-slate-600 px-1.5 py-0.5">
+            <Shield className="h-3 w-3 text-slate-400" />
+            <span className="text-xs text-slate-300">{user.role}</span>
+          </div>
         </div>
         <Button
           variant="ghost"
           size="sm"
           onClick={handleStopImpersonating}
-          className="bg-warning-foreground/15 text-warning-foreground hover:bg-warning-foreground/25 hover:text-warning-foreground dark:hover:bg-warning-foreground/25 h-7 shrink-0 px-2.5 text-xs"
+          className="h-6 flex-shrink-0 cursor-pointer px-2 py-0 text-xs text-slate-300 hover:bg-slate-700 hover:text-white"
         >
-          <LogOut className="size-3.5" />
+          <LogOut className="mr-1 h-3 w-3" />
           Exit
         </Button>
       </div>

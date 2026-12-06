@@ -315,21 +315,25 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="from-background via-background to-muted/20 flex h-full flex-col bg-gradient-to-br">
       <div className="flex-1 overflow-hidden">
         <ScrollArea ref={scrollAreaRef} className="h-full">
-          <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+          <div className="mx-auto max-w-4xl space-y-6 p-4">
             {messages.length === 1 && (
-              <div className="py-4">
-                <div className="mb-6 flex flex-col items-center text-center">
-                  <div className="bg-primary/10 text-primary mb-4 grid size-11 place-items-center rounded-xl">
-                    <Database className="size-5" />
+              <div className="mb-8">
+                <div className="mb-8 text-center">
+                  <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-gradient-to-r from-blue-500/10 to-purple-500/10 px-4 py-2">
+                    <Database className="text-primary h-4 w-4" />
+                    <span className="text-sm font-medium">
+                      AI-Powered Data Insights
+                    </span>
                   </div>
-                  <h2 className="text-foreground text-base font-semibold">
+                  <h2 className="mb-2 text-xl font-semibold">
                     What would you like to know?
                   </h2>
-                  <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
-                    Pick a common question or ask anything in your own words.
+                  <p className="text-muted-foreground mx-auto max-w-md text-sm">
+                    Choose from these popular queries or ask anything in your
+                    own words
                   </p>
                 </div>
 
@@ -342,10 +346,10 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
                           key={index}
                           variant="outline"
                           size="sm"
-                          className="rounded-full"
+                          className="hover:bg-primary/5 hover:border-primary/20 h-8 px-3 text-xs transition-all duration-200 hover:shadow-sm"
                           onClick={() => handleExampleClick(example)}
                         >
-                          <Icon className="text-muted-foreground" />
+                          <Icon className="text-muted-foreground mr-1.5 h-3 w-3" />
                           <span>{example.text}</span>
                         </Button>
                       );
@@ -360,27 +364,27 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
                 (message) => debugMode || message.role !== "assistant-debug",
               )
               .map((message) => (
-                <div key={message.id} className="flex gap-3">
-                  <div className="shrink-0">
+                <div key={message.id} className="flex gap-4">
+                  <div className="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full">
                     {message.role === "user" ? (
-                      <div className="bg-muted text-muted-foreground grid size-8 place-items-center rounded-lg">
-                        <User className="size-4" />
+                      <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-r from-green-400 to-emerald-500 shadow-sm">
+                        <User className="h-4 w-4 text-white" />
                       </div>
                     ) : (
-                      <div className="bg-primary/10 text-primary grid size-8 place-items-center rounded-lg">
-                        <Bot className="size-4" />
+                      <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-600 shadow-sm">
+                        <Bot className="h-4 w-4 text-white" />
                       </div>
                     )}
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-3">
+                  <div className="flex-1 space-y-3">
                     <div className="prose prose-sm max-w-none">
                       {message.isThinking ? (
                         <div className="text-muted-foreground flex items-center gap-2">
-                          <div className="flex gap-1">
-                            <div className="size-1.5 animate-bounce rounded-full bg-current" />
-                            <div className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:0.1s]" />
-                            <div className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:0.2s]" />
+                          <div className="flex space-x-1">
+                            <div className="h-2 w-2 animate-bounce rounded-full bg-current" />
+                            <div className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:0.1s]" />
+                            <div className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:0.2s]" />
                           </div>
                           <span className="text-sm">{message.content}</span>
                         </div>
@@ -398,18 +402,18 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
 
                     {message.queryExecuted &&
                       (message.role === "assistant-debug" || debugMode) && (
-                        <div className="bg-muted/50 space-y-3 rounded-lg border p-3">
+                        <div className="bg-muted/30 border-muted/50 space-y-3 rounded-lg border p-3">
                           <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
-                            <Code className="size-3.5" />
-                            SQL query executed
+                            <Code className="h-3 w-3" />
+                            SQL Query Executed
                           </div>
-                          <pre className="bg-background text-foreground overflow-x-auto rounded-md border p-3 font-mono text-xs whitespace-pre-wrap">
+                          <pre className="overflow-x-auto rounded-md border bg-slate-900 p-3 font-mono text-xs whitespace-pre-wrap text-slate-100">
                             {message.queryExecuted}
                           </pre>
                           {message.queryResults && (
                             <div className="flex items-center gap-2">
-                              <div className="bg-success size-2 rounded-full"></div>
-                              <span className="text-muted-foreground text-xs tabular-nums">
+                              <div className="h-2 w-2 rounded-full bg-green-500"></div>
+                              <span className="text-muted-foreground text-xs">
                                 Found{" "}
                                 {Array.isArray(message.queryResults)
                                   ? message.queryResults.length
@@ -421,7 +425,7 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
                         </div>
                       )}
 
-                    <div className="text-muted-foreground text-xs tabular-nums">
+                    <div className="text-muted-foreground text-xs">
                       {message.timestamp.toLocaleTimeString()}
                     </div>
                   </div>
@@ -429,18 +433,18 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
               ))}
 
             {isLoading && (
-              <div className="flex gap-3">
-                <div className="bg-primary/10 text-primary grid size-8 shrink-0 place-items-center rounded-lg">
-                  <Bot className="size-4" />
+              <div className="flex gap-4">
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-600 shadow-sm">
+                  <Bot className="h-4 w-4 text-white" />
                 </div>
-                <div className="flex flex-1 items-center">
+                <div className="flex-1">
                   <div className="text-muted-foreground flex items-center gap-2">
-                    <div className="flex gap-1">
-                      <div className="size-1.5 animate-bounce rounded-full bg-current" />
-                      <div className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:0.1s]" />
-                      <div className="size-1.5 animate-bounce rounded-full bg-current [animation-delay:0.2s]" />
+                    <div className="flex space-x-1">
+                      <div className="h-2 w-2 animate-bounce rounded-full bg-current" />
+                      <div className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:0.1s]" />
+                      <div className="h-2 w-2 animate-bounce rounded-full bg-current [animation-delay:0.2s]" />
                     </div>
-                    <span className="text-sm">Processing your request…</span>
+                    <span className="text-sm">Processing your request...</span>
                   </div>
                 </div>
               </div>
@@ -449,8 +453,8 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
         </ScrollArea>
       </div>
 
-      <div className="border-t">
-        <div className="mx-auto max-w-3xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="bg-background/80 border-t backdrop-blur-sm">
+        <div className="mx-auto max-w-4xl p-4">
           <div className="flex gap-3">
             <div className="relative flex-1">
               <Textarea
@@ -458,41 +462,35 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Ask anything about your learning data…"
-                aria-label="Ask the AI assistant"
+                placeholder="Ask me anything about your learning data..."
                 disabled={isLoading}
-                className="resize-none pr-14"
+                className="bg-background border-muted-foreground/20 focus-visible:ring-primary/50 focus-visible:border-primary/50 resize-none rounded-xl border pr-12 transition-all duration-200 focus-visible:ring-2"
                 rows={2}
               />
               <Button
                 onClick={handleSendMessage}
                 disabled={!input.trim() || isLoading}
-                size="icon"
-                aria-label="Send message"
-                className="absolute right-2 bottom-2"
+                size="sm"
+                className="absolute right-2 bottom-2 h-8 w-8 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 p-0 shadow-sm hover:from-blue-600 hover:to-purple-700"
               >
-                <Send />
+                <Send className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="mx-4 mt-2 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
-                <span className="text-muted-foreground text-xs">Model</span>
+                <span className="text-muted-foreground text-xs">Model:</span>
                 <Select
                   value={selectedModel}
                   onValueChange={setSelectedModel}
                   disabled={modelsLoading || isLoading}
                 >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-auto max-w-48 text-xs"
-                    aria-label="Model"
-                  >
+                  <SelectTrigger className="h-6 text-xs">
                     <SelectValue>
                       {availableModels.find((m) => m.name === selectedModel)
                         ?.displayName ||
-                        (modelsLoading ? "Loading…" : "Select model")}
+                        (modelsLoading ? "Loading..." : "Select model")}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -515,28 +513,25 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
               </div>
             </div>
 
-            <p className="text-muted-foreground hidden text-xs md:block">
-              <kbd className="bg-muted rounded border px-1.5 py-0.5 font-sans text-xs">
+            <p className="text-muted-foreground text-xs">
+              Press{" "}
+              <kbd className="bg-muted rounded border px-1.5 py-0.5 text-xs">
                 Enter
               </kbd>{" "}
-              to send,{" "}
-              <kbd className="bg-muted rounded border px-1.5 py-0.5 font-sans text-xs">
+              to send •{" "}
+              <kbd className="bg-muted rounded border px-1.5 py-0.5 text-xs">
                 Shift + Enter
               </kbd>{" "}
-              for a new line
+              for new line
             </p>
 
             <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-xs">Debug</span>
+              <span className="text-muted-foreground text-xs">Debug:</span>
               <Select
                 value={debugMode ? "on" : "off"}
                 onValueChange={(value) => setDebugMode(value === "on")}
               >
-                <SelectTrigger
-                  size="sm"
-                  className="w-auto text-xs"
-                  aria-label="Debug mode"
-                >
+                <SelectTrigger className="h-6 text-xs">
                   <div className="flex items-center gap-1">
                     <SelectValue />
                   </div>
@@ -544,13 +539,13 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
                 <SelectContent>
                   <SelectItem value="off">
                     <div className="flex items-center gap-2">
-                      <Bug className="text-muted-foreground size-3.5" />
+                      <Bug className="text-muted-foreground h-3 w-3" />
                       <span>Off</span>
                     </div>
                   </SelectItem>
                   <SelectItem value="on">
                     <div className="flex items-center gap-2">
-                      <Bug className="text-warning size-3.5" />
+                      <Bug className="h-3 w-3 text-orange-500" />
                       <span>On</span>
                     </div>
                   </SelectItem>

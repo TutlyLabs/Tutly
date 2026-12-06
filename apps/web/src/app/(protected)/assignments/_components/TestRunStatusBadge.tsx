@@ -8,8 +8,6 @@ import {
   Clock,
 } from "lucide-react";
 
-import { Badge } from "@tutly/ui/badge";
-
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 
@@ -81,13 +79,13 @@ function badgeFor(run: Run | undefined) {
   }
 }
 
-const toneVariants = {
-  muted: "muted",
-  info: "info",
-  success: "success",
-  warn: "warning",
-  danger: "danger",
-} as const;
+const toneClasses = {
+  muted: "bg-muted text-muted-foreground",
+  info: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  success: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  warn: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  danger: "bg-rose-500/15 text-rose-700 dark:text-rose-400",
+};
 
 export function TestRunStatusBadge({
   submissionId,
@@ -111,9 +109,8 @@ export function TestRunStatusBadge({
   const badge = badgeFor(latest);
 
   return (
-    <Badge
-      variant={toneVariants[badge.tone]}
-      className="tabular-nums"
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${toneClasses[badge.tone]}`}
       title={
         latest?.errorMessage
           ? latest.errorMessage
@@ -124,6 +121,6 @@ export function TestRunStatusBadge({
     >
       {badge.icon}
       <span>{badge.label}</span>
-    </Badge>
+    </span>
   );
 }

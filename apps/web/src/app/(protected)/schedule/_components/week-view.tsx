@@ -9,9 +9,7 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import { cn } from "@tutly/utils";
-
-import { eventBlockTone, type Event } from "./types";
+import type { Event } from "./types";
 
 interface WeekViewProps {
   selectedDate: Date;
@@ -103,32 +101,31 @@ export function WeekView({
 
   return (
     <div className="h-full overflow-auto">
-      <div className="bg-card sticky top-0 z-10 border-b">
+      <div className="bg-background sticky top-0 z-10 border-b">
         <div className="divide-border grid grid-cols-[44px_1fr] divide-x sm:grid-cols-[60px_1fr]">
-          <div className="h-16"></div>
+          <div className="h-12"></div>
           <div className="divide-border grid grid-cols-7 divide-x">
             {days.map((day) => {
               const isToday = isSameDay(day, today);
               return (
                 <div
                   key={day.toString()}
-                  className={cn(
-                    "flex flex-col items-center justify-center gap-1 px-1 py-2 text-center",
-                    isToday ? "bg-primary/5 text-primary" : "text-foreground",
-                  )}
+                  className={`flex flex-col items-center justify-center px-1 py-2 text-center ${
+                    isToday ? "bg-primary/10 text-primary" : "text-foreground"
+                  }`}
                 >
-                  <span className="text-muted-foreground text-xs font-medium">
+                  <span className="text-[10px] font-medium tracking-wide uppercase sm:text-xs">
                     <span className="sm:hidden">{format(day, "EEEEE")}</span>
                     <span className="hidden sm:inline">
                       {format(day, "EEE")}
                     </span>
                   </span>
                   <span
-                    aria-current={isToday ? "date" : undefined}
-                    className={cn(
-                      "grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums",
-                      isToday && "ring-primary ring-2",
-                    )}
+                    className={`mt-0.5 text-sm font-bold sm:text-base ${
+                      isToday
+                        ? "bg-primary text-primary-foreground flex h-7 w-7 items-center justify-center rounded-full"
+                        : ""
+                    }`}
                   >
                     {format(day, "d")}
                   </span>
@@ -144,7 +141,7 @@ export function WeekView({
           {hours.map((hour) => (
             <div
               key={hour}
-              className="text-muted-foreground flex h-[60px] items-start justify-end pt-1 pr-1.5 text-xs tabular-nums sm:pr-2"
+              className="text-muted-foreground flex h-[60px] items-center justify-end pr-1.5 text-[10px] sm:pr-2 sm:text-sm"
             >
               {format(new Date().setHours(hour, 0, 0, 0), "h a")}
             </div>
@@ -171,11 +168,7 @@ export function WeekView({
                     <button
                       key={`${event.name}-${event.startDate.getTime()}`}
                       type="button"
-                      className={cn(
-                        "cursor-pointer overflow-hidden rounded-md border-l-2 border-current p-1.5 text-left text-xs font-medium break-words whitespace-normal transition-colors",
-                        eventBlockTone(event.type),
-                      )}
-                      title={event.name}
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer overflow-hidden rounded-md p-1.5 text-left text-[11px] font-medium break-words whitespace-normal shadow-sm transition-colors"
                       style={getEventStyle(event, layout)}
                       onClick={() => onEventClick(event)}
                     >

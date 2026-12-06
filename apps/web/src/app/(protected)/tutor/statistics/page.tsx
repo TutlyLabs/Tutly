@@ -6,8 +6,6 @@ import { Navigate } from "@/components/auth/Navigate";
 import NoDataFound from "@/components/NoDataFound";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
-import { Card } from "@tutly/ui/card";
-import { PageHeader } from "@tutly/ui/page-header";
 
 export default function StatisticsPage() {
   const sp = useSearchParams();
@@ -20,17 +18,8 @@ export default function StatisticsPage() {
     return <Navigate to={`/tutor/statistics/detail?${params.toString()}`} />;
   }
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Statistics"
-        description="Submissions, evaluations and attendance by course."
-      />
-      <Card>
-        <NoDataFound
-          message="No enrolled courses found"
-          description="Statistics appear here once a course is available."
-        />
-      </Card>
+    <div className="flex h-screen items-center justify-center">
+      <NoDataFound message="No enrolled courses found" />
     </div>
   );
 }

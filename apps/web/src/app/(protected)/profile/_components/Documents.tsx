@@ -94,7 +94,7 @@ export default function Documents({ documents, onUpdate }: DocumentsProps) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <SectionHeader
         title="Documents"
         description="Resume and other supporting files."
@@ -103,39 +103,39 @@ export default function Documents({ documents, onUpdate }: DocumentsProps) {
       />
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <div className="grid grid-cols-1 gap-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <div className="grid grid-cols-1 gap-8">
             <FormField
               control={form.control}
               name="resume"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Resume</FormLabel>
+                <FormItem className="space-y-4">
+                  <FormLabel className="text-lg">Resume</FormLabel>
                   <FormControl>
-                    <div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:gap-4">
-                      <div className="relative min-w-0 flex-1">
+                    <div className="flex min-h-[100px] items-center gap-6 rounded-lg border p-6">
+                      <div className="relative flex-1">
                         <Input
                           type="file"
                           accept=".pdf,.doc,.docx"
                           ref={fileInputRef}
                           onChange={handleUpload}
                           disabled={!isEditing || isUploading}
-                          className="file:bg-secondary file:text-secondary-foreground h-11 cursor-pointer p-1.5 file:mr-3 file:h-full file:cursor-pointer file:rounded-md file:px-3"
+                          className="file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 h-18 p-2 file:mr-6 file:rounded-lg file:border-0 file:px-6 file:py-3 file:text-sm file:font-medium"
                         />
                         {isUploading && (
-                          <div className="bg-background/70 absolute inset-0 flex items-center justify-center rounded-md">
-                            <Loader2 className="text-muted-foreground size-4 animate-spin" />
+                          <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/10">
+                            <Loader2 className="h-6 w-6 animate-spin" />
                           </div>
                         )}
                       </div>
                       {field.value && (
                         <Link
                           href={field.value}
-                          className="text-primary shrink-0 text-sm font-medium underline-offset-4 hover:underline"
+                          className="text-lg text-blue-500 hover:underline"
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          View current resume
+                          View Current Resume
                         </Link>
                       )}
                     </div>
@@ -147,9 +147,9 @@ export default function Documents({ documents, onUpdate }: DocumentsProps) {
           </div>
 
           {isEditing && (
-            <Button type="submit" className="w-full sm:w-auto">
-              <Upload />
-              Save documents
+            <Button type="submit" className="h-12 w-full text-lg md:w-auto">
+              <Upload className="mr-3 h-5 w-5" />
+              Upload Documents
             </Button>
           )}
         </form>

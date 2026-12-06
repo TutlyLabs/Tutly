@@ -5,31 +5,21 @@ import day from "dayjs";
 import * as React from "react";
 import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  CalendarDays,
-  ExternalLink,
-  Eye,
-  Inbox,
-  Loader2,
-  MessageCircle,
-  Pencil,
-  RefreshCw,
-  Search,
-  Terminal,
-  Trash2,
-} from "lucide-react";
+import { FaSearch } from "react-icons/fa";
+import { FaEye } from "react-icons/fa";
+import { FiEdit } from "react-icons/fi";
+import { MdOutlineDelete } from "react-icons/md";
+import { RiWhatsappLine } from "react-icons/ri";
+import { FiRefreshCw, FiPlus, FiTerminal } from "react-icons/fi";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 
 import ContentPreview from "@/components/ContentPreview";
 import { UserLink } from "@/components/UserLink";
 import { Pagination } from "@/components/table/Pagination";
-import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
-import { Card } from "@tutly/ui/card";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -37,10 +27,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tutly/ui/dialog";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
-import { PageHeader } from "@tutly/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -56,7 +44,6 @@ import {
   TableHeader,
   TableRow,
 } from "@tutly/ui/table";
-import { Textarea } from "@tutly/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@tutly/ui/tooltip";
 import {
   CODESANDBOX_URL_EXAMPLE,
@@ -298,169 +285,158 @@ export default function AssignmentPage({
   const selectedMentor = searchParams.get("mentor") || "all";
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow={
-          <Link
-            href={
-              currentUser?.role === "STUDENT"
-                ? "/assignments"
-                : "/tutor/assignments"
-            }
-            className="hover:text-foreground inline-flex items-center gap-1 transition-colors"
-          >
-            <ArrowLeft className="size-3.5" />
-            Assignments
-          </Link>
-        }
-        title={assignment?.title}
-        actions={
-          haveAdminAccess ? (
-            <>
-              {assignment.submissionMode === "SANDBOX" && (
-                <Button asChild variant="outline">
-                  <Link
-                    href={`/playgrounds/sandbox?assignmentId=${assignment.id}&editTemplate=true`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {isSandboxConfigured
-                      ? "Update sandbox"
-                      : "Configure sandbox"}
-                  </Link>
-                </Button>
-              )}
-              <Dialog
-                open={isEditClassDialogOpen}
-                onOpenChange={setIsEditClassDialogOpen}
-              >
-                <DialogTrigger asChild>
-                  <Button variant="outline">
-                    <Pencil />
-                    Edit
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
-                  <DialogHeader>
-                    <DialogTitle>Edit assignment</DialogTitle>
-                    <DialogDescription>
-                      Modify the assignment details.
-                    </DialogDescription>
-                  </DialogHeader>
-                  {assignment && (
-                    <NewAttachmentPage
-                      classes={assignment.course?.classes ?? []}
-                      courseId={assignment.courseId ?? ""}
-                      classId={assignment.classId ?? ""}
-                      isEditing={true}
-                      attachment={assignment}
-                      onCancel={() => setIsEditClassDialogOpen(false)}
-                      onComplete={() => {
-                        setIsEditClassDialogOpen(false);
-                        router.refresh();
-                      }}
-                    />
-                  )}
-                </DialogContent>
-              </Dialog>
-            </>
-          ) : undefined
-        }
-      >
-        <div className="flex flex-wrap items-center gap-1.5 pt-2">
-          {assignment?.class?.course?.title && (
-            <Badge variant="muted">{assignment.class.course.title}</Badge>
-          )}
+    <div className="mx-auto w-full max-w-7xl space-y-3">
+      <h1 className="text-foreground text-lg font-semibold tracking-tight sm:text-xl">
+        {assignment?.title}
+      </h1>
+
+      <div className="my-4 flex items-center justify-between text-xs font-medium md:text-sm">
+        <div className="flex items-center gap-2">
+          <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium">
+            # {assignment?.class?.course?.title}
+          </span>
           {assignment?.class?.course && (
-            <Badge variant="outline" asChild>
+            <Link
+              href={`/courses/class?id=${assignment.class.course.id}&classId=${assignment.class.id}`}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink className="h-3 w-3" />
+              {assignment.class.title || "Open class"}
+            </Link>
+          )}
+        </div>
+        <div className="flex items-center justify-center gap-4">
+          {assignment?.dueDate != null && (
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                new Date(assignment?.dueDate) > new Date()
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                  : "bg-rose-500/15 text-rose-700 dark:text-rose-400"
+              }`}
+            >
+              Due {assignment?.dueDate.toISOString().split("T")[0]}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-foreground text-base font-semibold sm:text-lg">
+          Details
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium">
+            Max responses · {assignment?.maxSubmissions}
+          </span>
+          {haveAdminAccess && assignment.submissionMode === "SANDBOX" && (
+            <Button asChild size="sm" variant="outline" className="h-8">
               <Link
-                href={`/courses/class?id=${assignment.class.course.id}&classId=${assignment.class.id}`}
+                href={`/playgrounds/sandbox?assignmentId=${assignment.id}&editTemplate=true`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ExternalLink />
-                {assignment.class.title || "Open class"}
+                {isSandboxConfigured ? "Update Sandbox" : "Configure Sandbox"}
               </Link>
-            </Badge>
+            </Button>
           )}
-          {assignment?.dueDate != null && (
-            <Badge
-              variant={
-                new Date(assignment?.dueDate) > new Date()
-                  ? "success"
-                  : "danger"
-              }
-              className="tabular-nums"
+          {haveAdminAccess && (
+            <Dialog
+              open={isEditClassDialogOpen}
+              onOpenChange={setIsEditClassDialogOpen}
             >
-              <CalendarDays />
-              Due {assignment?.dueDate.toISOString().split("T")[0]}
-            </Badge>
+              <DialogTrigger asChild>
+                <Button size="sm" className="h-8">
+                  Edit
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[90vh] min-w-[70vw] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Edit</DialogTitle>
+                  <DialogDescription>
+                    Modify the assignment details.
+                  </DialogDescription>
+                </DialogHeader>
+                {assignment && (
+                  <NewAttachmentPage
+                    classes={assignment.course?.classes ?? []}
+                    courseId={assignment.courseId ?? ""}
+                    classId={assignment.classId ?? ""}
+                    isEditing={true}
+                    attachment={assignment}
+                    onCancel={() => setIsEditClassDialogOpen(false)}
+                    onComplete={() => {
+                      setIsEditClassDialogOpen(false);
+                      router.refresh();
+                    }}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
           )}
-          <Badge variant="muted" className="tabular-nums">
-            Max responses · {assignment?.maxSubmissions}
-          </Badge>
         </div>
-      </PageHeader>
-
-      <Card className="flex flex-col gap-3 p-4 sm:p-5">
-        <h2 className="text-foreground text-base font-semibold">Details</h2>
+      </div>
+      <div className="my-5">
         <ContentPreview
-          className="text-sm"
+          className="text-xs"
           content={assignment?.details || "No details given to show"}
           jsonContent={assignment?.detailsJson}
         />
-        {assignment?.link && (
+      </div>
+
+      <div className="text-foreground my-4 flex flex-col gap-4">
+        <div>
           <Link
             target="_blank"
             href={`${assignment?.link}`}
-            className="text-primary inline-flex items-start gap-1.5 text-sm font-medium break-all underline-offset-4 hover:underline"
+            className="text-sm font-semibold break-words text-blue-400"
           >
-            <ExternalLink className="mt-0.5 size-4 shrink-0" />
             {assignment?.link}
           </Link>
-        )}
+        </div>
+
         {haveAdminAccess && assignment.submissionMode === "GIT" && (
           <GitTemplateSection assignment={assignment} />
         )}
-      </Card>
 
-      {currentUser?.role === "STUDENT" ? (
-        <StudentAssignmentSubmission
-          courseId={assignment.courseId}
-          assignment={assignment}
-          isSandboxConfigured={isSandboxConfigured}
-          setIsVideoModalOpen={setIsVideoModalOpen}
-        />
-      ) : (
-        <AdminAssignmentTable
-          assignmentId={assignment.id}
-          assignments={assignments}
-          notSubmittedMentees={notSubmittedMentees}
-          currentUser={currentUser}
-          username={username}
-          assignment={assignment}
-          mentors={mentors}
-          searchQuery={searchQuery}
-          onSearch={handleSearch}
-          editingIndex={editingIndex}
-          editedScores={editedScores}
-          setEditedScores={setEditedScores}
-          feedback={feedback}
-          setFeedback={setFeedback}
-          onEdit={handleEdit}
-          onSave={handleSave}
-          onDelete={handleDelete}
-          onWhatsAppClick={handleWhatsAppClick}
-          onMentorChange={handleMentorChange}
-          selectedMentor={selectedMentor}
-          nonSubmissions={nonSubmissions}
-          setNonSubmissions={setNonSubmissions}
-          modal={modal}
-          setModal={setModal}
-          onSend={handleSend}
-          isSandboxConfigured={isSandboxConfigured}
-        />
-      )}
+        {currentUser?.role === "STUDENT" ? (
+          <StudentAssignmentSubmission
+            courseId={assignment.courseId}
+            assignment={assignment}
+            isSandboxConfigured={isSandboxConfigured}
+            setIsVideoModalOpen={setIsVideoModalOpen}
+          />
+        ) : (
+          <AdminAssignmentTable
+            assignmentId={assignment.id}
+            assignments={assignments}
+            notSubmittedMentees={notSubmittedMentees}
+            currentUser={currentUser}
+            username={username}
+            assignment={assignment}
+            mentors={mentors}
+            searchQuery={searchQuery}
+            onSearch={handleSearch}
+            editingIndex={editingIndex}
+            editedScores={editedScores}
+            setEditedScores={setEditedScores}
+            feedback={feedback}
+            setFeedback={setFeedback}
+            onEdit={handleEdit}
+            onSave={handleSave}
+            onDelete={handleDelete}
+            onWhatsAppClick={handleWhatsAppClick}
+            onMentorChange={handleMentorChange}
+            selectedMentor={selectedMentor}
+            nonSubmissions={nonSubmissions}
+            setNonSubmissions={setNonSubmissions}
+            modal={modal}
+            setModal={setModal}
+            onSend={handleSend}
+            isSandboxConfigured={isSandboxConfigured}
+          />
+        )}
+      </div>
 
       <Pagination
         currentPage={pagination.currentPage}
@@ -470,10 +446,11 @@ export default function AssignmentPage({
         onPageSizeChange={handlePageSizeChange}
       />
 
+      {/* Video Demo Modal */}
       <Dialog open={isVideoModalOpen} onOpenChange={setIsVideoModalOpen}>
         <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Assignment submission demo</DialogTitle>
+            <DialogTitle>Assignment Submission Demo</DialogTitle>
           </DialogHeader>
           <div className="aspect-video w-full">
             <iframe
@@ -570,28 +547,23 @@ const StudentAssignmentSubmission = ({
   const isWorkspaceSubmission = assignment.submissionMode === "WORKSPACE";
 
   return (
-    <>
-      <Card className="flex flex-col gap-3 p-4 sm:p-5">
-        <h2 className="text-foreground text-base font-semibold">
-          Your submission
-        </h2>
+    <div className="space-y-6">
+      <div>
         {isMaxSubmissionsReached ? (
-          <div className="bg-muted text-muted-foreground rounded-lg px-4 py-3 text-sm">
+          <div className="bg-muted text-muted-foreground rounded-lg border px-4 py-3 text-center text-sm font-medium">
             No more responses are accepted.
           </div>
         ) : isPlaygroundSubmission ? (
-          <div>
-            <Button asChild>
-              <Link
-                href={`/playgrounds/html-css-js?assignmentId=${assignment.id}`}
-                target="_blank"
-              >
-                {assignment?.submissions.length === 0
-                  ? "Submit through playground"
-                  : "Submit another response"}
-              </Link>
-            </Button>
-          </div>
+          <Button asChild>
+            <Link
+              href={`/playgrounds/html-css-js?assignmentId=${assignment.id}`}
+              target="_blank"
+            >
+              {assignment?.submissions.length === 0
+                ? "Submit through Playground"
+                : "Submit another response"}
+            </Link>
+          </Button>
         ) : isWorkspaceSubmission ? (
           <WorkspaceSubmissionSection assignment={assignment} />
         ) : isGitSubmission ? (
@@ -599,57 +571,55 @@ const StudentAssignmentSubmission = ({
         ) : isExternalLinkSubmission ? (
           <Dialog>
             <DialogTrigger asChild>
-              <Button className="self-start">
+              <Button>
                 {assignment?.submissions.length === 0
-                  ? "Submit external link"
+                  ? "Submit External Link"
                   : "Submit another response"}
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent>
               <DialogHeader>
-                <DialogTitle>Add external link</DialogTitle>
+                <DialogTitle>Add External Link</DialogTitle>
                 <DialogDescription>
                   Submit your assignment using a CodeSandbox link.{" "}
                   <Button
                     variant="link"
-                    className="h-auto p-0"
+                    className="ml-2 h-auto p-0 font-light text-blue-400 hover:text-blue-500"
                     onClick={() => setIsVideoModalOpen(true)}
                   >
-                    View demo
+                    View Demo
                   </Button>
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="externalLink">Link</Label>
+                <div className="grid grid-cols-6 items-center gap-4">
+                  <Label htmlFor="externalLink" className="text-right">
+                    Link
+                  </Label>
                   <Input
                     id="externalLink"
                     value={externalLink}
                     onChange={(e) => setExternalLink(e.target.value)}
                     placeholder="https://codesandbox.io/p/sandbox/..."
+                    className="col-span-5"
                   />
                 </div>
                 <DialogFooter>
-                  <DialogClose asChild>
-                    <Button type="button" variant="outline">
-                      Cancel
-                    </Button>
-                  </DialogClose>
                   <Button
                     type="submit"
                     disabled={
                       submitExternalLinkMutation.isPending ||
                       !externalLink.trim()
                     }
-                    className="min-w-32"
+                    className="min-w-[120px]"
                   >
                     {submitExternalLinkMutation.isPending ? (
                       <>
-                        <Loader2 className="animate-spin" />
+                        <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                         Submitting...
                       </>
                     ) : (
-                      "Submit assignment"
+                      "Submit Assignment"
                     )}
                   </Button>
                 </DialogFooter>
@@ -657,102 +627,79 @@ const StudentAssignmentSubmission = ({
             </DialogContent>
           </Dialog>
         ) : isSandboxConfigured ? (
-          <div>
-            <Button asChild>
-              <Link
-                href={`/playgrounds/sandbox?assignmentId=${assignment.id}`}
-                target="_blank"
-              >
-                {assignment?.submissions.length === 0
-                  ? "Submit through playground"
-                  : "Submit another response"}
-              </Link>
-            </Button>
-          </div>
+          <Button asChild>
+            <Link
+              href={`/playgrounds/sandbox?assignmentId=${assignment.id}`}
+              target="_blank"
+            >
+              {assignment?.submissions.length === 0
+                ? "Submit through Playground"
+                : "Submit another response"}
+            </Link>
+          </Button>
         ) : (
-          <p className="text-muted-foreground text-sm">
-            No submission method available.
-          </p>
+          <div className="text-center text-gray-500">
+            No submission method available
+          </div>
         )}
-      </Card>
+      </div>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-foreground text-base font-semibold">Submissions</h2>
+      <div className="space-y-4">
+        <h2 className="text-foreground text-lg font-semibold">Submissions</h2>
         <DeadlineLockedBanner dueDate={assignment?.dueDate} />
 
-        <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-          {assignment?.submissions.length === 0 ? (
-            <EmptyState
-              icon={<Inbox />}
-              title="No submissions yet"
-              description="Your responses will appear here once you submit."
-            />
-          ) : (
-            <Table>
-              <TableHeader className="bg-muted">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-12">#</TableHead>
-                  <TableHead>Submission</TableHead>
-                  <TableHead>Submitted</TableHead>
-                  <TableHead>Tests</TableHead>
-                  <TableHead>Feedback</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {assignment?.submissions.map(
-                  (submission: any, index: number) => {
-                    const submissionUrl = isPlaygroundSubmission
-                      ? `/playgrounds/html-css-js?submissionId=${submission.id}`
-                      : isExternalLinkSubmission
-                        ? submission.submissionLink
-                        : isWorkspaceSubmission
-                          ? `/assignments/evaluate?id=${assignment.id}&submissionId=${submission.id}`
-                          : isSandboxConfigured
-                            ? `/playgrounds/sandbox?submissionId=${submission.id}`
-                            : submission.submissionLink;
+        <Table>
+          <TableHeader className="bg-muted">
+            <TableRow>
+              <TableHead className="text-foreground">No.</TableHead>
+              <TableHead className="text-foreground">View Submission</TableHead>
+              <TableHead className="text-foreground">Submission Date</TableHead>
+              <TableHead className="text-foreground">Tests</TableHead>
+              <TableHead className="text-foreground">Feedback</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {assignment?.submissions.map((submission: any, index: number) => {
+              const submissionUrl = isPlaygroundSubmission
+                ? `/playgrounds/html-css-js?submissionId=${submission.id}`
+                : isExternalLinkSubmission
+                  ? submission.submissionLink
+                  : isWorkspaceSubmission
+                    ? `/assignments/evaluate?id=${assignment.id}&submissionId=${submission.id}`
+                    : isSandboxConfigured
+                      ? `/playgrounds/sandbox?submissionId=${submission.id}`
+                      : submission.submissionLink;
 
-                    return (
-                      <TableRow key={index}>
-                        <TableCell className="text-muted-foreground tabular-nums">
-                          {index + 1}
-                        </TableCell>
-                        <TableCell>
-                          {submissionUrl ? (
-                            <Button variant="link" asChild className="px-0">
-                              <Link href={submissionUrl} target="_blank">
-                                View
-                              </Link>
-                            </Button>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground tabular-nums">
-                          {submission.submissionDate
-                            .toISOString()
-                            .split("T")[0] || "NA"}
-                        </TableCell>
-                        <TableCell>
-                          <TestRunStatusBadge
-                            submissionId={submission.id}
-                            initialRun={submission.testRuns?.[0]}
-                          />
-                        </TableCell>
-                        <TableCell className="whitespace-normal">
-                          {submission.overallFeedback || (
-                            <span className="text-muted-foreground">NA</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  },
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </div>
-      </section>
-    </>
+              return (
+                <TableRow key={index}>
+                  <TableCell className="text-foreground">{index + 1}</TableCell>
+                  <TableCell>
+                    <Button variant="link" asChild>
+                      <Link href={submissionUrl} target="_blank">
+                        View
+                      </Link>
+                    </Button>
+                  </TableCell>
+                  <TableCell className="text-foreground">
+                    {submission.submissionDate.toISOString().split("T")[0] ||
+                      "NA"}
+                  </TableCell>
+                  <TableCell className="text-foreground">
+                    <TestRunStatusBadge
+                      submissionId={submission.id}
+                      initialRun={submission.testRuns?.[0]}
+                    />
+                  </TableCell>
+                  <TableCell className="text-foreground">
+                    {submission.overallFeedback || "NA"}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
   );
 };
 
@@ -794,12 +741,12 @@ const WorkspaceSubmissionSection = ({ assignment }: { assignment: any }) => {
   };
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="space-y-1">
+    <div className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
         <div className="text-foreground text-sm font-semibold">
           Workspace assignment
         </div>
-        <div className="text-muted-foreground text-sm">
+        <div className="text-muted-foreground text-xs">
           Local or SSH execution, visible tests, previews, autosave, and final
           submission.
         </div>
@@ -817,7 +764,7 @@ const WorkspaceSubmissionSection = ({ assignment }: { assignment: any }) => {
           Copy CLI setup
         </Button>
         <Button type="button" onClick={openWorkspace} disabled={isOpening}>
-          <Terminal />
+          <FiTerminal className="mr-2 h-4 w-4" />
           {isOpening ? "Opening..." : "Open VS Code"}
         </Button>
       </div>
@@ -839,14 +786,14 @@ function FeedbackCell({ value }: { value?: string | null }) {
     return () => obs.disconnect();
   }, [value]);
 
-  if (!value) return <span className="text-muted-foreground text-sm">NA</span>;
+  if (!value) return <span className="text-muted-foreground text-xs">NA</span>;
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <div
           ref={ref}
-          className={`line-clamp-3 max-w-56 min-w-32 text-sm leading-snug whitespace-pre-wrap ${
+          className={`line-clamp-3 max-w-[220px] text-xs leading-snug whitespace-pre-wrap ${
             isTruncated ? "cursor-help" : ""
           }`}
         >
@@ -951,14 +898,14 @@ const AdminAssignmentTable = ({
   ];
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div>
+      <div className="mt-6 mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-foreground mr-1 text-base font-semibold">
+          <h2 className="text-foreground text-base font-semibold sm:text-lg">
             Submissions
           </h2>
           <Select value={selectedMentor} onValueChange={onMentorChange}>
-            <SelectTrigger size="sm" className="w-40" aria-label="Mentor">
+            <SelectTrigger className="h-8 w-[160px]">
               <SelectValue placeholder="All mentors" />
             </SelectTrigger>
             <SelectContent>
@@ -972,22 +919,20 @@ const AdminAssignmentTable = ({
           </Select>
           <Button
             onClick={() => setNonSubmissions(!nonSubmissions)}
-            variant={nonSubmissions ? "default" : "outline"}
+            variant="ghost"
             size="sm"
-            aria-pressed={nonSubmissions}
-            className="rounded-full"
+            className="text-muted-foreground hover:text-foreground h-8"
           >
-            Not submitted
+            {!nonSubmissions ? "Not received from?" : "Received from?"}
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-40 flex-1 lg:flex-none">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:flex-none">
+            <FaSearch className="text-muted-foreground/70 absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
             <Input
-              className="w-full pl-9 lg:w-56"
+              className="bg-background h-8 w-full pl-9 text-sm sm:w-[200px]"
               placeholder="Search username"
-              aria-label="Search username"
               value={searchQuery}
               onChange={(e) => onSearch(e.target.value)}
             />
@@ -1005,10 +950,11 @@ const AdminAssignmentTable = ({
               }}
               size="sm"
               variant="outline"
+              className="h-8"
               disabled={rerunAllMutation.isPending}
             >
-              <RefreshCw
-                className={rerunAllMutation.isPending ? "animate-spin" : ""}
+              <FiRefreshCw
+                className={`mr-1 h-3.5 w-3.5 ${rerunAllMutation.isPending ? "animate-spin" : ""}`}
               />
               Rerun all
             </Button>
@@ -1024,52 +970,38 @@ const AdminAssignmentTable = ({
               }
             }}
             size="sm"
+            className="h-8"
           >
             Evaluate
           </Button>
         </div>
       </div>
 
-      <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+      <div className="bg-card overflow-x-auto rounded-xl border shadow-sm">
         {nonSubmissions ? (
           <Table>
             <TableHeader className="bg-muted">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-12">#</TableHead>
-                <TableHead>Username</TableHead>
-                <TableHead>Mentor</TableHead>
-                <TableHead className="text-center">Notify</TableHead>
+              <TableRow>
+                <TableHead className="text-foreground">Sl.no</TableHead>
+                <TableHead className="text-foreground">Username</TableHead>
+                <TableHead className="text-foreground">Mentor</TableHead>
+                <TableHead className="text-foreground">Notify</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(notSubmittedMentees?.length ?? 0) === 0 && (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell
-                    colSpan={4}
-                    className="text-muted-foreground py-10 text-center text-sm"
-                  >
-                    Everyone has submitted.
-                  </TableCell>
-                </TableRow>
-              )}
               {notSubmittedMentees?.map((user: any, index: any) => (
                 <TableRow key={index}>
-                  <TableCell className="text-muted-foreground tabular-nums">
-                    {index + 1}
-                  </TableCell>
-                  <TableCell>
-                    <UserLink
-                      username={user.username}
-                      className="text-primary font-medium underline-offset-4 hover:underline"
-                    >
+                  <TableCell className="text-foreground">{index + 1}</TableCell>
+                  <TableCell className="text-foreground">
+                    <UserLink username={user.username} className="text-primary">
                       {user.username}
                     </UserLink>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-foreground">
                     {user.mentorUsername ? (
                       <UserLink
                         username={user.mentorUsername}
-                        className="text-primary underline-offset-4 hover:underline"
+                        className="text-primary"
                       >
                         {user.mentorUsername}
                       </UserLink>
@@ -1081,10 +1013,9 @@ const AdminAssignmentTable = ({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="Send a WhatsApp message"
                       onClick={() => onWhatsAppClick("9160804126")}
                     >
-                      <MessageCircle />
+                      <RiWhatsappLine className="h-5 w-5" />
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -1094,40 +1025,28 @@ const AdminAssignmentTable = ({
         ) : (
           <Table>
             <TableHeader className="bg-muted">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-12">#</TableHead>
-                <TableHead className="bg-muted sticky left-0 z-10">
-                  Username
-                </TableHead>
-                <TableHead>Submitted</TableHead>
-                <TableHead>Score (/10)</TableHead>
-                <TableHead>Tests</TableHead>
-                <TableHead>
+              <TableRow>
+                <TableHead className="text-foreground">Sl.no</TableHead>
+                <TableHead className="text-foreground">Username</TableHead>
+                <TableHead className="text-foreground">Date</TableHead>
+                <TableHead className="text-foreground">Score(10)</TableHead>
+                <TableHead className="text-foreground">Test Cases</TableHead>
+                <TableHead className="text-foreground">
                   <span className="inline-flex items-center">
                     Total
                     <ScoreFormulaHint />
                   </span>
                 </TableHead>
-                <TableHead>Feedback</TableHead>
+                <TableHead className="text-foreground">Feedback</TableHead>
                 {currentUser.role !== "STUDENT" && (
                   <>
-                    <TableHead>Actions</TableHead>
-                    <TableHead>Evaluate</TableHead>
+                    <TableHead className="text-foreground">Actions</TableHead>
+                    <TableHead className="text-foreground">Evaluate</TableHead>
                   </>
                 )}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(assignments?.length ?? 0) === 0 && (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell
-                    colSpan={currentUser.role !== "STUDENT" ? 9 : 7}
-                    className="text-muted-foreground py-10 text-center text-sm"
-                  >
-                    No submissions found.
-                  </TableCell>
-                </TableRow>
-              )}
               {assignments?.map((submission: any, index: any) => {
                 const oValue = submission.points.find(
                   (point: any) => point.category === "OTHER",
@@ -1152,13 +1071,13 @@ const AdminAssignmentTable = ({
 
                 return (
                   <TableRow key={index}>
-                    <TableCell className="text-muted-foreground tabular-nums">
+                    <TableCell className="text-foreground">
                       {index + 1}
                     </TableCell>
-                    <TableCell className="bg-card sticky left-0 z-10">
+                    <TableCell className="text-foreground">
                       <UserLink
                         username={submission.enrolledUser.username}
-                        className="text-primary font-medium underline-offset-4 hover:underline"
+                        className="text-primary"
                       >
                         {submission.enrolledUser.username}
                       </UserLink>
@@ -1173,12 +1092,12 @@ const AdminAssignmentTable = ({
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
+                    <TableCell className="text-foreground">
                       {day(submission.submissionDate).format(
                         "DD MMM YYYY, hh:mm:ss A",
                       )}
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums">
+                    <TableCell className="text-foreground">
                       {editingIndex === index ? (
                         <Input
                           type="number"
@@ -1198,32 +1117,30 @@ const AdminAssignmentTable = ({
                           }}
                           min={0}
                           max={10}
-                          aria-label="Score out of 10"
-                          className="w-20 font-mono tabular-nums"
+                          className="w-20"
                         />
                       ) : (
                         oValue?.score || "NA"
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-muted-foreground">
                       <TestRunStatusBadge
                         submissionId={submission.id}
                         initialRun={submission.testRuns?.[0]}
                       />
                     </TableCell>
-                    <TableCell className="font-mono font-semibold tabular-nums">
+                    <TableCell className="text-foreground">
                       {oValue?.score || testValue?.score ? totalScore : "NA"}
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell className="text-foreground">
                       {editingIndex === index ? (
-                        <Textarea
+                        <textarea
                           value={feedback}
                           defaultValue={submission.overallFeedback}
                           onChange={(e) => {
                             setFeedback(e.target.value);
                           }}
-                          aria-label="Feedback"
-                          className="min-h-20 w-full min-w-48"
+                          className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring min-h-[80px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                         />
                       ) : (
                         <FeedbackCell value={submission.overallFeedback} />
@@ -1244,7 +1161,7 @@ const AdminAssignmentTable = ({
                                 Save
                               </Button>
                               <Button
-                                variant="outline"
+                                variant="destructive"
                                 size="sm"
                                 onClick={() => onEdit(-1, "")}
                               >
@@ -1252,15 +1169,10 @@ const AdminAssignmentTable = ({
                               </Button>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-2">
                               <Button variant="ghost" size="icon" asChild>
-                                <Link
-                                  href={viewHref ?? "#"}
-                                  target="_blank"
-                                  aria-label="View submission"
-                                  title="View submission"
-                                >
-                                  <Eye />
+                                <Link href={viewHref} target="_blank">
+                                  <FaEye className="h-4 w-4" />
                                 </Link>
                               </Button>
                               <Button
@@ -1269,10 +1181,9 @@ const AdminAssignmentTable = ({
                                 onClick={() =>
                                   setReportSubmissionId(submission.id)
                                 }
-                                aria-label="View test report"
                                 title="View test report"
                               >
-                                <Terminal />
+                                <FiTerminal className="h-4 w-4" />
                               </Button>
                               {canRerun && (
                                 <Button
@@ -1284,44 +1195,38 @@ const AdminAssignmentTable = ({
                                     })
                                   }
                                   disabled={rerunMutation.isPending}
-                                  aria-label="Rerun tests"
                                   title="Rerun tests"
                                 >
-                                  <RefreshCw
-                                    className={
+                                  <FiRefreshCw
+                                    className={`h-4 w-4 ${
                                       rerunMutation.isPending
                                         ? "animate-spin"
                                         : ""
-                                    }
+                                    }`}
                                   />
                                 </Button>
                               )}
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label="Edit score and feedback"
-                                title="Edit score and feedback"
                                 onClick={() => {
                                   onEdit(index, submission.id);
                                 }}
                               >
-                                <Pencil />
+                                <FiEdit className="h-4 w-4" />
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label="Delete submission"
-                                title="Delete submission"
-                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 onClick={() => onDelete(submission.id)}
                               >
-                                <Trash2 />
+                                <MdOutlineDelete className="text-destructive h-4 w-4" />
                               </Button>
                             </div>
                           )}
                         </TableCell>
                         <TableCell>
-                          <Button variant="link" asChild className="px-0">
+                          <Button variant="link" asChild>
                             <Link
                               href={`/assignments/evaluate?id=${assignmentId}&submissionId=${submission.id}`}
                             >
@@ -1337,45 +1242,38 @@ const AdminAssignmentTable = ({
             </TableBody>
           </Table>
         )}
-      </div>
 
-      <TestReportModal
-        submissionId={reportSubmissionId}
-        open={Boolean(reportSubmissionId)}
-        onOpenChange={(open) => {
-          if (!open) setReportSubmissionId(null);
-        }}
-      />
+        <TestReportModal
+          submissionId={reportSubmissionId}
+          open={Boolean(reportSubmissionId)}
+          onOpenChange={(open) => {
+            if (!open) setReportSubmissionId(null);
+          }}
+        />
 
-      {modal && (
-        <Dialog open={modal} onOpenChange={setModal}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Select a message to send</DialogTitle>
-              <DialogDescription>
-                The message opens in WhatsApp Web, ready to send.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="divide-border flex max-h-[60vh] flex-col divide-y overflow-y-auto">
-              {messages.map((msg, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between gap-4 py-2"
-                >
-                  <p className="text-foreground text-sm">{msg}</p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onSend(msg)}
+        {modal && (
+          <Dialog open={modal} onOpenChange={setModal}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Select a message to send</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col gap-2">
+                {messages.map((msg, index) => (
+                  <div
+                    key={index}
+                    className="border-border flex items-center justify-between gap-4 border-b py-2"
                   >
-                    Send
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-    </section>
+                    <p className="text-foreground text-sm">{msg}</p>
+                    <Button variant="link" onClick={() => onSend(msg)}>
+                      Send
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+    </div>
   );
 };

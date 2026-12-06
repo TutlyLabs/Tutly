@@ -1,7 +1,6 @@
 "use client";
 
-import { Check, Loader2 } from "lucide-react";
-import Image from "next/image";
+import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -56,39 +55,22 @@ export default function OAuthConsentPage() {
   const appName = clientName ?? "An application";
 
   return (
-    <div className="bg-background flex min-h-dvh items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-4 p-5 sm:p-6">
-          <Image
-            src="/logo-with-bg.png"
-            alt="Tutly"
-            width={40}
-            height={40}
-            className="size-10 rounded-lg border"
-          />
-          <div className="space-y-1.5">
-            <CardTitle className="text-foreground text-xl leading-tight font-semibold">
-              Authorize {appName}
-            </CardTitle>
-            <p className="text-muted-foreground text-sm">
-              {appName} wants to access your Tutly account
-              {user.email ? ` (${user.email})` : ""}.
-            </p>
-          </div>
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <Card className="bg-card/95 w-full max-w-[420px] border shadow-xl">
+        <CardHeader className="space-y-2 text-center">
+          <CardTitle className="text-foreground text-xl font-semibold">
+            Authorize {appName}
+          </CardTitle>
+          <p className="text-muted-foreground text-sm">
+            {appName} wants to access your Tutly account
+            {user.email ? ` (${user.email})` : ""}.
+          </p>
         </CardHeader>
-        <CardContent className="space-y-4 p-5 pt-0 sm:p-6 sm:pt-0">
+        <CardContent className="space-y-4">
           {scopes.length > 0 && (
-            <ul className="divide-y rounded-lg border text-sm">
+            <ul className="text-foreground/90 list-disc space-y-1 pl-5 text-sm">
               {scopes.map((scope) => (
-                <li
-                  key={scope}
-                  className="flex items-start gap-2.5 px-3 py-2.5"
-                >
-                  <Check className="text-success mt-0.5 size-4 shrink-0" />
-                  <span className="text-foreground min-w-0 break-words">
-                    {SCOPE_LABELS[scope] ?? scope}
-                  </span>
-                </li>
+                <li key={scope}>{SCOPE_LABELS[scope] ?? scope}</li>
               ))}
             </ul>
           )}
@@ -98,19 +80,23 @@ export default function OAuthConsentPage() {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              className="h-11 flex-1 sm:h-9"
+              className="flex-1"
               disabled={submitting !== null}
               onClick={() => respond(false)}
             >
-              {submitting === "deny" && <Loader2 className="animate-spin" />}
+              {submitting === "deny" && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
               Deny
             </Button>
             <Button
-              className="h-11 flex-1 sm:h-9"
+              className="flex-1"
               disabled={submitting !== null}
               onClick={() => respond(true)}
             >
-              {submitting === "allow" && <Loader2 className="animate-spin" />}
+              {submitting === "allow" && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
               Allow
             </Button>
           </div>

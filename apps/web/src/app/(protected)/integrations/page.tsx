@@ -4,7 +4,6 @@ import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
-import { PageHeader } from "@tutly/ui/page-header";
 import { SandboxIntegration } from "./_components/Sandbox";
 import { ZoomIntegration } from "./_components/Zoom";
 import { GithubIntegration } from "./_components/Github";
@@ -36,25 +35,27 @@ export default function IntegrationsPage() {
   const accounts = accountsQ.data;
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Integrations"
-        description="Connect the tools and services you use with Tutly."
-      />
-
-      <div className="flex flex-col gap-4">
-        {workspaceProvidersEnabledQ.data && <WorkspaceProvidersIntegration />}
-
-        {features.codesandbox && (
-          <SandboxIntegration sandbox={accounts?.sandbox} />
-        )}
-        {features.zoom && <ZoomIntegration zoom={accounts?.zoom} />}
-        {features.github && <GithubIntegration github={accounts?.github} />}
-        {features.google && <GoogleIntegration google={accounts?.google} />}
-        {features.gemini && aiEnabledQ.data && (
-          <GeminiIntegration gemini={accounts?.gemini} />
-        )}
+    <div className="mx-auto w-full max-w-7xl space-y-4">
+      <div>
+        <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+          Integrations
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Connect your favorite tools and services to Tutly.
+        </p>
       </div>
+
+      {workspaceProvidersEnabledQ.data && <WorkspaceProvidersIntegration />}
+
+      {features.codesandbox && (
+        <SandboxIntegration sandbox={accounts?.sandbox} />
+      )}
+      {features.zoom && <ZoomIntegration zoom={accounts?.zoom} />}
+      {features.github && <GithubIntegration github={accounts?.github} />}
+      {features.google && <GoogleIntegration google={accounts?.google} />}
+      {features.gemini && aiEnabledQ.data && (
+        <GeminiIntegration gemini={accounts?.gemini} />
+      )}
     </div>
   );
 }

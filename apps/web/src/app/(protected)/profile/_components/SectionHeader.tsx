@@ -28,9 +28,13 @@ export function SectionHeader({
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-foreground text-base font-semibold">{title}</h2>
+        <h2 className="text-foreground text-base font-semibold sm:text-lg">
+          {title}
+        </h2>
         {description && (
-          <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>
+          <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">
+            {description}
+          </p>
         )}
       </div>
       <DropdownMenu>
@@ -38,22 +42,22 @@ export function SectionHeader({
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
+            className="h-8 w-8 shrink-0"
             aria-label={`${title} options`}
           >
-            <MoreVertical />
+            <MoreVertical className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem onClick={onToggle} className="cursor-pointer gap-2">
+          <DropdownMenuItem onClick={onToggle} className="cursor-pointer">
             {isEditing ? (
               <>
-                <X className="size-4" />
+                <X className="mr-2 h-4 w-4" />
                 Cancel
               </>
             ) : (
               <>
-                <Pencil className="size-4" />
+                <Pencil className="mr-2 h-4 w-4" />
                 Edit
               </>
             )}

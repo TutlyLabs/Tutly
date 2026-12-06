@@ -14,10 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
-import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
-import { PageHeader } from "@tutly/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -25,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
-import { Skeleton } from "@tutly/ui/skeleton";
 import { authClient } from "@/server/auth/client";
 
 /** Days. Capped by the plugin's `maxExpiresIn: 365`. */
@@ -172,69 +169,52 @@ export default function ApiKeys() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="API keys"
-        description="Let the Tutly CLI, an MCP client or your own scripts act as you. A key carries your permissions — treat it like a password."
-        actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus />
-            New key
-          </Button>
-        }
-      />
+    <div className="mx-auto w-full max-w-3xl space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+            API Keys
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Let the Tutly CLI, an MCP client or your own scripts act as you. A
+            key carries your permissions — treat it like a password.
+          </p>
+        </div>
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="mr-2 h-4 w-4" />
+          New key
+        </Button>
+      </div>
 
-      <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+      <div className="bg-card rounded-xl border p-4 shadow-sm sm:p-6">
         {loading ? (
-          <ul className="divide-y">
-            {[0, 1, 2].map((i) => (
-              <li
-                key={i}
-                className="flex items-center justify-between gap-3 p-4 sm:px-5"
-              >
-                <div className="min-w-0 flex-1 space-y-2">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-3 w-24" />
-                  <Skeleton className="h-3 w-2/3" />
-                </div>
-                <Skeleton className="h-8 w-20" />
-              </li>
-            ))}
-          </ul>
+          <div className="text-muted-foreground flex items-center justify-center gap-2 py-10 text-sm">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Loading keys…
+          </div>
         ) : keys.length === 0 ? (
-          <EmptyState
-            icon={<KeyRound />}
-            title="No API keys yet"
-            description="Create a key to use the Tutly CLI, an MCP client or your own scripts."
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCreateOpen(true)}
-              >
-                <Plus />
-                New key
-              </Button>
-            }
-          />
+          <div className="text-muted-foreground flex flex-col items-center gap-2 py-10 text-center text-sm">
+            <KeyRound className="h-8 w-8 opacity-40" />
+            <p>No API keys yet.</p>
+          </div>
         ) : (
-          <ul className="divide-y">
+          <ul className="space-y-3">
             {keys.map((key) => {
               const expired = isExpired(key);
               const disabled = key.enabled === false;
               return (
                 <li
                   key={key.id}
-                  className="hover:bg-muted/60 flex flex-wrap items-center justify-between gap-3 p-4 transition-colors sm:px-5"
+                  className="hover:border-primary/50 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 transition-colors"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-medium">
+                      <p className="truncate font-medium">
                         {key.name ?? "Unnamed key"}
                       </p>
-                      {expired && <Badge variant="danger">Expired</Badge>}
+                      {expired && <Badge variant="destructive">Expired</Badge>}
                       {disabled && !expired && (
-                        <Badge variant="muted">Disabled</Badge>
+                        <Badge variant="secondary">Disabled</Badge>
                       )}
                     </div>
                     <p className="text-muted-foreground font-mono text-xs">
@@ -250,18 +230,19 @@ export default function ApiKeys() {
                     </p>
                   </div>
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     size="sm"
-                    className="text-destructive hover:bg-destructive/12 hover:text-destructive"
                     disabled={revoking === key.id}
                     onClick={() => void handleRevoke(key.id, key.name)}
                   >
                     {revoking === key.id ? (
-                      <Loader2 className="animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Trash2 />
+                      <>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Revoke
+                      </>
                     )}
-                    Revoke
                   </Button>
                 </li>
               );
@@ -271,7 +252,7 @@ export default function ApiKeys() {
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Create an API key</DialogTitle>
             <DialogDescription>
@@ -298,7 +279,7 @@ export default function ApiKeys() {
             <div className="space-y-2">
               <Label htmlFor="api-key-expiry">Expires in</Label>
               <Select value={expiryDays} onValueChange={setExpiryDays}>
-                <SelectTrigger id="api-key-expiry" className="w-full">
+                <SelectTrigger id="api-key-expiry">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -317,7 +298,7 @@ export default function ApiKeys() {
               Cancel
             </Button>
             <Button disabled={creating} onClick={() => void handleCreate()}>
-              {creating && <Loader2 className="animate-spin" />}
+              {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Create key
             </Button>
           </DialogFooter>
@@ -328,7 +309,7 @@ export default function ApiKeys() {
         open={Boolean(newKey)}
         onOpenChange={(open) => !open && setNewKey(null)}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Copy your API key</DialogTitle>
             <DialogDescription>
@@ -338,16 +319,15 @@ export default function ApiKeys() {
           </DialogHeader>
 
           <div className="flex items-center gap-2">
-            <code className="bg-muted min-w-0 flex-1 truncate rounded-md border px-3 py-2.5 font-mono text-xs">
+            <code className="bg-muted min-w-0 flex-1 truncate rounded-md border px-3 py-2 font-mono text-xs">
               {newKey}
             </code>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Copy API key"
-              onClick={() => void copyKey()}
-            >
-              {copied ? <Check /> : <Copy />}
+            <Button variant="outline" size="sm" onClick={() => void copyKey()}>
+              {copied ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
             </Button>
           </div>
 

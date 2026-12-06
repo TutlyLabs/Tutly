@@ -16,7 +16,6 @@ import {
   AccordionTrigger,
 } from "@tutly/ui/accordion";
 import { Button } from "@tutly/ui/button";
-import { Badge } from "@tutly/ui/badge";
 import {
   Form,
   FormControl,
@@ -222,35 +221,26 @@ export const SandboxIntegration = ({
   }
 
   return (
-    <Accordion
-      type="single"
-      collapsible
-      className="bg-card w-full rounded-xl border shadow-xs"
-    >
+    <Accordion type="single" collapsible className="mt-8 w-full">
       <AccordionItem value="codesandbox">
-        <AccordionTrigger className="items-center px-4 py-3 hover:no-underline sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
+        <AccordionTrigger className="flex flex-row items-center gap-4 p-4">
+          <div className="flex flex-row items-center gap-4">
             <Image
               src="/integrations/codesandbox.png"
               alt="Codesandbox"
               width={28}
               height={28}
-              className="size-8 shrink-0 object-contain"
+              className="h-7 w-7"
             />
-            <span className="text-foreground truncate text-sm font-semibold">
-              CodeSandbox
-            </span>
-            <Badge variant={sandbox ? "success" : "muted"}>
-              {sandbox ? "Connected" : "Not connected"}
-            </Badge>
+            <span className="text-lg font-semibold">Codesandbox</span>
           </div>
         </AccordionTrigger>
-        <AccordionContent className="px-4 sm:px-5">
-          <div className="flex flex-col">
-            <div className="bg-muted/50 text-muted-foreground mb-4 rounded-lg border p-4 text-sm">
-              <p className="text-foreground mb-2 font-medium">
-                How to set up the CodeSandbox integration
-              </p>
+        <AccordionContent className="p-4 pt-0">
+          <div className="flex flex-col gap-2">
+            <div className="mb-4 rounded border-l-4 border-orange-500 bg-orange-100 p-4 text-orange-700">
+              <strong className="mb-2 block">
+                How to set up CodeSandbox Integration:
+              </strong>
               <ol className="list-inside list-decimal space-y-1">
                 <li>
                   Create or log into your{" "}
@@ -258,7 +248,7 @@ export const SandboxIntegration = ({
                     href="https://codesandbox.io/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary underline-offset-4 hover:underline"
+                    className="text-orange-700 underline"
                   >
                     CodeSandbox account
                   </Link>
@@ -270,13 +260,13 @@ export const SandboxIntegration = ({
                     href="https://codesandbox.io/t/api"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary underline-offset-4 hover:underline"
+                    className="text-orange-700 underline"
                   >
                     codesandbox.io/t/api
                   </Link>{" "}
                   (enable all scopes).
                 </li>
-                <li>Select Validate to check the key.</li>
+                <li>Click on validate button to validate the API key.</li>
               </ol>
             </div>
           </div>
@@ -286,13 +276,13 @@ export const SandboxIntegration = ({
               className="flex flex-col gap-2"
               autoComplete="off"
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="flex flex-row items-center gap-2">
                 <FormField
                   control={form.control}
                   name="apiKey"
                   render={({ field }) => (
-                    <FormItem className="w-full space-y-2">
-                      <FormLabel>CodeSandbox API key</FormLabel>
+                    <FormItem className="w-full">
+                      <FormLabel>Enter Codesandbox API Key</FormLabel>
                       <FormControl>
                         <Input
                           id="codesandbox-api-key"
@@ -311,40 +301,45 @@ export const SandboxIntegration = ({
                 {(!sandbox || editMode) && (
                   <Button
                     type="submit"
-                    className="shrink-0"
+                    className="mt-auto shrink-0"
                     disabled={checking || !editMode}
                   >
-                    {checking && <Loader2 className="animate-spin" />}
-                    Validate
+                    {checking ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      "Validate"
+                    )}
                   </Button>
                 )}
 
                 {sandbox && !editMode && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="shrink-0"
-                    onClick={handleEdit}
-                  >
-                    Edit
-                  </Button>
+                  <div className="mt-auto flex flex-row items-center gap-2">
+                    <div className="flex-1" />
+                    <Button
+                      type="button"
+                      className="mt-auto shrink-0"
+                      onClick={handleEdit}
+                    >
+                      Edit
+                    </Button>
+                  </div>
                 )}
               </div>
             </form>
           </Form>
           {showChecks && editMode && (
-            <div className="mt-4">
-              <div className="flex w-full flex-col gap-3 rounded-lg border p-4">
-                <h4 className="text-foreground text-sm font-semibold">
-                  Preflight checks
+            <div className="mt-6 flex flex-col items-center justify-center">
+              <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border bg-transparent p-6">
+                <h4 className="mb-2 text-center text-base font-semibold">
+                  Preflight Checks
                 </h4>
                 <PermissionCheck
-                  label="Sandbox creation"
+                  label="Sandbox Creation"
                   result={results.create}
                 />
-                <PermissionCheck label="Sandbox read" result={results.read} />
-                <PermissionCheck label="Sandbox edit" result={results.edit} />
-                <PermissionCheck label="VM manage" result={results.vmManage} />
+                <PermissionCheck label="Sandbox Read" result={results.read} />
+                <PermissionCheck label="Sandbox Edit" result={results.edit} />
+                <PermissionCheck label="VM Manage" result={results.vmManage} />
               </div>
             </div>
           )}
@@ -361,25 +356,27 @@ function PermissionCheck({
   label: string;
   result: { ok: boolean | null | "skipped"; error?: string } | null;
 }) {
-  let icon = <Loader2 className="text-muted-foreground size-4 animate-spin" />;
+  let icon = <Loader2 className="h-4 w-4 animate-spin text-gray-400" />;
   let errorMsg = "";
 
   if (result && result.ok === true) {
-    icon = <CheckCircle2 className="text-success size-4" />;
+    icon = <CheckCircle2 className="h-4 w-4 text-green-600" />;
   } else if (result && result.ok === false) {
-    icon = <XCircle className="text-destructive size-4" />;
+    icon = <XCircle className="h-4 w-4 text-red-600" />;
     errorMsg = result.error || "";
   } else if (result && result.ok === "skipped") {
-    icon = <SkipForward className="text-muted-foreground size-4" />;
+    icon = <SkipForward className="h-4 w-4 text-gray-400" />;
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="shrink-0">{icon}</span>
-      <span className="text-foreground font-medium">{label}</span>
-      {errorMsg && <span className="text-destructive text-xs">{errorMsg}</span>}
+    <div className="flex items-center gap-2">
+      <span className="flex-shrink-0">{icon}</span>
+      <span className="font-medium">{label}</span>
+      {errorMsg && (
+        <span className="ml-2 text-xs text-red-500">{errorMsg}</span>
+      )}
       {result?.ok === "skipped" && (
-        <span className="text-muted-foreground text-xs">Skipped</span>
+        <span className="ml-2 text-xs text-gray-500">Skipped</span>
       )}
     </div>
   );

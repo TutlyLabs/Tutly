@@ -21,9 +21,7 @@ const SortBy = () => {
 
   return (
     <div className="flex items-center border-b p-1 sm:p-2">
-      <p className="text-muted-foreground text-xs font-medium text-nowrap max-sm:hidden">
-        Sort by
-      </p>
+      <p className="text-sm font-semibold text-nowrap max-sm:hidden">Sort by</p>
       <div className="sm:ml-2">
         <Select
           defaultValue={searchParams.get("sortBy") || "username"}
@@ -34,10 +32,10 @@ const SortBy = () => {
           </SelectTrigger>
           <SelectContent className="text-xs">
             <SelectItem value="username">Username</SelectItem>
-            <SelectItem value="submissionDate">Submission date</SelectItem>
+            <SelectItem value="submissionDate">Submission Date</SelectItem>
             <SelectItem value="points">Points</SelectItem>
-            <SelectItem value="submissionIndex">Submission index</SelectItem>
-            <SelectItem value="submissionCount">Submission count</SelectItem>
+            <SelectItem value="submissionIndex">Submission Index</SelectItem>
+            <SelectItem value="submissionCount">Submission Count</SelectItem>
           </SelectContent>
         </Select>
       </div>
