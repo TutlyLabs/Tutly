@@ -89,8 +89,8 @@ export default function TopProgress() {
           background: linear-gradient(
             90deg,
             transparent 0%,
-            var(--primary) 35%,
-            color-mix(in oklab, var(--primary) 60%, white) 65%,
+            hsl(var(--primary-h, 217) 91% 60% / 0.95) 35%,
+            hsl(var(--primary-h, 217) 91% 75% / 0.95) 65%,
             transparent 100%
           );
           transform: translateX(-100%);
