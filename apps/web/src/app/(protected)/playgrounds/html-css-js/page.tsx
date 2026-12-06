@@ -1,9 +1,6 @@
 "use client";
 
-import { ShieldAlert } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-
-import { EmptyState } from "@tutly/ui/empty-state";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
@@ -32,13 +29,7 @@ export default function HtmlCssJsPlaygroundPage() {
   if (!user) return <PageLoader />;
   if (submissionId && submissionQ.isLoading) return <PageLoader />;
   if (submissionId && !submissionQ.data) {
-    return (
-      <EmptyState
-        icon={<ShieldAlert />}
-        title="Submission not available"
-        description="Access denied, or the submission could not be found."
-      />
-    );
+    return <div>Access Denied or submission not found</div>;
   }
 
   const initialFiles = submissionQ.data?.initialFiles as

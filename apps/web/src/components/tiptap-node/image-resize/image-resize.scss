@@ -23,13 +23,13 @@
 
 /* Selection border */
 .image-resizer-wrapper.ProseMirror-selectednode {
-  outline: 2px solid var(--primary);
+  outline: 2px solid #3b82f6;
   outline-offset: 2px;
   border-radius: 8px;
 }
 
 .image-resizer-wrapper.ProseMirror-selectednode .postimage {
-  box-shadow: 0 0 0 2px var(--primary);
+  box-shadow: 0 0 0 2px #3b82f6;
 }
 
 /* Image Control Wrapper */
@@ -55,8 +55,8 @@
 /* Resize Handles */
 .image-resizer {
   position: absolute;
-  background: var(--primary);
-  border: 2px solid var(--background);
+  background: #3b82f6;
+  border: 2px solid white;
   border-radius: 2px;
   pointer-events: auto;
   z-index: 10;
@@ -65,7 +65,7 @@
 }
 
 .image-resizer:hover {
-  background: var(--primary);
+  background: #1d4ed8;
   transform: scale(1.1);
 }
 
@@ -145,20 +145,20 @@
 
 /* Dark mode support */
 .dark .image-resizer-wrapper.ProseMirror-selectednode {
-  outline-color: var(--primary);
+  outline-color: #60a5fa;
 }
 
 .dark .image-resizer-wrapper.ProseMirror-selectednode .postimage {
-  box-shadow: 0 0 0 2px var(--primary);
+  box-shadow: 0 0 0 2px #60a5fa;
 }
 
 .dark .image-resizer {
-  background: var(--primary);
-  border-color: var(--background);
+  background: #60a5fa;
+  border-color: #1f2937;
 }
 
 .dark .image-resizer:hover {
-  background: var(--primary);
+  background: #3b82f6;
 }
 
 /* Readonly mode styles */
