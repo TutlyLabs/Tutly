@@ -1,70 +1,42 @@
-"use client";
-
-import React from "react";
+import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
-import { GithubButton } from "@/components/ui/gitstar-button";
+import { site } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "Under maintenance",
+  robots: { index: false },
+};
 
 export default function UnderMaintenance() {
   return (
-    <div>
-      {maintenanceNavbar()}
-      <div className="my-10 flex flex-col items-center gap-6">
-        <div className="space-y-4 text-center">
-          <h1 className="bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-4xl font-bold text-transparent md:text-5xl">
-            Under Maintenance
+    <section className="grain">
+      <div className="container grid items-center gap-10 py-20 lg:grid-cols-2">
+        <div>
+          <p className="eyebrow">Under maintenance</p>
+          <h1 className="display mt-4 text-5xl sm:text-7xl">
+            We&apos;ll be back <em className="font-normal">shortly.</em>
           </h1>
-
-          <h2 className="text-xl font-semibold md:text-2xl">
-            We&apos;ll be back online shortly
-          </h2>
+          <p className="text-ink-soft mt-6 max-w-md text-lg leading-relaxed">
+            Tutly is down for now and the team is working on it. Thank you for
+            your patience.
+          </p>
+          <a
+            href={site.status}
+            className="btn btn-ghost mt-8"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Check service status
+          </a>
         </div>
         <Image
           src="/maintenance.svg"
-          className="block"
           width={500}
           height={500}
-          alt="icon"
+          alt=""
+          className="mx-auto"
         />
-        <p className="mx-auto mt-5 max-w-[700px] text-center text-base md:text-xl">
-          Our server is down due to unforeseen reasons. The engineering team is
-          already working on it. We&apos;re treating the issue with the urgency
-          it deserves. Thanks for your patience!
-        </p>
       </div>
-    </div>
+    </section>
   );
 }
-
-const maintenanceNavbar = () => {
-  return (
-    <div className="sticky top-0 z-50 bg-[#11172e] py-4 shadow-sm">
-      <div className="container flex items-center justify-between">
-        <div className="flex items-center gap-4 sm:gap-20">
-          <Link href="/" className="flex items-center space-x-2">
-            <Image
-              src="/logo.png"
-              className="rounded"
-              width={24}
-              height={24}
-              alt="logo"
-            />
-            <div>
-              <h1 className="text-xl font-extrabold text-white sm:text-2xl">
-                Tutly
-              </h1>
-            </div>
-          </Link>
-        </div>
-        <div className="flex items-center gap-3 sm:gap-6">
-          <GithubButton
-            variant={"outline"}
-            size={"sm"}
-            label="Star on GitHub"
-            repoUrl="https://github.com/TutlyLabs/Tutly/"
-          />
-        </div>
-      </div>
-    </div>
-  );
-};

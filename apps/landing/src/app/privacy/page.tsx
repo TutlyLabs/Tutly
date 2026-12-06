@@ -3,38 +3,23 @@ import { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Tutly | Privacy Policy",
+  title: "Privacy Policy",
   description: "Privacy Policy for Tutly",
 };
 
 function Page() {
   return (
-    <div className="container mx-auto min-h-screen px-4">
-      <div className="flex h-64 flex-col items-center justify-center gap-8 border-b border-gray-200">
-        <h1 className="text-center text-4xl font-bold tracking-wider uppercase">
-          Privacy Policy
-        </h1>
-        <h2 className="text-center text-sm font-medium text-gray-500">
-          Last Updated: February 25, 2025
-        </h2>
+    <div className="container max-w-3xl pb-24">
+      <div className="border-ink border-b-2 pt-16 pb-10 sm:pt-24">
+        <h1 className="display text-5xl sm:text-6xl">Privacy Policy</h1>
+        <p className="eyebrow mt-5">Last Updated: February 25, 2025</p>
       </div>
-      <div className="space-y-8 py-12 text-base font-light">
-        <p className="leading-relaxed">
+      <div className="legal space-y-6 py-10">
+        <p>
           This Privacy Policy explains how we collect, use, disclose, and
           safeguard your personal information when you visit our websites,
-          <Link
-            href="https://tutly.in"
-            className="font-semibold text-blue-500 hover:underline"
-          >
-            tutly.in
-          </Link>{" "}
-          and{" "}
-          <Link
-            href="https://learn.tutly.in"
-            className="font-semibold text-blue-500 hover:underline"
-          >
-            learn.tutly.in
-          </Link>
+          <Link href="https://tutly.in">tutly.in</Link> and{" "}
+          <Link href="https://learn.tutly.in">learn.tutly.in</Link>
           , or use our services. By accessing or using Tutly, you agree to the
           collection and use of your data as described in this Privacy Policy.
           If you do not agree with any part of this policy, you should refrain
@@ -50,10 +35,8 @@ function Page() {
           Indian IT Act 2000.
         </p>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            1. Information We Collect
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>1. Information We Collect</h2>
+          <p>
             When you use Tutly, we collect various types of data to provide a
             seamless and efficient learning experience. This includes
             information that you provide directly, data collected automatically,
@@ -61,10 +44,8 @@ function Page() {
           </p>
           <div className="space-y-6">
             <div>
-              <h3 className="mb-3 text-lg font-bold tracking-wide uppercase">
-                1.1 Personal Information Provided by Users
-              </h3>
-              <p className="leading-relaxed">
+              <h3>1.1 Personal Information Provided by Users</h3>
+              <p>
                 When an instructor registers on Tutly, we collect essential
                 details such as their full name, email address, institutional
                 affiliation, and profile photo if uploaded. Instructors also
@@ -79,10 +60,8 @@ function Page() {
               </p>
             </div>
             <div>
-              <h3 className="mb-3 text-lg font-bold tracking-wide uppercase">
-                1.2 Automatically Collected Data
-              </h3>
-              <p className="leading-relaxed">
+              <h3>1.2 Automatically Collected Data</h3>
+              <p>
                 When users visit our platform, certain data is automatically
                 collected to improve performance and security. This includes
                 information such as IP addresses, browser type and version,
@@ -94,10 +73,8 @@ function Page() {
               </p>
             </div>
             <div>
-              <h3 className="mb-3 text-lg font-bold tracking-wide uppercase">
-                1.3 Information from Third-Party Integrations
-              </h3>
-              <p className="leading-relaxed">
+              <h3>1.3 Information from Third-Party Integrations</h3>
+              <p>
                 Tutly integrates with external services such as Google
                 Authentication, payment processors, and analytics providers.
                 When users log in using Google Sign-In, we receive their name
@@ -110,10 +87,8 @@ function Page() {
           </div>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            2. How We Use Your Data
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>2. How We Use Your Data</h2>
+          <p>
             The primary reason for collecting user data is to ensure the smooth
             operation of Tutly and provide a personalized learning experience.
             We use the information to create instructor accounts, enroll
@@ -133,10 +108,8 @@ function Page() {
           </p>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            3. Data Sharing and Disclosure
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>3. Data Sharing and Disclosure</h2>
+          <p>
             Tutly does not sell or rent user data to third parties. However, we
             may share specific data in cases where it is necessary for platform
             functionality or legal compliance. Instructors have access to
@@ -152,10 +125,8 @@ function Page() {
           </p>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            4. Data Security Measures
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>4. Data Security Measures</h2>
+          <p>
             We take data security seriously and implement advanced security
             measures to safeguard user information. All data transmissions on
             Tutly are encrypted using SSL/TLS encryption to prevent unauthorized
@@ -172,10 +143,8 @@ function Page() {
           </p>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            5. Cookies and Tracking Technologies
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>5. Cookies and Tracking Technologies</h2>
+          <p>
             Tutly uses cookies and similar tracking technologies to enhance the
             user experience. Cookies help us remember user preferences, track
             login sessions securely, and analyze platform usage to improve
@@ -188,41 +157,33 @@ function Page() {
           </p>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            6. User Rights and Data Control
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>6. User Rights and Data Control</h2>
+          <p>
             As a Tutly user, you have the right to access, modify, and delete
             your personal data. Instructors and students can update their
             profile information through the account settings page. If a user
             wishes to delete their account permanently, they can submit a
-            request to <span className="text-blue-500">support@tutly.in</span>,
-            and the process will be completed within{" "}
-            <span className="font-semibold">14 days</span>. Users also have the
-            right to opt out of promotional communications and control their
-            notification preferences.
+            request to <span>support@tutly.in</span>, and the process will be
+            completed within <span className="font-semibold">14 days</span>.
+            Users also have the right to opt out of promotional communications
+            and control their notification preferences.
           </p>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            7. Data Retention Policy
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>7. Data Retention Policy</h2>
+          <p>
             We retain user data for as long as it is necessary to provide our
             services. Instructor and student data remain stored as long as their
             respective courses are active. If an account remains inactive for 24
             months, it may be permanently deleted along with its associated
             data. However, certain records may be retained longer if required by
             law or for security purposes. Users can request early deletion of
-            their accounts by contacting{" "}
-            <span className="text-blue-500">support@tutly.in</span>.
+            their accounts by contacting <span>support@tutly.in</span>.
           </p>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            8. Changes to This Privacy Policy
-          </h2>
-          <p className="mb-4 leading-relaxed">
+          <h2>8. Changes to This Privacy Policy</h2>
+          <p>
             Tutly reserves the right to update this Privacy Policy periodically.
             Any significant changes will be communicated through email
             notifications or platform announcements. Users are encouraged to
@@ -232,13 +193,10 @@ function Page() {
           </p>
         </div>
         <div>
-          <h2 className="mb-4 text-xl font-bold tracking-wide uppercase">
-            9. Contact Information
-          </h2>
-          <p className="leading-relaxed">
+          <h2>9. Contact Information</h2>
+          <p>
             For any questions or concerns regarding this Privacy Policy, users
-            can reach out to us at:{" "}
-            <span className="text-blue-500">support@tutly.in</span>
+            can reach out to us at: <span>support@tutly.in</span>
           </p>
         </div>
       </div>
