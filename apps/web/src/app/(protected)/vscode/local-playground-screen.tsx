@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Download,
 } from "lucide-react";
+import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
 import { toast } from "sonner";
@@ -38,21 +39,20 @@ const CommandDisplay = ({ command }: { command: string }) => {
   const parts = command.split(" ");
 
   return (
-    <div className="truncate font-mono text-sm">
+    <div className="truncate font-mono text-sm" title={command}>
       {parts.map((part, i) => {
-        let colorClass = "text-white/90";
+        let colorClass = "text-foreground";
 
         if (["npx", "git", "cd", "npm", "install"].includes(part)) {
-          colorClass = "text-purple-400 font-bold";
+          colorClass = "text-primary font-semibold";
         } else if (part === "tutly") {
-          colorClass = "text-blue-400 font-semibold";
+          colorClass = "text-primary";
         } else if (["assignment", "playground", "clone"].includes(part)) {
-          colorClass = "text-cyan-400";
+          colorClass = "text-info";
         } else if (part.startsWith("-")) {
-          colorClass = "text-yellow-400";
+          colorClass = "text-warning";
         } else {
-          // Arguments / IDs / Paths
-          colorClass = "text-emerald-200/90";
+          colorClass = "text-foreground";
         }
 
         return (
@@ -65,6 +65,39 @@ const CommandDisplay = ({ command }: { command: string }) => {
     </div>
   );
 };
+
+const CommandStep = ({
+  index,
+  command,
+  label,
+  copied,
+  onCopy,
+}: {
+  index: number;
+  command: string;
+  label: string;
+  copied: boolean;
+  onCopy: () => void;
+}) => (
+  <div className="bg-muted/40 flex items-center gap-3 rounded-lg border py-2 pr-2 pl-3">
+    <div className="bg-muted text-muted-foreground grid size-6 shrink-0 place-items-center rounded-md text-xs font-medium tabular-nums">
+      {index}
+    </div>
+    <div className="min-w-0 flex-1">
+      <CommandDisplay command={command} />
+      <div className="text-muted-foreground mt-0.5 text-xs">{label}</div>
+    </div>
+    <Button
+      size="icon"
+      variant="ghost"
+      onClick={onCopy}
+      aria-label={`Copy command: ${command}`}
+      className="text-muted-foreground hover:text-foreground shrink-0"
+    >
+      {copied ? <CheckCircle2 className="text-success" /> : <Copy />}
+    </Button>
+  </div>
+);
 
 export function LocalPlaygroundSetupScreen({
   assignmentId,
@@ -291,31 +324,23 @@ export function LocalPlaygroundSetupScreen({
       ];
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#09090b] text-white">
-      {/* Ambient Background Effects */}
-      <div className="absolute top-[-20%] left-[-10%] h-[50%] w-[50%] animate-pulse rounded-full bg-blue-600/20 blur-[120px]" />
-      <div className="absolute right-[-10%] bottom-[-20%] h-[50%] w-[50%] animate-pulse rounded-full bg-purple-600/20 blur-[120px]" />
+    <div className="bg-background text-foreground absolute inset-0 z-50 flex flex-col overflow-y-auto">
+      <div className="m-auto grid w-full max-w-5xl grid-cols-1 items-center gap-6 p-4 sm:p-6 lg:grid-cols-2 lg:gap-10">
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <Badge variant="muted">
+              <Terminal />
+              Local environment
+            </Badge>
 
-      <div className="relative z-10 grid w-full max-w-5xl grid-cols-1 items-center gap-8 p-6 lg:grid-cols-2">
-        {/* Left Side: Welcome & Context */}
-        <div className="space-y-8">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-white/60 backdrop-blur-md">
-              <Terminal className="h-3 w-3" />
-              <span>Local Environment</span>
-            </div>
-
-            <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
-              <span className="mb-2 block text-2xl font-medium text-white/40">
+            <h1 className="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">
+              <span className="text-muted-foreground mb-1 block text-base font-medium">
                 Hi {userName},
               </span>
-              Let&apos;s get you <br />
-              <span className="bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-                ready to code.
-              </span>
+              Let&apos;s get you ready to code.
             </h1>
 
-            <p className="max-w-md text-lg leading-relaxed text-white/60">
+            <p className="text-muted-foreground max-w-md text-sm leading-relaxed">
               {isConnected
                 ? "Your local playground is connected and ready. You can start coding immediately."
                 : "Connect your local machine to start working on this assignment in a powerful isolated environment."}
@@ -323,284 +348,206 @@ export function LocalPlaygroundSetupScreen({
           </div>
 
           {assignmentName && (
-            <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#0f0f14] p-1 transition-all hover:border-white/20">
-              <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 via-purple-500/5 to-transparent opacity-50" />
+            <div className="bg-card flex items-center gap-3 rounded-xl border p-4 shadow-xs">
+              <div className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
+                <Terminal className="size-5" />
+              </div>
 
-              <div className="relative flex items-center gap-5 rounded-xl bg-white/[0.02] p-5 backdrop-blur-sm">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/5 bg-gradient-to-br from-blue-500/20 to-purple-500/20 shadow-inner">
-                  <Terminal className="h-7 w-7 text-blue-400" />
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <Badge variant="info">Active assignment</Badge>
+                  <span className="text-muted-foreground truncate text-xs font-medium">
+                    {courseName}
+                  </span>
                 </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex items-center gap-2">
-                    <span className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-300">
-                      Active Assignment
-                    </span>
-                    <span className="text-[10px] font-medium tracking-wider text-white/30 uppercase">
-                      {courseName}
-                    </span>
-                  </div>
-                  <h3 className="truncate text-xl leading-tight font-bold text-white">
-                    {assignmentName}
-                  </h3>
-                  <div className="mt-1 flex items-center gap-2 font-mono text-xs text-white/50">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" />
-                    Workspace Ready
-                  </div>
+                <h3 className="text-foreground truncate text-base font-semibold">
+                  {assignmentName}
+                </h3>
+                <div className="text-muted-foreground mt-1 flex items-center gap-2 font-mono text-xs">
+                  <span className="bg-success size-1.5 rounded-full" />
+                  Workspace ready
                 </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Side: Action Card */}
-        <div className="relative">
-          <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-blue-600 to-purple-600 opacity-20 blur-xl" />
-          <div className="relative rounded-3xl border border-white/10 bg-[#0f0f14]/80 p-8 shadow-2xl backdrop-blur-xl">
-            {/* Connection Status Header */}
-            <div className="mb-8 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div
-                  className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-full transition-all duration-500",
-                    isConnected
-                      ? "bg-green-500/20 text-green-400"
-                      : errorMessage
-                        ? "bg-red-500/20 text-red-400"
-                        : "bg-white/5 text-white/40",
-                  )}
-                >
-                  {isConnected ? (
-                    <Wifi className="h-5 w-5" />
-                  ) : errorMessage ? (
-                    <AlertCircle className="h-5 w-5" />
-                  ) : (
-                    <WifiOff className="h-5 w-5" />
-                  )}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={cn(
-                        "font-semibold",
-                        errorMessage ? "text-red-400" : "text-white",
-                      )}
-                    >
-                      {isConnected
-                        ? "System Connected"
-                        : updateAvailable
-                          ? "Update Required"
-                          : errorMessage
-                            ? "Connection Error"
-                            : "Waiting for Connection"}
-                    </div>
-                    <PlaygroundHelpDialog />
+        <div className="bg-card rounded-xl border p-4 shadow-xs sm:p-6">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className={cn(
+                  "grid size-9 shrink-0 place-items-center rounded-lg transition-colors",
+                  isConnected
+                    ? "bg-success/12 text-success"
+                    : errorMessage
+                      ? "bg-destructive/12 text-destructive"
+                      : "bg-muted text-muted-foreground",
+                )}
+              >
+                {isConnected ? (
+                  <Wifi className="size-5" />
+                ) : errorMessage ? (
+                  <AlertCircle className="size-5" />
+                ) : (
+                  <WifiOff className="size-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1">
+                  <div
+                    className={cn(
+                      "text-base font-semibold",
+                      errorMessage ? "text-destructive" : "text-foreground",
+                    )}
+                  >
+                    {isConnected
+                      ? "System connected"
+                      : updateAvailable
+                        ? "Update required"
+                        : errorMessage
+                          ? "Connection error"
+                          : "Waiting for connection"}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-white/50">
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        isConnected
-                          ? "animate-pulse bg-green-500"
-                          : errorMessage
-                            ? "bg-red-500"
-                            : "bg-amber-500",
-                      )}
-                    />
+                  <PlaygroundHelpDialog />
+                </div>
+                <div className="text-muted-foreground flex items-start gap-2 text-xs">
+                  <span
+                    className={cn(
+                      "mt-1.5 size-1.5 shrink-0 rounded-full",
+                      isConnected
+                        ? "bg-success"
+                        : errorMessage
+                          ? "bg-destructive"
+                          : "bg-warning",
+                    )}
+                  />
+                  <span className={cn(isConnected && "font-mono")}>
                     {isConnected
                       ? "localhost:4242"
                       : errorMessage || "Checking status..."}
-                  </div>
+                  </span>
                 </div>
               </div>
-
-              {!isConnected && !errorMessage && (
-                <div className="h-8 w-8">
-                  <Loader2 className="h-full w-full animate-spin text-white/20" />
-                </div>
-              )}
             </div>
 
-            {isConnected ? (
-              // Connected State
-              <div className="animate-in fade-in slide-in-from-bottom-4 space-y-6 duration-500">
-                <div className="rounded-2xl border border-green-500/20 bg-green-500/10 p-6">
-                  <div className="flex items-start gap-4">
-                    <FolderOpen className="mt-1 h-6 w-6 shrink-0 text-green-400" />
-                    <div className="space-y-1 overflow-hidden">
-                      <div className="text-sm font-medium text-green-400">
-                        Connected Directory
-                      </div>
-                      <div
-                        className="truncate font-mono text-lg text-white/90"
-                        title={connectedDirectory || ""}
-                      >
-                        {connectedDirectory || "Unknown Directory"}
-                      </div>
-                    </div>
+            {!isConnected && !errorMessage && (
+              <Loader2 className="text-muted-foreground size-4 shrink-0 animate-spin" />
+            )}
+          </div>
+
+          {isConnected ? (
+            <div className="space-y-4">
+              <div className="bg-success/12 flex items-start gap-3 rounded-lg p-4">
+                <FolderOpen className="text-success mt-0.5 size-5 shrink-0" />
+                <div className="min-w-0 space-y-1">
+                  <div className="text-success text-sm font-medium">
+                    Connected directory
+                  </div>
+                  <div
+                    className="text-foreground truncate font-mono text-sm"
+                    title={connectedDirectory || ""}
+                  >
+                    {connectedDirectory || "Unknown directory"}
                   </div>
                 </div>
-
-                <Button
-                  onClick={onComplete}
-                  className="h-14 w-full rounded-xl bg-white text-lg font-semibold text-black shadow-[0_0_20px_rgba(255,255,255,0.2)] transition-all hover:scale-[1.02] hover:bg-white/90 active:scale-[0.98]"
-                >
-                  Start Coding
-                  <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
               </div>
-            ) : updateAvailable ? (
-              // Update Required State
-              <div className="animate-in fade-in slide-in-from-bottom-4 space-y-6 duration-500">
-                <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-6">
-                  <div className="flex items-start gap-4">
-                    <Download className="mt-1 h-6 w-6 shrink-0 text-amber-400" />
-                    <div className="space-y-1 overflow-hidden">
-                      <div className="text-sm font-medium text-amber-400">
-                        Update Required
-                      </div>
-                      <div className="text-sm text-white/80">
-                        Your CLI version (v{updateAvailable.current}) is
-                        outdated. Please update to v{updateAvailable.latest} to
-                        continue.
-                      </div>
-                    </div>
+
+              <Button onClick={onComplete} size="lg" className="w-full">
+                Start coding
+                <ArrowRight />
+              </Button>
+            </div>
+          ) : updateAvailable ? (
+            <div className="space-y-4">
+              <div className="bg-warning/12 flex items-start gap-3 rounded-lg p-4">
+                <Download className="text-warning mt-0.5 size-5 shrink-0" />
+                <div className="min-w-0 space-y-1">
+                  <div className="text-warning text-sm font-medium">
+                    Update required
                   </div>
+                  <div className="text-foreground text-sm">
+                    Your CLI version (v{updateAvailable.current}) is outdated.
+                    Please update to v{updateAvailable.latest} to continue.
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <CommandStep
+                  index={1}
+                  command="npm install -g tutly@latest"
+                  label="Update CLI"
+                  copied={copiedSteps.has(0)}
+                  onCopy={() => handleCopy("npm install -g tutly@latest", 0)}
+                />
+                <CommandStep
+                  index={2}
+                  command="npx tutly playground"
+                  label="Restart server"
+                  copied={copiedSteps.has(1)}
+                  onCopy={() => handleCopy("npx tutly playground", 1)}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {!browserSupported && (
+                <div className="bg-warning/12 flex gap-3 rounded-lg p-3 text-sm">
+                  <Chrome className="text-warning size-5 shrink-0" />
+                  <div className="text-foreground">
+                    <span className="text-warning font-semibold">
+                      Browser notice:
+                    </span>{" "}
+                    Chrome/Chromium recommended. Safari/Brave may require{" "}
+                    <a
+                      href="https://github.com/FiloSottile/mkcert"
+                      target="_blank"
+                      className="text-primary font-medium underline-offset-4 hover:underline"
+                    >
+                      mkcert
+                    </a>{" "}
+                    setup.
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Run in your terminal:
+                  </span>
+                  <span className="text-muted-foreground font-mono text-xs">
+                    {latestCliVersion ? `v${latestCliVersion}` : "Latest"}
+                  </span>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="group relative flex items-center gap-3 rounded-xl border border-white/5 bg-black/40 p-3 pr-14 transition-all hover:border-white/10 hover:bg-black/60">
-                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-medium text-white/60">
-                      1
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <CommandDisplay command="npm install -g tutly@latest" />
-                      <div className="mt-0.5 text-[10px] font-medium tracking-wider text-white/30 uppercase">
-                        Update CLI
-                      </div>
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() =>
-                        handleCopy("npm install -g tutly@latest", 0)
-                      }
-                      className="absolute top-1/2 right-2 h-8 w-8 -translate-y-1/2 text-white/40 opacity-0 transition-all group-hover:opacity-100 hover:bg-white/10 hover:text-white"
-                    >
-                      {copiedSteps.has(0) ? (
-                        <CheckCircle2 className="h-4 w-4 text-green-400" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-                  <div className="group relative flex items-center gap-3 rounded-xl border border-white/5 bg-black/40 p-3 pr-14 transition-all hover:border-white/10 hover:bg-black/60">
-                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-medium text-white/60">
-                      2
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <CommandDisplay command="npx tutly playground" />
-                      <div className="mt-0.5 text-[10px] font-medium tracking-wider text-white/30 uppercase">
-                        Restart Server
-                      </div>
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleCopy("npx tutly playground", 1)}
-                      className="absolute top-1/2 right-2 h-8 w-8 -translate-y-1/2 text-white/40 opacity-0 transition-all group-hover:opacity-100 hover:bg-white/10 hover:text-white"
-                    >
-                      {copiedSteps.has(1) ? (
-                        <CheckCircle2 className="h-4 w-4 text-green-400" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
+                  {setupCommands.map((step, idx) => (
+                    <CommandStep
+                      key={idx}
+                      index={idx + 1}
+                      command={step.command}
+                      label={step.label}
+                      copied={copiedSteps.has(idx)}
+                      onCopy={() => handleCopy(step.command, idx)}
+                    />
+                  ))}
                 </div>
               </div>
-            ) : (
-              // Disconnected State
-              <div className="animate-in fade-in slide-in-from-bottom-4 space-y-6 duration-500">
-                {/* Browser Warning if needed */}
-                {!browserSupported && (
-                  <div className="flex gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm">
-                    <Chrome className="h-5 w-5 shrink-0 text-amber-400" />
-                    <div className="text-amber-200/80">
-                      <span className="font-semibold text-amber-200">
-                        Browser Notice:
-                      </span>{" "}
-                      Chrome/Chromium recommended. Safari/Brave may require{" "}
-                      <a
-                        href="https://github.com/FiloSottile/mkcert"
-                        target="_blank"
-                        className="underline decoration-amber-500/50 hover:text-amber-100"
-                      >
-                        mkcert
-                      </a>{" "}
-                      setup.
-                    </div>
-                  </div>
-                )}
 
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-white/60">Run in your terminal:</span>
-                    <span className="text-xs text-white/40">
-                      {latestCliVersion ? `v${latestCliVersion}` : "Latest"}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {setupCommands.map((step, idx) => (
-                      <div
-                        key={idx}
-                        className="group relative flex items-center gap-3 rounded-xl border border-white/5 bg-black/40 p-3 pr-14 transition-all hover:border-white/10 hover:bg-black/60"
-                      >
-                        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-medium text-white/60">
-                          {idx + 1}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <CommandDisplay command={step.command} />
-                          <div className="mt-0.5 text-[10px] font-medium tracking-wider text-white/30 uppercase">
-                            {step.label}
-                          </div>
-                        </div>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleCopy(step.command, idx)}
-                          className="absolute top-1/2 right-2 h-8 w-8 -translate-y-1/2 text-white/40 opacity-0 transition-all group-hover:opacity-100 hover:bg-white/10 hover:text-white"
-                        >
-                          {copiedSteps.has(idx) ? (
-                            <CheckCircle2 className="h-4 w-4 text-green-400" />
-                          ) : (
-                            <Copy className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-2 text-center">
-                  <p className="text-xs text-white/30">
-                    Waiting for local server on port 4242...
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
+              <p className="text-muted-foreground text-center text-xs">
+                Waiting for local server on port 4242...
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Footer */}
-      <div className="absolute right-0 bottom-6 left-0 text-center">
-        <div className="inline-flex items-center gap-2 text-[10px] font-medium tracking-[0.2em] text-white/20 uppercase">
-          <span>Powered by Tutly</span>
-          <span className="h-1 w-1 rounded-full bg-white/20" />
-          <span>Secure Environment</span>
-        </div>
+      <div className="text-muted-foreground flex shrink-0 items-center justify-center gap-2 pb-4 text-xs">
+        <span>Powered by Tutly</span>
+        <span className="bg-border size-1 rounded-full" />
+        <span>Secure environment</span>
       </div>
     </div>
   );

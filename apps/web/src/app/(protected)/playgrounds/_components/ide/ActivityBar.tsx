@@ -128,12 +128,12 @@ function ActivityItem({
           aria-label={tooltip}
           onClick={onClick}
           className={cn(
-            "focus-visible:ring-ring/40 relative grid h-9 w-9 cursor-pointer place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none",
+            "focus-visible:ring-ring/50 relative grid size-9 cursor-pointer place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none",
             active
               ? variant === "primary"
                 ? "text-foreground"
                 : "bg-accent text-foreground"
-              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+              : "text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
           {active && variant === "primary" && (

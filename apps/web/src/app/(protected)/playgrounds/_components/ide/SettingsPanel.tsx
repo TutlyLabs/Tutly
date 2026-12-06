@@ -21,7 +21,7 @@ export default function SettingsPanel() {
   return (
     <div className="flex h-full flex-col text-[13px]">
       <div className="bg-muted/40 flex h-9 shrink-0 items-center border-b px-2.5 select-none">
-        <div className="text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
+        <div className="text-muted-foreground text-xs font-medium">
           Settings
         </div>
       </div>
@@ -343,9 +343,7 @@ function Section({
 }) {
   return (
     <div className="space-y-2">
-      <div className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
-        {title}
-      </div>
+      <div className="text-muted-foreground text-xs font-medium">{title}</div>
       <div className="space-y-1.5">{children}</div>
     </div>
   );

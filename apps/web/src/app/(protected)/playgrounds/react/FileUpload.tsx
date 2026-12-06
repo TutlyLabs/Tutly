@@ -164,28 +164,30 @@ const FolderUpload = ({
   };
 
   return (
-    <div className="p-10">
+    <div>
       <div className="flex flex-col items-center">
         <div
           onDrop={handleDrop}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onClick={() => inputRef.current?.click()}
-          className={`group flex w-full cursor-pointer flex-col items-center justify-center gap-6 rounded-lg border-2 border-dotted p-10 transition-all duration-300 ease-in-out md:w-2/5 ${
+          className={`group flex w-full max-w-xl cursor-pointer flex-col items-center justify-center gap-4 rounded-xl border border-dashed px-6 py-12 text-center transition-colors ${
             isDragging
-              ? "border-indigo-500 bg-indigo-100"
-              : "border-gray-600 bg-white"
+              ? "border-primary bg-primary/10"
+              : "border-border bg-card hover:border-foreground/20 hover:bg-muted/60"
           }`}
         >
-          <IoCloudUploadOutline className="h-20 w-20 text-blue-500 transition-transform duration-300 ease-in-out group-hover:scale-110 group-hover:text-blue-700" />
+          <div className="bg-primary/10 text-primary grid size-11 place-items-center rounded-xl">
+            <IoCloudUploadOutline className="size-5" />
+          </div>
 
           <label
             htmlFor="fileInput"
-            className="cursor-pointer text-lg font-semibold text-gray-500 transition-colors duration-300 ease-in-out group-hover:text-blue-600"
+            className="text-foreground cursor-pointer text-sm font-semibold"
           >
             {isDragging
-              ? "Drop React folder here"
-              : "Drag and drop react folder here"}
+              ? "Drop the React folder here"
+              : "Drag and drop a React project folder, or click to browse"}
             <input
               id="fileInput"
               type="file"
@@ -200,8 +202,8 @@ const FolderUpload = ({
       </div>
 
       {isLoading && (
-        <div className="bg-opacity/50 fixed inset-0 z-50 flex items-center justify-center bg-black">
-          <div className="rounded-lg bg-white p-6 shadow-xl">
+        <div className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center">
+          <div className="bg-card rounded-xl border p-6 shadow-xl">
             <div className="space-y-4">
               <Skeleton className="mx-auto h-12 w-12 rounded-full" />
               <Skeleton className="h-4 w-32" />

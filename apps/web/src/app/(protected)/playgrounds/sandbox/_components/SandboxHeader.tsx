@@ -108,13 +108,13 @@ function SandboxActions({
     <>
       {isEditingTemplate && assignmentId && (
         <Button
-          variant="ghost"
+          variant="outline"
+          size="sm"
           onClick={handleSaveTemplate}
-          className="text-gray-300 hover:text-white"
-          title="Save Template"
+          title="Save template"
         >
-          <Save className="h-4 w-4" />
-          Save Template
+          <Save />
+          Save template
         </Button>
       )}
     </>
@@ -171,31 +171,31 @@ export function SandboxHeader({
   };
 
   return (
-    <div className="bg-background flex h-10 items-center justify-between px-4 backdrop-blur-sm">
-      <div className="flex items-center gap-3">
+    <div className="bg-background flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-2 py-1 sm:px-3">
+      <div className="flex min-w-0 items-center gap-2">
         <Button
           variant="ghost"
           size="sm"
           asChild
-          className="text-gray-300 hover:text-white"
+          className="text-muted-foreground hover:text-foreground"
         >
-          <Link href="/playgrounds" className="flex items-center gap-1">
-            <ArrowLeft className="h-4 w-4" />
+          <Link href="/playgrounds">
+            <ArrowLeft />
             Back
           </Link>
         </Button>
-        <div className="text-sm font-medium text-white">
+        <div className="text-foreground truncate text-sm font-medium">
           {templateName} Playground
         </div>
       </div>
 
-      <div className="-ml-48 flex items-center gap-2">
+      <div className="flex items-center gap-2">
         {isEditTemplate && assignmentId && (
           <>
             {isEditingTemplate ? (
               <div className="flex items-center gap-2">
                 <Select value={template} onValueChange={handleTemplateChange}>
-                  <SelectTrigger>
+                  <SelectTrigger size="sm" className="w-40">
                     <SelectValue placeholder="Select a template" />
                   </SelectTrigger>
                   <SelectContent>
@@ -218,12 +218,12 @@ export function SandboxHeader({
               </div>
             ) : (
               <Button
-                variant="ghost"
+                variant="outline"
+                size="sm"
                 onClick={handleEdit}
-                className="text-gray-300 hover:text-white"
-                title="Edit"
+                title="Edit template"
               >
-                <Edit className="h-4 w-4" />
+                <Edit />
                 Edit
               </Button>
             )}
@@ -242,27 +242,23 @@ export function SandboxHeader({
             variant="ghost"
             size="icon"
             onClick={onReset}
-            className="text-gray-300 hover:text-white"
+            className="text-muted-foreground hover:text-foreground size-8"
             title="Reset to template"
+            aria-label="Reset to template"
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw />
           </Button>
         )}
-      </div>
 
-      <div className="flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon"
           onClick={toggleFullscreen}
-          className="text-gray-300 hover:text-white"
+          className="text-muted-foreground hover:text-foreground size-8"
           title="Toggle fullscreen"
+          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
         >
-          {isFullscreen ? (
-            <Minimize2 className="h-4 w-4" />
-          ) : (
-            <Maximize2 className="h-4 w-4" />
-          )}
+          {isFullscreen ? <Minimize2 /> : <Maximize2 />}
         </Button>
       </div>
     </div>

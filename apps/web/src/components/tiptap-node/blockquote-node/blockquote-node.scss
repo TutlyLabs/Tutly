@@ -1,8 +1,8 @@
 .tiptap.ProseMirror {
-  --blockquote-bg-color: var(--tt-gray-light-900);
+  --blockquote-bg-color: var(--border);
 
   .dark & {
-    --blockquote-bg-color: var(--tt-gray-dark-900);
+    --blockquote-bg-color: var(--border);
   }
 }
 

@@ -77,6 +77,7 @@ import {
 import "./styles.scss";
 
 // --- Utils ---
+import { TriangleAlert, X } from "lucide-react";
 import { cn } from "@tutly/utils";
 import type { Prisma } from "@tutly/db/browser";
 
@@ -466,46 +467,23 @@ export default function RichTextEditor({
         )}
 
         {isLegacyContent && !readonly && !isBannerDismissed && (
-          <div className="border-b border-yellow-200 bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <svg
-                  className="h-4 w-4 text-yellow-600"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>
-                  You are editing legacy markdown content. Please format it
-                  properly using the editor tools to update to the new
-                  configuration.
-                </span>
-              </div>
-              <button
-                onClick={() => setIsBannerDismissed(true)}
-                className="rounded-sm p-1 text-yellow-600 transition-colors hover:bg-yellow-100 hover:text-yellow-800"
-                aria-label="Dismiss warning"
-              >
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
+          <div className="bg-warning/12 text-foreground flex items-start justify-between gap-2 border-b px-3 py-2 text-sm">
+            <div className="flex items-start gap-2">
+              <TriangleAlert className="text-warning mt-0.5 size-4 shrink-0" />
+              <span>
+                You are editing legacy markdown content. Please format it
+                properly using the editor tools to update to the new
+                configuration.
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsBannerDismissed(true)}
+              className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 shrink-0 cursor-pointer rounded-md p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              aria-label="Dismiss warning"
+            >
+              <X className="size-4" />
+            </button>
           </div>
         )}
 

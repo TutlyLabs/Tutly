@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
@@ -100,7 +101,7 @@ export default function BottomPanel({
 
   return (
     <div className="bg-background flex h-full min-h-0 flex-col">
-      <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between border-b pr-2 pl-1">
+      <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between gap-2 border-b pr-1 pl-1">
         <div className="flex h-full items-stretch">
           {tabs.map((t) => {
             const active = state.bottomPanel.active === t.id;
@@ -110,7 +111,7 @@ export default function BottomPanel({
                 type="button"
                 onClick={() => setBottomActive(t.id)}
                 className={cn(
-                  "relative inline-flex h-full cursor-pointer items-center gap-1.5 px-3 text-[11px] font-semibold tracking-wider uppercase transition-colors",
+                  "focus-visible:ring-ring/50 relative inline-flex h-full cursor-pointer items-center gap-1.5 px-3 font-mono text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -124,7 +125,7 @@ export default function BottomPanel({
             );
           })}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           {!collapsed && state.bottomPanel.active === "console" && (
             <IconButton tooltip="Clear console" onClick={onClear}>
               <Trash2 className="h-3.5 w-3.5" />
@@ -134,22 +135,31 @@ export default function BottomPanel({
             state.bottomPanel.active === "tests" &&
             hasTestFiles && (
               <>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setShowTestDetails((v) => !v)}
-                  className="text-muted-foreground hover:text-foreground hover:bg-accent inline-flex h-6 cursor-pointer items-center rounded-md border px-2 text-[11px] font-medium transition-colors"
+                  className="text-muted-foreground hover:text-foreground h-7 px-2 text-xs"
                 >
-                  {showTestDetails ? "Hide Details" : "Show Details"}
-                </button>
-                <button
+                  {showTestDetails ? "Hide details" : "Show details"}
+                </Button>
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={runTests}
                   disabled={testStatus === "running"}
-                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-emerald-600 px-2 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
+                  className="h-7 px-2 text-xs has-[>svg]:px-2"
                 >
-                  <Play className="h-3 w-3" />
-                  {testStatus === "running" ? "Running…" : "Run Tests"}
-                </button>
+                  <Play
+                    className={cn(
+                      "size-3.5",
+                      testStatus === "running" ? "text-info" : "text-success",
+                    )}
+                  />
+                  {testStatus === "running" ? "Running…" : "Run tests"}
+                </Button>
               </>
             )}
           <IconButton
@@ -165,7 +175,7 @@ export default function BottomPanel({
             <MoveHorizontal className="h-3.5 w-3.5" />
           </IconButton>
           <IconButton
-            tooltip={collapsed ? "Expand Panel" : "Collapse Panel"}
+            tooltip={collapsed ? "Expand panel" : "Collapse panel"}
             shortcut="⌘J"
             onClick={toggleBottom}
           >
@@ -215,7 +225,7 @@ function EmptyState({
         {icon}
       </div>
       <div className="text-foreground/80 text-sm font-medium">{title}</div>
-      {hint && <div className="text-[11px] leading-relaxed">{hint}</div>}
+      {hint && <div className="text-xs leading-relaxed">{hint}</div>}
     </div>
   );
 }
@@ -241,7 +251,7 @@ function StaticConsoleView({ logs }: { logs: LogEntry[] }) {
         hint={
           <>
             Try{" "}
-            <code className="bg-muted rounded px-1 py-0.5">
+            <code className="bg-muted rounded px-1 py-0.5 font-mono">
               console.log(...)
             </code>{" "}
             in your code.
@@ -251,20 +261,18 @@ function StaticConsoleView({ logs }: { logs: LogEntry[] }) {
     );
   }
   return (
-    <div className="h-full overflow-auto p-2 font-mono text-[12px] leading-relaxed">
+    <div className="h-full overflow-auto p-2 font-mono text-xs leading-relaxed">
       {logs.map((log) => (
         <div
           key={log.id}
           className={cn(
             "border-border/50 flex gap-2 border-b px-1 py-1 whitespace-pre-wrap",
-            log.type === "error" && "text-red-500",
-            log.type === "warn" && "text-amber-500",
-            log.type === "info" && "text-sky-500",
+            log.type === "error" && "text-destructive",
+            log.type === "warn" && "text-warning",
+            log.type === "info" && "text-info",
           )}
         >
-          <span className="shrink-0 text-[10px] tracking-wider uppercase opacity-50">
-            {log.type}
-          </span>
+          <span className="w-10 shrink-0 opacity-60">{log.type}</span>
           <span className="flex-1 break-words">
             {log.args.map((a, i) => (
               <span key={i}>
@@ -291,20 +299,18 @@ function BundledConsole() {
     );
   }
   return (
-    <div className="h-full overflow-auto p-2 font-mono text-[12px] leading-relaxed">
+    <div className="h-full overflow-auto p-2 font-mono text-xs leading-relaxed">
       {logs.map((log, i) => (
         <div
           key={i}
           className={cn(
             "border-border/50 flex gap-2 border-b px-1 py-1 whitespace-pre-wrap",
-            log.method === "error" && "text-red-500",
-            log.method === "warn" && "text-amber-500",
-            log.method === "info" && "text-sky-500",
+            log.method === "error" && "text-destructive",
+            log.method === "warn" && "text-warning",
+            log.method === "info" && "text-info",
           )}
         >
-          <span className="shrink-0 text-[10px] tracking-wider uppercase opacity-50">
-            {log.method}
-          </span>
+          <span className="w-10 shrink-0 opacity-60">{log.method}</span>
           <span className="flex-1 break-words">
             {Array.isArray(log.data)
               ? log.data.map((a, k) => (
