@@ -2,7 +2,6 @@
 
 import { ChevronRight, Menu } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 
 import { haptics } from "@/lib/haptics";
@@ -12,7 +11,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@tutly/ui/collapsible";
-import { SidebarProvider, SidebarTrigger } from "@tutly/ui/sidebar";
+import { SidebarProvider, SidebarTrigger, useSidebar } from "@tutly/ui/sidebar";
 import {
   Sidebar,
   SidebarContent,
@@ -55,18 +54,77 @@ function OrgLogo({ src, name }: { src: string; name: string }) {
   const [error, setError] = useState(false);
   const initial = name.charAt(0).toUpperCase();
   return (
-    <div className="bg-sidebar-primary text-sidebar-primary-foreground flex h-8 min-h-8 w-8 min-w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg">
+    <div className="bg-sidebar-primary text-sidebar-primary-foreground ring-sidebar-border flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md ring-1">
       {!error ? (
         <img
           src={src}
-          alt={name}
-          className="h-8 w-8 object-cover"
+          alt=""
+          className="size-7 object-cover"
           onError={() => setError(true)}
         />
       ) : (
-        <span className="text-sm font-bold">{initial}</span>
+        <span className="text-xs font-semibold">{initial}</span>
       )}
     </div>
+  );
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  STUDENT: "Student",
+  MENTOR: "Mentor",
+  INSTRUCTOR: "Instructor",
+  ADMIN: "Admin",
+  SUPER_ADMIN: "Super admin",
+};
+
+export const formatRole = (role: string) => ROLE_LABELS[role] ?? role;
+
+const navRow =
+  "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground relative flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors max-md:h-11 max-md:text-[15px] [&>svg]:size-4";
+const navRowActive =
+  "bg-sidebar-accent text-sidebar-accent-foreground before:bg-primary before:absolute before:top-2 before:bottom-2 before:left-0 before:w-0.5 before:rounded-full [&_svg:first-child]:text-primary";
+
+const MOBILE_TAB_PRIORITY = [
+  "/dashboard",
+  "/super-admin",
+  "/courses",
+  "/assignments",
+  "/tutor/assignments",
+  "/community",
+  "/super-admin/organizations",
+  "/super-admin/users",
+  "/schedule",
+];
+const MOBILE_TAB_LABELS: Record<string, string> = {
+  "/dashboard": "Home",
+  "/super-admin": "Home",
+};
+
+function MoreTab({ active }: { active: boolean }) {
+  const { setOpenMobile } = useSidebar();
+  return (
+    <button
+      type="button"
+      aria-label="Open menu"
+      onClick={() => {
+        void haptics.light();
+        setOpenMobile(true);
+      }}
+      className={cn(
+        "flex w-full flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] leading-none font-medium",
+        active ? "text-primary" : "text-muted-foreground",
+      )}
+    >
+      <span
+        className={cn(
+          "grid h-7 w-12 place-items-center rounded-full transition-colors",
+          active && "bg-primary/10",
+        )}
+      >
+        <Menu className="size-5" />
+      </span>
+      More
+    </button>
   );
 }
 
@@ -151,64 +209,49 @@ export function AppSidebar({
   const headerCollapsed = isMobile ? false : forceClose;
 
   const mobileTabs = useMemo(() => {
-    if (!pathname) return [];
+    if (!pathname) return { tabs: [], moreActive: false };
+    const isActive = (url: string) =>
+      pathname === url || pathname.startsWith(url + "/");
 
-    const tabs = sidebarItems
-      .map((item) => {
-        const children: SidebarItem[] = Array.isArray(item.items)
-          ? item.items
-          : [];
-        const hasChildren = children.length > 0;
-        const targetUrl =
-          item.url && item.url !== "#"
-            ? item.url
-            : hasChildren
-              ? children[0]?.url
-              : "#";
-        if (!targetUrl || targetUrl === "#") return null;
-        const isSubActive = hasChildren
-          ? children.some(
-              (s) =>
-                s.url && (pathname === s.url || pathname.startsWith(s.url)),
-            )
-          : false;
-        const isRootActive =
-          item.url && item.url !== "#"
-            ? pathname === item.url || pathname.startsWith(item.url)
-            : false;
-        const active = Boolean(isSubActive || isRootActive || item.isActive);
-        return {
-          title: item.title,
-          url: targetUrl,
-          icon: item.icon,
-          active,
-          badge: item.badge,
-        };
-      })
-      .filter(Boolean) as Array<{
-      title: string;
-      url: string;
-      icon: React.ElementType;
-      active: boolean;
-      badge?: number;
-    }>;
+    const leaves = sidebarItems.flatMap((item) =>
+      item.items?.length
+        ? item.items.map((sub) => ({ ...sub, icon: item.icon }))
+        : [item],
+    );
+    const picked = MOBILE_TAB_PRIORITY.flatMap((url) => {
+      const match = leaves.find((leaf) => leaf.url === url);
+      return match ? [match] : [];
+    }).slice(0, 4);
 
-    // Prioritize key items: Dashboard, Community, Notifications always in mobile tabs
-    const PRIORITY_URLS = ["/dashboard", "/community", "/notifications"];
-    const priority = tabs.filter((t) => PRIORITY_URLS.includes(t.url));
-    const rest = tabs.filter((t) => !PRIORITY_URLS.includes(t.url));
-    const ordered = [...priority, ...rest];
-    return ordered.slice(0, 5);
+    const activeUrl = picked
+      .filter((tab) => isActive(tab.url))
+      .sort((a, b) => b.url.length - a.url.length)[0]?.url;
+
+    return {
+      tabs: picked.map((tab) => ({
+        title: MOBILE_TAB_LABELS[tab.url] ?? tab.title,
+        url: tab.url,
+        icon: tab.icon,
+        active: tab.url === activeUrl,
+        badge: tab.badge,
+      })),
+      moreActive: !activeUrl,
+    };
   }, [sidebarItems, pathname]);
 
   if (hideSidebar) return null;
 
+  const matchPath = (url: string | undefined) => {
+    if (!url || url === "#") return false;
+    return pathname === url || pathname.startsWith(url + "/");
+  };
+
   return (
     <div
       className={cn(
-        "flex-shrink-0 overflow-hidden transition-all duration-100 ease-in-out",
+        "flex-shrink-0 overflow-hidden transition-[width] duration-200 ease-out",
         {
-          "md:w-[212px]": isOpen && !forceClose,
+          "md:w-[240px]": isOpen && !forceClose,
           "md:w-[50px]": !isOpen || forceClose,
         },
       )}
@@ -217,65 +260,64 @@ export function AppSidebar({
         onOpenChange={handleOpenChange}
         open={isMobile ? isOpen : isOpen && !forceClose}
       >
-        {isMobile && (
-          <div
-            className="fixed left-2 z-50 flex items-center"
-            style={{
-              top: "env(safe-area-inset-top)",
-              height: "3.5rem",
-            }}
-          >
-            <SidebarTrigger
-              aria-label="Open menu"
-              className="text-foreground/80 hover:bg-accent hover:text-foreground h-9 w-9 rounded-full [&_svg]:!size-5"
-            >
-              <Menu />
-            </SidebarTrigger>
-          </div>
-        )}
         <Sidebar
           collapsible={isMobile ? "offcanvas" : "icon"}
-          className={cn("bg-background h-screen", className)}
+          className={cn(
+            "h-screen",
+            isOpen && !forceClose ? "md:w-[240px]" : "md:w-[50px]",
+            className,
+          )}
         >
-          <SidebarHeader>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <div
-                  className={cn(
-                    "flex w-full items-center justify-between gap-2",
-                    expanded ? "flex-row" : "flex-col",
-                  )}
-                >
-                  <SidebarMenuButton size="lg" asChild className="mx-auto">
-                    <Link href="/dashboard" aria-label="Go to dashboard">
-                      <OrgLogo src={organizationLogo} name={organizationName} />
-                      {!headerCollapsed && expanded && (
-                        <div className="grid flex-1 text-left text-sm leading-tight">
-                          <span className="truncate font-semibold">
-                            {organizationName}
-                          </span>
-                          <span className="truncate text-xs">{user.role}</span>
-                        </div>
-                      )}
-                    </Link>
-                  </SidebarMenuButton>
-                  {!headerCollapsed && !isMobile && <SidebarTrigger />}
-                </div>
-              </SidebarMenuItem>
-            </SidebarMenu>
+          <SidebarHeader
+            className={cn(
+              "h-14 justify-center p-2",
+              isMobile && "mt-[env(safe-area-inset-top)]",
+            )}
+          >
+            <div
+              className={cn(
+                "flex w-full items-center gap-1",
+                expanded ? "justify-between" : "justify-center",
+              )}
+            >
+              <Link
+                href="/dashboard"
+                aria-label="Go to dashboard"
+                className="hover:bg-sidebar-accent flex min-w-0 items-center gap-2.5 rounded-md p-1.5 transition-colors"
+              >
+                <OrgLogo src={organizationLogo} name={organizationName} />
+                {!headerCollapsed && expanded && (
+                  <div className="grid min-w-0 flex-1 text-left leading-tight">
+                    <span className="text-sidebar-accent-foreground truncate text-sm font-semibold">
+                      {organizationName}
+                    </span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {formatRole(user.role)}
+                    </span>
+                  </div>
+                )}
+              </Link>
+              {!headerCollapsed && !isMobile && expanded && (
+                <SidebarTrigger
+                  aria-label="Collapse sidebar"
+                  className="text-muted-foreground hover:text-foreground size-7 shrink-0"
+                />
+              )}
+            </div>
           </SidebarHeader>
+          {!headerCollapsed && !isMobile && !expanded && (
+            <div className="flex justify-center pb-1">
+              <SidebarTrigger
+                aria-label="Expand sidebar"
+                className="text-muted-foreground hover:text-foreground size-7"
+              />
+            </div>
+          )}
           <SidebarContent>
-            <SidebarGroup>
-              <SidebarMenu>
+            <SidebarGroup className="pt-1">
+              <SidebarMenu className="gap-0.5">
                 {sidebarItems.map((item) => {
                   const ItemIcon = item.icon;
-                  const matchPath = (url: string | undefined) => {
-                    if (!url || url === "#") return false;
-                    return pathname === url || pathname.startsWith(url + "/");
-                  };
-                  // Most-specific sub-item wins so a child path like
-                  // /tutor/assignments/submissions doesn't also light up the
-                  // parent /tutor/assignments entry.
                   const activeSubUrl: string | null = (() => {
                     if (!item.items) return null;
                     let best: string | null = null;
@@ -289,17 +331,19 @@ export function AppSidebar({
                   })();
                   const isItemActive = matchPath(item.url);
                   const isSubItemActive = activeSubUrl !== null;
+                  const badgeDot = !!item.badge && (
+                    <span className="bg-destructive ring-sidebar absolute -top-0.5 -right-0.5 size-1.5 rounded-full ring-2" />
+                  );
+                  const badgeCount = !!item.badge && expanded && (
+                    <span className="bg-primary/10 text-primary ml-auto rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums">
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  );
                   return (
                     <Collapsible
                       key={item.title}
                       asChild
-                      defaultOpen={
-                        item.isActive ??
-                        (item.url
-                          ? pathname.startsWith(item.url)
-                          : undefined) ??
-                        isSubItemActive
-                      }
+                      defaultOpen={item.isActive ?? isSubItemActive}
                       className={`group/collapsible ${item.className ?? ""}`}
                     >
                       <SidebarMenuItem>
@@ -309,23 +353,23 @@ export function AppSidebar({
                               <CollapsibleTrigger asChild>
                                 <SidebarMenuButton
                                   className={cn(
-                                    pathname === item.url
-                                      ? "bg-primary text-primary-foreground"
-                                      : "",
-                                    "hover:bg-primary/90 hover:text-primary-foreground m-auto flex cursor-pointer items-center gap-4 rounded px-5 py-5 text-base",
+                                    navRow,
+                                    isSubItemActive &&
+                                      "text-sidebar-accent-foreground [&_svg:first-child]:text-primary",
                                   )}
                                 >
-                                  <ItemIcon className="size-6" />
+                                  <ItemIcon />
                                   <span>{item.title}</span>
-                                  <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                                  <ChevronRight className="text-muted-foreground ml-auto !size-3.5 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                                 </SidebarMenuButton>
                               </CollapsibleTrigger>
                             ) : (
                               <SidebarMenuButton
+                                aria-label={item.title}
                                 tooltip={{
                                   children: (
                                     <div className="flex w-[180px] flex-col py-1">
-                                      <div className="text-muted-foreground px-3 pt-1 pb-1.5 text-[10px] font-semibold tracking-wider uppercase">
+                                      <div className="text-muted-foreground px-3 pt-1 pb-1.5 text-[11px] font-medium">
                                         {item.title}
                                       </div>
                                       {item.items?.map((subItem) => (
@@ -333,7 +377,7 @@ export function AppSidebar({
                                           key={subItem.title}
                                           href={subItem.url}
                                           className={cn(
-                                            "relative flex items-center px-3 py-1.5 text-sm transition-colors outline-none select-none",
+                                            "relative mx-1 flex items-center rounded-sm px-2 py-1.5 text-sm transition-colors outline-none select-none",
                                             matchPath(subItem.url)
                                               ? "bg-accent text-accent-foreground font-medium"
                                               : "text-popover-foreground hover:bg-accent hover:text-accent-foreground",
@@ -355,34 +399,37 @@ export function AppSidebar({
                                   hideArrow: true,
                                 }}
                                 className={cn(
-                                  isItemActive || isSubItemActive
-                                    ? "bg-primary text-primary-foreground"
-                                    : "",
-                                  isSubItemActive &&
-                                    !expanded &&
-                                    "bg-accent text-accent-foreground",
-                                  "hover:bg-primary/90 hover:text-primary-foreground m-auto flex cursor-pointer items-center gap-4 rounded px-5 py-5 text-base",
+                                  navRow,
+                                  "justify-center",
+                                  (isItemActive || isSubItemActive) &&
+                                    "bg-sidebar-accent text-sidebar-accent-foreground [&_svg:first-child]:text-primary",
                                 )}
                               >
-                                <ItemIcon className="size-6" />
+                                <ItemIcon />
                               </SidebarMenuButton>
                             )}
                             {expanded && (
                               <CollapsibleContent>
-                                <SidebarMenuSub>
+                                <SidebarMenuSub className="mr-0 ml-[18px] gap-0.5 py-1 pr-0 pl-2">
                                   {item.items?.map((subItem) => (
                                     <SidebarMenuSubItem key={subItem.title}>
                                       <SidebarMenuSubButton
                                         asChild
                                         className={cn(
-                                          subItem.url === activeSubUrl
-                                            ? "bg-primary text-primary-foreground"
-                                            : "",
-                                          "hover:bg-primary/90 hover:text-primary-foreground m-auto flex cursor-pointer items-center gap-4 rounded px-5 py-5 text-base",
+                                          "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-8 cursor-pointer rounded-md px-2.5 text-sm transition-colors max-md:h-10 max-md:text-[15px]",
+                                          subItem.url === activeSubUrl &&
+                                            "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
                                           subItem.className ?? "",
                                         )}
                                       >
-                                        <Link href={subItem.url}>
+                                        <Link
+                                          href={subItem.url}
+                                          aria-current={
+                                            subItem.url === activeSubUrl
+                                              ? "page"
+                                              : undefined
+                                          }
+                                        >
                                           <span>{subItem.title}</span>
                                         </Link>
                                       </SidebarMenuSubButton>
@@ -395,39 +442,46 @@ export function AppSidebar({
                         ) : item.url === "/notifications" ? (
                           <SidebarMenuButton
                             tooltip={expanded ? "" : item.title}
+                            aria-label={item.title}
                             onClick={() => openNotifications(true)}
                             className={cn(
-                              "hover:bg-primary/90 hover:text-primary-foreground m-auto flex cursor-pointer items-center gap-4 rounded px-5 py-5 text-base",
+                              navRow,
+                              !expanded && "justify-center",
                             )}
                           >
                             <span className="relative inline-flex shrink-0">
                               <ItemIcon className="size-4" />
-                              {!!item.badge && (
-                                <span className="ring-background absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-red-500 ring-2" />
-                              )}
+                              {!expanded && badgeDot}
                             </span>
                             {expanded && <span>{item.title}</span>}
+                            {badgeCount}
                           </SidebarMenuButton>
                         ) : (
-                          <Link href={item.url}>
-                            <SidebarMenuButton
-                              tooltip={expanded ? "" : item.title}
-                              className={cn(
-                                pathname === item.url
-                                  ? "bg-primary text-primary-foreground"
-                                  : "",
-                                "hover:bg-primary/90 hover:text-primary-foreground m-auto flex cursor-pointer items-center gap-4 rounded px-5 py-5 text-base",
-                              )}
+                          <SidebarMenuButton
+                            asChild
+                            tooltip={expanded ? "" : item.title}
+                            className={cn(
+                              navRow,
+                              !expanded && "justify-center",
+                              isItemActive &&
+                                (expanded
+                                  ? navRowActive
+                                  : "bg-sidebar-accent text-sidebar-accent-foreground [&_svg:first-child]:text-primary"),
+                            )}
+                          >
+                            <Link
+                              href={item.url}
+                              aria-label={item.title}
+                              aria-current={isItemActive ? "page" : undefined}
                             >
                               <span className="relative inline-flex shrink-0">
                                 <ItemIcon className="size-4" />
-                                {!!item.badge && (
-                                  <span className="ring-background absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-red-500 ring-2" />
-                                )}
+                                {!expanded && badgeDot}
                               </span>
                               {expanded && <span>{item.title}</span>}
-                            </SidebarMenuButton>
-                          </Link>
+                              {badgeCount}
+                            </Link>
+                          </SidebarMenuButton>
                         )}
                       </SidebarMenuItem>
                     </Collapsible>
@@ -438,68 +492,46 @@ export function AppSidebar({
           </SidebarContent>
         </Sidebar>
 
-        {isMobile && mobileTabs.length > 0 && (
-          <nav className="bg-background/80 supports-[backdrop-filter]:bg-background/60 fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur">
-            <ul className="flex items-stretch justify-between pt-1 pr-[max(0.25rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))]">
-              {mobileTabs.map((tab) => {
+        {isMobile && mobileTabs.tabs.length > 0 && (
+          <nav
+            aria-label="Primary"
+            className="bg-background fixed inset-x-0 bottom-0 z-40 border-t"
+          >
+            <ul className="flex items-stretch pr-[max(0.25rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))]">
+              {mobileTabs.tabs.map((tab) => {
                 const TabIcon = tab.icon;
                 return (
-                  <li key={tab.title} className="flex-1">
-                    {tab.url === "/notifications" ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void haptics.light();
-                          openNotifications(true);
-                        }}
+                  <li key={tab.url} className="min-w-0 flex-1">
+                    <Link
+                      href={tab.url}
+                      onClick={() => void haptics.light()}
+                      aria-current={tab.active ? "page" : undefined}
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-[11px] leading-none font-medium",
+                        tab.active ? "text-primary" : "text-muted-foreground",
+                      )}
+                    >
+                      <span
                         className={cn(
-                          "group relative flex w-full flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium",
-                          "text-muted-foreground hover:text-foreground",
+                          "relative grid h-7 w-12 place-items-center rounded-full transition-colors",
+                          tab.active && "bg-primary/10",
                         )}
                       >
-                        <div className="grid size-9 place-items-center rounded-full transition-colors">
-                          <TabIcon className="size-5" />
-                        </div>
-                        <span className="leading-none">{tab.title}</span>
-                      </button>
-                    ) : (
-                      <Link
-                        href={tab.url}
-                        onClick={() => void haptics.light()}
-                        aria-current={tab.active ? "page" : undefined}
-                        className={cn(
-                          "group relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium",
-                          tab.active
-                            ? "text-primary"
-                            : "text-muted-foreground hover:text-foreground",
+                        <TabIcon className="size-5" />
+                        {!!tab.badge && (
+                          <span className="bg-destructive ring-background absolute top-0.5 right-2.5 size-2 rounded-full ring-2" />
                         )}
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full transition-all",
-                            tab.active ? "bg-primary opacity-100" : "opacity-0",
-                          )}
-                        />
-                        <div
-                          className={cn(
-                            "grid size-9 place-items-center rounded-full transition-colors",
-                            tab.active ? "bg-primary/10" : "",
-                          )}
-                        >
-                          <span className="relative inline-flex">
-                            <TabIcon className="size-5" />
-                            {!!tab.badge && (
-                              <span className="absolute top-0 right-0 h-1.5 w-1.5 rounded-full bg-red-500" />
-                            )}
-                          </span>
-                        </div>
-                        <span className="leading-none">{tab.title}</span>
-                      </Link>
-                    )}
+                      </span>
+                      <span className="max-w-full truncate px-1">
+                        {tab.title}
+                      </span>
+                    </Link>
                   </li>
                 );
               })}
+              <li className="min-w-0 flex-1">
+                <MoreTab active={mobileTabs.moreActive} />
+              </li>
             </ul>
           </nav>
         )}
