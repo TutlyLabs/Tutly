@@ -1,5 +1,19 @@
 # web
 
+## 4.10.0
+
+### Minor Changes
+
+- [#186](https://github.com/TutlyLabs/Tutly/pull/186) [`7074fbf`](https://github.com/TutlyLabs/Tutly/commit/7074fbf56feba2bff3fb4b43c200cf6cd2c931ea) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Apply the design system across the app: sign-in, dashboard, courses and classes, assignments and evaluation, attendance, leaderboards, community, notifications, profile, schedule, staff tables and the admin console now share one set of page headers, cards, status badges, tables, dialogs and empty states.
+
+- [#184](https://github.com/TutlyLabs/Tutly/pull/184) [`1333c78`](https://github.com/TutlyLabs/Tutly/commit/1333c783a438b6428e20a1fc83707f037fd4a49d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Introduce the design system foundation: OKLCH colour tokens with status colours, refined typography and elevation, a redesigned sidebar, header and mobile tab bar, and updated shared UI primitives.
+
+- [#187](https://github.com/TutlyLabs/Tutly/pull/187) [`0976fda`](https://github.com/TutlyLabs/Tutly/commit/0976fda08d288029707f8f233d26f0955432ac6a) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Bring the coding playground, local workspace screen, rich text editor and markdown preview onto the design system tokens and control sizes.
+
+### Patch Changes
+
+- [#188](https://github.com/TutlyLabs/Tutly/pull/188) [`e4a9f01`](https://github.com/TutlyLabs/Tutly/commit/e4a9f014218bb695ed7fe2ba3ef8be946e6252a5) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Consistency pass across the app: unified error, not-found and loading states, page headers on empty and error views, labelled icon buttons, standard dialog widths, and an empty state on the integrations page.
+
 ## 4.9.2
 
 ### Patch Changes
