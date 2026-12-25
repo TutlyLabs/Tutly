@@ -20,21 +20,15 @@
   --color-you: var(--you);
   --color-danger: var(--danger);
   --color-success: var(--success);
-  --color-stage: var(--stage);
-  --color-on-stage: var(--on-stage);
-  --color-on-stage-muted: var(--on-stage-muted);
   --color-logo-tile: var(--logo-tile);
   --color-live: var(--live);
 
-  --color-tile-peach: var(--tile-peach);
   --color-tile-mint: var(--tile-mint);
   --color-tile-lav: var(--tile-lav);
   --color-tile-pink: var(--tile-pink);
-  --color-tile-butter: var(--tile-butter);
   --color-tile-sky: var(--tile-sky);
   --color-tile-stone: var(--tile-stone);
   --color-tile-lime: var(--tile-lime);
-  --color-tile-coral: var(--tile-coral);
 
   --radius-chip: 0.5rem;
   --radius-item: 0.75rem;
@@ -87,23 +81,15 @@
   --success: #157845;
   --live: #d42b2b;
 
-  /* the banner is dark in both themes */
-  --stage: #101314;
-  --on-stage: #ffffff;
-  --on-stage-muted: #c3c7c8;
-
   --logo-tile: #f6f6f5;
 
   /* behind portraits and nowhere else, the same in both themes */
-  --tile-peach: #ffd3a6;
   --tile-mint: #bde5cf;
   --tile-lav: #d3cbf7;
   --tile-pink: #f9c9d2;
-  --tile-butter: #f7df8e;
   --tile-sky: #bfdff4;
   --tile-stone: #dedad2;
   --tile-lime: #d2e7a2;
-  --tile-coral: #ffbfae;
 
   --float: 0 0 0 1px #0000000d, 0 16px 48px #0000002e;
   --scrim: rgb(0 0 0 / 0.5);
@@ -411,6 +397,10 @@
     --field-h: 2.75rem;
     --field-h-sm: 2.75rem;
   }
+}
+
+[data-look="new"].dark [data-slot="card"] {
+  --skeleton: var(--track);
 }
 
 /* On a grey panel or a dialog, quiet things sit one step darker. */

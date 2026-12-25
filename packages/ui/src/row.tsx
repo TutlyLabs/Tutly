@@ -1,0 +1,63 @@
+import * as React from "react";
+
+import { cn } from "@tutly/utils";
+
+import { Parts } from "./parts";
+
+/** A list of things of one kind, straight on the page with lines between. */
+export function Rows({ className, ...props }: React.ComponentProps<"ul">) {
+  return (
+    <ul
+      data-slot="rows"
+      className={cn("divide-line divide-y", className)}
+      {...props}
+    />
+  );
+}
+
+/** Title and facts, something in front, and actions behind. */
+export function Row({
+  lead,
+  title,
+  facts,
+  className,
+  children,
+}: {
+  /** A RowMark, a PersonAvatar or a logo. */
+  lead?: React.ReactNode;
+  title: React.ReactNode;
+  /** A list, or a single one. They are set apart by a dot. */
+  facts?: React.ReactNode;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li
+      data-slot="row"
+      className={cn("flex items-center gap-3 py-3.25 md:gap-3.5", className)}
+    >
+      {lead}
+      <div className="min-w-0 flex-1">
+        <p className="text-item truncate">{title}</p>
+        {facts && (
+          <Parts className="text-muted-foreground text-small">{facts}</Parts>
+        )}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/** The grey circle in front of a row: a class number or an icon. */
+export function RowMark({ className, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="row-mark"
+      className={cn(
+        "bg-soft text-muted-foreground grid size-10 shrink-0 place-items-center rounded-full text-[0.90625rem] font-semibold [&_svg]:size-4.75",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
