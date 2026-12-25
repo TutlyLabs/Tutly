@@ -112,6 +112,7 @@ export const statement = {
   apiKey: ["create", "read", "list", "delete"],
 
   engagement: ["read", "update", "adjust"],
+  league: ["read", "audit"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -209,6 +210,7 @@ const STUDENT_GRANTS = {
   integration: ["read", "update", "delete"],
   featureFlag: ["read"],
   engagement: ["read", "update"],
+  league: ["read"],
 } satisfies Grants;
 
 const MENTOR_GRANTS = {
@@ -295,6 +297,7 @@ const INSTRUCTOR_GRANTS = {
   featureFlag: [...MENTOR_GRANTS.featureFlag, "update"],
   apiKey: ["create", "read", "list", "delete"],
   engagement: [...MENTOR_GRANTS.engagement, "adjust"],
+  league: [...MENTOR_GRANTS.league, "audit"],
 } satisfies Grants;
 
 // ADMIN adds nothing over INSTRUCTOR yet; it exists so the hierarchy is total.

@@ -18,6 +18,7 @@ import {
   memberProcedure,
 } from "../lib/engagement/procedures";
 import { recordAct } from "../lib/engagement/record-act";
+import { settingsOf, updateSettings } from "../lib/engagement/settings";
 import { choosePace, loadStreak } from "../lib/engagement/streak";
 import { classStudyOf } from "../lib/engagement/study";
 import { usernameSchema } from "../schemas/common";
@@ -28,7 +29,7 @@ import {
   okSchema,
   weekDaySchema,
 } from "../schemas/engagement";
-import { createTRPCRouter } from "../trpc";
+import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 const paceSchema = z.literal([...PACES]);
 
@@ -44,6 +45,11 @@ const studiedDaySchema = weekDaySchema.extend({
     /** `null` until the day counts as studied. */
     restsOn: studyBasisSchema.nullable(),
   }),
+});
+
+const settingsSchema = z.object({
+  hiddenFromRankings: z.boolean(),
+  nickname: z.string().trim().min(2).max(30).nullable(),
 });
 
 export const engagementRouter = createTRPCRouter({
@@ -156,6 +162,17 @@ export const engagementRouter = createTRPCRouter({
     .output(z.object({ pace: paceSchema, fromWeek: daySchema }))
     .mutation(({ ctx, input }) =>
       choosePace(ctx.db, ctx.session.user.id, input.pace, new Date()),
+    ),
+
+  settings: permissionProcedure("engagement", "read")
+    .output(settingsSchema)
+    .query(({ ctx }) => settingsOf(ctx.db, ctx.session.user.id)),
+
+  updateSettings: permissionProcedure("engagement", "update")
+    .input(settingsSchema.partial())
+    .output(settingsSchema)
+    .mutation(({ ctx, input }) =>
+      updateSettings(ctx.db, ctx.session.user, input),
     ),
 
   /** `null` unless the student is returning after a break. */

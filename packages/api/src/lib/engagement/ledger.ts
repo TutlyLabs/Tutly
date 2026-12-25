@@ -3,12 +3,15 @@ import { randomUUID } from "node:crypto";
 import type { Db, PointEventKind } from "@tutly/db";
 import type { DayKey, WeekKey } from "@tutly/utils/engagement";
 import { Prisma } from "@tutly/db/client";
-import { addDays } from "@tutly/utils/engagement";
+import { addDays, endOfWeek } from "@tutly/utils/engagement";
 
 export type Tx = Omit<
   Db,
   "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends"
 >;
+
+/** Acts of the last seconds of Sunday are still handled after midnight. */
+export const CLOSE_AFTER_MS = 15 * 60_000;
 
 const BATCH = 200;
 
@@ -128,6 +131,20 @@ export async function settle(
 /** Days are plain text that sorts by date. */
 export const isInWeek = (day: Prisma.Sql, week: WeekKey) =>
   Prisma.sql`${day} between ${week} and ${addDays(week, 6)}`;
+
+/**
+ * Counts for the result of a week: known before it was closed. Records that
+ * arrive later, such as old attendance, change totals but no result.
+ */
+export const isInResult = (createdAt: Prisma.Sql, week: WeekKey) =>
+  recordedBefore(
+    createdAt,
+    new Date(endOfWeek(week).getTime() + CLOSE_AFTER_MS),
+  );
+
+/** The column holds UTC without saying so. */
+export const recordedBefore = (createdAt: Prisma.Sql, at: Date) =>
+  Prisma.sql`${createdAt} < ${at.toISOString()}::timestamptz at time zone 'UTC'`;
 
 /** Corrections can outweigh a quiet week, but nobody sees less than nothing. */
 export async function pointsOf(

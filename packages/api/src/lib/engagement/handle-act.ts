@@ -4,13 +4,18 @@ import { dayKeyOf } from "@tutly/utils/engagement";
 import type { Earned } from "./awards";
 import type { RecordedAct } from "./record-act";
 import { startCountingPast } from "../../jobs/count-past-points";
+import { afterEarning } from "./after-earning";
 import { settleAssignment, settleClass } from "./awards";
 import { settleComeback } from "./comeback";
+import { joinEveryone } from "./league";
+import { coursesWith } from "./reach";
 import { settleOpenClass, settleSavedWork } from "./study";
 
 /** Turns an act into points and active days. */
 export async function handleAct(db: Db, act: RecordedAct): Promise<void> {
-  await settleAct(db, act, new Date());
+  const now = new Date();
+  const earned = await settleAct(db, act, now);
+  await afterEarning(db, earned, now);
 }
 
 async function settleAct(
@@ -65,13 +70,30 @@ async function settleAct(
       return settleOpenClass(db, act, now);
 
     case "feature.switchedOn":
-      // Everything else reads what points store.
-      if (act.feature === "engagement.points")
-        await startCountingPast({
-          startedAt: act.at.toISOString(),
-          scope: { courseId: act.courseId, organizationId: act.organizationId },
-          after: null,
-        });
+      await switchedOn(db, act, now);
       return [];
+  }
+}
+
+/** Counts what was there before. Boards and streaks read what this stores. */
+async function switchedOn(
+  db: Db,
+  scope: Extract<RecordedAct, { type: "feature.switchedOn" }>,
+  now: Date,
+): Promise<void> {
+  const { courseId, organizationId } = scope;
+  if (scope.feature === "engagement.points") {
+    await startCountingPast({
+      startedAt: scope.at.toISOString(),
+      scope: { courseId, organizationId },
+      after: null,
+    });
+  }
+  if (scope.feature === "engagement.league") {
+    const courses = await coursesWith(db, scope.feature, scope);
+    const colleges = new Set(
+      courses.flatMap((one) => one.organizationId ?? []),
+    );
+    for (const college of colleges) await joinEveryone(db, college, now);
   }
 }
