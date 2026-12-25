@@ -122,6 +122,8 @@ function Editor({
         initialValue={initial as string}
         onChange={(json) => change({ text: json ? JSON.parse(json) : null })}
         height="min-h-[180px]"
+        compact
+        className="flex-1"
         allowUpload
         fileUploadOptions={{
           fileType: FileType.NOTES,
