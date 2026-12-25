@@ -244,13 +244,16 @@ export const testRunsRouter = createTRPCRouter({
         ctx,
         input.submissionId,
       );
+      const user = ctx.session.user;
+      const isOwner = submission.enrolledUser.username === user.username;
       const runs = await ctx.db.submissionTestRun.findMany({
-        where: { submissionId: submission.id },
+        where: {
+          submissionId: submission.id,
+          ...(!isOwner && { trigger: { not: SELF_REPORTED_TEST_TRIGGER } }),
+        },
         orderBy: { createdAt: "desc" },
       });
 
-      const user = ctx.session.user;
-      const isOwner = submission.enrolledUser.username === user.username;
       const projected = runs.map((run) =>
         projectTestRunForViewer(
           run,

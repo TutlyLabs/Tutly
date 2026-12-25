@@ -248,7 +248,12 @@ describe("a student's own test run", () => {
     const run = await student.testRuns.runVisible({
       submissionId,
       results: [
-        { title: "it works", visibility: "VISIBLE", passed: true, points: 1000 },
+        {
+          title: "it works",
+          visibility: "VISIBLE",
+          passed: true,
+          points: 1000,
+        },
       ],
     });
 
@@ -264,7 +269,12 @@ describe("a student's own test run", () => {
       await db.submissionReview.findUnique({ where: { submissionId } }),
     ).toMatchObject({ status: "NEEDS_REVIEW" });
 
-    // Staff do not see it counted as a passed run.
+    // Staff see neither the run nor a passed test.
+    const seenByStaff = await instructor.testRuns.getForSubmission({
+      submissionId,
+    });
+    expect(seenByStaff.length).toBeGreaterThan(0);
+    expect(seenByStaff.some((seen) => seen.id === run.id)).toBe(false);
     const { stats } = await instructor.assignments.getCourseStudentStats({
       courseId: room.course.id,
     });
