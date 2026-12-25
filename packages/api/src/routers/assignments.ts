@@ -1,15 +1,28 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Prisma } from "@tutly/db/client";
 import { db } from "@tutly/db";
 import { readSandpackTemplate, readSubmission } from "@tutly/storage";
 
 import type { SandpackTemplate } from "../lib/template-policy";
+import type { TRPCContext } from "../trpc";
+import {
+  boardFilters,
+  getAssignmentBoard,
+  getMissingStudents,
+  getStudentProgress,
+  getSubmissionsToReview,
+  progressFilters,
+  progressSorts,
+  reviewSorts,
+} from "../lib/assignment-lists";
 import {
   canManageAssignment,
   requireAssignmentManageAccess,
   requireAssignmentReadAccess,
   requireCourseReadAccess,
+  requireUser,
   resolveTargetUsername,
 } from "../lib/authorization";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
@@ -28,7 +41,14 @@ import {
   workspaceArtifactBucket,
 } from "../lib/workspace-artifacts";
 import { defaultWorkspaceConfig } from "../lib/workspace-config";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import {
+  courseIdSchema,
+  idSchema,
+  paginationSchema,
+  toPage,
+  usernameSchema,
+} from "../schemas/common";
+import { createTRPCRouter, mentorProcedure, protectedProcedure } from "../trpc";
 
 async function loadSandboxTemplate(
   assignmentId: string,
@@ -59,6 +79,32 @@ export type AssignmentDetails = {
   }>;
   isCourseAdmin: boolean;
 };
+
+const searchSchema = z.string().trim().max(100).optional();
+
+/** Instructors see every course they are enrolled in, others published ones. */
+function findBoardCourses(ctx: TRPCContext) {
+  const { username, role } = requireUser(ctx);
+  return ctx.db.course.findMany({
+    where: {
+      enrolledUsers: { some: { username } },
+      ...(role !== "INSTRUCTOR" && { isPublished: true }),
+    },
+    select: { id: true, title: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+}
+
+function findCoursesOf(ctx: TRPCContext, username: string) {
+  return ctx.db.course.findMany({
+    where: { enrolledUsers: { some: { username } } },
+    select: { id: true, title: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+}
+
+/** Other staff roles have never seen submissions on the review screens. */
+const isReviewer = (role: string) => role === "INSTRUCTOR" || role === "MENTOR";
 
 const workspaceTestCaseInput = z.object({
   id: z.string().optional(),
@@ -171,6 +217,128 @@ export const assignmentsRouter = createTRPCRouter({
       };
     }),
 
+  getBoardCourses: protectedProcedure.query(({ ctx }) => findBoardCourses(ctx)),
+
+  /** The viewer's assignments, or with `username` those of one student. */
+  listAssignments: protectedProcedure
+    .input(
+      paginationSchema.extend({
+        courseId: courseIdSchema.optional(),
+        username: usernameSchema.optional(),
+        filter: z.enum(boardFilters).default("all"),
+      }),
+    )
+    .query(async ({ ctx, input: { courseId, username, ...input } }) => {
+      const student = username && (await resolveTargetUsername(ctx, username));
+      const courses =
+        student && student !== ctx.session.user.username
+          ? await findCoursesOf(ctx, student)
+          : await findBoardCourses(ctx);
+      const courseIds = courses
+        .map(({ id }) => id)
+        .filter((id) => !courseId || id === courseId);
+      return getAssignmentBoard(ctx.db, ctx.session.user, {
+        ...input,
+        courseIds,
+        student,
+      });
+    }),
+
+  getStudentOverview: mentorProcedure
+    .input(z.object({ username: usernameSchema }))
+    .query(async ({ ctx, input }) => {
+      const username = await resolveTargetUsername(ctx, input.username);
+      const [student, courses] = await Promise.all([
+        ctx.db.user.findUnique({
+          where: { username },
+          select: { username: true, name: true, image: true, email: true },
+        }),
+        findCoursesOf(ctx, username),
+      ]);
+      if (!student) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Student not found",
+        });
+      }
+      return { student, courses };
+    }),
+
+  getProgressCourses: mentorProcedure.query(({ ctx }) => {
+    const { username, role } = ctx.session.user;
+    return ctx.db.course.findMany({
+      where: {
+        enrolledUsers: {
+          some: role === "MENTOR" ? { mentorUsername: username } : { username },
+        },
+      },
+      select: { id: true, title: true, isPublished: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+  }),
+
+  listStudentProgress: mentorProcedure
+    .input(
+      paginationSchema.extend({
+        courseId: courseIdSchema,
+        search: searchSchema,
+        filter: z.enum(progressFilters).default("all"),
+        sort: z.enum(progressSorts).default("submitted"),
+        direction: z.enum(["asc", "desc"]).default("desc"),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      await requireCourseReadAccess(ctx, input.courseId);
+      return getStudentProgress(ctx.db, ctx.session.user, input);
+    }),
+
+  listMissingStudents: mentorProcedure
+    .input(
+      paginationSchema.extend({
+        assignmentId: idSchema,
+        mentorUsername: usernameSchema.optional(),
+        search: searchSchema,
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const assignment = await requireAssignmentReadAccess(
+        ctx,
+        input.assignmentId,
+      );
+      const courseId = assignment.course?.id ?? assignment.class?.course?.id;
+      if (!courseId || !isReviewer(ctx.session.user.role)) {
+        return toPage([], 0, input);
+      }
+      return getMissingStudents(ctx.db, ctx.session.user, {
+        ...input,
+        courseId,
+      });
+    }),
+
+  /** Without `page`, returns the page that holds `submissionId`. */
+  listSubmissionsToReview: mentorProcedure
+    .input(
+      z.object({
+        assignmentId: idSchema,
+        submissionId: idSchema.optional(),
+        username: usernameSchema.optional(),
+        sort: z.enum(reviewSorts).default("username"),
+        page: paginationSchema.shape.page.unwrap().optional(),
+        limit: paginationSchema.shape.limit,
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      await requireAssignmentReadAccess(ctx, input.assignmentId);
+      if (!isReviewer(ctx.session.user.role)) {
+        return {
+          ...toPage([], 0, { page: 1, limit: input.limit }),
+          unevaluated: 0,
+        };
+      }
+      return getSubmissionsToReview(ctx.db, ctx.session.user, input);
+    }),
+
+  /** Kept for installed apps; new clients use `listAssignments`. */
   getAssignmentsPageData: protectedProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
 
@@ -347,10 +515,12 @@ export const assignmentsRouter = createTRPCRouter({
         limit: z.number().min(1).max(100).default(10),
         selectedMentor: z.string().optional(),
         searchQuery: z.string().default(""),
+        /** Leaves out the students who have not submitted. */
+        compact: z.boolean().default(false),
       }),
     )
     .query(async ({ ctx, input }) => {
-      await requireAssignmentReadAccess(ctx, input.assignmentId);
+      const access = await requireAssignmentReadAccess(ctx, input.assignmentId);
       const currentUser = ctx.session.user;
       const {
         assignmentId,
@@ -360,84 +530,41 @@ export const assignmentsRouter = createTRPCRouter({
         selectedMentor,
         searchQuery,
       } = input;
-      const skip = (page - 1) * limit;
 
-      const baseInclude = {
-        class: {
-          select: {
-            id: true,
-            course: {
-              select: {
-                id: true,
-                title: true,
-                createdById: true,
-              },
-            },
-          },
-        },
-        course: {
-          select: {
-            id: true,
-            title: true,
-            createdById: true,
-          },
-        },
-      };
+      const isInstructor = currentUser.role === "INSTRUCTOR";
+      const isPaged = isReviewer(currentUser.role);
+      const mentorUsername = isInstructor
+        ? selectedMentor && selectedMentor !== "all"
+          ? selectedMentor
+          : undefined
+        : currentUser.username;
 
-      let assignmentData: any = null;
-      let totalCount = 0;
+      const submissionWhere = {
+        status: "SUBMITTED",
+        enrolledUser: isPaged
+          ? {
+              ...(mentorUsername && { mentorUsername }),
+              AND: [
+                username ? { username } : {},
+                searchQuery
+                  ? { username: { contains: searchQuery, mode: "insensitive" } }
+                  : {},
+              ],
+            }
+          : { username: currentUser.username },
+      } satisfies Prisma.submissionWhereInput;
 
-      if (currentUser.role === "INSTRUCTOR") {
-        const [rawAssignmentData, countResult] = await Promise.all([
+      const courseId = access.course?.id ?? access.class?.course?.id;
+      const [assignmentData, totalCount, mentorGroups, missing] =
+        await Promise.all([
           ctx.db.attachment.findUnique({
             where: { id: assignmentId },
             include: {
-              ...baseInclude,
-              submissions: {
-                where: {
-                  status: "SUBMITTED",
-                  AND: [
-                    selectedMentor && selectedMentor !== "all"
-                      ? {
-                          enrolledUser: {
-                            mentorUsername: selectedMentor,
-                          },
-                        }
-                      : {},
-                    searchQuery
-                      ? {
-                          enrolledUser: {
-                            username: {
-                              contains: searchQuery,
-                              mode: "insensitive",
-                            },
-                          },
-                        }
-                      : {},
-                    username
-                      ? {
-                          enrolledUser: {
-                            username: username,
-                          },
-                        }
-                      : {},
-                  ],
-                },
-                take: limit,
-                skip,
-                orderBy: { submissionDate: "desc" },
-                include: {
-                  enrolledUser: {
-                    select: {
-                      username: true,
-                      mentorUsername: true,
-                    },
-                  },
-                  points: {
-                    select: {
-                      category: true,
-                      score: true,
-                    },
+              class: {
+                select: {
+                  id: true,
+                  course: {
+                    select: { id: true, title: true, createdById: true },
                   },
                 },
               },
@@ -446,195 +573,54 @@ export const assignmentsRouter = createTRPCRouter({
                   id: true,
                   title: true,
                   createdById: true,
-                  classes: true,
-                  enrolledUsers: {
-                    where: {
-                      user: {
-                        organizationId: currentUser.organizationId,
-                      },
-                    },
-                    select: {
-                      username: true,
-                      mentorUsername: true,
-                    },
+                  classes: isInstructor && {
+                    select: { id: true, title: true },
+                    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
                   },
                 },
               },
-            },
-          }),
-          ctx.db.submission.count({
-            where: {
-              attachmentId: assignmentId,
-              status: "SUBMITTED",
-              AND: [
-                selectedMentor && selectedMentor !== "all"
-                  ? {
-                      enrolledUser: {
-                        mentorUsername: selectedMentor,
-                      },
-                    }
-                  : {},
-                searchQuery
-                  ? {
-                      enrolledUser: {
-                        username: {
-                          contains: searchQuery,
-                          mode: "insensitive",
-                        },
-                      },
-                    }
-                  : {},
-                username
-                  ? {
-                      enrolledUser: {
-                        username: username,
-                      },
-                    }
-                  : {},
-              ],
-            },
-          }),
-        ]);
-
-        assignmentData = rawAssignmentData;
-        totalCount = countResult;
-      } else if (currentUser.role === "MENTOR") {
-        const [rawAssignmentData, countResult] = await Promise.all([
-          ctx.db.attachment.findUnique({
-            where: { id: assignmentId },
-            include: {
-              ...baseInclude,
               submissions: {
-                where: {
-                  status: "SUBMITTED",
-                  AND: [
-                    {
-                      enrolledUser: {
-                        mentorUsername: currentUser.username,
-                      },
-                    },
-                    username
-                      ? {
-                          enrolledUser: {
-                            username: username,
-                          },
-                        }
-                      : {},
-                    searchQuery
-                      ? {
-                          enrolledUser: {
-                            username: {
-                              contains: searchQuery,
-                              mode: "insensitive",
-                            },
-                          },
-                        }
-                      : {},
-                  ],
-                },
-                take: limit,
-                skip,
-                orderBy: { submissionDate: "desc" },
+                where: submissionWhere,
+                omit: { data: true },
+                ...(isPaged && { take: limit, skip: (page - 1) * limit }),
+                orderBy: [{ submissionDate: "desc" }, { id: "desc" }],
                 include: {
                   enrolledUser: {
-                    select: {
-                      username: true,
-                      mentorUsername: true,
-                    },
+                    select: { username: true, mentorUsername: true },
                   },
-                  points: {
-                    select: {
-                      category: true,
-                      score: true,
-                    },
-                  },
-                },
-              },
-              course: {
-                select: {
-                  id: true,
-                  title: true,
-                  createdById: true,
-                  enrolledUsers: {
-                    where: {
-                      mentorUsername: currentUser.username,
-                    },
-                    select: {
-                      username: true,
-                      mentorUsername: true,
-                    },
-                  },
+                  points: { select: { category: true, score: true } },
                 },
               },
             },
           }),
-          ctx.db.submission.count({
-            where: {
-              attachmentId: assignmentId,
-              status: "SUBMITTED",
-              AND: [
-                {
-                  enrolledUser: {
-                    mentorUsername: currentUser.username,
-                  },
+          isPaged
+            ? ctx.db.submission.count({
+                where: { attachmentId: assignmentId, ...submissionWhere },
+              })
+            : 0,
+          isPaged && courseId
+            ? ctx.db.enrolledUsers.groupBy({
+                by: ["mentorUsername"],
+                where: {
+                  courseId,
+                  mentorUsername: isInstructor
+                    ? { not: null }
+                    : currentUser.username,
+                  user: { organizationId: currentUser.organizationId },
                 },
-                username
-                  ? {
-                      enrolledUser: {
-                        username: username,
-                      },
-                    }
-                  : {},
-                searchQuery
-                  ? {
-                      enrolledUser: {
-                        username: {
-                          contains: searchQuery,
-                          mode: "insensitive",
-                        },
-                      },
-                    }
-                  : {},
-              ],
-            },
-          }),
+                orderBy: { mentorUsername: "asc" },
+              })
+            : [],
+          isPaged && courseId && !input.compact
+            ? getMissingStudents(ctx.db, currentUser, {
+                assignmentId,
+                courseId,
+                mentorUsername,
+                page: 1,
+                limit: 10_000,
+              })
+            : null,
         ]);
-
-        assignmentData = rawAssignmentData;
-        totalCount = countResult;
-      } else {
-        // STUDENT role
-        assignmentData = await ctx.db.attachment.findUnique({
-          where: { id: assignmentId },
-          include: {
-            ...baseInclude,
-            submissions: {
-              where: {
-                status: "SUBMITTED",
-                enrolledUser: {
-                  user: {
-                    id: currentUser.id,
-                  },
-                },
-              },
-              include: {
-                enrolledUser: {
-                  select: {
-                    username: true,
-                    mentorUsername: true,
-                  },
-                },
-                points: {
-                  select: {
-                    category: true,
-                    score: true,
-                  },
-                },
-              },
-            },
-          },
-        });
-      }
 
       if (!assignmentData) {
         throw new TRPCError({
@@ -643,51 +629,25 @@ export const assignmentsRouter = createTRPCRouter({
         });
       }
 
-      const notSubmittedMentees =
-        assignmentData.course?.enrolledUsers?.filter(
-          (enrolled: { username: string; mentorUsername: string | null }) =>
-            !assignmentData.submissions?.some(
-              (submission: { enrolledUser: { username: string } }) =>
-                submission.enrolledUser.username === enrolled.username,
-            ),
-        ) ?? [];
-
-      const sortedAssignments = [...(assignmentData.submissions ?? [])].sort(
-        (
-          a: { enrolledUser: { username: string } },
-          b: { enrolledUser: { username: string } },
-        ) => a.enrolledUser.username.localeCompare(b.enrolledUser.username),
+      const sortedAssignments = [...assignmentData.submissions].sort((a, b) =>
+        a.enrolledUser.username.localeCompare(b.enrolledUser.username),
       );
 
       const isCourseAdmin =
         currentUser.role === "INSTRUCTOR"
           ? currentUser.id === assignmentData.course?.createdById
           : currentUser.adminForCourses.some(
-              (course: { id: string }) =>
-                course.id === assignmentData.course?.id,
+              (course) => course.id === assignmentData.course?.id,
             );
 
       const totalPages = Math.ceil(totalCount / limit);
 
-      const mentors = assignmentData?.course?.enrolledUsers
-        ? Array.from(
-            new Set(
-              assignmentData.course.enrolledUsers
-                .map(
-                  (user: { mentorUsername: string | null }) =>
-                    user.mentorUsername,
-                )
-                .filter(Boolean),
-            ),
-          )
-        : [];
-
       return {
         assignment: withoutTemplateFiles(assignmentData),
         assignments: sortedAssignments,
-        notSubmittedMentees,
+        notSubmittedMentees: missing?.items ?? [],
         isCourseAdmin,
-        mentors: mentors as Array<string>,
+        mentors: mentorGroups.flatMap((group) => group.mentorUsername ?? []),
         pagination: {
           currentPage: page,
           totalPages,
@@ -702,6 +662,8 @@ export const assignmentsRouter = createTRPCRouter({
         assignmentId: z.string(),
         submissionId: z.string().optional(),
         username: z.string().optional(),
+        /** Leaves out the list; new clients use `listSubmissionsToReview`. */
+        compact: z.boolean().default(false),
       }),
     )
     .query(async ({ ctx, input }) => {
@@ -728,103 +690,89 @@ export const assignmentsRouter = createTRPCRouter({
         },
       });
 
-      const assignmenttemp = await ctx.db.attachment.findUnique({
-        where: {
-          id: assignmentId,
+      const submissionWhere = {
+        attachmentId: assignmentId,
+        status: "SUBMITTED",
+        enrolledUser: {
+          ...(username && { username }),
+          ...(currentUser.role === "MENTOR" && {
+            mentorUsername: currentUser.username,
+          }),
         },
-      });
+      } satisfies Prisma.submissionWhereInput;
+      const canReview = isReviewer(currentUser.role);
+      const userSelect = {
+        select: { id: true, name: true, username: true, image: true },
+      };
 
-      const submissions = await ctx.db.submission.findMany({
-        where: {
-          attachmentId: assignmentId,
-          status: "SUBMITTED",
-        },
-        include: {
-          enrolledUser: {
-            include: {
-              user: {
-                select: { id: true, name: true, username: true, image: true },
+      const [submission, listed] = await Promise.all([
+        canReview && submissionId
+          ? ctx.db.submission.findFirst({
+              where: { ...submissionWhere, id: submissionId },
+              include: {
+                enrolledUser: { include: { user: userSelect } },
+                points: true,
+                assignment: true,
+                artifacts: {
+                  where: { isLatest: true },
+                  orderBy: { createdAt: "desc" },
+                },
+                testRuns: {
+                  where: { trigger: { not: SELF_REPORTED_TEST_TRIGGER } },
+                  orderBy: { createdAt: "desc" },
+                  take: 5,
+                },
+                review: true,
               },
-            },
-          },
-          points: true,
-          assignment: true,
-          artifacts: {
-            where: { isLatest: true },
-            orderBy: { createdAt: "desc" },
-          },
-          testRuns: {
-            where: { trigger: { not: SELF_REPORTED_TEST_TRIGGER } },
-            orderBy: { createdAt: "desc" },
-            take: 5,
-          },
-          review: true,
-        },
-        orderBy: {
-          enrolledUser: {
-            username: "asc",
-          },
-        },
+            })
+          : null,
+        canReview && !input.compact
+          ? ctx.db.submission.findMany({
+              where: submissionWhere,
+              select: {
+                id: true,
+                createdAt: true,
+                enrolledUserId: true,
+                enrolledUser: {
+                  select: {
+                    username: true,
+                    mentorUsername: true,
+                    user: userSelect,
+                  },
+                },
+                points: { select: { id: true, category: true, score: true } },
+                review: { select: { status: true } },
+              },
+              orderBy: [
+                { enrolledUser: { username: "asc" } },
+                { submissionDate: "asc" },
+                { id: "asc" },
+              ],
+            })
+          : [],
+      ]);
+
+      const attempts = new Map<string, Array<string>>();
+      if (assignment?.maxSubmissions && assignment.maxSubmissions > 1) {
+        for (const { id, enrolledUserId } of listed) {
+          attempts.set(enrolledUserId, [
+            ...(attempts.get(enrolledUserId) ?? []),
+            id,
+          ]);
+        }
+      }
+      const submissions = listed.map((row) => {
+        const ids = attempts.get(row.enrolledUserId);
+        return {
+          ...row,
+          ...(ids && {
+            submissionCount: ids.length,
+            submissionIndex: ids.indexOf(row.id) + 1,
+          }),
+        };
       });
 
-      let filteredSubmissions: Array<any> = [];
-
-      if (currentUser.role === "INSTRUCTOR") {
-        filteredSubmissions = submissions;
-      }
-
-      if (currentUser.role === "MENTOR") {
-        filteredSubmissions = submissions.filter(
-          (submission) =>
-            submission.enrolledUser.mentorUsername === currentUser.username,
-        );
-      }
-
-      if (assignmenttemp?.maxSubmissions && assignmenttemp.maxSubmissions > 1) {
-        const submissionCount = await ctx.db.submission.groupBy({
-          by: ["enrolledUserId"],
-          where: {
-            attachmentId: assignmentId,
-            status: "SUBMITTED",
-          },
-          _count: {
-            id: true,
-          },
-        });
-
-        filteredSubmissions.forEach((submission) => {
-          const submissionCountData = submissionCount.find(
-            (data) => data.enrolledUserId === submission.enrolledUserId,
-          );
-          if (submissionCountData) {
-            submission.submissionCount = submissionCountData._count.id;
-          }
-        });
-
-        filteredSubmissions.forEach((submission) => {
-          submission.submissionIndex = 1;
-          if (submission.submissionCount && submission.submissionCount > 1) {
-            const submissionIndex =
-              submissions
-                .filter(
-                  (sub) => sub.enrolledUserId === submission.enrolledUserId,
-                )
-                .findIndex((sub) => sub.id === submission.id) || 0;
-            submission.submissionIndex = submissionIndex + 1;
-          }
-        });
-      }
-
-      if (username) {
-        filteredSubmissions = filteredSubmissions.filter(
-          (submission) => submission?.enrolledUser.username === username,
-        );
-      }
-
-      const submission = filteredSubmissions.find(
-        (submission) => submission?.id === submissionId,
-      );
-      let hydratedSubmission = submission;
+      let hydratedSubmission: any = submission;
       // Stored as a JSON string, but the evaluate payload serves the merged
       // template object so the client renders it without a second read.
       type MergedAssignment = Partial<
@@ -875,7 +823,7 @@ export const assignmentsRouter = createTRPCRouter({
 
       return {
         assignment: assignmentWithTemplate,
-        submissions: filteredSubmissions,
+        submissions,
         submission: hydratedSubmission,
       };
     }),
@@ -1001,15 +949,11 @@ export const assignmentsRouter = createTRPCRouter({
                     where: {
                       status: "SUBMITTED",
                       enrolledUser: {
-                        user: {
-                          username: userId,
-                        },
-                      },
-                      ...(currentUser.role === "MENTOR" && {
-                        enrolledUser: {
+                        username: userId,
+                        ...(currentUser.role === "MENTOR" && {
                           mentorUsername: currentUser.username,
-                        },
-                      }),
+                        }),
+                      },
                     },
                     select: {
                       id: true,

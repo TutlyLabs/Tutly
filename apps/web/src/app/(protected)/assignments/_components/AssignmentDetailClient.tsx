@@ -33,6 +33,7 @@ export default function AssignmentDetailClient({
         limit,
         selectedMentor,
         searchQuery,
+        compact: true,
       },
       {
         placeholderData: (prev) =>
@@ -76,21 +77,14 @@ export default function AssignmentDetailClient({
     return <div>Assignment not found or you don&apos;t have access to it.</div>;
   }
 
-  const {
-    assignment,
-    assignments,
-    notSubmittedMentees,
-    isCourseAdmin,
-    mentors,
-    pagination,
-  } = assignmentData;
+  const { assignment, assignments, isCourseAdmin, mentors, pagination } =
+    assignmentData;
 
   return (
     <AssignmentPage
       currentUser={currentUser}
       assignment={assignment}
       assignments={assignments}
-      notSubmittedMentees={notSubmittedMentees}
       isCourseAdmin={isCourseAdmin}
       username={username ?? ""}
       mentors={mentors}

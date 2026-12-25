@@ -11,10 +11,10 @@ const AssignmentDashboard = () => {
   const router = useRouter();
 
   const {
-    data: dashboardData,
+    data: courses,
     isLoading,
     error,
-  } = api.assignments.getAssignmentsDashboardData.useQuery();
+  } = api.assignments.getProgressCourses.useQuery();
 
   if (isLoading) {
     return (
@@ -52,19 +52,13 @@ const AssignmentDashboard = () => {
     );
   }
 
-  if (!dashboardData) {
+  if (!courses) {
     return (
       <div className="text-center">No assignments dashboard data found!</div>
     );
   }
 
-  const { students, courses, currentUser } = dashboardData;
-
-  if (!currentUser || !courses || !students) {
-    return <div className="text-center">Sign in to view assignments!</div>;
-  }
-
-  if (courses === null || courses.length === 0) {
+  if (courses.length === 0) {
     return (
       <div className="mx-auto w-full max-w-7xl py-12 text-center font-semibold">
         No courses available!
@@ -86,12 +80,7 @@ const AssignmentDashboard = () => {
         </div>
       }
     >
-      <MentorAssignmentBoard
-        courses={courses}
-        students={students as any}
-        role={currentUser.role}
-        currentUser={currentUser}
-      />
+      <MentorAssignmentBoard courses={courses} />
     </Suspense>
   );
 };

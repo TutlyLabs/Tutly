@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
@@ -39,153 +40,59 @@ import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
 import { UserLink } from "@/components/UserLink";
 import NoDataFound from "@/components/NoDataFound";
-import type { Course, User } from "@tutly/db/browser";
+import { useDebounce } from "@tutly/hooks";
 
+import { Pagination } from "@/components/table/Pagination";
 import { api } from "@/trpc/react";
+import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 
-type StudentWithRelations = User & {
-  course: Course[];
-  enrolledUsers: {
-    courseId: string;
-    mentorUsername: string;
-  }[];
-};
-
-type CourseWithRelations = Course & {
-  classes: { id: string; createdAt: Date }[];
-  _count: { classes: number };
-};
+type ProgressInput = RouterInputs["assignments"]["listStudentProgress"];
+type Filter = NonNullable<ProgressInput["filter"]>;
+type Sort = NonNullable<ProgressInput["sort"]>;
 
 const MentorAssignmentBoard = ({
   courses,
-  students,
-  role,
-  currentUser,
 }: {
-  courses: CourseWithRelations[];
-  students: StudentWithRelations[];
-  role: string;
-  currentUser: { username: string };
+  courses: RouterOutputs["assignments"]["getProgressCourses"];
 }) => {
   const router = useRouter();
   const [currentCourse, setCurrentCourse] = useState<string>(
     courses[0]?.id || "",
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [filterBy, setFilterBy] = useState<
-    "all" | "fully" | "partial" | "none" | "pending"
-  >("all");
-  const [sortBy, setSortBy] = useState<"name" | "submitted" | "evaluated">(
-    "submitted",
-  );
+  const [filterBy, setFilterBy] = useState<Filter>("all");
+  const [sortBy, setSortBy] = useState<Sort>("submitted");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
-  const [isMounted, setIsMounted] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const search = useDebounce(searchQuery.trim(), 300);
 
-  useEffect(() => setIsMounted(true), []);
-
-  const statsQuery = api.assignments.getCourseStudentStats.useQuery(
-    { courseId: currentCourse },
-    { enabled: Boolean(currentCourse) },
+  const progress = api.assignments.listStudentProgress.useQuery(
+    {
+      courseId: currentCourse,
+      search: search || undefined,
+      filter: filterBy,
+      sort: sortBy,
+      direction: sortOrder,
+      page,
+      limit: pageSize,
+    },
+    { enabled: Boolean(currentCourse), placeholderData: keepPreviousData },
   );
+  const students = progress.data?.items ?? [];
+  const totalStudents = progress.data?.total ?? 0;
+  const totalAssignments = progress.data?.totalAssignments ?? 0;
 
-  const totalAssignments = statsQuery.data?.totalAssignments ?? 0;
-  const statsByUser = useMemo(
-    () => statsQuery.data?.stats ?? {},
-    [statsQuery.data],
-  );
-
-  const visibleStudents = useMemo(() => {
-    const filtered = students.filter((student: StudentWithRelations) => {
-      if (student.role !== "STUDENT") return false;
-      if (role === "MENTOR") {
-        if (
-          !student.enrolledUsers?.some(
-            (x) =>
-              x.mentorUsername === currentUser.username &&
-              x.courseId === currentCourse,
-          )
-        )
-          return false;
-      } else {
-        if (!student.enrolledUsers?.some((x) => x.courseId === currentCourse))
-          return false;
-      }
-      const q = searchQuery.trim().toLowerCase();
-      if (!q) return true;
-      return (
-        student.name.toLowerCase().includes(q) ||
-        student.username.toLowerCase().includes(q)
-      );
-    });
-
-    const list = filtered
-      .map((s) => {
-        const stat = statsByUser[s.username] ?? {
-          submitted: 0,
-          evaluated: 0,
-          testsPassed: 0,
-          testsFailed: 0,
-        };
-        return {
-          ...s,
-          _submitted: stat.submitted,
-          _evaluated: stat.evaluated,
-          _testsPassed: (stat as { testsPassed?: number }).testsPassed ?? 0,
-          _testsFailed: (stat as { testsFailed?: number }).testsFailed ?? 0,
-          _underReview: Math.max(0, stat.submitted - stat.evaluated),
-          _missing: Math.max(0, totalAssignments - stat.submitted),
-        };
-      })
-      .filter((s: any) => {
-        if (filterBy === "all") return true;
-        if (filterBy === "none") return s._submitted === 0;
-        if (filterBy === "pending") return s._underReview > 0;
-        if (filterBy === "fully")
-          return totalAssignments > 0 && s._submitted >= totalAssignments;
-        if (filterBy === "partial")
-          return s._submitted > 0 && s._submitted < totalAssignments;
-        return true;
-      });
-
-    list.sort((a: any, b: any) => {
-      let cmp = 0;
-      if (sortBy === "name") cmp = a.name.localeCompare(b.name);
-      else if (sortBy === "submitted") cmp = a._submitted - b._submitted;
-      else if (sortBy === "evaluated") cmp = a._evaluated - b._evaluated;
-      return sortOrder === "asc" ? cmp : -cmp;
-    });
-
-    return list;
-  }, [
-    students,
-    role,
-    currentUser.username,
-    currentCourse,
-    searchQuery,
-    filterBy,
-    sortBy,
-    sortOrder,
-    statsByUser,
-    totalAssignments,
-  ]);
-
-  const aggregate = useMemo(() => {
-    const totalStudents = visibleStudents.length;
-    const fullySubmitted = visibleStudents.filter(
-      (s: any) => totalAssignments > 0 && s._submitted >= totalAssignments,
-    ).length;
-    const noSubmissions = visibleStudents.filter(
-      (s: any) => s._submitted === 0,
-    ).length;
-    return { totalStudents, fullySubmitted, noSubmissions };
-  }, [visibleStudents, totalAssignments]);
-
-  if (!isMounted) return null;
+  const changeCourse = (courseId: string) => {
+    setCurrentCourse(courseId);
+    setPage(1);
+  };
 
   const currentCourseTitle =
     courses.find((c) => c.id === currentCourse)?.title ?? "Submissions";
 
-  const toggleSort = (key: "name" | "submitted" | "evaluated") => {
+  const toggleSort = (key: Sort) => {
+    setPage(1);
     if (sortBy === key) {
       setSortOrder(sortOrder === "asc" ? "desc" : "asc");
     } else {
@@ -195,7 +102,7 @@ const MentorAssignmentBoard = ({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5 md:pb-14">
       {/* Hero band */}
       <div className="bg-card relative overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-6">
         <div className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-linear-to-br from-emerald-500/10 via-sky-500/10 to-transparent blur-2xl" />
@@ -210,15 +117,14 @@ const MentorAssignmentBoard = ({
                 {currentCourseTitle}
               </h1>
               <p className="text-muted-foreground mt-0.5 text-sm">
-                {aggregate.totalStudents}{" "}
-                {aggregate.totalStudents === 1 ? "student" : "students"} ·{" "}
+                {totalStudents} {totalStudents === 1 ? "student" : "students"} ·{" "}
                 {totalAssignments}{" "}
                 {totalAssignments === 1 ? "assignment" : "assignments"} in this
                 course
               </p>
             </div>
             <div className="shrink-0 sm:hidden">
-              <Select value={currentCourse} onValueChange={setCurrentCourse}>
+              <Select value={currentCourse} onValueChange={changeCourse}>
                 <SelectTrigger
                   size="sm"
                   className="bg-background h-9 max-w-40 rounded-full"
@@ -241,14 +147,14 @@ const MentorAssignmentBoard = ({
               <span className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium">
                 <CheckCircle className="h-3 w-3 text-emerald-500" />
                 <span className="text-foreground">
-                  {aggregate.fullySubmitted}
+                  {progress.data?.fullySubmitted}
                 </span>{" "}
                 fully submitted
               </span>
               <span className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium">
                 <XCircle className="h-3 w-3 text-rose-500" />
                 <span className="text-foreground">
-                  {aggregate.noSubmissions}
+                  {progress.data?.noSubmissions}
                 </span>{" "}
                 no submissions
               </span>
@@ -262,13 +168,13 @@ const MentorAssignmentBoard = ({
         <ScrollArea className="-mx-3 min-w-0 flex-1 sm:mx-0">
           <div className="flex gap-2 px-3 pb-1 sm:px-0">
             {courses
-              .filter((c) => c.isPublished !== false)
+              .filter((c) => c.isPublished)
               .map((course) => (
                 <Button
                   key={course.id}
                   variant={currentCourse === course.id ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setCurrentCourse(course.id)}
+                  onClick={() => changeCourse(course.id)}
                   className="h-8 shrink-0 rounded-full whitespace-nowrap"
                 >
                   {course.title}
@@ -283,7 +189,10 @@ const MentorAssignmentBoard = ({
             <Search className="text-muted-foreground/70 absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
             <Input
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search students..."
               className="bg-background h-9 rounded-full pl-9 text-sm"
             />
@@ -320,7 +229,10 @@ const MentorAssignmentBoard = ({
               ).map((opt) => (
                 <DropdownMenuItem
                   key={opt.key}
-                  onSelect={() => setFilterBy(opt.key)}
+                  onSelect={() => {
+                    setFilterBy(opt.key);
+                    setPage(1);
+                  }}
                   className="flex items-center justify-between"
                 >
                   <span
@@ -368,9 +280,10 @@ const MentorAssignmentBoard = ({
               ))}
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onSelect={() =>
-                  setSortOrder(sortOrder === "asc" ? "desc" : "asc")
-                }
+                onSelect={() => {
+                  setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                  setPage(1);
+                }}
                 className="text-muted-foreground text-[11px]"
               >
                 Toggle order ({sortOrder === "asc" ? "ascending" : "descending"}
@@ -382,7 +295,7 @@ const MentorAssignmentBoard = ({
       </div>
 
       {/* List */}
-      {statsQuery.isLoading ? (
+      {progress.isLoading ? (
         <div className="bg-card divide-border divide-y rounded-xl border shadow-sm">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-3 sm:px-5">
@@ -395,21 +308,20 @@ const MentorAssignmentBoard = ({
             </div>
           ))}
         </div>
-      ) : visibleStudents.length === 0 ? (
+      ) : students.length === 0 ? (
         <div className="bg-card rounded-xl border py-12 shadow-sm">
           <NoDataFound message="No students found" />
         </div>
       ) : (
         <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border shadow-sm">
-          {visibleStudents.map((student: any, index: number) => {
+          {students.map((student, index) => {
             const total = totalAssignments;
-            const submitted = student._submitted;
-            const evaluated = student._evaluated;
-            const underReview = student._underReview;
+            const { submitted, evaluated, testsPassed, testsFailed } = student;
+            const underReview = submitted - evaluated;
             const completionPct =
               total > 0 ? Math.round((submitted / total) * 100) : 0;
             return (
-              <li key={student.id ?? student.username}>
+              <li key={student.username}>
                 <button
                   type="button"
                   onClick={() =>
@@ -420,7 +332,7 @@ const MentorAssignmentBoard = ({
                   className="hover:bg-accent/40 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors sm:gap-4 sm:px-5 sm:py-3.5"
                 >
                   <span className="text-muted-foreground/70 hidden w-6 text-center text-[11px] font-medium tabular-nums sm:inline">
-                    {index + 1}
+                    {(page - 1) * pageSize + index + 1}
                   </span>
                   <UserLink username={student.username} stopPropagation>
                     <Image
@@ -480,19 +392,18 @@ const MentorAssignmentBoard = ({
                     ) : null}
                   </div>
                   <div className="hidden w-24 shrink-0 justify-end sm:flex">
-                    {student._testsPassed + student._testsFailed > 0 ? (
+                    {testsPassed + testsFailed > 0 ? (
                       <Badge
                         className={cn(
                           "h-6 gap-1 rounded-full text-[11px] font-medium",
-                          student._testsFailed === 0
+                          testsFailed === 0
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                             : "bg-rose-500/15 text-rose-700 dark:text-rose-400",
                         )}
-                        title={`${student._testsPassed} passed · ${student._testsFailed} failed`}
+                        title={`${testsPassed} passed · ${testsFailed} failed`}
                       >
                         <CheckCircle className="h-3 w-3" />
-                        {student._testsPassed}/
-                        {student._testsPassed + student._testsFailed} tests
+                        {testsPassed}/{testsPassed + testsFailed} tests
                       </Badge>
                     ) : null}
                   </div>
@@ -513,6 +424,19 @@ const MentorAssignmentBoard = ({
             );
           })}
         </ul>
+      )}
+
+      {(progress.data?.totalPages ?? 1) > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={progress.data?.totalPages ?? 1}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );

@@ -9,8 +9,8 @@ import { api } from "@/trpc/react";
 import StudentWiseAssignments from "../_components/StudentWiseAssignments";
 
 export default function StudentAssignmentsPage() {
-  const userId = useSearchParams().get("id") ?? "";
-  const q = api.assignments.getTutorStudentAssignmentsData.useQuery({ userId });
+  const username = useSearchParams().get("id") ?? "";
+  const q = api.assignments.getStudentOverview.useQuery({ username });
 
   if (q.isLoading) return <PageLoader />;
   // FORBIDDEN means a student landed here; NOT_FOUND means the mentee is unknown.
@@ -33,14 +33,5 @@ export default function StudentAssignmentsPage() {
     );
   }
 
-  const { courses, sortedAssignments, userId: studentId, student } = q.data;
-
-  return (
-    <StudentWiseAssignments
-      courses={courses}
-      assignments={sortedAssignments}
-      userId={studentId}
-      student={student}
-    />
-  );
+  return <StudentWiseAssignments {...q.data} />;
 }
