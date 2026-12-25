@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 const mutation = vi.hoisted(() => ({
   useMutation: () => ({ mutateAsync: vi.fn() }),
 }));
+vi.mock("@/hooks/use-refresh", () => ({ useRefresh: () => vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/trpc/react", () => ({
   api: {
