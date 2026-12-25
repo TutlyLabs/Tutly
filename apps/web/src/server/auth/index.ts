@@ -1,5 +1,3 @@
-import { Resend } from "resend";
-
 import { enrichSession } from "@tutly/auth/enrich-session";
 import { createServerAuth, type ServerAuth } from "@tutly/auth/server";
 
