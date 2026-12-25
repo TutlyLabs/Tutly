@@ -69,6 +69,14 @@ describe("content security policy", () => {
     expect(d["frame-src"]).toContain("https://*.codesandbox.io");
   });
 
+  it("allows the YouTube player script and the Crisp chat assets", () => {
+    const d = directives(buildContentSecurityPolicy());
+    expect(d["script-src"]).toContain("https://www.youtube.com");
+    expect(d["script-src"]).toContain("https://client.crisp.chat");
+    expect(d["style-src"]).toContain("https://client.crisp.chat");
+    expect(d["font-src"]).toContain("https://client.crisp.chat");
+  });
+
   it("adds a configured preview origin to frame and connect", () => {
     process.env.NEXT_PUBLIC_PREVIEW_ORIGIN = "https://sandbox.example.com";
     const d = directives(buildContentSecurityPolicy());
