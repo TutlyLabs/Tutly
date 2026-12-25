@@ -7,6 +7,7 @@ import { bookmarksRouter } from "./routers/bookmarks";
 import { certificatesRouter } from "./routers/certificates";
 import { chatRouter } from "./routers/chat";
 import { classesRouter } from "./routers/classes";
+import { classPageRouter } from "./routers/classPage";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
 import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
@@ -54,6 +55,7 @@ export const appRouter = createTRPCRouter({
   bookmarks: bookmarksRouter,
   certificates: certificatesRouter,
   classes: classesRouter,
+  classPage: classPageRouter,
   codingPlatforms: codingPlatformsRouter,
   courses: coursesRouter,
   dashboard: dashboardRouter,
