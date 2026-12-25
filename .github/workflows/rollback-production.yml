@@ -1,0 +1,59 @@
+name: Roll Back Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Service to roll back."
+        type: choice
+        required: true
+        options: [web, video-worker, runner-orchestrator]
+      version:
+        description: 'Image tag to go back to, e.g. "4.9.1" or a commit SHA.'
+        type: string
+        required: true
+      allow_breaking_schema:
+        description: "Go ahead even if that version cannot run on the current schema."
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ inputs.service }}-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Roll back ${{ inputs.service }} to ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    environment:
+      name: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Roll back
+        uses: ./tooling/github/deploy
+        with:
+          mode: rollback
+          image: ghcr.io/${{ github.repository_owner }}/tutly-${{ inputs.service }}
+          image-tag: ${{ inputs.version }}
+          webhooks: >-
+            ${{ inputs.service == 'web' && secrets.COOLIFY_WEBHOOK_WEB
+            || inputs.service == 'video-worker' && secrets.COOLIFY_WEBHOOK_VIDEO_WORKER
+            || secrets.COOLIFY_WEBHOOK_RUNNER_ORCHESTRATOR }}
+          token: ${{ secrets.COOLIFY_TOKEN }}
+          verify-url: ${{ inputs.service == 'web' && vars.DEPLOY_VERIFY_URL || '' }}
+          probe-token: ${{ secrets.DEPLOY_PROBE_TOKEN }}
+          allow-breaking-schema: ${{ inputs.allow_breaking_schema }}
+          force: "true"
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
