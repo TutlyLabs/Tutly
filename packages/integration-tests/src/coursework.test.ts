@@ -81,6 +81,33 @@ describe("assignments", () => {
     expect(await db.attachment.findUnique({ where: { id } })).toBeNull();
   });
 
+  it("are due at the end of the day in India", async () => {
+    const fields = {
+      title: "Due on a day",
+      attachmentType: "ASSIGNMENT",
+      submissionMode: "EXTERNAL_LINK",
+      classId: room.cls.id,
+    } as const;
+    const { id } = await instructor.attachments.createAttachment({
+      ...fields,
+      dueDate: new Date("2030-01-31"),
+    });
+    const dueDate = async () =>
+      (await db.attachment.findUniqueOrThrow({ where: { id } })).dueDate;
+    expect(await dueDate()).toEqual(new Date("2030-01-31T18:29:59Z"));
+
+    await instructor.attachments.updateAttachment({
+      ...fields,
+      id,
+      dueDate: new Date("2030-02-07"),
+    });
+    expect(await dueDate()).toEqual(new Date("2030-02-07T18:29:59Z"));
+
+    await instructor.attachments.updateAttachment({ ...fields, id });
+    expect(await dueDate()).toBeNull();
+    await instructor.attachments.deleteAttachment({ id });
+  });
+
   it("are kept, with a clear message, once a student has work in them", async () => {
     const workspace = await createAssignment(room.cls, {
       submissionMode: "WORKSPACE",

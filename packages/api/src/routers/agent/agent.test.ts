@@ -443,13 +443,18 @@ describe("assignments.upsert commit", () => {
     const result = await caller(user("INSTRUCTOR"), db).assignments.upsert({
       classId: CLASS,
       title: "Binary search",
+      dueDate: "2026-03-06",
       workspace: { testCommand: "pnpm vitest run" },
       testCases: [{ title: "finds the target", command: "pnpm vitest run" }],
       dryRun: false,
     });
 
     expect(db.$transaction).toHaveBeenCalledOnce();
-    expect(tx.attachment.create).toHaveBeenCalledOnce();
+    expect(tx.attachment.create).toHaveBeenCalledExactlyOnceWith({
+      data: expect.objectContaining({
+        dueDate: new Date("2026-03-06T18:29:59Z"),
+      }),
+    });
     expect(tx.assignmentConfig.upsert).toHaveBeenCalledOnce();
     // Replaced wholesale so a stale case cannot survive an edit.
     expect(tx.assignmentTestCase.deleteMany).toHaveBeenCalledOnce();
