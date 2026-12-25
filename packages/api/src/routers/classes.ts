@@ -260,6 +260,48 @@ export const classesRouter = createTRPCRouter({
       });
     }),
 
+  renameClasses: permissionProcedure("class", "update")
+    .input(
+      z.object({
+        courseId: z.string(),
+        names: z
+          .array(
+            z.object({
+              classId: z.string(),
+              title: z.string().trim().min(1, "Title is required").max(200),
+            }),
+          )
+          .min(1)
+          .max(200)
+          .refine(
+            (names) =>
+              new Set(names.map((n) => n.classId)).size === names.length,
+            "Each class can be named once",
+          ),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { courseId, names } = input;
+      await requireCourseManageAccess(ctx, courseId);
+
+      const found = await ctx.db.class.count({
+        where: { courseId, id: { in: names.map((name) => name.classId) } },
+      });
+      if (found !== names.length) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
+      }
+
+      return ctx.db.$transaction(
+        names.map(({ classId, title }) =>
+          ctx.db.class.update({
+            where: { id: classId, courseId },
+            data: { title },
+            select: { id: true, title: true },
+          }),
+        ),
+      );
+    }),
+
   getClassDeletionInfo: permissionProcedure("class", "delete")
     .input(
       z.object({
