@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { invalidateCoursesOf } from "@tutly/api/lib/cache-invalidation";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { commitAndPushZip } from "@/lib/git-operations";
@@ -139,6 +140,7 @@ async function handlePost(req: NextRequest) {
           submissionDate: new Date(),
         },
       });
+      await invalidateCoursesOf(db, { submission: submission.id });
     }
 
     return NextResponse.json({

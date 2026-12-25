@@ -9,7 +9,10 @@ import {
   createAssignment,
   createClass,
   createClassroom,
+  createCourse,
   createSubmission,
+  createUser,
+  enroll,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -122,6 +125,12 @@ describe("submitting", () => {
   it("refuses a student who is not enrolled", async () => {
     await expectDenied(submitLink(await as(room.outsider)));
     expect(await submissionsOf(room.assignment.id)).toHaveLength(0);
+  });
+
+  it.fails("works for an enrolled student without a mentor", async () => {
+    const newcomer = await createUser(room.organization);
+    await enroll(newcomer, room.course);
+    await submitLink(await as(newcomer));
   });
 
   it("stores the files of an in-browser submission", async () => {
@@ -276,6 +285,22 @@ describe("totals", () => {
     ]);
   });
 
+  it.fails("on the mentor dashboard, without unfinished work", async () => {
+    const workspace = await createAssignment(room.cls, {
+      submissionMode: "WORKSPACE",
+    });
+    await student.submissions.startWorkspace({ assignmentId: workspace.id });
+    const { courses } = await mentor.dashboard.getMentorDashboardData();
+    expect(courses).toMatchObject([{ totalSubmissions: 2 }]);
+  });
+
+  it.fails("on the mentor dashboard, with a mark of zero", async () => {
+    const third = await createAssignment(room.cls);
+    await createSubmission(room.enrollment, third, { STYLING: 0 });
+    const { courses } = await mentor.dashboard.getMentorDashboardData();
+    expect(courses).toMatchObject([{ evaluatedAssignments: 3 }]);
+  });
+
   it("on the instructor dashboard", async () => {
     await createClass(room.course);
     const dashboard = await instructor.dashboard.getInstructorDashboardData();
@@ -293,6 +318,22 @@ describe("totals", () => {
     expect(await mentor.statistics.getPiechartData({ courseId })).toEqual([
       2, 0, 0,
     ]);
+  });
+
+  // The charts count the instructor and mentors as students.
+  it.fails("in the assignment chart, for students only", async () => {
+    const [first] = await instructor.statistics.getBarchartData({
+      courseId: room.course.id,
+    });
+    expect(first).toMatchObject({ submissions: 2, notSubmitted: 0 });
+  });
+
+  it.fails("in the attendance chart, for students only", async () => {
+    const [first] = await instructor.statistics.getLinechartData({
+      courseId: room.course.id,
+      menteesCount: 2,
+    });
+    expect(first).toMatchObject({ attendees: 0, absentees: 2 });
   });
 
   it("in the student's own statistics", async () => {
@@ -359,5 +400,14 @@ describe("totals", () => {
       submissionEvaluatedLength: 0,
       score: 0,
     });
+  });
+
+  it.fails("in the report of a course without classes", async () => {
+    const empty = await createCourse(room.instructor);
+    await enroll(room.student, empty, room.mentor);
+    const [row] = await instructor.report.generateReport({
+      courseId: empty.id,
+    });
+    expect(Number(row?.attendance)).toBe(0);
   });
 });
