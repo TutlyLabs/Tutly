@@ -31,17 +31,18 @@ import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
 import { Input } from "@tutly/ui/input";
 import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
-import { Switch } from "@tutly/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { Textarea } from "@tutly/ui/textarea";
 import { useRefresh } from "@/hooks/use-refresh";
 import { useFileUpload } from "@/components/useFileUpload";
+import { getPreviewUrl } from "@/lib/constants";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 import Link from "next/link";
 
 import AcademicDetails from "./AcademicDetails";
 import Address from "./Address";
+import { AudienceCard } from "./AudienceCard";
 import BasicDetails from "./BasicDetails";
 import Documents from "./Documents";
 import Experience from "./Experience";
@@ -51,7 +52,7 @@ import { ProjectsEditor } from "./ProjectsEditor";
 import SocialLinks from "./SocialLinks";
 
 const TABS = [
-  { value: "public", label: "Public Profile", icon: Sparkles },
+  { value: "public", label: "Profile page", icon: Sparkles },
   { value: "basic", label: "Basic", icon: IdCard },
   { value: "personal", label: "Personal", icon: UserIcon },
   { value: "professional", label: "Professional", icon: Briefcase },
@@ -196,9 +197,6 @@ export default function ProfilePage({
   const [headline, setHeadline] = useState<string>(profile?.headline ?? "");
   const [skillsInput, setSkillsInput] = useState<string>("");
   const [skills, setSkills] = useState<string[]>(profile?.skills ?? []);
-  const [isPublic, setIsPublic] = useState<boolean>(
-    userProfile?.isProfilePublic ?? true,
-  );
   const [copied, setCopied] = useState(false);
 
   // Projects state
@@ -213,9 +211,9 @@ export default function ProfilePage({
   );
   const [isSavingProjects, setIsSavingProjects] = useState(false);
 
-  const profilePath = `/u/${profile?.handle ?? userProfile?.username}`;
+  const profilePath = `/u/${userProfile?.profile?.handle ?? userProfile?.username}`;
   const copyProfileLink = () => {
-    const url = `${window.location.origin}${profilePath}`;
+    const url = `${getPreviewUrl()}${profilePath}`;
     void navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
       toast.success("Profile link copied!");
@@ -225,7 +223,7 @@ export default function ProfilePage({
 
   const { mutate: updateExtended, isPending: isSavingExtended } =
     api.users.updateProfileExtended.useMutation({
-      onSuccess: () => toast.success("Public profile saved"),
+      onSuccess: () => toast.success("Saved"),
       onError: () => toast.error("Failed to save"),
     });
 
@@ -248,18 +246,6 @@ export default function ProfilePage({
       },
     });
   };
-
-  const { mutate: setProfilePublic } = api.users.setProfilePublic.useMutation({
-    onSuccess: (data) => {
-      setIsPublic(data.isProfilePublic);
-      toast.success(
-        data.isProfilePublic
-          ? "Your profile is visible again"
-          : "Your profile is now private",
-      );
-    },
-    onError: () => toast.error("Failed to update visibility"),
-  });
 
   const handleAddSkill = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" || e.key === ",") {
@@ -479,6 +465,8 @@ export default function ProfilePage({
         )}
       </Card>
 
+      <AudienceCard />
+
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
@@ -510,8 +498,7 @@ export default function ProfilePage({
                 Headline
               </h3>
               <p className="text-muted-foreground mb-2 text-xs">
-                A short line that appears under your name on your public
-                profile.
+                A short line that appears under your name on your profile page.
               </p>
               <Input
                 placeholder="e.g. Full-Stack Developer · Open to work"
@@ -551,33 +538,12 @@ export default function ProfilePage({
               />
             </div>
 
-            <div className="bg-accent/30 flex items-center gap-2 rounded-lg border px-4 py-3">
-              <div className="flex-1">
-                <p className="text-foreground text-sm font-medium">
-                  Profile Visibility
-                </p>
-                <p className="text-muted-foreground mt-0.5 text-xs">
-                  {!isPublic
-                    ? "Only you and your college's staff can see your profile."
-                    : profile?.audience === "ANYONE"
-                      ? "Anyone with the link can see your profile."
-                      : "People in your college can see your profile."}
-                </p>
-              </div>
-              <Switch
-                checked={isPublic}
-                onCheckedChange={(checked) =>
-                  setProfilePublic({ isPublic: checked })
-                }
-              />
-            </div>
-
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button
                 onClick={() => updateExtended({ headline, skills })}
                 disabled={isSavingExtended}
               >
-                {isSavingExtended ? "Saving…" : "Save Public Profile"}
+                {isSavingExtended ? "Saving…" : "Save"}
               </Button>
               <Button asChild variant="outline">
                 <Link href={profilePath} target="_blank" className="gap-1.5">
