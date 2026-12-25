@@ -26,6 +26,7 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed/index.ts",
+    "db:seed-volume": "tsx scripts/seed-volume.ts",
     "db:studio": "prisma studio",
     "db:sync-groups": "bun run scripts/sync-community-groups.ts",
     "postinstall": "prisma generate",
