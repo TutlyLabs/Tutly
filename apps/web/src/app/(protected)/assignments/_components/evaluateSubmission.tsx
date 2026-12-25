@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useRefresh } from "@/hooks/use-refresh";
 import { UserLink } from "@/components/UserLink";
-import { useRouter } from "next/navigation";
 
 import day from "@tutly/utils/dayjs";
 import { marksToSave, markText } from "@/lib/marks";
@@ -27,7 +27,7 @@ const EvaluateSubmission = ({
   const [feedback, setFeedback] = useState<string | null>(
     submission.overallFeedback || null,
   );
-  const router = useRouter();
+  const refresh = useRefresh();
 
   const oValue = submission.points.find(
     (point: any) => point.category === "OTHER",
@@ -43,7 +43,7 @@ const EvaluateSubmission = ({
   const addPointsMutation = api.points.addPoints.useMutation({
     onSuccess: () => {
       toast.success("Scores saved successfully");
-      router.refresh();
+      refresh();
     },
     onError: () => {
       toast.error("Failed to save scores");
@@ -53,7 +53,7 @@ const EvaluateSubmission = ({
   const addFeedbackMutation = api.submissions.addOverallFeedback.useMutation({
     onSuccess: () => {
       toast.success("Feedback saved successfully");
-      router.refresh();
+      refresh();
     },
     onError: () => {
       toast.error("Failed to save feedback");
@@ -64,7 +64,7 @@ const EvaluateSubmission = ({
     {
       onSuccess: () => {
         toast.success("Submission deleted successfully");
-        router.refresh();
+        refresh();
       },
       onError: () => {
         toast.error("Failed to delete submission");
@@ -74,7 +74,7 @@ const EvaluateSubmission = ({
   const updateReviewMutation = api.reviews.updateReview.useMutation({
     onSuccess: () => {
       toast.success("Review updated");
-      router.refresh();
+      refresh();
     },
     onError: () => {
       toast.error("Failed to update review");

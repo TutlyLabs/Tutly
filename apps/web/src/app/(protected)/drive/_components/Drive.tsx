@@ -9,10 +9,10 @@ import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
 import { Input } from "@tutly/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
+import { useRefresh } from "@/hooks/use-refresh";
 import { useFileUpload } from "@/components/useFileUpload";
 import { openExternalUrl } from "@/lib/native-files";
 import { api, type RouterOutputs } from "@/trpc/react";
-import { useRouter } from "next/navigation";
 
 type DriveFile = RouterOutputs["drive"]["getUserFiles"][number];
 
@@ -20,7 +20,7 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [deleteReason, setDeleteReason] = useState("");
-  const router = useRouter();
+  const refresh = useRefresh();
 
   const { uploadFile } = useFileUpload({
     fileType: "OTHER",
@@ -63,7 +63,7 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
       toast.error("Upload failed");
       console.error("Upload error:", err);
     }
-    router.refresh();
+    refresh();
     setIsUploading(false);
   };
 
@@ -81,7 +81,7 @@ const Drive = ({ uploadedFiles }: { uploadedFiles: DriveFile[] }) => {
       // onError already surfaced the failure; don't reject out of the handler.
       return;
     }
-    router.refresh();
+    refresh();
   };
 
   const fileTypes = ["ALL", "OTHER", "NOTES", "ATTACHMENT", "AVATAR"] as const;
