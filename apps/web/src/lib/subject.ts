@@ -11,11 +11,11 @@ import {
 /** Marks in /figures/logos. Shown only when the course names the technology. */
 const LOGOS: [RegExp, string][] = [
   [/\bmern\b|\breact\b/i, "react"],
-  [/\bnext\.?js\b/i, "nextjs"],
+  [/\bnext[. ]?js\b/i, "nextjs"],
   [/\bnode(\.?js)?\b/i, "nodejs"],
   [/\bspring\b/i, "spring"],
   [/\btypescript\b/i, "typescript"],
-  [/\bjavascript\b/i, "javascript"],
+  [/\bjavascript\b|\bjs\b/i, "javascript"],
   [/\bjava\b/i, "java"],
   [/\bpython\b/i, "python"],
   [/\bc\+\+|\bcpp\b/i, "cplusplus"],

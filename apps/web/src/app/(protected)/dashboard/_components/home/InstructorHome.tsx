@@ -158,7 +158,7 @@ function Questions({
               />
             }
             title={
-              <span className="line-clamp-2 whitespace-normal">{text}</span>
+              <span className="line-clamp-3 whitespace-normal">{text}</span>
             }
             facts={[
               person.name,

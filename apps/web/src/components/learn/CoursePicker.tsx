@@ -90,7 +90,7 @@ export function CoursePicker({
     </>
   );
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3.5">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3.5 pt-1">
       {scopes.length > 1 ? (
         <DropdownMenu>
           <DropdownMenuTrigger className="flex max-w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl text-left">

@@ -15,6 +15,8 @@ describe("subjectOf", () => {
     ["Full Stack Web Development (MERN)", CodeXml, "react"],
     ["DSA with Java", Binary, "java"],
     ["JavaScript for beginners", CodeXml, "javascript"],
+    ["HTML-CSS-JS (Batch-1) 2025-26", CodeXml, "javascript"],
+    ["Web Development with Next JS", CodeXml, "nextjs"],
     ["Python Foundations", ChartScatter, "python"],
     ["Database Management Systems", Database, undefined],
     ["Relational Databases and MySQL", Database, "mysql"],
