@@ -213,8 +213,9 @@ export default function ProfilePage({
   );
   const [isSavingProjects, setIsSavingProjects] = useState(false);
 
+  const profilePath = `/u/${profile?.handle ?? userProfile?.username}`;
   const copyProfileLink = () => {
-    const url = `${window.location.origin}/u/${userProfile?.username}`;
+    const url = `${window.location.origin}${profilePath}`;
     void navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
       toast.success("Profile link copied!");
@@ -253,8 +254,8 @@ export default function ProfilePage({
       setIsPublic(data.isProfilePublic);
       toast.success(
         data.isProfilePublic
-          ? "Profile is now public"
-          : "Profile is now private",
+          ? "Your profile is visible again"
+          : "Your profile is now private",
       );
     },
     onError: () => toast.error("Failed to update visibility"),
@@ -413,7 +414,7 @@ export default function ProfilePage({
               {copied ? "Copied!" : "Share"}
             </Button>
             <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link href={`/u/${userProfile?.username}`} target="_blank">
+              <Link href={profilePath} target="_blank">
                 <ExternalLink className="h-3.5 w-3.5" />
                 View Profile
               </Link>
@@ -556,9 +557,11 @@ export default function ProfilePage({
                   Profile Visibility
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-xs">
-                  {isPublic
-                    ? "Your profile is public — anyone with the link can view it."
-                    : "Your profile is private — only you can view it."}
+                  {!isPublic
+                    ? "Only you and your college's staff can see your profile."
+                    : profile?.audience === "ANYONE"
+                      ? "Anyone with the link can see your profile."
+                      : "People in your college can see your profile."}
                 </p>
               </div>
               <Switch
@@ -577,11 +580,7 @@ export default function ProfilePage({
                 {isSavingExtended ? "Saving…" : "Save Public Profile"}
               </Button>
               <Button asChild variant="outline">
-                <Link
-                  href={`/u/${userProfile?.username}`}
-                  target="_blank"
-                  className="gap-1.5"
-                >
+                <Link href={profilePath} target="_blank" className="gap-1.5">
                   <ExternalLink className="h-3.5 w-3.5" />
                   Preview
                 </Link>
