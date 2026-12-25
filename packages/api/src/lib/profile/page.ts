@@ -7,9 +7,10 @@ import {
   isSameOrganization,
   isStaffOfOrganization,
   organizationUserFilter,
+  requireUser,
 } from "../authorization";
 import { getWorkTotals } from "../points";
-import { visibleSections } from "./audience";
+import { shownSections, visibleSections } from "./audience";
 import { normalizeHandle } from "./handle";
 
 const UNAVAILABLE = { isPrivate: true } as const;
@@ -218,17 +219,12 @@ async function getTeaching(ctx: TRPCContext, person: Person, stats: boolean) {
   };
 }
 
-/**
- * One answer for unknown, disabled and not allowed, so that trying addresses
- * tells nothing.
- */
-export async function getProfilePage(ctx: TRPCContext, address: string) {
-  const person = await findPerson(ctx, address);
-  if (!person) return UNAVAILABLE;
-  const viewer = await viewerOf(ctx, person);
-  const shows = visibleSections(viewer, person, new Date());
-  if (!shows) return UNAVAILABLE;
-
+async function buildPage(
+  ctx: TRPCContext,
+  person: Person,
+  viewer: Viewer,
+  shows: ReadonlySet<ProfileSection>,
+) {
   const isClose = viewer === "SELF" || viewer === "STAFF";
   const teaches = person.role === "INSTRUCTOR" || person.role === "MENTOR";
   const showsCollege = shows.has("college");
@@ -259,4 +255,25 @@ export async function getProfilePage(ctx: TRPCContext, address: string) {
     instructorStats: teaching?.stats ?? null,
     activityHeatmap,
   };
+}
+
+/**
+ * One answer for unknown, disabled and not allowed, so that trying addresses
+ * tells nothing.
+ */
+export async function getProfilePage(ctx: TRPCContext, address: string) {
+  const person = await findPerson(ctx, address);
+  if (!person) return UNAVAILABLE;
+  const viewer = await viewerOf(ctx, person);
+  const shows = visibleSections(viewer, person, new Date());
+  return shows ? buildPage(ctx, person, viewer, shows) : UNAVAILABLE;
+}
+
+/** The caller's own page as a visitor gets it once it is open to anyone. */
+export async function getProfilePreview(ctx: TRPCContext) {
+  const person = await ctx.db.user.findUniqueOrThrow({
+    where: { id: requireUser(ctx).id },
+    select: PERSON,
+  });
+  return buildPage(ctx, person, "ANYONE", shownSections(person, new Date()));
 }

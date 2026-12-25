@@ -7,6 +7,7 @@ import type { Api } from "./harness/session";
 import { expectDenied, expectError } from "./harness/expect";
 import {
   createClassroom,
+  createCourse,
   createSubmission,
   createUser,
   enroll,
@@ -241,6 +242,39 @@ describe("a page for anyone", () => {
     expect(page.activityHeatmap).toEqual([]);
     expect(page.taughtCourses).toMatchObject([{ id: room.course.id }]);
     expect(user.id).toBeTruthy();
+  });
+});
+
+describe("the preview", () => {
+  it("is what a visitor gets once the page is open", async () => {
+    const student = await newStudent();
+    await student.api.profile.setHiddenSections({ sections: ["links"] });
+    const instructor = await createUser(room.organization, {
+      role: "INSTRUCTOR",
+      profile: { create: DETAILS },
+    });
+    await createCourse(instructor);
+
+    for (const api of [student.api, await as(instructor)]) {
+      const before = await api.profile.preview();
+      expect(before).toMatchObject({
+        id: null,
+        handle: null,
+        username: null,
+        isSelf: false,
+      });
+      const handle = await publish(api);
+      const seen = await pageFor(visitor, handle);
+      expect({ ...before, handle }).toEqual(seen);
+      expect(await api.profile.preview()).toEqual(seen);
+
+      await api.profile.setAudience({ audience: "ONLY_ME" });
+      expect(await api.profile.preview()).toEqual(seen);
+    }
+  });
+
+  it("is for people with an account", async () => {
+    await expectDenied(visitor.profile.preview());
   });
 });
 

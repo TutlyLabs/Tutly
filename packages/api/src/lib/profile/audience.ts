@@ -50,6 +50,16 @@ export function audienceOf(
     : "ANYONE";
 }
 
+/** What an open page shows, whoever may open it. */
+export function shownSections(
+  { profile }: Visibility,
+  now: Date,
+): ReadonlySet<ProfileSection> {
+  const hidden: string[] = [...(profile?.hiddenSections ?? [])];
+  if (isUnder18(profile?.dateOfBirth ?? null, now)) hidden.push(...ADULTS_ONLY);
+  return new Set(PROFILE_SECTIONS.filter((name) => !hidden.includes(name)));
+}
+
 /** `null` when the viewer may not know that the page exists. */
 export function visibleSections(
   viewer: Viewer,
@@ -61,9 +71,5 @@ export function visibleSections(
   const audience = audienceOf(person, now);
   if (audience === "ONLY_ME") return null;
   if (viewer === "ANYONE" && audience !== "ANYONE") return null;
-
-  const hidden: string[] = [...(person.profile?.hiddenSections ?? [])];
-  if (isUnder18(person.profile?.dateOfBirth ?? null, now))
-    hidden.push(...ADULTS_ONLY);
-  return new Set(PROFILE_SECTIONS.filter((name) => !hidden.includes(name)));
+  return shownSections(person, now);
 }

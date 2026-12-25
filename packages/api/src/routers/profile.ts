@@ -16,6 +16,7 @@ import {
   normalizeHandle,
   suggestHandles,
 } from "../lib/profile/handle";
+import { getProfilePreview } from "../lib/profile/page";
 import { requireManageableUser } from "../lib/user-management";
 import { createTRPCRouter, protectedProcedure, staffProcedure } from "../trpc";
 
@@ -82,6 +83,8 @@ export const profileRouter = createTRPCRouter({
       under18: isUnder18(user.profile?.dateOfBirth ?? null, now),
     };
   }),
+
+  preview: protectedProcedure.query(({ ctx }) => getProfilePreview(ctx)),
 
   suggestHandles: protectedProcedure.query(async ({ ctx }) => {
     const { id, name, username } = ctx.session.user;
