@@ -91,6 +91,8 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
+  // Read when a player gets ready, so a new volume never builds a new player.
+  const volumeRef = useRef(volume);
   const [isMuted, setIsMuted] = useState(false);
   const [_isFullscreen, setIsFullscreen] = useState(false);
   const [_playbackSpeed, setPlaybackSpeed] = useState(1);
@@ -133,7 +135,7 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
           onReady: (event: YouTubePlayerEvent) => {
             setPlayer(event.target);
             setDuration(event.target.getDuration());
-            event.target.setVolume(volume * 100);
+            event.target.setVolume(volumeRef.current * 100);
           },
           onStateChange: (event: YouTubePlayerEvent) => {
             setIsPlaying(event.data === window.YT.PlayerState.PLAYING);
@@ -177,7 +179,7 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
         ytPlayer.destroy();
       }
     };
-  }, [videoId, videoType, volume]);
+  }, [videoId, videoType]);
 
   const formatTime = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
@@ -227,6 +229,7 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
         player.unMute();
       }
     }
+    volumeRef.current = newVolume;
     setVolume(newVolume);
     setIsMuted(newVolume === 0);
   };
