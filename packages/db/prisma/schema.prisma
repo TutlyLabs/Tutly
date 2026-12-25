@@ -51,6 +51,8 @@ model Organization {
   users   User[]
   domains OrganizationDomain[]
 
+  holidays Holidays[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -439,6 +441,8 @@ model Course {
 
   isPublished  Boolean @default(false)
   courseAdmins User[]  @relation("CourseAdmins")
+
+  holidays Holidays[]
 
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -1118,6 +1122,16 @@ model Holidays {
   description String?
   startDate   DateTime
   endDate     DateTime
+
+  // Without a college it applies to all of them. Cascade, so that deleting a
+  // college or a course never turns its holidays into shared ones.
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseId       String?
+  course         Course?       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([courseId])
 }
 
 model FeatureFlag {
