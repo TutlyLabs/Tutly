@@ -3,6 +3,7 @@ import { countPastPoints } from "./count-past-points";
 import { engagementDaily } from "./engagement-daily";
 import { importUsers } from "./import-users";
 import { notifyChatMessage } from "./notify-chat-message";
+import { readMissingTestNames } from "./read-test-names";
 import { refreshCodingScore } from "./refresh-coding-score";
 import { sendEmail } from "./send-email";
 
@@ -12,6 +13,7 @@ export const jobs = [
   engagementDaily,
   importUsers,
   notifyChatMessage,
+  readMissingTestNames,
   refreshCodingScore,
   sendEmail,
 ] as unknown as readonly JobDefinition[];

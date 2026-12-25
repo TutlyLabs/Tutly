@@ -13,6 +13,7 @@ import { requireDeletableAssignment } from "../lib/deletions";
 import { parseDueDate } from "../lib/india-time";
 import { sandpackTemplateSchema } from "../lib/sandpack-template-schema";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
+import { testNamesOf } from "../lib/test-names";
 import { courseIdSchema, paginationSchema, toPage } from "../schemas/common";
 import {
   createTRPCRouter,
@@ -262,7 +263,7 @@ export const attachmentsRouter = createTRPCRouter({
       await writeSandpackTemplate(locatorFrom(existing), parsed.data);
       return ctx.db.attachment.update({
         where: { id },
-        data: { updatedAt: new Date() },
+        data: { updatedAt: new Date(), testNames: testNamesOf(parsed.data) },
         select: { id: true, updatedAt: true },
       });
     }),

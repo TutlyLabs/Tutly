@@ -75,14 +75,15 @@ Slow work runs after the response, in `packages/api/src/jobs`. To add a job,
 create one file with `defineJob(...)`, add it to `registry.ts`, and start it with
 `enqueueAndForget(job, input, { key })`.
 
-| Job                     | Does                                                          |
-| ----------------------- | ------------------------------------------------------------- |
-| `users.import`          | Imports users in small steps and reports the rows that failed |
-| `email.send`            | Sends one email, at most two per second                       |
-| `coding-scores.refresh` | Fetches a new coding score while the old one is still shown   |
-| `chat.notify`           | Creates in-app notifications for a chat message               |
-| `engagement.count-past` | Counts what students earned before points were switched on    |
-| `engagement.daily`      | Closes league weeks, repairs what a lost act left behind      |
+| Job                           | Does                                                                                     |
+| ----------------------------- | ---------------------------------------------------------------------------------------- |
+| `users.import`                | Imports users in small steps and reports the rows that failed                            |
+| `email.send`                  | Sends one email, at most two per second                                                  |
+| `coding-scores.refresh`       | Fetches a new coding score while the old one is still shown                              |
+| `chat.notify`                 | Creates in-app notifications for a chat message                                          |
+| `engagement.count-past`       | Counts what students earned before points were switched on                               |
+| `engagement.daily`            | Closes league weeks, repairs what a lost act left behind                                 |
+| `assignments.read-test-names` | Reads the names of visible tests from templates saved before they were kept, every night |
 
 - **Where jobs run.** Every web server process also runs a worker, so there is
   nothing extra to deploy. To move the work away from request traffic, start a
