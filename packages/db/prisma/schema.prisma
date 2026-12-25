@@ -1798,6 +1798,7 @@ enum ContentReportKind {
   MESSAGE
   CLASS
   ASSIGNMENT
+  PROFILE
 }
 
 enum ReportOutcome {
@@ -1807,8 +1808,9 @@ enum ReportOutcome {
 
 model ContentReport {
   id             String        @id @default(uuid())
-  reporterId     String
-  reporter       User          @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  // Empty when a signed-out visitor reports a public page.
+  reporterId     String?
+  reporter       User?         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
