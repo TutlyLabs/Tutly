@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clockTime, toReportLines } from "./report-lines";
+import { clockTime, toPresentFrom, toReportLines } from "./report-lines";
 
 describe("toReportLines", () => {
   it("reads the rows of a meeting report", () => {
@@ -30,6 +30,14 @@ describe("toReportLines", () => {
     expect(
       toReportLines([{ Name: "" }, {}, { Name: 24, Duration: "" }]),
     ).toEqual([{ name: "24", email: "", minutes: 0, from: null, to: null }]);
+  });
+});
+
+describe("toPresentFrom", () => {
+  it("takes whole minutes from 1 to 600 and changes none of them", () => {
+    expect(["5", "55", "1", "600"].map(toPresentFrom)).toEqual([5, 55, 1, 600]);
+    for (const typed of ["", "0", "-5", "601", "40.5", "e"])
+      expect(toPresentFrom(typed)).toBeNull();
   });
 });
 

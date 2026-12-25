@@ -1,7 +1,7 @@
 "use client";
 
 import dayjs from "dayjs";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { BiSolidCloudUpload } from "react-icons/bi";
 import { MdDeleteOutline } from "react-icons/md";
@@ -34,6 +34,8 @@ import { api } from "@/trpc/react";
 
 import BulkImport from "@/components/table/BulkImport";
 import type { Column } from "@/components/table/DisplayTable";
+
+import { PRESENT_FROM, toPresentFrom } from "./report-lines";
 
 const columns: Column[] = [
   {
@@ -161,7 +163,6 @@ interface AttendanceHeaderProps {
   handleUpload: () => void;
   /** The number of minutes used last in this course. */
   presentFrom?: number;
-  maxInstructionDuration: number;
   setMaxInstructionDuration: (duration: number) => void;
   handleBulkUpload: (data: any[]) => void;
 }
@@ -179,7 +180,6 @@ export default function AttendanceHeader({
   selectedFile,
   handleUpload,
   presentFrom,
-  maxInstructionDuration,
   setMaxInstructionDuration,
   handleBulkUpload,
 }: AttendanceHeaderProps) {
@@ -198,49 +198,23 @@ export default function AttendanceHeader({
     await deleteAttendance.mutateAsync({ classId: x });
   };
 
-  const [clientMaxDuration, setClientMaxDuration] = useState<number>(
-    isNaN(maxInstructionDuration)
-      ? 40
-      : Math.max(40, Math.floor(maxInstructionDuration)),
-  );
+  const minutesId = useId();
+  const [typedMinutes, setTypedMinutes] = useState("");
+  const minutes = toPresentFrom(typedMinutes);
 
   useEffect(() => {
-    const minutes = Math.max(40, presentFrom ?? 40);
-    setClientMaxDuration(minutes);
-    setMaxInstructionDuration(minutes);
-  }, [fileData, presentFrom, setMaxInstructionDuration]);
+    setTypedMinutes(String(presentFrom ?? 40));
+  }, [fileData, presentFrom]);
 
-  const handleClientUpload = async () => {
-    const duration = isNaN(clientMaxDuration)
-      ? 40
-      : Math.max(40, Math.floor(clientMaxDuration));
-    setMaxInstructionDuration(duration);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    handleUpload();
-  };
-
-  const handleClientMaxDuration = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-
-    if (value === "") {
-      setClientMaxDuration(40);
-      setMaxInstructionDuration(40);
-      return;
-    }
-
-    const newDuration = parseInt(value);
-
-    if (!isNaN(newDuration)) {
-      const validDuration = Math.max(40, Math.floor(newDuration));
-      setClientMaxDuration(validDuration);
-      setMaxInstructionDuration(validDuration);
-    }
-  };
+  // Keeps the last number that makes sense while a new one is typed.
+  useEffect(() => {
+    if (minutes !== null) setMaxInstructionDuration(minutes);
+  }, [minutes, setMaxInstructionDuration]);
 
   return (
     <div className="border-border bg-background/90 w-full border-b px-3 py-4 sm:px-4 sm:py-5 md:px-6 lg:px-8">
       <div className="mx-auto max-w-[1600px]">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
           <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
             <div className="w-full sm:w-1/2 lg:w-auto">
               <Select
@@ -319,35 +293,35 @@ export default function AttendanceHeader({
           {role === "INSTRUCTOR" && (
             <div className="mt-2 w-full lg:mt-0 lg:w-auto">
               {!hasRecords ? (
-                <div className="flex flex-col gap-3 md:flex-row md:justify-end">
-                  <div className="order-3 flex w-full flex-col gap-3 sm:flex-row md:order-1 md:w-auto">
+                <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-end">
+                  <div className="order-3 flex w-full flex-col gap-3 sm:flex-row sm:items-end md:order-1 md:w-auto">
                     {fileData && selectedFile && (
                       <>
                         <div className="w-full sm:w-[140px]">
+                          <label
+                            htmlFor={minutesId}
+                            className="text-muted-foreground mb-1 block text-xs"
+                          >
+                            Present from (minutes)
+                          </label>
                           <input
+                            id={minutesId}
                             type="number"
-                            min="40"
+                            min={PRESENT_FROM.min}
+                            max={PRESENT_FROM.max}
                             step="1"
-                            value={
-                              isNaN(clientMaxDuration) ? 40 : clientMaxDuration
+                            value={typedMinutes}
+                            aria-invalid={minutes === null}
+                            onChange={(event) =>
+                              setTypedMinutes(event.target.value)
                             }
-                            onChange={handleClientMaxDuration}
-                            onBlur={() => {
-                              if (
-                                isNaN(clientMaxDuration) ||
-                                clientMaxDuration < 40
-                              ) {
-                                setClientMaxDuration(40);
-                                setMaxInstructionDuration(40);
-                              }
-                            }}
-                            placeholder="Min duration (mins)"
-                            className="border-input bg-background text-foreground focus:ring-ring focus:border-input placeholder:text-muted-foreground h-10 w-full rounded-md border px-2 py-2 text-sm shadow-sm focus:ring-1 focus:outline-none"
+                            className="border-input bg-background text-foreground focus:ring-ring focus:border-input aria-invalid:border-destructive h-10 w-full rounded-md border px-2 py-2 text-sm shadow-sm focus:ring-1 focus:outline-none"
                           />
                         </div>
                         <div className="w-full sm:w-auto">
                           <Button
-                            onClick={handleClientUpload}
+                            onClick={handleUpload}
+                            disabled={minutes === null}
                             className="bg-primary text-primary-foreground hover:bg-primary/90 flex h-10 w-full items-center justify-center gap-2"
                           >
                             Upload

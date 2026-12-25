@@ -81,6 +81,7 @@ export default function OpenNames({
             <Button
               variant="outline"
               size="sm"
+              className="h-10 sm:h-8"
               aria-label={`Undo ${name}`}
               onClick={() => onUndo(name)}
             >
@@ -121,6 +122,7 @@ function OpenNameRow({
         <Button
           variant="outline"
           size="sm"
+          className="h-auto min-h-10 max-w-full text-left whitespace-normal sm:min-h-8"
           onClick={() => onPlace(guess.username)}
         >
           It is {guess.name} ({guess.username})
@@ -139,9 +141,15 @@ function OpenNameRow({
           list="students-of-course"
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className="h-8 w-40 text-xs sm:text-sm"
+          className="h-10 w-40 sm:h-8"
         />
-        <Button type="submit" size="sm" variant="secondary" disabled={!chosen}>
+        <Button
+          type="submit"
+          size="sm"
+          variant="secondary"
+          disabled={!chosen}
+          className="h-10 sm:h-8"
+        >
           Place
         </Button>
       </form>

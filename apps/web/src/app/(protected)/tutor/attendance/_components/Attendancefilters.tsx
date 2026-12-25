@@ -335,7 +335,6 @@ export default function AttendanceClient({
             handleBulkUpload={handleBulkUpload}
             handleUpload={handleUpload}
             presentFrom={context?.presentFrom}
-            maxInstructionDuration={maxInstructionDuration}
             setMaxInstructionDuration={setMaxInstructionDuration}
           />
 

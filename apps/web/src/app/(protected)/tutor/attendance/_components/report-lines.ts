@@ -33,6 +33,18 @@ export const toReportLines = (rows: readonly FileRow[]): ReportLine[] =>
     ];
   });
 
+export const PRESENT_FROM = { min: 1, max: 600 };
+
+/** The typed minutes, or null while they make no sense. */
+export function toPresentFrom(typed: string): number | null {
+  const minutes = Number(typed);
+  return Number.isInteger(minutes) &&
+    minutes >= PRESENT_FROM.min &&
+    minutes <= PRESENT_FROM.max
+    ? minutes
+    : null;
+}
+
 /** A stored moment on the viewer's clock; older uploads kept plain text. */
 export function clockTime(value: unknown): string {
   const stored = text(value);
