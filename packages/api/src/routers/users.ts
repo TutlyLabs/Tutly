@@ -1,9 +1,9 @@
 import { randomInt } from "crypto";
 import { TRPCError } from "@trpc/server";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import type { Role } from "@tutly/db/browser";
+import { hashPassword, verifyPassword } from "@tutly/auth/password";
 import { Prisma } from "@tutly/db/client";
 
 import { isStaff, requireCourseReadAccess } from "../lib/authorization";
@@ -47,6 +47,8 @@ function assertCanAssignRole(actorRole: string, requested: string) {
     });
   }
 }
+
+const newPasswordSchema = z.string().min(8).max(128);
 
 export const generateRandomPassword = (length = 8) => {
   const lowercase = "abcdefghijklmnopqrstuvwxyz";
@@ -263,7 +265,7 @@ export const usersRouter = createTRPCRouter({
         name: z.string(),
         username: z.string(),
         email: z.string(),
-        password: z.string(),
+        password: z.string().min(6).max(128),
         role: assignableRoleSchema,
       }),
     )
@@ -293,7 +295,7 @@ export const usersRouter = createTRPCRouter({
           },
         });
 
-        const hashedPassword = await bcrypt.hash(input.password, 10);
+        const hashedPassword = await hashPassword(input.password);
 
         await tx.account.create({
           data: {
@@ -356,7 +358,7 @@ export const usersRouter = createTRPCRouter({
           name: z.string(),
           username: z.string(),
           email: z.string(),
-          password: z.string().optional(),
+          password: z.string().max(128).optional(),
           role: assignableRoleSchema,
         }),
       ),
@@ -396,7 +398,7 @@ export const usersRouter = createTRPCRouter({
 
           const hashedPassword =
             "password" in userData && userData.password
-              ? await bcrypt.hash(userData.password, 10)
+              ? await hashPassword(userData.password)
               : null;
 
           if (existingUser) {
@@ -458,7 +460,7 @@ export const usersRouter = createTRPCRouter({
     .input(
       z.object({
         email: z.string(),
-        newPassword: z.string().min(8),
+        newPassword: newPasswordSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -474,7 +476,7 @@ export const usersRouter = createTRPCRouter({
       // Cross-tenant password reset was previously possible for any instructor.
       await requireManageableUser(ctx, user.id);
 
-      const hashedPassword = await bcrypt.hash(input.newPassword, 10);
+      const hashedPassword = await hashPassword(input.newPassword);
 
       const existingAccountForInstructorReset = await ctx.db.account.findFirst({
         where: { userId: user.id, providerId: "credential" },
@@ -505,8 +507,8 @@ export const usersRouter = createTRPCRouter({
     .input(
       z.object({
         oldPassword: z.string().optional(),
-        password: z.string().min(8),
-        confirmPassword: z.string().min(8),
+        password: newPasswordSchema,
+        confirmPassword: z.string(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -531,10 +533,10 @@ export const usersRouter = createTRPCRouter({
             message: "Current password is required",
           });
         }
-        const isOldPasswordCorrect = await bcrypt.compare(
-          input.oldPassword,
-          account.password,
-        );
+        const isOldPasswordCorrect = await verifyPassword({
+          password: input.oldPassword,
+          hash: account.password,
+        });
         if (!isOldPasswordCorrect) {
           throw new TRPCError({
             code: "FORBIDDEN",
@@ -543,7 +545,7 @@ export const usersRouter = createTRPCRouter({
         }
       }
 
-      const hashedPassword = await bcrypt.hash(input.password, 10);
+      const hashedPassword = await hashPassword(input.password);
 
       if (account) {
         await ctx.db.account.update({

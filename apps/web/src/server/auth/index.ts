@@ -1,5 +1,3 @@
-import { compare, hash } from "bcryptjs";
-
 import { enrichSession } from "@tutly/auth/enrich-session";
 import { createServerAuth, type ServerAuth } from "@tutly/auth/server";
 
@@ -28,10 +26,6 @@ export const auth: ServerAuth = createServerAuth({
   baseURL: BETTER_AUTH_URL,
   db,
   useSecureCookies: process.env.NODE_ENV === "production",
-  password: {
-    hash: (password) => hash(password, 10),
-    verify: ({ password, hash: storedHash }) => compare(password, storedHash),
-  },
   sendResetPassword: async ({ user, url }) => {
     const userData = await db.user.findUnique({
       where: { id: user.id },
