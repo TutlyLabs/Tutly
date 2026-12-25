@@ -3,6 +3,7 @@ import { toNextJsHandler } from "better-auth/next-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { hasPermission } from "@tutly/auth/access-control";
+import { withClientIp } from "@tutly/auth/client-ip";
 import type { Role } from "@tutly/db/browser";
 import { auth } from "@/server/auth";
 
@@ -39,9 +40,9 @@ async function denyUnlessKeyIssuer(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  return (await denyUnlessKeyIssuer(req)) ?? handlers.POST(req);
+  return (await denyUnlessKeyIssuer(req)) ?? handlers.POST(withClientIp(req));
 }
 
 export async function GET(req: NextRequest) {
-  return (await denyUnlessKeyIssuer(req)) ?? handlers.GET(req);
+  return (await denyUnlessKeyIssuer(req)) ?? handlers.GET(withClientIp(req));
 }
