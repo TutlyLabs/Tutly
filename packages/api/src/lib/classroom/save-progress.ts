@@ -7,7 +7,7 @@ import { rowOf } from "./record";
 import { reportsPosition } from "./video";
 
 /** Seen this much of it, a video is done. Few people watch the goodbye. */
-const DONE_SHARE = 0.9;
+export const DONE_SHARE = 0.9;
 /** Double speed is the fastest a report may claim. */
 const MAX_SPEED = 2;
 /** Players report every minute, so one report never covers more than this. */

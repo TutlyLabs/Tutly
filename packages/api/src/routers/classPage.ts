@@ -5,8 +5,9 @@ import type { ActionsOf, Resource } from "@tutly/auth/permissions";
 
 import { requireCourseReadAccess } from "../lib/authorization";
 import { classMap } from "../lib/classroom/class-map";
+import { classPage } from "../lib/classroom/class-page";
 import { markDone, markOpened } from "../lib/classroom/record";
-import { classMapSchema } from "../schemas/classroom";
+import { classMapSchema, classPageSchema } from "../schemas/classroom";
 import { classIdSchema, courseIdSchema } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -23,7 +24,7 @@ const inClass = <R extends Resource>(resource: R, action: ActionsOf<R>) =>
         throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
       }
       await requireCourseReadAccess(ctx, cls.courseId);
-      return next({ ctx: { videoId: cls.videoId } });
+      return next({ ctx: { courseId: cls.courseId, videoId: cls.videoId } });
     });
 
 const inCourse = <R extends Resource>(resource: R, action: ActionsOf<R>) =>
@@ -35,6 +36,16 @@ const inCourse = <R extends Resource>(resource: R, action: ActionsOf<R>) =>
     });
 
 export const classPageRouter = createTRPCRouter({
+  /** The class, its video and its place. Notes and attendance are the caller's. */
+  get: inClass("class", "read")
+    .output(classPageSchema)
+    .query(({ ctx, input }) =>
+      classPage(ctx.db, ctx.session.user, {
+        courseId: ctx.courseId,
+        classId: input.classId,
+      }),
+    ),
+
   /** Every class of the course in order, with the caller's own record. */
   map: inCourse("class", "list")
     .output(classMapSchema)

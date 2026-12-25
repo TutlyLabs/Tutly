@@ -56,10 +56,14 @@ export function classesCtes(
       where e.username = ${learner.username} and a."classId" is not null
     ), mine as (
       select k.id, k.title, k."courseId", k."folderId",
-        k."classType" as type, k."startTime", k."endTime",
+        k."classType" as type, k."startTime", k."endTime", k."meetingUrl",
         coalesce(k."startTime", k."createdAt") as "heldAt",
-        v."videoType", v."videoLink", v.status, v."hlsPlaylistUrl",
-        p."createdAt" as "openedAt", p."completedAt" as "doneAt", r.attended,
+        v.id as "videoId", v."videoType", v."videoLink", v.status,
+        v."hlsPlaylistUrl", v."thumbnailUrl", v.duration,
+        p."positionSec", p."durationSec", p."watchedRanges",
+        p."createdAt" as "openedAt",
+        p."updatedAt" as "lastAt", p."completedAt" as "doneAt",
+        r.attended, r."attendedDuration",
         p.id is not null or r.attended is true or w."classId" is not null
           as started,
         case
