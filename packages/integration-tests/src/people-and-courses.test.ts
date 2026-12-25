@@ -4,7 +4,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
-import { expectDenied, expectError } from "./harness/expect";
+import { expectDenied, expectError, expectHandled } from "./harness/expect";
 import {
   createClassroom,
   createOrganization,
@@ -96,6 +96,36 @@ describe("creating users", () => {
   });
 });
 
+describe("creating users, open issues", () => {
+  // Sign-in upper-cases the username, so a lower-case one never matches.
+  it.fails("accepts a lower-case username at sign-in", async () => {
+    const person = newPerson();
+    const username = person.username.toLowerCase();
+    await instructor.users.createUser({
+      ...person,
+      username,
+      password: PASSWORD,
+    });
+    expect((await new Browser().signIn(username, PASSWORD)).ok).toBe(true);
+  });
+
+  it.fails("explains that an email address is taken", async () => {
+    await expectHandled(
+      instructor.users.createUser({
+        ...newPerson(),
+        email: room.student.email!,
+        password: PASSWORD,
+      }),
+    );
+  });
+
+  it.fails("handles deleting a user who is enrolled in a course", async () => {
+    const student = await createUser(room.organization);
+    await enroll(student, room.course, room.mentor);
+    await expectHandled(instructor.users.deleteUser({ id: student.id }));
+  });
+});
+
 describe("bulk import", () => {
   it("creates new people and updates existing ones by email", async () => {
     const existing = await createUser(room.organization, {
@@ -132,6 +162,23 @@ describe("bulk import", () => {
     for (const { username } of [added, existing]) {
       expect((await new Browser().signIn(username, PASSWORD)).ok).toBe(true);
     }
+  });
+
+  // The password is dropped when the account has none yet.
+  it.fails("sets a first password for an existing user", async () => {
+    const existing = await createUser(room.organization);
+    await instructor.users.bulkUpsert([
+      {
+        name: existing.name,
+        username: existing.username,
+        email: existing.email!,
+        role: "STUDENT",
+        password: PASSWORD,
+      },
+    ]);
+    expect((await new Browser().signIn(existing.username, PASSWORD)).ok).toBe(
+      true,
+    );
   });
 
   it("does not touch a person of another organisation with the same email", async () => {
