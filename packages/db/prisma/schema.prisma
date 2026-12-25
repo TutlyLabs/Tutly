@@ -165,6 +165,7 @@ model User {
   engagementSettings EngagementSettings?
   paces              StudentPace[]
   activityDays       ActivityDay[]
+  classStudy         ClassStudy[]
   pointEvents        PointEvent[]        @relation("PointEventStudent")
   pointEventsMade    PointEvent[]        @relation("PointEventActor")
   leagueMemberships  LeagueMember[]
@@ -552,6 +553,7 @@ model Class {
 
   liveSession        ClassLiveSession?
   presence           ClassPresence[]
+  study              ClassStudy[]
   attendanceRequests AttendanceRequest[]
   livePolls          LivePoll[]
   recap              ClassRecap?
@@ -1688,6 +1690,25 @@ model ActivityDay {
 
   @@unique([userId, day])
   @@index([day])
+}
+
+/// Time a student spent on one class whose video cannot be measured.
+model ClassStudy {
+  id      String @id @default(uuid())
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  openSec    Int       @default(0)
+  writtenSec Int       @default(0)
+  lastOpenAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, classId])
+  @@index([classId])
 }
 
 model LeagueGroup {

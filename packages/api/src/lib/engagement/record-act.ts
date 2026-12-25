@@ -32,6 +32,8 @@ export type Act =
       type: "work.saved";
       userId: string;
       courseId: string;
+      /** Set when the text belongs to a class. */
+      classId?: string;
       changed: number;
     }
   /** The class page is visible and in use; the server measures the time. */
