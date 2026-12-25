@@ -22,7 +22,7 @@ The same goes for what is stored, such as a new way of hashing passwords. A vers
 1. Release a version that reads both forms but still writes the old one. In `tooling/github/deploy/data-format.json`, raise `reads`.
 2. In a later release, start writing the new form and raise `writes` to match.
 
-A deploy or rollback stops when the older version reads less than the newer one writes.
+A deploy or rollback stops when the older version reads less than the newer one writes. The web image tests sign in against stored hashes, and fail when either number is not true.
 
 A change that must break the old version needs a manual run of the deploy workflow with `allow_breaking_schema`. That run is not rolled back automatically.
 
