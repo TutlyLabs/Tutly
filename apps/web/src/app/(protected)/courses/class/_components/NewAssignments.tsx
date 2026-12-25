@@ -55,7 +55,7 @@ const formSchema = z.object({
   hiddenTestCommand: z.string().optional(),
 });
 
-interface NewAttachmentPageProps {
+export interface NewAttachmentPageProps {
   classes?: any;
   courseId?: string;
   classId?: string;

@@ -33,7 +33,7 @@ import { OfflineDownloadButton } from "@/components/OfflineDownloadButton";
 
 type Status = "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
 
-interface HlsVideoPlayerProps {
+export interface HlsVideoPlayerProps {
   videoId: string;
   initialStatus: Status | null;
   initialPlaylistUrl: string | null;
