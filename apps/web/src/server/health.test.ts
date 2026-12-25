@@ -24,6 +24,29 @@ describe("createHealth", () => {
     expect(onFailure).toHaveBeenCalledWith("schema", expect.any(Error));
   });
 
+  it("does not flood the log while a check stays broken", async () => {
+    const onFailure = vi.fn();
+    let database = boom;
+    const health = createHealth({
+      checks: { database: () => database() },
+      onFailure,
+      cacheMs: 0,
+      repeatFailureMs: 30_000,
+    });
+    for (let i = 0; i < 10; i++) await health.ready();
+    expect(onFailure).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(30_000);
+    await health.ready();
+    expect(onFailure).toHaveBeenCalledTimes(2);
+
+    database = fine as typeof boom;
+    await health.ready();
+    database = boom;
+    await health.ready();
+    expect(onFailure).toHaveBeenCalledTimes(3);
+  });
+
   it("fails a check that hangs instead of hanging with it", async () => {
     const health = createHealth({
       checks: { database: () => new Promise(() => undefined) },

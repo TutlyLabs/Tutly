@@ -14,6 +14,8 @@ export interface HealthOptions {
   onFailure?: (check: string, error: unknown) => void;
   timeoutMs?: number;
   cacheMs?: number;
+  /** A check that stays broken is reported again after this long. */
+  repeatFailureMs?: number;
 }
 
 export interface Health {
@@ -40,8 +42,10 @@ export function createHealth({
   onFailure,
   timeoutMs = 2_000,
   cacheMs = 1_000,
+  repeatFailureMs = 30_000,
 }: HealthOptions): Health {
   let started = false;
+  const reportedAt = new Map<string, number>();
   let latest: { at: number; report: Promise<HealthReport> } | undefined;
 
   const runChecks = async (): Promise<HealthReport> => {
@@ -49,9 +53,14 @@ export function createHealth({
       Object.entries(checks).map(async ([name, check]) => {
         try {
           await withTimeout(check(), timeoutMs);
+          reportedAt.delete(name);
           return [name, "ok"] as const;
         } catch (error) {
-          onFailure?.(name, error);
+          const last = reportedAt.get(name);
+          if (last === undefined || Date.now() - last >= repeatFailureMs) {
+            reportedAt.set(name, Date.now());
+            onFailure?.(name, error);
+          }
           return [name, "failed"] as const;
         }
       }),
