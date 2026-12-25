@@ -60,7 +60,7 @@ describe("with a working Redis", () => {
     const logger = makeLogger();
     client = createRedisClient({ url: server.url, logger, failureLimit: 1 });
 
-    const refused = await client.run(
+    const refused = await client.run<number | string>(
       (redis) => redis.incr("k"),
       () => "fallback",
     );
