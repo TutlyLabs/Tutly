@@ -51,6 +51,15 @@ model Organization {
   users   User[]
   domains OrganizationDomain[]
 
+  featureScopes  FeatureFlagScope[]
+  holidays       Holidays[]
+  pointEvents    PointEvent[]
+  leagueGroups   LeagueGroup[]
+  questions      Question[]
+  contests       Contest[]
+  certificates   IssuedCertificate[]
+  contentReports ContentReport[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -154,6 +163,36 @@ model User {
   banExpires DateTime?
 
   apikeys Apikey[]
+
+  engagementSettings EngagementSettings?
+  paces              StudentPace[]
+  activityDays       ActivityDay[]
+  pointEvents        PointEvent[]        @relation("PointEventStudent")
+  pointEventsMade    PointEvent[]        @relation("PointEventActor")
+  leagueMemberships  LeagueMember[]
+  groupWeeks         MentorGroupWeek[]   @relation("MentorGroupStudent")
+  groupWeeksMentored MentorGroupWeek[]   @relation("MentorGroupMentor")
+  questionsAuthored  Question[]          @relation("QuestionAuthor")
+  questionsReviewed  Question[]          @relation("QuestionReviewer")
+  questionSets       QuestionSet[]
+  questionAttempts   QuestionAttempt[]
+  reviewCards        ReviewCard[]
+  contentReports     ContentReport[]
+  acceptedDoubts     Doubt[]             @relation("DoubtAcceptedBy")
+  doubtVotes         DoubtVote[]
+  livePolls          LivePoll[]
+  livePollVotes      LivePollVote[]
+  classPresence      ClassPresence[]
+  attendanceRequests AttendanceRequest[] @relation("AttendanceRequester")
+  attendanceResolved AttendanceRequest[] @relation("AttendanceResolver")
+  recapsApproved     ClassRecap[]
+  classFeedback      ClassFeedback[]
+  contactsMade       MentorContact[]     @relation("MentorContactMentor")
+  contactsReceived   MentorContact[]     @relation("MentorContactStudent")
+  badges             BadgeAward[]
+  profilePins        ProfilePin[]
+  certificates       IssuedCertificate[]
+  contestEntries     ContestEntry[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -284,6 +323,8 @@ model Message {
   type      MessageType       @default(TEXT)
   isPinned  Boolean           @default(false)
   metadata  Json?
+  classId   String?
+  class     Class?            @relation(fields: [classId], references: [id], onDelete: SetNull)
   replyToId String?
   replyTo   Message?          @relation("MessageReplies", fields: [replyToId], references: [id])
   replies   Message[]         @relation("MessageReplies")
@@ -291,6 +332,8 @@ model Message {
   deletedAt DateTime?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
+
+  @@index([classId, createdAt])
 }
 
 model MessageReaction {
@@ -392,6 +435,14 @@ enum NotificationEvent {
   CUSTOM_MESSAGE
   CHAT_MENTION
   DIRECT_MESSAGE
+  CLASS_STARTING
+  RECORDING_READY
+  ASSIGNMENT_DUE
+  DAILY_QUESTION
+  WEEKLY_GOAL
+  LEAGUE_RESULT
+  RECAP_READY
+  BADGE_EARNED
 }
 
 model Notification {
@@ -433,6 +484,23 @@ model Course {
   isPublished  Boolean @default(false)
   courseAdmins User[]  @relation("CourseAdmins")
 
+  attendanceTarget Int?
+  termKey          String?
+  transcriptTerms  String[] @default([])
+
+  featureScopes    FeatureFlagScope[]
+  holidays         Holidays[]
+  pointEvents      PointEvent[]
+  leagueGroups     LeagueGroup[]
+  courseQuestions  CourseQuestion[]
+  questionSets     QuestionSet[]
+  mentorContacts   MentorContact[]
+  groupWeeks       MentorGroupWeek[]
+  healthReports    CourseHealthReport[]
+  certificateRules CertificateRule[]
+  certificates     IssuedCertificate[]
+  contests         Contest[]
+
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   ScheduleEvent ScheduleEvent[]
@@ -470,6 +538,7 @@ enum ClassType {
 enum LiveProvider {
   ZOOM
   GOOGLE_MEET
+  YOUTUBE_LIVE
 }
 
 model Class {
@@ -493,6 +562,17 @@ model Class {
   meetingUrl      String?
   meetingId       String?
   meetingPasscode String?
+
+  liveSession        ClassLiveSession?
+  presence           ClassPresence[]
+  attendanceRequests AttendanceRequest[]
+  livePolls          LivePoll[]
+  recap              ClassRecap?
+  feedback           ClassFeedback[]
+  messages           Message[]
+  doubts             Doubt[]
+  courseQuestions    CourseQuestion[]
+  questionSets       QuestionSet[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -576,6 +656,12 @@ model Attendance {
   @@unique([username, classId])
 }
 
+enum DoubtStatus {
+  OPEN
+  ANSWERED
+  MERGED
+}
+
 model Doubt {
   id          String     @id @default(uuid())
   title       String?
@@ -586,8 +672,27 @@ model Doubt {
   course      Course?    @relation(fields: [courseId], references: [id])
   response    Response[]
 
+  classId            String?
+  class              Class?      @relation(fields: [classId], references: [id], onDelete: SetNull)
+  positionSec        Int?
+  hideName           Boolean     @default(false)
+  status             DoubtStatus @default(OPEN)
+  hiddenAt           DateTime?
+  acceptedResponseId String?
+  acceptedResponse   Response?   @relation("AcceptedResponse", fields: [acceptedResponseId], references: [id], onDelete: SetNull)
+  acceptedById       String?
+  acceptedBy         User?       @relation("DoubtAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+  acceptedAt         DateTime?
+  mergedIntoId       String?
+  mergedInto         Doubt?      @relation("DoubtMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  merged             Doubt[]     @relation("DoubtMerge")
+  votes              DoubtVote[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([classId, createdAt])
+  @@index([courseId, status])
 }
 
 model Response {
@@ -597,6 +702,9 @@ model Response {
   userId      String
   doubt       Doubt   @relation(fields: [doubtId], references: [id], onDelete: Cascade)
   doubtId     String
+
+  hiddenAt    DateTime?
+  acceptedFor Doubt[]   @relation("AcceptedResponse")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -637,6 +745,15 @@ model Video {
   processStartedAt DateTime? // PROCESSING start; for elapsed time
   processEndedAt   DateTime? // READY or FAILED end
 
+  audioUrl      String?
+  renditions    Json?
+  chapterDrafts Json?
+  sourceVideoId String?
+  sourceVideo   Video?  @relation("VideoReplacement", fields: [sourceVideoId], references: [id], onDelete: SetNull)
+  replacements  Video[] @relation("VideoReplacement")
+
+  transcripts VideoTranscript[]
+
   progressEntries VideoProgress[]
 
   createdAt DateTime @default(now())
@@ -644,13 +761,18 @@ model Video {
 }
 
 model VideoProgress {
-  id          String   @id @default(uuid())
+  id          String @id @default(uuid())
   userId      String
   videoId     String
   positionSec Int
   durationSec Int?
-  updatedAt   DateTime @updatedAt
-  createdAt   DateTime @default(now())
+
+  watchedSec    Int       @default(0)
+  watchedRanges Json?
+  completedAt   DateTime?
+
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
 
   video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
@@ -704,6 +826,8 @@ model Attachment {
   portSessions    PortSession[]
   reviews         SubmissionReview[]
 
+  showcaseBlocked Boolean @default(false)
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   dueDate   DateTime?
@@ -724,6 +848,7 @@ model submission {
   testRuns     SubmissionTestRun[]
   portSessions PortSession[]
   review       SubmissionReview?
+  profilePins  ProfilePin[]
 
   overallFeedback String?
 
@@ -1094,23 +1219,59 @@ model EventAttachment {
   updatedAt DateTime @updatedAt
 }
 
+enum HolidayKind {
+  HOLIDAY
+  EXAM
+}
+
 model Holidays {
   id          String   @id @default(uuid())
   reason      String
   description String?
   startDate   DateTime
   endDate     DateTime
+
+  // Both empty: applies to every college. Cascade, so a deletion never widens it.
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseId       String?
+  course         Course?       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  kind           HolidayKind   @default(HOLIDAY)
+  topics         String[]      @default([])
+
+  @@index([organizationId, startDate])
+  @@index([courseId, startDate])
 }
 
 model FeatureFlag {
-  id           String  @id @default(uuid())
-  key          String  @unique
-  enabled      Boolean @default(true)
+  id           String             @id @default(uuid())
+  key          String             @unique
+  enabled      Boolean            @default(true)
   payload      Json?
   allowedRoles Role[]
+  scopes       FeatureFlagScope[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Turns a flag on or off for one organisation or one course; the course wins.
+model FeatureFlagScope {
+  id      String      @id @default(uuid())
+  flagId  String
+  flag    FeatureFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  enabled Boolean     @default(true)
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseId       String?
+  course         Course?       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([flagId, organizationId])
+  @@unique([flagId, courseId])
 }
 
 model Session {
@@ -1439,4 +1600,771 @@ model OauthClientAssertion {
   expiresAt DateTime
 
   @@map("oauthClientAssertion")
+}
+
+// ─── Engagement ───────────────────────────────────────────────────────────────
+// `day` and `weekKey` hold an India calendar day as "YYYY-MM-DD"; a week is
+// named after its Monday. Use `@tutly/utils/engagement` to produce them.
+
+model EngagementSettings {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  hiddenFromRankings Boolean   @default(false)
+  nickname           String?
+  // Minutes after midnight in India; empty means no reminder.
+  reminderMinute     Int?
+  profileChoiceAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([reminderMinute])
+}
+
+/// The pace a student follows from a given week on, so past weeks keep theirs.
+model StudentPace {
+  id       String @id @default(uuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fromWeek String @db.VarChar(10)
+  pace     Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, fromWeek])
+}
+
+enum PointEventKind {
+  CLASS_ATTENDED
+  CLASS_CAUGHT_UP
+  ASSIGNMENT_SUBMITTED
+  ASSIGNMENT_QUALITY
+  DAILY_QUESTION
+  CLASS_CHECK
+  PRACTICE
+  ANSWER_ACCEPTED
+  COMEBACK
+  CONTEST
+  STAFF_ADJUSTMENT
+}
+
+/// Engagement points. Never read by grading; marks live in `Point`.
+/// Rows are only added: a correction is a new `revision` with the difference.
+model PointEvent {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation("PointEventStudent", fields: [userId], references: [id], onDelete: Cascade)
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  courseId       String?
+  course         Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  kind     PointEventKind
+  refId    String
+  revision Int            @default(0)
+  points   Int
+  day      String         @db.VarChar(10)
+  weekKey  String         @db.VarChar(10)
+
+  reason  String?
+  actorId String?
+  actor   User?   @relation("PointEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind, refId, revision])
+  @@index([userId, weekKey])
+  @@index([organizationId, weekKey])
+  @@index([courseId, weekKey])
+}
+
+model ActivityDay {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String @db.VarChar(10)
+
+  kinds         PointEventKind[] @default([])
+  // Real playing time; `lastWatchedAt` caps each addition at the time passed.
+  watchedSec    Int              @default(0)
+  lastWatchedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day])
+  @@index([day])
+}
+
+model LeagueGroup {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseId       String?
+  course         Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  // "course:<id>" or "org:<id>"; never empty, so planning a week twice adds nothing.
+  scopeKey String
+  termKey  String
+  weekKey  String @db.VarChar(10)
+  tier     Int    @default(1)
+  number   Int    @default(1)
+
+  capacity    Int       @default(30)
+  memberCount Int       @default(0)
+  closedAt    DateTime?
+
+  members LeagueMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([scopeKey, weekKey, tier, number])
+  @@index([organizationId, weekKey])
+  @@index([weekKey, closedAt])
+}
+
+model LeagueMember {
+  id      String      @id @default(uuid())
+  groupId String
+  group   LeagueGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekKey String      @db.VarChar(10)
+
+  finalPoints  Int?
+  finalPlace   Int?
+  movedUp      Boolean   @default(false)
+  resultSeenAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, weekKey])
+  @@index([groupId])
+}
+
+/// The mentor group a student counts for in a week, so a move starts next Monday.
+model MentorGroupWeek {
+  id       String @id @default(uuid())
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  weekKey  String @db.VarChar(10)
+  userId   String
+  user     User   @relation("MentorGroupStudent", fields: [userId], references: [id], onDelete: Cascade)
+  mentorId String
+  mentor   User   @relation("MentorGroupMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([courseId, weekKey, userId])
+  @@index([mentorId, weekKey])
+  @@index([userId])
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  PREDICT_OUTPUT
+  ORDER_LINES
+  MULTIPLE_CHOICE
+  CODE_TASK
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuestionStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  RETIRED
+  WITHDRAWN
+}
+
+enum QuestionSource {
+  STAFF
+  STUDENT
+  IMPORT
+  AI
+  ASSIGNMENT
+}
+
+model Question {
+  id String @id @default(uuid())
+
+  // Empty: shared with every college. Restrict, so a private question never becomes shared.
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  // Versions of one question share `familyId`; answers stay with the version seen.
+  familyId String @default(uuid())
+  version  Int    @default(1)
+
+  topic        String
+  type         QuestionType
+  difficulty   QuestionDifficulty @default(MEDIUM)
+  prompt       String             @db.Text
+  code         String?            @db.Text
+  codeLanguage String?
+  options      Json?
+  answer       Json
+  explanation  String             @db.Text
+  codeTask     Json?
+
+  status     QuestionStatus @default(DRAFT)
+  flags      String[]       @default([])
+  source     QuestionSource @default(STAFF)
+  licence    String?
+  sourceNote String?
+  importKey  String?        @unique
+
+  authorId   String?
+  author     User?     @relation("QuestionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  reviewerId String?
+  reviewer   User?     @relation("QuestionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewedAt DateTime?
+
+  courses     CourseQuestion[]
+  setItems    QuestionSetItem[]
+  attempts    QuestionAttempt[]
+  reviewCards ReviewCard[]
+  livePolls   LivePoll[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([familyId, version])
+  @@index([organizationId, status, topic])
+  @@index([status, topic])
+}
+
+/// A question used by a course, with the class that taught it there.
+model CourseQuestion {
+  id         String   @id @default(uuid())
+  courseId   String
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  classId    String?
+  class      Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseId, questionId])
+  @@index([questionId])
+  @@index([classId])
+}
+
+enum QuestionSetKind {
+  DAILY
+  CLASS_CHECK
+  PRACTICE
+  REVISION
+  CONTEST
+}
+
+model QuestionSet {
+  id   String          @id @default(uuid())
+  // Never empty, so planning the same set twice adds nothing.
+  key  String          @unique
+  kind QuestionSetKind
+
+  courseId  String?
+  course    Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  classId   String?
+  class     Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  contestId String?
+  contest   Contest? @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  division  Int?
+  // Set for practice and revision, which belong to one student.
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     String?
+  day       String?  @db.VarChar(10)
+
+  opensAt  DateTime?
+  closesAt DateTime?
+
+  items    QuestionSetItem[]
+  attempts QuestionAttempt[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([courseId, kind, day])
+  @@index([classId, kind])
+  @@index([userId, kind, createdAt])
+}
+
+model QuestionSetItem {
+  id         String      @id @default(uuid())
+  setId      String
+  set        QuestionSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  position   Int
+
+  @@unique([setId, questionId])
+  @@unique([setId, position])
+  @@index([questionId])
+}
+
+/// `NoAction` keeps an answered set or question from being deleted, while
+/// deleting the student still removes both sides in one statement.
+model QuestionAttempt {
+  id         String      @id @default(uuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  setId      String
+  set        QuestionSet @relation(fields: [setId], references: [id], onDelete: NoAction)
+  questionId String
+  question   Question    @relation(fields: [questionId], references: [id], onDelete: NoAction)
+
+  response Json
+  correct  Boolean
+  tookMs   Int?
+  day      String  @db.VarChar(10)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, setId, questionId])
+  @@index([userId, createdAt])
+  @@index([questionId, correct])
+  @@index([setId])
+}
+
+model ReviewCard {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  step   Int       @default(0)
+  dueDay String    @db.VarChar(10)
+  doneAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, questionId])
+  @@index([userId, dueDay])
+}
+
+enum ContentReportKind {
+  QUESTION
+  DOUBT
+  RESPONSE
+  MESSAGE
+}
+
+model ContentReport {
+  id             String        @id @default(uuid())
+  reporterId     String
+  reporter       User          @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  kind       ContentReportKind
+  refId      String
+  reason     String?
+  resolvedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([reporterId, kind, refId])
+  @@index([kind, refId])
+  @@index([organizationId, resolvedAt])
+}
+
+model DoubtVote {
+  id      String @id @default(uuid())
+  doubtId String
+  doubt   Doubt  @relation(fields: [doubtId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([doubtId, userId])
+}
+
+enum TranscriptStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum TranscriptSource {
+  AUTOMATIC
+  PROVIDER
+  EDITED
+}
+
+model VideoTranscript {
+  id       String @id @default(uuid())
+  videoId  String
+  video    Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  language String
+
+  segments     Json?
+  status       TranscriptStatus @default(PENDING)
+  source       TranscriptSource @default(AUTOMATIC)
+  isVisible    Boolean          @default(true)
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([videoId, language])
+  @@index([status])
+}
+
+/// Live details kept off `Class`, whose rows are sent to students whole.
+model ClassLiveSession {
+  id      String @id @default(uuid())
+  classId String @unique
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  streamProvider LiveProvider?
+  streamUrl      String?
+  startedAt      DateTime?
+  endedAt        DateTime?
+
+  slowModeSec Int     @default(0)
+  chatOpen    Boolean @default(true)
+
+  attendanceCode          String?
+  attendanceCodeExpiresAt DateTime?
+  attendanceConfirmedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ClassPresence {
+  id      String @id @default(uuid())
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  seconds         Int       @default(0)
+  firstSeenAt     DateTime  @default(now())
+  lastBeatAt      DateTime  @default(now())
+  codeConfirmedAt DateTime?
+
+  @@unique([classId, userId])
+  @@index([classId, lastBeatAt])
+  @@index([userId])
+}
+
+enum RequestStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+}
+
+/// A student asking for their attendance in one class to be corrected.
+model AttendanceRequest {
+  id      String @id @default(uuid())
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation("AttendanceRequester", fields: [userId], references: [id], onDelete: Cascade)
+
+  note         String?
+  status       RequestStatus @default(OPEN)
+  resolvedById String?
+  resolvedBy   User?         @relation("AttendanceResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+  resolution   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([classId, userId])
+  @@index([userId, status])
+}
+
+enum LivePollStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+/// Keeps its own copy of the text, so editing the question never rewrites a poll.
+model LivePoll {
+  id         String    @id @default(uuid())
+  classId    String
+  class      Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  questionId String?
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  prompt        String         @db.Text
+  options       Json
+  correctChoice String?
+  status        LivePollStatus @default(DRAFT)
+  showRanking   Boolean        @default(false)
+  openedAt      DateTime?
+  closesAt      DateTime?
+  closedAt      DateTime?
+
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  votes LivePollVote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classId, createdAt])
+  @@index([status, closesAt])
+}
+
+model LivePollVote {
+  id     String   @id @default(uuid())
+  pollId String
+  poll   LivePoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choice String
+
+  createdAt DateTime @default(now())
+
+  @@unique([pollId, userId])
+}
+
+enum RecapStatus {
+  DRAFT
+  PUBLISHED
+  SKIPPED
+}
+
+model ClassRecap {
+  id      String @id @default(uuid())
+  classId String @unique
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  points       Json        @default("[]")
+  text         String?     @db.Text
+  isGenerated  Boolean     @default(false)
+  status       RecapStatus @default(DRAFT)
+  approvedById String?
+  approvedBy   User?       @relation(fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt   DateTime?
+  remindedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum ClassRating {
+  CLEAR
+  PARTLY
+  LOST
+}
+
+model ClassFeedback {
+  id      String @id @default(uuid())
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  rating ClassRating
+  topic  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([classId, userId])
+}
+
+enum MentorContactStatus {
+  OPEN
+  CONTACTED
+  SNOOZED
+  RESOLVED
+  DO_NOT_CONTACT
+}
+
+/// One row per time a student needed a hand, opened on `openedDay`.
+model MentorContact {
+  id        String  @id @default(uuid())
+  mentorId  String
+  mentor    User    @relation("MentorContactMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  studentId String
+  student   User    @relation("MentorContactStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  courseId  String?
+  course    Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  openedDay    String              @db.VarChar(10)
+  reasons      Json                @default("[]")
+  status       MentorContactStatus @default(OPEN)
+  contactedAt  DateTime?
+  snoozedUntil DateTime?
+  resolvedAt   DateTime?
+  note         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([mentorId, studentId, openedDay])
+  @@index([mentorId, status])
+  @@index([studentId, status])
+}
+
+model CourseHealthReport {
+  id       String @id @default(uuid())
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  day      String @db.VarChar(10)
+  data     Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseId, day])
+}
+
+model BadgeAward {
+  id       String    @id @default(uuid())
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeKey String
+  refId    String?
+  seenAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, badgeKey])
+}
+
+model ProfilePin {
+  id           String     @id @default(uuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submissionId String
+  submission   submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  title    String?
+  note     String?
+  position Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, submissionId])
+}
+
+/// Rules never change in place: students keep the version they enrolled under.
+model CertificateRule {
+  id            String   @id @default(uuid())
+  courseId      String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  version       Int      @default(1)
+  rules         Json
+  effectiveFrom DateTime @default(now())
+
+  createdAt DateTime @default(now())
+
+  @@unique([courseId, version])
+}
+
+/// Keeps copies of the names, so the check page outlives the account and course.
+model IssuedCertificate {
+  id     String @id @default(uuid())
+  number String @unique
+
+  userId         String?
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  courseId       String?
+  course         Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  revision       Int           @default(1)
+
+  studentName      String
+  courseTitle      String
+  organizationName String?
+  startedOn        DateTime?
+  completedOn      DateTime?
+  details          Json      @default("{}")
+
+  replacedById    String?            @unique
+  replacedBy      IssuedCertificate? @relation("CertificateReissue", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces        IssuedCertificate? @relation("CertificateReissue")
+  withdrawnAt     DateTime?
+  withdrawnReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, courseId, revision])
+  @@index([courseId])
+}
+
+enum ContestStatus {
+  DRAFT
+  SCHEDULED
+  CANCELLED
+  FINAL
+}
+
+model Contest {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  courseId       String?
+  course         Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  // "course:<id>" or "org:<id>"; decides who may enter, even after a course is deleted.
+  scopeKey       String
+
+  title        String
+  status       ContestStatus @default(DRAFT)
+  startsAt     DateTime
+  lastEntryAt  DateTime
+  durationMin  Int           @default(45)
+  extraMinutes Int           @default(0)
+  finalAt      DateTime?
+
+  sets    QuestionSet[]
+  entries ContestEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([scopeKey, startsAt])
+  @@index([organizationId, startsAt])
+}
+
+model ContestEntry {
+  id        String  @id @default(uuid())
+  contestId String
+  contest   Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  division  Int     @default(2)
+
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  score          Int       @default(0)
+  place          Int?
+  flags          String[]  @default([])
+  disqualifiedAt DateTime?
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([contestId, userId])
+  @@index([contestId, division, score])
 }
