@@ -1,6 +1,10 @@
 import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
+import {
+  findUsernamesIgnoringCase,
+  normalizeUsername,
+} from "@tutly/auth/usernames";
 
 import type { TRPCContext } from "../trpc";
 import { requireUserInOrganization } from "./authorization";
@@ -95,38 +99,56 @@ function named(label: string, values: string[]) {
   return `${label}: ${values.slice(0, 5).join(", ")}${more}.`;
 }
 
-/** Usernames and email addresses are unique across every organisation. */
-export async function requireFreeIdentities(db: Db, rows: AccountIdentity[]) {
-  const usernames = rows.map((row) => row.username);
+/**
+ * Refuses usernames and email addresses held by someone else, in any
+ * organisation, and returns the username to store for each row. Usernames that
+ * differ only by case count as the same, and an account keeps its own spelling.
+ */
+export async function claimIdentities(db: Db, rows: AccountIdentity[]) {
+  const usernames = rows.map((row) => normalizeUsername(row.username));
   const emails = rows.map((row) => row.email);
-  const holders = await db.user.findMany({
-    where: { OR: [{ username: { in: usernames } }, { email: { in: emails } }] },
-    select: { id: true, username: true, email: true },
-  });
-  const heldByAnother = (row: AccountIdentity, field: "username" | "email") =>
-    holders.some(
-      (holder) => holder[field] === row[field] && holder.id !== row.id,
-    );
+  const [usernameHolders, emailHolders] = await Promise.all([
+    findUsernamesIgnoringCase(db, usernames),
+    db.user.findMany({
+      where: { email: { in: emails } },
+      select: { id: true, email: true },
+    }),
+  ]);
+
+  const takenUsernames = usernames.filter((username, index) =>
+    usernameHolders.some(
+      (holder) =>
+        normalizeUsername(holder.username) === username &&
+        holder.id !== rows[index]?.id,
+    ),
+  );
+  const takenEmails = rows
+    .filter((row) =>
+      emailHolders.some(
+        (holder) => holder.email === row.email && holder.id !== row.id,
+      ),
+    )
+    .map((row) => row.email);
 
   const problems = [
     named("Listed more than once", [
       ...repeated(usernames),
       ...repeated(emails),
     ]),
-    named(
-      "Username already taken",
-      rows
-        .filter((row) => heldByAnother(row, "username"))
-        .map((r) => r.username),
-    ),
-    named(
-      "Email address already in use",
-      rows.filter((row) => heldByAnother(row, "email")).map((r) => r.email),
-    ),
+    named("Username already taken", takenUsernames),
+    named("Email address already in use", takenEmails),
   ].filter((problem) => problem !== null);
   if (problems.length > 0) {
     throw new TRPCError({ code: "CONFLICT", message: problems.join(" ") });
   }
+
+  return rows.map((row, index) => {
+    const username = usernames[index]!;
+    const own = usernameHolders.find((holder) => holder.id === row.id);
+    return own && normalizeUsername(own.username) === username
+      ? own.username
+      : username;
+  });
 }
 
 /** Covers the moment between checking an identity and storing it. */
