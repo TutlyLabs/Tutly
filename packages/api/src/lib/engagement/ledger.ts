@@ -161,3 +161,16 @@ export async function pointsOf(
     from "PointEvent" where "userId" = ${userId}`;
   return row ?? { thisWeek: 0, lifetime: 0 };
 }
+
+export async function bestWeekOf(
+  db: Pick<Tx, "$queryRaw">,
+  userId: string,
+): Promise<{ weekKey: WeekKey; points: number } | null> {
+  const [row] = await db.$queryRaw<{ weekKey: WeekKey; points: number }[]>`
+    select to_char(date_trunc('week', day::date), 'YYYY-MM-DD') as "weekKey",
+      sum(points)::int as points
+    from "PointEvent" where "userId" = ${userId}
+    group by 1 having sum(points) > 0
+    order by points desc, "weekKey" desc limit 1`;
+  return row ?? null;
+}

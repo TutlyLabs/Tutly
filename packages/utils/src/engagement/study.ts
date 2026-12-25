@@ -8,21 +8,27 @@ export interface StudyTime {
   openSec: number;
 }
 
-/** What a figure mostly rests on: typed text, or an open class with some. */
+/** What a figure mostly rests on: typed text, or an open class. */
 export const STUDY_BASES = ["WRITTEN", "CLASS_OPEN"] as const;
 export type StudyBasis = (typeof STUDY_BASES)[number];
 
-/** What makes a day active through study, or `null` while it is not. */
+/**
+ * What makes a day active through study, or `null` while it is not. An open class
+ * is enough for a streak, which only compares people with themselves.
+ */
 export function activeStudy({
   writtenSec,
   openSec,
 }: StudyTime): StudyBasis | null {
   if (writtenSec >= POINT_LIMITS.studyActiveSec) return "WRITTEN";
-  const hasProof = writtenSec >= POINT_LIMITS.studyProofSec;
-  return hasProof && writtenSec + openSec >= POINT_LIMITS.studyActiveSec
+  return writtenSec + openSec >= POINT_LIMITS.studyActiveSec
     ? "CLASS_OPEN"
     : null;
 }
+
+/** An active day with own writing, which may lead to points. */
+export const isProvenStudy = (time: StudyTime): boolean =>
+  activeStudy(time) !== null && time.writtenSec >= POINT_LIMITS.studyProofSec;
 
 export const studyPoints = (basis: StudyBasis): number =>
   ({

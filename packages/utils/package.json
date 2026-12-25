@@ -35,6 +35,10 @@
     "./titles": {
       "types": "./src/titles.ts",
       "default": "./src/titles.ts"
+    },
+    "./playground-starter": {
+      "types": "./src/playground-starter.ts",
+      "default": "./src/playground-starter.ts"
     }
   },
   "scripts": {
