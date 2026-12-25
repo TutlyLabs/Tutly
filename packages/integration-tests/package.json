@@ -19,6 +19,7 @@
     "@tutly/eslint-config": "workspace:*",
     "@tutly/storage": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
+    "@tutly/utils": "workspace:*",
     "@types/adm-zip": "^0.6.0",
     "@types/pg": "^8.15.6",
     "@types/react": "^19.3.3",

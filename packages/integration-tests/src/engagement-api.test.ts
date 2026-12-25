@@ -1,0 +1,361 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Role } from "@tutly/db";
+import { db } from "@tutly/db";
+import { addDays } from "@tutly/utils/engagement";
+
+import type { Person, World } from "./harness/engagement";
+import { callAs, createWorld, ist } from "./harness/engagement";
+
+const MONDAY = "2026-12-14";
+const WEDNESDAY = "2026-12-16";
+
+describe("engagement API against a real database", () => {
+  let world: World;
+
+  const as = (person: Person, role?: Role) => callAs(person, role).engagement;
+
+  const submitOn = async (student: Person, day: string) => {
+    const work = await world.addWork();
+    const at = ist(day);
+    const { id } = await world.submit(student, work.id, at);
+    vi.setSystemTime(at);
+    await world.act({ type: "submission.submitted", submissionId: id }, at);
+    vi.setSystemTime(ist(WEDNESDAY));
+    return work;
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: ist(WEDNESDAY) });
+    world = await createWorld();
+    await world.switchOn(
+      [
+        "engagement.points",
+        "engagement.streak",
+        "engagement.comeback",
+        "engagement.classOpenPoints",
+      ],
+      { courseId: world.courseId },
+    );
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("shows a new student empty states instead of errors", async () => {
+    const student = await world.addStudent();
+    const api = as(student);
+    expect(await api.points()).toMatchObject({ thisWeek: 0, lifetime: 0 });
+    expect(await api.history({})).toEqual({ items: [], nextCursor: null });
+    expect(await api.comeback()).toBeNull();
+    expect(await api.streak()).toMatchObject({
+      run: 0,
+      bestRun: 0,
+      pace: 3,
+      nextPace: null,
+      hasChosenPace: false,
+      // Wednesday to Sunday are five days: 3 x 5 / 7 rounds down to 2.
+      week: {
+        weekKey: MONDAY,
+        target: 2,
+        activeDays: 0,
+        hasClasses: false,
+      },
+    });
+  });
+
+  it("says what counts this week, and does not promise attendance", async () => {
+    const { ways } = await as(await world.addStudent()).points();
+    expect(
+      ways.filter((way) => !way.countsThisWeek).map((way) => way.kind),
+    ).toEqual(["CLASS_ATTENDED"]);
+    expect(ways).toContainEqual({
+      kind: "ASSIGNMENT_SUBMITTED",
+      points: 10,
+      countsThisWeek: true,
+    });
+  });
+
+  it("adds up the week and pages through the history", async () => {
+    const student = await world.addStudent();
+    const other = await world.addStudent();
+    await submitOn(student, "2026-12-10");
+    const latest = await submitOn(student, WEDNESDAY);
+    await submitOn(student, MONDAY);
+    await submitOn(other, MONDAY);
+    const api = as(student);
+    expect(await api.points()).toMatchObject({ thisWeek: 20, lifetime: 30 });
+
+    const first = await api.history({ limit: 2 });
+    expect(first.items.map((item) => item.day)).toEqual([WEDNESDAY, MONDAY]);
+    expect(first.items[0]).toMatchObject({
+      kind: "ASSIGNMENT_SUBMITTED",
+      title: latest.title,
+      points: 10,
+      reason: null,
+      courseId: world.courseId,
+    });
+    const rest = await api.history({ limit: 2, cursor: first.nextCursor! });
+    expect(rest.items.map((item) => item.day)).toEqual(["2026-12-10"]);
+    expect(rest.nextCursor).toBeNull();
+    const foreign = await as(other).history({ cursor: first.items[0]!.id });
+    expect(foreign.items.length).toBeLessThanOrEqual(1);
+  });
+
+  describe("streak", () => {
+    it("is protected by the holidays of the student's own college only", async () => {
+      const student = await world.addStudent();
+      const lastWeek = addDays(MONDAY, -7);
+      await world.teachWeekly(addDays(MONDAY, -14), MONDAY);
+      for (const offset of [-14, -13, -12, -11, -7, -6])
+        await submitOn(student, addDays(MONDAY, offset));
+      const elsewhere = await world.addOrganization();
+      const holiday = (organizationId: string) =>
+        db.holidays.create({
+          data: {
+            reason: "Festival",
+            organizationId,
+            startDate: ist(addDays(lastWeek, 2)),
+            endDate: ist(addDays(lastWeek, 4)),
+          },
+        });
+      await holiday(elsewhere.id);
+      expect(await as(student).streak()).toMatchObject({ run: 0, bestRun: 6 });
+      await holiday(world.organizationId);
+      expect(await as(student).streak()).toMatchObject({ run: 6 });
+    });
+
+    it("pauses in a finished week without classes", async () => {
+      const student = await world.addStudent();
+      await world.teachWeekly(addDays(MONDAY, -21), addDays(MONDAY, -21));
+      for (const offset of [-21, -20, -19])
+        await submitOn(student, addDays(MONDAY, offset));
+      const api = as(student);
+      expect(await api.streak()).toMatchObject({
+        run: 3,
+        week: { target: 3, hasClasses: false },
+      });
+      await world.teachWeekly(addDays(MONDAY, -7), MONDAY);
+      expect(await api.streak()).toMatchObject({
+        run: 0,
+        bestRun: 3,
+        week: { hasClasses: true },
+      });
+    });
+
+    it("does not count days before the student joined", async () => {
+      const student = await world.addStudent();
+      await db.enrolledUsers.updateMany({
+        where: { username: student.username },
+        data: { startDate: ist(addDays(MONDAY, 1)) },
+      });
+      const { week } = await as(student).streak();
+      expect(week.days.map((day) => day.protectedBy)).toEqual([
+        "NOT_ENROLLED",
+        ...Array.from({ length: 6 }, () => null),
+      ]);
+    });
+
+    it("applies a new pace from Monday, or at once in the first week", async () => {
+      const student = await world.addStudent();
+      const api = as(student);
+      expect(await api.setPace({ pace: 3 })).toEqual({
+        pace: 3,
+        fromWeek: MONDAY,
+      });
+      expect(await api.streak()).toMatchObject({
+        pace: 3,
+        nextPace: null,
+        hasChosenPace: true,
+      });
+
+      await submitOn(student, addDays(MONDAY, -3));
+      const nextMonday = addDays(MONDAY, 7);
+      expect(await api.setPace({ pace: 5 })).toEqual({
+        pace: 5,
+        fromWeek: nextMonday,
+      });
+      expect(await api.streak()).toMatchObject({ pace: 3, nextPace: 5 });
+      await api.setPace({ pace: 4 });
+      vi.setSystemTime(ist(nextMonday, "00:00"));
+      expect(await api.streak()).toMatchObject({ pace: 4, nextPace: null });
+    });
+  });
+
+  describe("coming back", () => {
+    it("offers steps and ticks what is done until midnight", async () => {
+      const student = await world.addStudent();
+      await submitOn(student, "2026-12-01");
+      await world.teachWeekly("2026-11-30", "2026-12-07");
+      const missed = await world.addClass(ist(addDays(MONDAY, -2)));
+      const attended = await world.addClass(ist(addDays(MONDAY, -1)));
+      await world.attend(student, attended.id);
+      await world.addClass(ist(addDays(WEDNESDAY, 1)));
+      await world.addWork(ist(addDays(MONDAY, -1)));
+      const due = await world.addWork(ist(addDays(WEDNESDAY, 2)));
+      await world.addWork(ist(addDays(WEDNESDAY, 5)));
+
+      const api = as(student);
+      const plan = await api.comeback();
+      expect(plan).toMatchObject({
+        lastActiveDay: "2026-12-01",
+        bestRun: 1,
+        bonusPoints: 10,
+      });
+      const steps = (current: typeof plan) =>
+        current?.steps.map((step) => [step.kind, step.refId, step.isDone]);
+      expect(steps(plan)).toEqual([
+        ["RECORDING", missed.id, false],
+        ["ASSIGNMENT", due.id, false],
+      ]);
+
+      const { id } = await world.submit(student, due.id, ist(WEDNESDAY));
+      await world.act(
+        { type: "submission.submitted", submissionId: id },
+        ist(WEDNESDAY),
+      );
+      expect(steps(await api.comeback())).toContainEqual([
+        "ASSIGNMENT",
+        due.id,
+        true,
+      ]);
+      expect(await api.points()).toMatchObject({ thisWeek: 20 });
+      vi.setSystemTime(ist(addDays(WEDNESDAY, 1), "00:00"));
+      expect(await api.comeback()).toBeNull();
+    });
+
+    it("offers recent work without a due date, the newest first", async () => {
+      const student = await world.addStudent();
+      await submitOn(student, "2026-12-01");
+      await world.teachWeekly("2026-11-30", "2026-12-07");
+      await world.addWork(null, { createdAt: ist("2026-11-01") });
+      await world.addWork(null, { createdAt: ist("2026-12-03") });
+      const newest = await world.addWork(null, {
+        createdAt: ist("2026-12-08"),
+      });
+      const plan = await as(student).comeback();
+      expect(plan?.steps).toContainEqual(
+        expect.objectContaining({
+          kind: "ASSIGNMENT",
+          refId: newest.id,
+          dueAt: null,
+        }),
+      );
+    });
+  });
+
+  describe("class notes", () => {
+    const document = (text: string) => ({ children: [{ text }] });
+
+    it("count as study once the server has compared them", async () => {
+      const student = await world.addStudent();
+      const cls = await world.addClass(ist(MONDAY));
+      const task = "Write a counter that keeps its value between two calls";
+      await world.addWork(null, { classId: cls.id, details: task });
+      const { notes } = callAs(student);
+      const save = (text: string) =>
+        notes.updateNote({
+          objectId: cls.id,
+          category: "CLASS",
+          description: null,
+          descriptionJson: document(text),
+          tags: [],
+        });
+      const own =
+        "Closures keep the variables of the outer function alive after it returned";
+      await save(own);
+      await vi.waitFor(async () => {
+        const study = await as(student).classStudy({ classId: cls.id });
+        expect(study).toMatchObject({ writtenSec: 24, hasEarned: false });
+      });
+      vi.setSystemTime(ist(WEDNESDAY, "12:05"));
+      await save(`${own} ${task}`);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const { week } = await as(student).streak();
+      // The copied task adds little more than the seam between the two.
+      expect(week.days[2]!.study.writtenSec).toBeLessThan(40);
+      expect(week.days[2]).toMatchObject({
+        isActive: false,
+        because: [],
+        study: { openSec: 0, restsOn: null },
+      });
+    });
+
+    it("leave a measured class to its player", async () => {
+      const student = await world.addStudent();
+      const cls = await world.addClass(ist(MONDAY), { videoType: "HLS" });
+      expect(await as(student).classStudy({ classId: cls.id })).toBeNull();
+    });
+  });
+
+  describe("removing points", () => {
+    const reason = "Copied answers";
+
+    it("shows the reason, repeats nothing and stops at zero", async () => {
+      const student = await world.addStudent();
+      await submitOn(student, MONDAY);
+      const staff = as(world.instructor, "INSTRUCTOR");
+      const input = {
+        courseId: world.courseId,
+        username: student.username,
+        points: -4,
+        reason,
+      };
+      await Promise.all([staff.adjustPoints(input), staff.adjustPoints(input)]);
+      expect(await as(student).points()).toMatchObject({ lifetime: 6 });
+      const [latest] = (await as(student).history({})).items;
+      expect(latest).toMatchObject({
+        kind: "STAFF_ADJUSTMENT",
+        points: -4,
+        reason,
+      });
+
+      await staff.adjustPoints({ ...input, points: -500, reason: "The rest" });
+      expect(await as(student).points()).toMatchObject({
+        thisWeek: 0,
+        lifetime: 0,
+      });
+      await expect(
+        staff.adjustPoints({ ...input, reason: "Nothing left" }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("is only for the course's own staff and students", async () => {
+      const student = await world.addStudent();
+      const outsider = await world.addPerson("STUDENT", world.organizationId);
+      await submitOn(student, MONDAY);
+      const input = {
+        courseId: world.courseId,
+        username: student.username,
+        points: -4,
+        reason,
+      };
+      const elsewhere = await world.addOrganization();
+      const stranger = await world.addPerson("INSTRUCTOR", elsewhere.id);
+      const mentor = await world.addPerson("MENTOR", world.organizationId);
+      await world.enrol(mentor, world.courseId);
+      const denied = [
+        as(student).adjustPoints(input),
+        as(mentor, "MENTOR").adjustPoints(input),
+        as(stranger, "INSTRUCTOR").adjustPoints(input),
+        as(world.instructor, "INSTRUCTOR").adjustPoints({
+          ...input,
+          username: outsider.username,
+        }),
+      ];
+      const codes = await Promise.all(
+        denied.map((call) =>
+          call.then(
+            () => "OK",
+            (error: { code: string }) => error.code,
+          ),
+        ),
+      );
+      expect(codes).toEqual([
+        "FORBIDDEN",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "NOT_FOUND",
+      ]);
+      expect(await as(student).points()).toMatchObject({ lifetime: 10 });
+    });
+  });
+});
