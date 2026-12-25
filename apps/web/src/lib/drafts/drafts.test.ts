@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
   DraftFiles,
+  DraftServer,
   DraftState,
   LocalCopy,
   SaveProblem,
@@ -47,7 +48,7 @@ function fakeServer(draft: ServerDraft | null = null) {
         ? Promise.reject(new Error("offline"))
         : Promise.resolve(server.draft),
     ),
-    save: vi.fn((files: DraftFiles, basedOn: number | null) => {
+    save: vi.fn<DraftServer["save"]>((files, basedOn) => {
       if (server.isDown) return Promise.reject(new Error("offline"));
       if (server.refuses) return Promise.reject(new Error("too big"));
       if (server.isBusy) return Promise.reject(new Error("busy"));
