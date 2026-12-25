@@ -1130,7 +1130,7 @@ export const usersRouter = createTRPCRouter({
           stats = {
             totalPoints: work.points,
             totalSubmissions: work.submissions,
-            assignmentsEvaluated: work.evaluated,
+            assignmentsEvaluated: work.evaluatedAssignments,
             attendancePercentage:
               recorded > 0 ? Math.round((attended / recorded) * 100) : null,
           };

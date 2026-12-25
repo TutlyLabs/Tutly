@@ -427,6 +427,25 @@ describe("totals", () => {
     });
   });
 
+  it("count the best graded attempt of a resubmitted assignment", async () => {
+    const courseId = room.course.id;
+    await createSubmission(room.enrollment, room.assignment, { STYLING: 9 });
+    await createSubmission(room.enrollment, room.assignment);
+
+    const dashboard = await student.dashboard.getStudentDashboardData();
+    expect(dashboard.courses).toMatchObject([
+      { assignmentsSubmitted: 2, totalPoints: 17 },
+    ]);
+    const ranking = await mentor.leaderboard.getCourseRanking({ courseId });
+    expect(ranking.items).toMatchObject([
+      { username: room.student.username, totalPoints: 17 },
+    ]);
+    const report = await instructor.report.generateReport({ courseId });
+    expect(
+      report.find(({ username }) => username === room.student.username),
+    ).toMatchObject({ submissionLength: 4, score: 17 });
+  });
+
   it("in the report of a course without classes", async () => {
     const empty = await createCourse(room.instructor);
     await enroll(room.student, empty, room.mentor);
