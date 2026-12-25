@@ -2,6 +2,7 @@
 
 import { LayoutGrid, List, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { useSearchParams } from "next/navigation";
@@ -24,7 +25,10 @@ import {
   TableRow,
 } from "@tutly/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
+import { Pagination } from "@/components/table/Pagination";
 import { api } from "@/trpc/react";
+import type { RouterInputs, RouterOutputs } from "@/trpc/react";
+import { useDebounce } from "@tutly/hooks";
 
 import AttendanceHeader from "./AttendanceHeader";
 import EditAttendanceDialog, {
@@ -43,16 +47,10 @@ interface Student {
   InWaitingRoom: string;
 }
 
-interface PastPresentStudent {
-  username: string;
-  id: string;
-  createdAt: Date;
-  updatedAt: Date;
-  data: any[];
-  classId: string;
-  attendedDuration: number | null;
-  attended: boolean;
-}
+type Summary = RouterOutputs["attendances"]["getClassAttendanceSummary"];
+type RosterFilter = NonNullable<
+  RouterInputs["attendances"]["listClassAttendance"]["filter"]
+>;
 
 interface AttendanceClientProps {
   courses: any[];
@@ -67,9 +65,6 @@ export default function AttendanceClient({
   const courseIdFromUrl = searchParams.get("courseId");
   const classIdFromUrl = searchParams.get("classId");
 
-  const { data: attendanceData } =
-    api.attendances.getAttendanceOfAllStudents.useQuery();
-  const attendance = attendanceData ?? [];
   const [fileData, setFileData] = useState<any>([]);
   const [selectedFile, setSelectedFile] = useState<any>();
   const [currentCourse, setCurrentCourse] = useState<any>(null);
@@ -104,14 +99,16 @@ export default function AttendanceClient({
     }
   }, [classIdFromUrl, classesData]);
 
+  // Matching an uploaded file and moving a record both need every student.
+  const needsUsers = !!currentCourse && (!!selectedFile || !!editingRecord);
   const getMentorStudents = api.courses.getMentorStudents.useQuery(
     { courseId: currentCourse?.id },
-    { enabled: !!currentCourse && role === "MENTOR" },
+    { enabled: needsUsers && role === "MENTOR" },
   );
 
   const getAllEnrolledUsers = api.users.getAllEnrolledUsers.useQuery(
     { courseId: currentCourse?.id },
-    { enabled: !!currentCourse && role === "INSTRUCTOR" },
+    { enabled: needsUsers && role === "INSTRUCTOR" },
   );
 
   useEffect(() => {
@@ -209,51 +206,19 @@ export default function AttendanceClient({
     }
   };
 
-  const [pastpresentStudents, setPastPresentStudents] = useState<
-    PastPresentStudent[]
-  >([]);
-  const [present, setPresent] = useState(0);
-
-  const viewAttendance = api.attendances.viewAttendanceByClassId.useQuery(
+  const utils = api.useUtils();
+  const { data: summary } = api.attendances.getClassAttendanceSummary.useQuery(
     { classId: currentClass?.id },
     { enabled: !!currentClass },
   );
+  const hasRecords = (summary?.recorded ?? 0) > 0;
 
-  useEffect(() => {
-    if (viewAttendance.data) {
-      const { attendance, present: presentCount = 0 } = viewAttendance.data;
-      setPastPresentStudents(attendance);
-      setPresent(presentCount);
-
-      const Totaldata = attendance.reduce((acc: any[], student: any) => {
-        if (!student?.data || !Array.isArray(student.data)) return acc;
-
-        const studentData = student.data.map((join: any) => ({
-          Name: join?.ActualName || student?.name || "",
-          username: student?.username || "",
-          JoinTime: join?.JoinTime || "",
-          LeaveTime: join?.LeaveTime || "",
-          Duration: join?.Duration || 0,
-          UserEmail: student?.UserEmail || "",
-          RecordingDisclaimerResponse:
-            student?.RecordingDisclaimerResponse || "",
-          InWaitingRoom: student?.InWaitingRoom || "",
-        }));
-
-        return [...acc, ...studentData];
-      }, []);
-
-      setFileData(Totaldata);
-    } else {
-      setPastPresentStudents([]);
-      setPresent(0);
-      setFileData([]);
-    }
-  }, [viewAttendance.data]);
+  useEffect(() => setFileData([]), [currentClass?.id]);
 
   const postAttendance = api.attendances.postAttendance.useMutation({
     onSuccess: () => {
       toast.success("Attendance uploaded successfully");
+      void utils.attendances.invalidate();
     },
     onError: () => {
       toast.error("Failed to upload attendance");
@@ -439,7 +404,7 @@ export default function AttendanceClient({
         <>
           <AttendanceHeader
             role={role}
-            pastpresentStudents={pastpresentStudents}
+            hasRecords={hasRecords}
             courses={courses}
             currentCourse={currentCourse}
             setCurrentCourse={setCurrentCourse}
@@ -454,7 +419,7 @@ export default function AttendanceClient({
             setMaxInstructionDuration={setMaxInstructionDuration}
           />
 
-          {fileData && selectedFile && pastpresentStudents.length == 0 && (
+          {fileData && selectedFile && !hasRecords && (
             <AttendanceTable
               presentStudents={presentStudents}
               users={users}
@@ -470,24 +435,18 @@ export default function AttendanceClient({
             />
           )}
 
-          {pastpresentStudents.length > 0 && (
-            <AttendanceTable
-              presentStudents={pastpresentStudents}
-              users={users}
-              absentStudents={absentStudents}
+          {hasRecords && summary && (
+            <ClassRoster
+              key={currentClass.id}
+              classId={currentClass.id}
+              summary={summary}
               handleStudentClick={handleStudentClick}
-              openEditName={openEditName}
-              setOpenEditName={setOpenEditName}
-              username={username}
-              setUsername={setUsername}
-              handleEditUsername={handleEditUsername}
               onEditRecord={canEditRecords ? setEditingRecord : undefined}
-              flag={true}
             />
           )}
         </>
       ) : (
-        <OverallAttendanceTable studentsAttendance={attendance} />
+        <OverallAttendanceTable />
       )}
 
       <EditAttendanceDialog
@@ -568,6 +527,80 @@ export default function AttendanceClient({
   );
 }
 
+/** The recorded attendance of one class, a page at a time. */
+function ClassRoster({
+  classId,
+  summary,
+  handleStudentClick,
+  onEditRecord,
+}: {
+  classId: string;
+  summary: Summary;
+  handleStudentClick: (student: any) => void;
+  onEditRecord?: (record: EditableAttendanceRecord) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<RosterFilter>("all");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+  const { data } = api.attendances.listClassAttendance.useQuery(
+    {
+      classId,
+      search: useDebounce(search.trim(), 300) || undefined,
+      filter: tab,
+      page,
+      limit,
+    },
+    { placeholderData: keepPreviousData },
+  );
+  const rows = (data?.items ?? []).map((student) => ({
+    ...student,
+    ActualName: student.name,
+    isAbsent: student.id === null,
+  }));
+
+  return (
+    <>
+      <AttendanceTable
+        presentStudents={rows}
+        users={[]}
+        absentStudents={[]}
+        handleStudentClick={handleStudentClick}
+        onEditRecord={onEditRecord}
+        flag={true}
+        roster={{
+          search,
+          setSearch: (value: string) => {
+            setSearch(value);
+            setPage(1);
+          },
+          tab,
+          setTab: (value: RosterFilter) => {
+            setTab(value);
+            setPage(1);
+          },
+          counts: summary,
+          offset: (page - 1) * limit,
+        }}
+      />
+      {(data?.totalPages ?? 1) > 1 && (
+        <div className="mx-auto mt-3 w-full max-w-7xl">
+          <Pagination
+            currentPage={page}
+            totalPages={data?.totalPages ?? 1}
+            pageSize={limit}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setLimit(size);
+              setPage(1);
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 const AttendanceTable = ({
   presentStudents,
   users,
@@ -581,9 +614,14 @@ const AttendanceTable = ({
   maxInstructionDuration,
   onEditRecord,
   flag,
+  roster,
 }: any) => {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
+  const [localSearch, setLocalSearch] = useState("");
+  const [localTab, setLocalTab] = useState("all");
+  const searchQuery = roster ? roster.search : localSearch;
+  const setSearchQuery = roster ? roster.setSearch : setLocalSearch;
+  const activeTab = roster ? roster.tab : localTab;
+  const setActiveTab = roster ? roster.setTab : setLocalTab;
 
   const allStudents = [
     ...presentStudents,
@@ -602,6 +640,7 @@ const AttendanceTable = ({
   ];
 
   const filteredStudents = allStudents.filter((student: any) => {
+    if (roster) return true;
     const matchesSearch = Object.values(student).some((value) =>
       String(value).toLowerCase().includes(searchQuery.toLowerCase()),
     );
@@ -642,7 +681,7 @@ const AttendanceTable = ({
             >
               All
               <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
-                {allStudents.length}
+                {roster ? roster.counts.total : allStudents.length}
               </span>
             </TabsTrigger>
             <TabsTrigger
@@ -652,11 +691,11 @@ const AttendanceTable = ({
               <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 sm:h-2 sm:w-2" />
               Present
               <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
-                {
-                  presentStudents.filter((p: any) =>
-                    flag ? p.attended : p.Duration >= maxInstructionDuration,
-                  ).length
-                }
+                {roster
+                  ? roster.counts.present
+                  : presentStudents.filter((p: any) =>
+                      flag ? p.attended : p.Duration >= maxInstructionDuration,
+                    ).length}
               </span>
             </TabsTrigger>
             <TabsTrigger
@@ -666,13 +705,8 @@ const AttendanceTable = ({
               <div className="h-1.5 w-1.5 rounded-full bg-red-500 sm:h-2 sm:w-2" />
               Absent
               <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
-                {flag
-                  ? users.filter(
-                      (u: any) =>
-                        !presentStudents.find(
-                          (p: any) => p.username === u.username && p.attended,
-                        ),
-                    ).length
+                {roster
+                  ? roster.counts.absent
                   : users.filter(
                       (u: any) =>
                         !presentStudents.find(
@@ -690,13 +724,13 @@ const AttendanceTable = ({
               <div className="h-1.5 w-1.5 rounded-full bg-yellow-500 sm:h-2 sm:w-2" />
               {"<"}60min
               <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
-                {
-                  presentStudents.filter(
-                    (s: any) =>
-                      (s.Duration || s.attendedDuration) > 0 &&
-                      (s.Duration || s.attendedDuration) < 60,
-                  ).length
-                }
+                {roster
+                  ? roster.counts.short
+                  : presentStudents.filter(
+                      (s: any) =>
+                        (s.Duration || s.attendedDuration) > 0 &&
+                        (s.Duration || s.attendedDuration) < 60,
+                    ).length}
               </span>
             </TabsTrigger>
           </TabsList>
@@ -738,7 +772,7 @@ const AttendanceTable = ({
                 className={`hover:bg-muted/50 ${student.isAbsent ? "bg-muted/30" : ""}`}
               >
                 <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">
-                  {index + 1}
+                  {(roster?.offset ?? 0) + index + 1}
                 </TableCell>
                 <TableCell className="py-2 text-xs font-medium sm:py-4 sm:text-sm">
                   {student.ActualName || student.user?.name}
