@@ -132,13 +132,14 @@ const words = (value: string) =>
     .match(/\p{L}+/gu)
     ?.filter((word) => word.length >= 3) ?? [];
 
-const SHARED_NAMES = new Set(
-  "admin android desktop galaxy guest host ipad iphone laptop mac macbook mobile oneplus oppo pc phone realme redmi samsung student tablet unknown user vivo windows xiaomi zoom".split(
-    " ",
-  ),
-);
+/** Phones and computers, with the words in their model names. */
+const DEVICES =
+  "android asus acer airpods browser chrome dell desktop device edge firefox galaxy google handset honor hot hp huawei infinix ipad iphone iqoo itel laptop lava lenovo lg lite mac macbook max mi micromax mini mobile moto motorola narzo neo nokia nord note nothing oneplus oppo pc phone pixel plus poco power prime pro realme redmi reno safari samsung sm smart sony spark tab tablet tecno tv ultra vivo web windows xiaomi xperia zoom";
+const ANYONE =
+  "admin anonymous attendee guest host me my name participant student test unknown user viewer";
+const SHARED_NAMES = new Set(`${DEVICES} ${ANYONE}`.split(" "));
 
-/** "iPhone" or "guest 2" can be anyone, so it is asked again every time. */
+/** "Redmi Note 9" or "guest 2" can be anyone, so it is asked every time. */
 export function isSharedName(name: string) {
   const parts = lower(name).match(/\p{L}+/gu) ?? [];
   return parts.every((part) => part.length < 2 || SHARED_NAMES.has(part));
@@ -164,7 +165,9 @@ function suggest(
     const roll = compact(username).text;
     const hasDigits = digits.some((group) => roll.endsWith(group));
     if (hits === 0 || (!hasDigits && hits < typedWords.length)) return [];
-    const because = hasDigits ? ("NAME_AND_DIGITS" as const) : "NAME";
+    const because: Suggestion["because"] = hasDigits
+      ? "NAME_AND_DIGITS"
+      : "NAME";
     return [{ username, because, score: hits + (hasDigits ? 10 : 0) }];
   });
   const best = Math.max(...scored.map(({ score }) => score));

@@ -107,10 +107,33 @@ describe("who is behind a name", () => {
       },
       { name: "Raju", suggestion: null },
     ]);
-    expect(
-      ["guest 2", "Galaxy A12", "Rohan's iPhone"].map(isSharedName),
-    ).toEqual([true, true, false]);
   });
+
+  it.each([
+    "guest 2",
+    "Galaxy A12",
+    "Redmi Note 9",
+    "POCO X3",
+    "Moto G",
+    "OnePlus Nord",
+    "Infinix HOT 10",
+    "TECNO SPARK",
+    "narzo 50",
+    "SM-A125F",
+    "Samsung Galaxy S21 Ultra",
+    "Galaxy Tab",
+    "My phone",
+    "Nokia 6.1 Plus",
+  ])("knows that anyone can be %j", (name) => {
+    expect(isSharedName(name)).toBe(true);
+  });
+
+  it.each(["Rohan's iPhone", "Om", "Sai K", "Redmi Rohan", "Sonu 5012"])(
+    "takes %j for a person",
+    (name) => {
+      expect(isSharedName(name)).toBe(false);
+    },
+  );
 
   it("follows what staff chose for this report", () => {
     const chosen = [{ name: "iphone", username: "24DIT05021" }];
