@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import { toast } from "sonner";
+
 import { useLayout } from "@/providers/layout-provider";
+import { authClient } from "@/server/auth/client";
 
 interface CrispProps {
   user?: {
@@ -27,6 +30,30 @@ declare global {
   }
 }
 
+const PHONE = "(max-width: 767px)";
+/** The chat waits until the page itself has had the connection. */
+const LOAD_DELAY_MS = 4000;
+
+const isPhone = () => window.matchMedia(PHONE).matches;
+
+/** Downloads the chat once. Commands pushed earlier run when it is ready. */
+function loadCrisp(onError?: () => void) {
+  window.$crisp ??= [];
+  window.CRISP_WEBSITE_ID = "b1db5fec-2104-4c63-a771-59dcdcd17215";
+  if (document.querySelector("script[data-crisp-loader]")) return false;
+
+  const script = document.createElement("script");
+  script.src = "https://client.crisp.chat/l.js";
+  script.async = true;
+  script.dataset.crispLoader = "true";
+  script.onerror = () => {
+    script.remove();
+    onError?.();
+  };
+  document.head.appendChild(script);
+  return true;
+}
+
 export function resetCrispSession() {
   if (typeof window === "undefined") return;
   if (!window.$crisp) return;
@@ -39,8 +66,11 @@ export function resetCrispSession() {
 
 export function openCrispChat() {
   if (typeof window === "undefined") return;
-  if (!window.$crisp) return;
-  const isMobile = window.matchMedia("(max-width: 767px)").matches;
+  const isFirstUse = loadCrisp(() =>
+    toast.error("The chat could not be opened. Check your connection."),
+  );
+  if (isFirstUse) toast("Opening the chat…");
+  const isMobile = isPhone();
   if (isMobile) {
     // Temporarily allow Crisp to render so the panel can show.
     document.documentElement.removeAttribute("data-crisp-mobile-hidden");
@@ -64,7 +94,9 @@ export function openCrispChat() {
 
 export default function Crisp({ user, organization }: CrispProps) {
   const { hideCrisp } = useLayout();
+  const { data: session, isPending } = authClient.useSession();
   const hideOnMobile = Boolean(user);
+  const mayBeSignedIn = isPending || Boolean(session?.user);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -82,8 +114,7 @@ html[data-crisp-mobile-hidden="true"] #crisp-chatbox {
       return;
     }
     const apply = () => {
-      const isMobile = window.matchMedia("(max-width: 767px)").matches;
-      if (isMobile) {
+      if (isPhone()) {
         document.documentElement.setAttribute(
           "data-crisp-mobile-hidden",
           "true",
@@ -93,72 +124,39 @@ html[data-crisp-mobile-hidden="true"] #crisp-chatbox {
       }
     };
     apply();
-    const mq = window.matchMedia("(max-width: 767px)");
+    const mq = window.matchMedia(PHONE);
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [hideOnMobile]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!window.$crisp) window.$crisp = [];
-    window.CRISP_WEBSITE_ID = "b1db5fec-2104-4c63-a771-59dcdcd17215";
-
-    let script = document.querySelector<HTMLScriptElement>(
-      "script[data-crisp-loader]",
-    );
-    const alreadyLoaded = Boolean(script);
-    if (!script) {
-      script = document.createElement("script");
-      script.src = "https://client.crisp.chat/l.js";
-      script.async = true;
-      script.dataset.crispLoader = "true";
-      document.head.appendChild(script);
-    }
-
-    const apply = () => {
-      if (user) {
-        if (user.email) {
-          window.$crisp.push(["set", "user:email", user.email]);
-        }
-        window.$crisp.push(["set", "user:nickname", user.name]);
-        if (user.image) {
-          window.$crisp.push(["set", "user:avatar", user.image]);
-        }
-        if (user.mobile) {
-          window.$crisp.push(["set", "user:phone", user.mobile]);
-        }
-        const roleName =
-          typeof user.role === "string" ? user.role : user.role.name;
-        const sessionData: Array<[string, string]> = [
-          ["user_id", user.id],
-          ["username", user.username],
-          ["role", roleName],
-        ];
-        if (organization) {
-          sessionData.push(["organization", organization.orgCode]);
-        }
-        window.$crisp.push(["set", "session:data", [sessionData]]);
-        if (hideCrisp) {
-          window.$crisp.push(["do", "chat:hide"]);
-        }
-      }
-    };
-
-    if (alreadyLoaded) {
-      apply();
-    } else if (script) {
-      script.addEventListener("load", apply, { once: true });
-    }
-  }, [user, organization, hideCrisp]);
+    // Signed in on a phone, the chat opens from the menu and loads then.
+    if (mayBeSignedIn && isPhone()) return;
+    const timer = setTimeout(() => loadCrisp(), LOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [mayBeSignedIn]);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.$crisp) {
-      if (hideCrisp) {
-        window.$crisp.push(["do", "chat:hide"]);
-      } else {
-        window.$crisp.push(["do", "chat:show"]);
-      }
+    if (!user) return;
+    window.$crisp ??= [];
+    if (user.email) window.$crisp.push(["set", "user:email", user.email]);
+    window.$crisp.push(["set", "user:nickname", user.name]);
+    if (user.image) window.$crisp.push(["set", "user:avatar", user.image]);
+    if (user.mobile) window.$crisp.push(["set", "user:phone", user.mobile]);
+    const sessionData: Array<[string, string]> = [
+      ["user_id", user.id],
+      ["username", user.username],
+      ["role", typeof user.role === "string" ? user.role : user.role.name],
+    ];
+    if (organization) {
+      sessionData.push(["organization", organization.orgCode]);
     }
+    window.$crisp.push(["set", "session:data", [sessionData]]);
+  }, [user, organization]);
+
+  useEffect(() => {
+    window.$crisp ??= [];
+    window.$crisp.push(["do", hideCrisp ? "chat:hide" : "chat:show"]);
   }, [hideCrisp]);
 
   return null;
