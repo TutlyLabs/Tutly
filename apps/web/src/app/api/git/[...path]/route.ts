@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const fetch = createOutboundFetch({
   service: "The code repository service",
-  timeoutMs: 120_000,
+  timeoutMs: 60_000,
   untilHeaders: true,
 });
 
