@@ -11,6 +11,7 @@ const recorded = (id: string, day: string, courseId = "a") => ({
   classType: "RECORDED" as const,
   startTime: null,
   endTime: null,
+  meetingUrl: null,
   createdAt: new Date(`${day}T04:30:00Z`),
   video,
 });
@@ -76,10 +77,12 @@ describe("orderClasses", () => {
     const item = recorded("upload", "2026-12-10");
     const uploaded = { ...video, videoLink: "", hlsPlaylistUrl: "x.m3u8" };
     const none = { ...video, videoLink: "" };
-    const [first, second] = [uploaded, none].map(
+    const seen = [uploaded, none].map(
       (video) => orderClasses([{ ...item, video }], now).past[0]?.hasVideo,
     );
-    expect([first, second]).toEqual([true, false]);
+    expect(seen).toEqual([true, false]);
+    const meeting = { ...item, meetingUrl: video.videoLink };
+    expect(orderClasses([meeting], now).past[0]?.hasVideo).toBe(false);
   });
 });
 

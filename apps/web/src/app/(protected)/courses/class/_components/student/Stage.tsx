@@ -10,6 +10,7 @@ import { getLiveStatus } from "@/lib/live-class";
 import type { EmbeddedVideo } from "@/lib/video-link";
 import { dayName, timeOfDay } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
+import { Panel } from "@tutly/ui/panel";
 import { classTitle } from "@tutly/utils/titles";
 
 import type { ClassDetails } from "./StudentClass";
@@ -25,6 +26,7 @@ export function Stage({
   details,
   course,
   video,
+  page,
   live,
   hasRecording,
 }: {
@@ -32,11 +34,28 @@ export function Stage({
   details: ClassDetails;
   course: Outline;
   video: EmbeddedVideo | null;
+  /** The recording can only be watched there. */
+  page: string | null;
   live: boolean;
   hasRecording: boolean;
 }) {
   if (live || !hasRecording) {
     return <Waiting details={details} course={course} live={live} />;
+  }
+  if (page) {
+    const place = details.video.videoType === "ZOOM" ? "Zoom" : "another page";
+    return (
+      <StagePanel
+        title={`The recording is on ${place}`}
+        text="It opens in a new tab."
+      >
+        <Button asChild size="lg" className="mt-5">
+          <a href={page} target="_blank" rel="noopener noreferrer">
+            Watch the recording
+          </a>
+        </Button>
+      </StagePanel>
+    );
   }
   return (
     <div className={`${FRAME} aspect-video`}>
@@ -90,17 +109,7 @@ function Waiting({
   }[status];
 
   return (
-    <div
-      data-slot="panel"
-      className="bg-panel rounded-panel flex flex-col items-start justify-center px-5 py-7 max-md:mx-4 md:px-9 lg:min-h-100"
-    >
-      {status === "live" && (
-        <span className="bg-live rounded-chip mb-2.5 inline-flex h-6 items-center px-2.25 text-[0.8125rem] font-[550] text-white">
-          Live
-        </span>
-      )}
-      <h2 className="text-title mb-1.5 text-balance">{words.title}</h2>
-      <p className="text-muted-foreground max-w-85">{words.text}</p>
+    <StagePanel title={words.title} text={words.text} live={status === "live"}>
       {status !== "ended" && (
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
           {meetingUrl && (
@@ -116,7 +125,33 @@ function Waiting({
           </div>
         </div>
       )}
-    </div>
+    </StagePanel>
+  );
+}
+
+/** Stands where the video would be. */
+function StagePanel({
+  title,
+  text,
+  live,
+  children,
+}: {
+  title: string;
+  text: string;
+  live?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Panel className="flex flex-col items-start justify-center py-7 max-md:mx-4 md:px-9 lg:min-h-100">
+      {live && (
+        <span className="bg-live rounded-chip mb-2.5 inline-flex h-6 items-center px-2.25 text-[0.8125rem] font-[550] text-white">
+          Live
+        </span>
+      )}
+      <h2 className="text-title mb-1.5 text-balance">{title}</h2>
+      <p className="text-muted-foreground max-w-85">{text}</p>
+      {children}
+    </Panel>
   );
 }
 

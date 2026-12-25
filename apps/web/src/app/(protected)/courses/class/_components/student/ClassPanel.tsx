@@ -14,6 +14,13 @@ import {
 import type { SessionUser } from "@/lib/auth";
 import { dueWords } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@tutly/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { cn } from "@tutly/utils";
 import { classTitle, folderTitle } from "@tutly/utils/titles";
@@ -23,6 +30,8 @@ import type { ClassDetails } from "./StudentClass";
 const ClassNotes = dynamic(() => import("./ClassNotes"), {
   loading: () => <p className="text-muted-foreground">Loading</p>,
 });
+
+const ContentPreview = dynamic(() => import("@/components/ContentPreview"));
 
 const BODY =
   "mt-0 min-h-0 flex-1 overflow-y-auto px-1.5 pt-4.5 pb-3.5 text-[0.90625rem] data-[state=inactive]:hidden";
@@ -220,6 +229,36 @@ function File({ file }: { file: ClassDetails["attachments"][number] }) {
       </span>
     </>
   );
+  if (hasText(file)) {
+    return (
+      <Dialog>
+        <DialogTrigger
+          className={cn(
+            row,
+            "w-full cursor-pointer rounded-lg text-left underline-offset-4 hover:underline",
+          )}
+        >
+          {content}
+        </DialogTrigger>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{file.title}</DialogTitle>
+          </DialogHeader>
+          <ContentPreview
+            content={file.details ?? ""}
+            jsonContent={file.detailsJson}
+          />
+          {file.link && (
+            <Button asChild variant="secondary" className="justify-self-start">
+              <a href={file.link} target="_blank" rel="noopener noreferrer">
+                Open the link
+              </a>
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
   return file.link ? (
     <a
       href={file.link}
@@ -234,13 +273,21 @@ function File({ file }: { file: ClassDetails["attachments"][number] }) {
   );
 }
 
+/** The editor stores an empty text as a document without any words. */
+const hasText = ({
+  details,
+  detailsJson,
+}: ClassDetails["attachments"][number]) =>
+  !!details?.trim() ||
+  /"type":"(text|image)"/.test(JSON.stringify(detailsJson ?? null));
+
 function kindOf({ attachmentType, link }: ClassDetails["attachments"][number]) {
   if (attachmentType === "GITHUB") return "GitHub";
   if (attachmentType === "ZOOM") return "Zoom";
   const extension = /\.([a-z0-9]{2,4})(?:[?#]|$)/i.exec(
     link?.split("/").pop() ?? "",
   )?.[1];
-  return extension?.toUpperCase() ?? (link ? "Link" : "");
+  return extension?.toUpperCase() ?? (link ? "Link" : "Text");
 }
 
 /** The folder of this class in teaching order, coming classes last. */

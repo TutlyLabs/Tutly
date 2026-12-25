@@ -27,3 +27,16 @@ export function embeddedVideo(
         : `https://www.youtube.com/watch?v=${id}`,
   };
 }
+
+/** Where to watch a recording that cannot play here, such as one on Zoom. */
+export function recordingPage(
+  { videoLink, videoType }: { videoLink: string | null; videoType: string },
+  meetingUrl: string | null,
+) {
+  const link = videoLink?.trim();
+  // Live classes used to store their meeting link as the video.
+  if (!link || videoType === "HLS" || link === meetingUrl?.trim()) return null;
+  if (embeddedVideo(link, videoType) || !/^https?:\/\//i.test(link))
+    return null;
+  return link;
+}
