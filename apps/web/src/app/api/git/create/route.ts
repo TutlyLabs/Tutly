@@ -4,6 +4,7 @@ import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { auth } from "@/server/auth";
 import { giteaClient } from "@/lib/gitea";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:git");
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 const APP_URL =
   env.NEXT_PUBLIC_APP_URL || env.APP_URL || "http://localhost:3000";
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     if (!session?.user) {
@@ -129,7 +130,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   try {
     // Authenticate the user session.
     const session = await auth.api.getSession({ headers: req.headers });
@@ -410,3 +411,6 @@ readonly:
     );
   }
 }
+
+export const GET = withRequestContext(handleGet);
+export const POST = withRequestContext(handlePost);

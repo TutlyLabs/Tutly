@@ -3,6 +3,7 @@ import { auth } from "@/server/auth";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { commitAndPushZip } from "@/lib/git-operations";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:git");
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     if (!session?.user) {
@@ -153,3 +154,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withRequestContext(handlePost);

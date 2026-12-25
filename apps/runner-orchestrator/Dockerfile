@@ -22,6 +22,8 @@ COPY --from=builder /app/out/full/ .
 ENV NODE_ENV=production
 WORKDIR /app/packages/db
 RUN pnpm prisma generate
+WORKDIR /app
+RUN pnpm turbo build --filter=runner-orchestrator^...
 
 FROM base AS runner
 WORKDIR /app

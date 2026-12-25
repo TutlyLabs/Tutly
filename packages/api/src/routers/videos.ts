@@ -11,7 +11,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { createLogger } from "@tutly/logger";
+import { createLogger, requestIdHeaders } from "@tutly/logger";
 
 import type { TRPCContext } from "../trpc";
 import {
@@ -109,6 +109,7 @@ async function enqueueWorker(videoId: string, rawObjectKey: string) {
     headers: {
       "Content-Type": "application/json",
       "X-Worker-Secret": VIDEO_WORKER_SECRET,
+      ...requestIdHeaders(),
     },
     body: JSON.stringify({ videoId, rawObjectKey }),
   });

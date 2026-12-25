@@ -9,6 +9,7 @@ import {
   mergeForAudience,
   type SandpackTemplate,
 } from "@tutly/api/lib/template-policy";
+import { withRequestContext } from "@/lib/request-context";
 
 function checkSecret(req: NextRequest): boolean {
   const provided = req.headers.get("x-service-token") ?? "";
@@ -20,7 +21,7 @@ function checkSecret(req: NextRequest): boolean {
   return timingSafeEqual(a, b);
 }
 
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   if (!checkSecret(req)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -93,3 +94,5 @@ export async function POST(req: NextRequest) {
     },
   });
 }
+
+export const POST = withRequestContext(handlePost);

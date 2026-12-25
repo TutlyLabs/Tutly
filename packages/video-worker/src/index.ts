@@ -5,6 +5,12 @@ import express from "express";
 import { createBullBoard } from "@bull-board/api";
 import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
 import { ExpressAdapter } from "@bull-board/express";
+import {
+  getRequestContext,
+  REQUEST_ID_HEADER,
+  resolveRequestId,
+  runWithRequestContext,
+} from "@tutly/logger";
 
 import { env } from "./env.js";
 import { logger } from "./logger.js";
@@ -25,6 +31,10 @@ logger.info("work dir reset");
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+app.use((req, _res, next) => {
+  const requestId = resolveRequestId(req.header(REQUEST_ID_HEADER));
+  runWithRequestContext({ requestId }, next);
+});
 
 function checkSecret(
   req: express.Request,
@@ -83,7 +93,11 @@ app.post("/enqueue", checkSecret, async (req, res) => {
     return;
   }
   try {
-    const jobId = await enqueueVideoJob({ videoId, rawObjectKey });
+    const jobId = await enqueueVideoJob({
+      videoId,
+      rawObjectKey,
+      requestId: getRequestContext().requestId,
+    });
     logger.info({ videoId, jobId }, "enqueued job");
     res.json({ ok: true, jobId });
   } catch (e) {
