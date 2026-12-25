@@ -15,6 +15,10 @@ inputs:
     description: "Buildx GHA cache scope."
     required: false
     default: "default"
+  push-latest:
+    description: 'Also move the "latest" tag. Turn off when a later step promotes the image.'
+    required: false
+    default: "true"
   registry-username:
     description: "GHCR username."
     required: true
@@ -40,9 +44,12 @@ runs:
       uses: docker/metadata-action@v6
       with:
         images: ${{ inputs.image }}
+        flavor: |
+          latest=false
         tags: |
           type=sha,prefix=
-          type=raw,value=latest
+          type=sha,prefix=,format=long
+          type=raw,value=latest,enable=${{ inputs.push-latest }}
           type=match,pattern=${{ inputs.tag-pattern }},group=1
 
     - name: Build and push image
@@ -53,5 +60,7 @@ runs:
         push: true
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
+        build-args: |
+          APP_VERSION=${{ github.sha }}
         cache-from: type=gha,scope=${{ inputs.cache-scope }}
         cache-to: type=gha,mode=max,scope=${{ inputs.cache-scope }}

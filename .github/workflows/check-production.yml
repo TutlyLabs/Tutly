@@ -1,0 +1,29 @@
+name: Check Production
+
+# Changes nothing. Run it to see whether a deploy could be verified from here.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Public URL of the app. Defaults to the DEPLOY_VERIFY_URL variable."
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Check readiness and run smoke tests
+        run: node tooling/github/deploy/smoke-cli.mjs
+        env:
+          VERIFY_URL: ${{ inputs.url || vars.DEPLOY_VERIFY_URL }}
+          PROBE_TOKEN: ${{ secrets.DEPLOY_PROBE_TOKEN }}
+          CHECK_READY: "true"
