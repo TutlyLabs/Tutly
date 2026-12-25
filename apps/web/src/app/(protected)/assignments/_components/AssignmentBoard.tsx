@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import NoDataFound from "@/components/NoDataFound";
 import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
+import { isEvaluated } from "@/lib/evaluated";
 import { cn } from "@tutly/utils";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 
@@ -135,10 +136,6 @@ function getModeMeta(mode?: string) {
   };
 }
 
-function isFinalReviewStatus(status?: string) {
-  return status === "REVIEWED" || status === "AUTO_SCORED";
-}
-
 function Dot() {
   return (
     <span aria-hidden className="text-muted-foreground/40 mx-2 select-none">
@@ -229,17 +226,13 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
       if (filterOption === "unreviewed") {
         return (
           assignment.submissions.length > 0 &&
-          assignment.submissions.some(
-            (x: any) => !isFinalReviewStatus(x.review?.status),
-          )
+          assignment.submissions.some((x: any) => !isEvaluated(x))
         );
       }
       if (filterOption === "reviewed") {
         return (
           assignment.submissions.length > 0 &&
-          assignment.submissions.some((x: any) =>
-            isFinalReviewStatus(x.review?.status),
-          )
+          assignment.submissions.some((x: any) => isEvaluated(x))
         );
       }
       return true;
@@ -532,7 +525,7 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
                       (() => {
                         const total = assignment.submissions.length;
                         const evaluated = assignment.submissions.filter(
-                          (s: any) => isFinalReviewStatus(s.review?.status),
+                          (s: any) => isEvaluated(s),
                         ).length;
                         const underReview = total - evaluated;
                         return (
@@ -569,9 +562,7 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
                             (pathname.startsWith("/mentor/") ||
                               pathname.startsWith("/instructor/")) &&
                             submission.submissionLink;
-                          const isReviewed = isFinalReviewStatus(
-                            submission.review?.status,
-                          );
+                          const isReviewed = isEvaluated(submission);
 
                           if (!isReviewed) {
                             return (
