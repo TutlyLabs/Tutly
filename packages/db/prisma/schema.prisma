@@ -515,6 +515,10 @@ model Class {
   meetingId       String?
   meetingPasscode String?
 
+  // Who added attendance, from how many minutes on people are present, and
+  // the names nobody has placed yet. For staff only: left out by default.
+  attendanceReport Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
