@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import { api } from "@/trpc/server";
 import { ProfileViewClient } from "./_components/ProfileViewClient";
+
+const getPage = cache(async (username: string) => {
+  const page = await api.users.getPublicProfile({ username }).catch(() => null);
+  return page && !("isPrivate" in page) ? page : null;
+});
 
 export async function generateMetadata({
   params,
@@ -8,15 +15,13 @@ export async function generateMetadata({
   params: Promise<{ username: string }>;
 }): Promise<Metadata> {
   const { username } = await params;
-  const profile = await api.users
-    .getPublicProfile({ username })
-    .catch(() => null);
+  const page = await getPage(username);
 
   // Search engines are kept off profile pages until a student opts in to being
   // found; `robots` is the single place that choice will flip.
   const robots = { index: false, follow: false } as const;
 
-  if (!profile || "isPrivate" in profile) {
+  if (!page) {
     return {
       title: "Profile · Tutly",
       description: "This profile is private.",
@@ -24,29 +29,27 @@ export async function generateMetadata({
     };
   }
 
-  const p = profile as any;
-  const headline = p.profile?.headline;
-  const description = headline
-    ? `${headline} · ${p.role.charAt(0)}${p.role.slice(1).toLowerCase()} at Tutly`
-    : `${p.role.charAt(0)}${p.role.slice(1).toLowerCase()} at Tutly`;
+  const role = `${page.role.charAt(0)}${page.role.slice(1).toLowerCase()} at Tutly`;
+  const headline = page.profile?.headline;
+  const description = headline ? `${headline} · ${role}` : role;
 
   return {
-    title: `${p.name} (@${username}) · Tutly`,
+    title: `${page.name} · Tutly`,
     description,
     robots,
     openGraph: {
-      title: `${p.name} · Tutly`,
+      title: `${page.name} · Tutly`,
       description,
       images: [
-        { url: p.image ?? "/logo-with-bg.png", width: 400, height: 400 },
+        { url: page.image ?? "/logo-with-bg.png", width: 400, height: 400 },
       ],
       type: "profile",
     },
     twitter: {
       card: "summary",
-      title: `${p.name} (@${username}) · Tutly`,
+      title: `${page.name} · Tutly`,
       description,
-      images: [p.image ?? "/logo-with-bg.png"],
+      images: [page.image ?? "/logo-with-bg.png"],
     },
   };
 }
@@ -57,5 +60,7 @@ export default async function PublicProfilePage({
   params: Promise<{ username: string }>;
 }) {
   const { username } = await params;
+  const page = await getPage(username);
+  if (page?.handle && page.handle !== username) redirect(`/u/${page.handle}`);
   return <ProfileViewClient username={username} />;
 }

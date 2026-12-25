@@ -235,37 +235,3 @@ export function userTableSort(column: string, direction: string) {
       direction === "desc" ? ("desc" as const) : ("asc" as const),
   };
 }
-
-type JsonObject = Record<string, unknown>;
-
-function pick(value: unknown, keys: string[]) {
-  const source = (value ?? {}) as JsonObject;
-  return Object.fromEntries(
-    keys.filter((key) => source[key] != null).map((key) => [key, source[key]]),
-  );
-}
-
-interface ProfileDetails {
-  academicDetails: unknown;
-  address: unknown;
-  metadata: unknown;
-  dateOfBirth: Date | null;
-  gender: string | null;
-}
-
-/** What a profile page shows to everyone except the person it describes. */
-export function publicProfileDetails<T extends ProfileDetails>(
-  profile: T,
-  { includeAcademics }: { includeAcademics: boolean },
-) {
-  return {
-    ...profile,
-    academicDetails: includeAcademics
-      ? profile.academicDetails
-      : pick(profile.academicDetails, ["college", "branch", "academicYear"]),
-    address: pick(profile.address, ["city", "state"]),
-    metadata: pick(profile.metadata, ["projects"]),
-    dateOfBirth: null,
-    gender: null,
-  };
-}

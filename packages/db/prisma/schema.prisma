@@ -171,10 +171,24 @@ model User {
   @@index([organizationId, role])
 }
 
+enum ProfileAudience {
+  COLLEGE
+  ANYONE
+}
+
 model Profile {
   id     Int    @id @default(autoincrement())
   user   User   @relation(fields: [userId], references: [id])
   userId String @unique
+
+  // The public address. Earlier ones forward to it and stay reserved.
+  handle          String?         @unique
+  previousHandles String[]        @default([])
+  // Who may see the page while User.isProfilePublic is on; off means only me.
+  audience        ProfileAudience @default(COLLEGE)
+  hiddenSections  String[]        @default([])
+  // Set by staff: the page stays inside the college.
+  restrictedAt    DateTime?
 
   // Headline & skills for public profile
   headline String?

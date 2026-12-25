@@ -1,0 +1,262 @@
+import { Prisma } from "@tutly/db/client";
+
+import type { TRPCContext } from "../../trpc";
+import type { ProfileSection, Viewer } from "./audience";
+import {
+  isMentorOfStudent,
+  isSameOrganization,
+  isStaffOfOrganization,
+  organizationUserFilter,
+} from "../authorization";
+import { getWorkTotals } from "../points";
+import { visibleSections } from "./audience";
+import { normalizeHandle } from "./handle";
+
+const UNAVAILABLE = { isPrivate: true } as const;
+
+const PERSON = {
+  id: true,
+  name: true,
+  username: true,
+  image: true,
+  role: true,
+  organizationId: true,
+  isProfilePublic: true,
+  createdAt: true,
+  profile: true,
+  enrolledUsers: {
+    select: {
+      course: { select: { id: true, title: true, image: true } },
+      startDate: true,
+    },
+    take: 10,
+  },
+} satisfies Prisma.UserSelect;
+
+type Person = Prisma.UserGetPayload<{ select: typeof PERSON }>;
+
+/**
+ * A handle, an earlier handle, or inside the college a username. For everyone
+ * else a username is never looked up, so it cannot be told apart from an
+ * address that does not exist.
+ */
+async function findPerson(ctx: TRPCContext, address: string) {
+  const handle = normalizeHandle(address);
+  const viewer = ctx.session?.user;
+  const find = (where: Prisma.UserWhereInput) =>
+    ctx.db.user.findFirst({
+      where: { ...where, disabledAt: null },
+      select: PERSON,
+    });
+
+  const byHandle =
+    (await find({ profile: { handle } })) ??
+    (await find({ profile: { previousHandles: { has: handle } } }));
+  if (byHandle || !viewer) return byHandle;
+  return find({
+    username: address,
+    ...(viewer.role === "SUPER_ADMIN" ? {} : organizationUserFilter(viewer)),
+  });
+}
+
+async function viewerOf(ctx: TRPCContext, person: Person): Promise<Viewer> {
+  const viewer = ctx.session?.user;
+  if (!viewer) return "ANYONE";
+  if (viewer.id === person.id) return "SELF";
+  if (isStaffOfOrganization(viewer, person.organizationId)) return "STAFF";
+  if (!isSameOrganization(viewer, person)) return "ANYONE";
+  return viewer.role === "MENTOR" &&
+    (await isMentorOfStudent(ctx, viewer.username, person.username))
+    ? "STAFF"
+    : "COLLEGE";
+}
+
+type Row = Record<string, unknown>;
+
+function pick(value: unknown, keys: readonly string[]): Row {
+  const source = (value ?? {}) as Row;
+  return Object.fromEntries(
+    keys.filter((key) => source[key] != null).map((key) => [key, source[key]]),
+  );
+}
+
+const pickEach = (value: unknown, keys: readonly string[]) =>
+  Array.isArray(value) ? value.map((row) => pick(row, keys)) : [];
+
+/** Only what is named here leaves the server; a new column stays hidden. */
+function profileDetails(
+  profile: NonNullable<Person["profile"]>,
+  shows: ReadonlySet<ProfileSection>,
+  viewer: Viewer,
+) {
+  const about = shows.has("about");
+  const links = shows.has("links");
+  return {
+    headline: profile.headline,
+    skills: shows.has("skills") ? profile.skills : [],
+    aboutMe: about ? profile.aboutMe : null,
+    hobbies: about ? profile.hobbies : [],
+    experiences: about
+      ? pickEach(profile.experiences, [
+          "company",
+          "role",
+          "workLocation",
+          "workCity",
+          "startDate",
+          "endDate",
+        ])
+      : [],
+    socialLinks: links
+      ? pick(profile.socialLinks, [
+          "facebook",
+          "linkedin",
+          "twitter",
+          "quora",
+          "website",
+        ])
+      : {},
+    professionalProfiles: links
+      ? pick(profile.professionalProfiles, [
+          "github",
+          "leetcode",
+          "codechef",
+          "codeforces",
+          "hackerrank",
+        ])
+      : {},
+    academicDetails:
+      viewer === "STAFF"
+        ? profile.academicDetails
+        : shows.has("college")
+          ? pick(profile.academicDetails, ["college", "branch", "academicYear"])
+          : {},
+    metadata: {
+      projects: shows.has("projects")
+        ? pickEach(pick(profile.metadata, ["projects"]).projects, [
+            "title",
+            "description",
+            "url",
+            "techStack",
+          ])
+        : [],
+    },
+    address: {},
+    dateOfBirth: null,
+    gender: null,
+  };
+}
+
+type Activity = { date: string; count: number }[];
+
+async function getActivity(
+  ctx: TRPCContext,
+  person: Person,
+  viewer: Viewer,
+  shows: ReadonlySet<ProfileSection>,
+): Promise<Activity> {
+  const since = new Date();
+  since.setDate(since.getDate() - 364);
+  since.setHours(0, 0, 0, 0);
+
+  if (person.role === "STUDENT") {
+    if (!shows.has("activity")) return [];
+    return ctx.db.$queryRaw<Activity>`
+      select to_char(s."submissionDate", 'YYYY-MM-DD') as date,
+        count(*)::int as count
+      from submission s
+      join "EnrolledUsers" e on e.id = s."enrolledUserId"
+      where e.username = ${person.username} and s."submissionDate" >= ${since}
+      group by 1`;
+  }
+  // The working days of a mentor or instructor are nobody else's business.
+  if (viewer !== "SELF") return [];
+  return ctx.db.$queryRaw<Activity>`
+    select to_char(p."createdAt", 'YYYY-MM-DD') as date,
+      count(*)::int as count
+    from "Course" c
+    join "EnrolledUsers" e on e."courseId" = c.id
+    join submission s on s."enrolledUserId" = e.id
+    join "Point" p on p."submissionId" = s.id
+    where c."createdById" = ${person.id} and p."createdAt" >= ${since}
+    group by 1`;
+}
+
+async function getStudentStats(ctx: TRPCContext, person: Person) {
+  const [work, attendance] = await Promise.all([
+    getWorkTotals(ctx.db, Prisma.sql`e.username = ${person.username}`),
+    ctx.db.attendance.groupBy({
+      by: ["attended"],
+      where: { username: person.username },
+      _count: true,
+    }),
+  ]);
+  const attended = attendance.find((row) => row.attended)?._count ?? 0;
+  const recorded = attendance.reduce((sum, row) => sum + row._count, 0);
+  return {
+    totalPoints: work.points,
+    totalSubmissions: work.submissions,
+    assignmentsEvaluated: work.evaluatedAssignments,
+    attendancePercentage:
+      recorded > 0 ? Math.round((attended / recorded) * 100) : null,
+  };
+}
+
+async function getTeaching(ctx: TRPCContext, person: Person, stats: boolean) {
+  const courses = await ctx.db.course.findMany({
+    where: { createdById: person.id },
+    select: { id: true, title: true, image: true },
+  });
+  if (!stats) return { courses, stats: null };
+  const inCourses = { courseId: { in: courses.map((course) => course.id) } };
+  const [totalStudents, totalAssignments] = await Promise.all([
+    ctx.db.enrolledUsers.count({ where: inCourses }),
+    ctx.db.attachment.count({ where: inCourses }),
+  ]);
+  return {
+    courses,
+    stats: { totalStudents, totalCourses: courses.length, totalAssignments },
+  };
+}
+
+/**
+ * One answer for unknown, disabled and not allowed, so that trying addresses
+ * tells nothing.
+ */
+export async function getProfilePage(ctx: TRPCContext, address: string) {
+  const person = await findPerson(ctx, address);
+  if (!person) return UNAVAILABLE;
+  const viewer = await viewerOf(ctx, person);
+  const shows = visibleSections(viewer, person, new Date());
+  if (!shows) return UNAVAILABLE;
+
+  const isClose = viewer === "SELF" || viewer === "STAFF";
+  const teaches = person.role === "INSTRUCTOR" || person.role === "MENTOR";
+  const showsCollege = shows.has("college");
+
+  const [activityHeatmap, stats, teaching] = await Promise.all([
+    getActivity(ctx, person, viewer, shows),
+    isClose && person.role === "STUDENT" ? getStudentStats(ctx, person) : null,
+    teaches && showsCollege ? getTeaching(ctx, person, isClose) : null,
+  ]);
+
+  return {
+    id: viewer === "ANYONE" ? null : person.id,
+    handle: person.profile?.handle ?? null,
+    username: isClose ? person.username : null,
+    isSelf: viewer === "SELF",
+    name: person.name,
+    image: person.image,
+    role: person.role,
+    createdAt: person.createdAt,
+    enrolledUsers: showsCollege ? person.enrolledUsers : [],
+    profile:
+      person.profile &&
+      (viewer === "SELF"
+        ? person.profile
+        : profileDetails(person.profile, shows, viewer)),
+    taughtCourses: teaching?.courses.slice(0, 10) ?? [],
+    stats,
+    instructorStats: teaching?.stats ?? null,
+    activityHeatmap,
+  };
+}

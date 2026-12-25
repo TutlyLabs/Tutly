@@ -4,15 +4,13 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import type { Role } from "@tutly/db/browser";
-import { Prisma } from "@tutly/db/client";
 
-import { isStaff, requireCourseReadAccess } from "../lib/authorization";
-import { getWorkTotals } from "../lib/points";
+import { requireCourseReadAccess } from "../lib/authorization";
+import { getProfilePage } from "../lib/profile/page";
 import {
   assertCanManageAccount,
   claimIdentities,
   deleteUnusedAccount,
-  publicProfileDetails,
   requireManageableUser,
   saveCredentialPassword,
   storingIdentity,
@@ -1004,175 +1002,14 @@ export const usersRouter = createTRPCRouter({
     }),
 
   /**
-   * Genuinely public: `/u/[username]` is a signed-out page. Gated on the user's
-   * own `isProfilePublic` opt-in, and the selection carries no email, mobile or
-   * oneTimePassword.
+   * The page at `/u/<username>`, where a handle can stand for the username.
+   * The deploy checks call this by name.
    */
   getPublicProfile: publicProcedure
-    .input(z.object({ username: z.string() }))
-    .query(async ({ ctx, input }) => {
-      const user = await ctx.db.user.findUnique({
-        where: { username: input.username },
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          image: true,
-          role: true,
-          organizationId: true,
-          isProfilePublic: true,
-          disabledAt: true,
-          createdAt: true,
-          profile: {
-            select: {
-              headline: true,
-              skills: true,
-              aboutMe: true,
-              hobbies: true,
-              socialLinks: true,
-              professionalProfiles: true,
-              academicDetails: true,
-              experiences: true,
-              dateOfBirth: true,
-              gender: true,
-              address: true,
-              metadata: true,
-            },
-          },
-          enrolledUsers: {
-            select: {
-              course: { select: { id: true, title: true, image: true } },
-              startDate: true,
-            },
-            take: 10,
-          },
-        },
-      });
+    .input(z.object({ username: z.string().max(200) }))
+    .query(({ ctx, input }) => getProfilePage(ctx, input.username)),
 
-      // Unknown, private and disabled all answer the same way, so walking the
-      // usernames tells a signed-out visitor nothing. No id is returned.
-      if (!user || !user.isProfilePublic || user.disabledAt) {
-        return { isPrivate: true as const };
-      }
-
-      const viewer = ctx.session?.user;
-      const isSelf = viewer?.id === user.id;
-      const isOwnStaff =
-        Boolean(viewer && isStaff(viewer)) &&
-        Boolean(user.organizationId) &&
-        viewer?.organizationId === user.organizationId;
-      const canViewPrivate = isSelf || isOwnStaff;
-
-      // For instructors/mentors also fetch courses they teach/mentor + stats
-      let taughtCourses: Array<{
-        id: string;
-        title: string;
-        image: string | null;
-      }> = [];
-      let instructorStats: {
-        totalStudents: number;
-        totalCourses: number;
-        totalAssignments: number;
-      } | null = null;
-      if (user.role === "INSTRUCTOR" || user.role === "MENTOR") {
-        const courses = await ctx.db.course.findMany({
-          where: { createdById: user.id },
-          select: { id: true, title: true, image: true },
-        });
-        taughtCourses = courses.slice(0, 10);
-        if (canViewPrivate) {
-          const inCourses = { courseId: { in: courses.map((c) => c.id) } };
-          const [totalStudents, totalAssignments] = await Promise.all([
-            ctx.db.enrolledUsers.count({ where: inCourses }),
-            ctx.db.attachment.count({ where: inCourses }),
-          ]);
-          instructorStats = {
-            totalStudents,
-            totalCourses: courses.length,
-            totalAssignments,
-          };
-        }
-      }
-
-      // Compute stats for students
-      let stats: {
-        totalPoints: number;
-        totalSubmissions: number;
-        assignmentsEvaluated: number;
-        attendancePercentage: number | null;
-      } | null = null;
-      let activityHeatmap: Array<{ date: string; count: number }> = [];
-      const oneYearAgo = new Date();
-      oneYearAgo.setDate(oneYearAgo.getDate() - 364);
-      oneYearAgo.setHours(0, 0, 0, 0);
-
-      if (user.role === "STUDENT") {
-        activityHeatmap = await ctx.db.$queryRaw<
-          Array<{ date: string; count: number }>
-        >`
-          select to_char(s."submissionDate", 'YYYY-MM-DD') as date,
-            count(*)::int as count
-          from submission s
-          join "EnrolledUsers" e on e.id = s."enrolledUserId"
-          where e.username = ${user.username}
-            and s."submissionDate" >= ${oneYearAgo}
-          group by 1`;
-        if (canViewPrivate) {
-          const [work, attendance] = await Promise.all([
-            getWorkTotals(ctx.db, Prisma.sql`e.username = ${user.username}`),
-            ctx.db.attendance.groupBy({
-              by: ["attended"],
-              where: { username: user.username },
-              _count: true,
-            }),
-          ]);
-          const attended = attendance.find((row) => row.attended)?._count ?? 0;
-          const recorded = attendance.reduce((sum, row) => sum + row._count, 0);
-          stats = {
-            totalPoints: work.points,
-            totalSubmissions: work.submissions,
-            assignmentsEvaluated: work.evaluatedAssignments,
-            attendancePercentage:
-              recorded > 0 ? Math.round((attended / recorded) * 100) : null,
-          };
-        }
-      } else if (user.role === "INSTRUCTOR" || user.role === "MENTOR") {
-        activityHeatmap = await ctx.db.$queryRaw<
-          Array<{ date: string; count: number }>
-        >`
-          select to_char(p."createdAt", 'YYYY-MM-DD') as date,
-            count(*)::int as count
-          from "Course" c
-          join "EnrolledUsers" e on e."courseId" = c.id
-          join submission s on s."enrolledUserId" = e.id
-          join "Point" p on p."submissionId" = s.id
-          where c."createdById" = ${user.id} and p."createdAt" >= ${oneYearAgo}
-          group by 1`;
-      }
-
-      return {
-        id: viewer ? user.id : "",
-        name: user.name,
-        username: user.username,
-        image: user.image,
-        role: user.role,
-        isProfilePublic: user.isProfilePublic,
-        createdAt: user.createdAt,
-        enrolledUsers: user.enrolledUsers,
-        profile:
-          user.profile && !isSelf
-            ? publicProfileDetails(user.profile, {
-                includeAcademics: canViewPrivate,
-              })
-            : user.profile,
-        taughtCourses,
-        stats,
-        instructorStats,
-        activityHeatmap,
-      };
-    }),
-
-  // Toggle profile visibility
+  /** Off means only me. `profile.setAudience` says how far "on" reaches. */
   setProfilePublic: protectedProcedure
     .input(z.object({ isPublic: z.boolean() }))
     .mutation(async ({ ctx, input }) => {

@@ -38,6 +38,7 @@ const NO_EFFECT = [
   /^submissions\.(addOverallFeedback|startWorkspace|saveSnapshot|confirmWorkspaceArtifactUpload|getWorkspaceArtifactDownloadUrl)$/,
   /^testRuns\.(enqueueOfficial|rerunAllForAssignment)$/,
   /^users\.(updateUserProfile|createUser|instructor_resetPassword|changePassword|deleteSession|setProfilePublic|updateProfileExtended)$/,
+  /^profile\.(setHandle|setAudience|setHiddenSections|restrict)$/,
 ];
 
 describe("COURSE_CHANGES", () => {
