@@ -131,6 +131,11 @@ model User {
 
   notificationsFor    Notification[] @relation("notificationIntendedFor")
   notificationsCaused Notification[] @relation("notificationCausedBy")
+
+  /// Events this person does not want to be told about.
+  notificationsOff NotificationEvent[] @default([])
+  /// Events that are shown in the app but stay off the phone.
+  phoneOff         NotificationEvent[] @default([])
   bookMarks           BookMarks[]
   notes               Notes[]
 
@@ -442,11 +447,14 @@ model Notification {
   message       String?           @db.Text
   causedObjects Json?             @default("{}")
   readAt        DateTime?
+  /// When the phone may be told. Empty when there is nothing to send.
+  pushAfter     DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([intendedForId, createdAt])
+  @@index([pushAfter])
 }
 
 model Course {
@@ -1093,6 +1101,8 @@ enum EventCategory {
   STUDENT_ENROLLMENT_IN_COURSE
   DOUBT_CREATION
   DOUBT_RESPONSE
+  ATTENDANCE_RECORDED
+  SCORE_PUBLISHED
 }
 
 model Events {
@@ -1101,12 +1111,16 @@ model Events {
   message             String?
   eventCategory       EventCategory
   eventCategoryDataId String?
+  /// The course that still has to be told. Empty when nothing is waiting.
+  announceToCourseId  String?
 
   causedById String
   causedBy   User   @relation(fields: [causedById], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([announceToCourseId])
 }
 
 model ScheduleEvent {

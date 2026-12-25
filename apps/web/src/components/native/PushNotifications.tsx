@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useClientSession } from "@/lib/auth/client";
 import { getPlatform, isNative } from "@/lib/native";
+import { pushToken } from "@/lib/push-token";
 import { api } from "@/trpc/react";
 
 let lastSent: { userId: string; token: string } | null = null;
@@ -62,6 +63,7 @@ export default function PushNotifications() {
             return;
           }
           lastSent = { userId, token: token.value };
+          pushToken.set(token.value);
           handlersRef.current.registerMutation.mutate({
             token: token.value,
             platform: platform === "ios" ? "IOS" : "ANDROID",

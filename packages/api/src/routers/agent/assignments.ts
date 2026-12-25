@@ -11,6 +11,7 @@ import {
 } from "../../lib/authorization";
 import { requireDeletableAssignment } from "../../lib/deletions";
 import { parseDueDate } from "../../lib/india-time";
+import { announce } from "../../lib/notifications/announce";
 import { defaultWorkspaceConfig } from "../../lib/workspace-config";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import {
@@ -341,6 +342,15 @@ export const agentAssignmentsRouter = createTRPCRouter({
 
         return assignment;
       });
+
+      if (!isUpdate) {
+        announce(ctx.db, {
+          type: "ASSIGNMENT_CREATED",
+          objectId: result.id,
+          courseId: courseId ?? null,
+          causedById: ctx.session.user.id,
+        });
+      }
 
       return {
         dryRun: false as const,

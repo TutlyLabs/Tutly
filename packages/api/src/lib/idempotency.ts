@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { Db } from "@tutly/db";
 
-type Transaction = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+export type Transaction = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
 /** Chosen by the client once per intended write and reused when it retries. */
 export const idempotencyKeySchema = z.string().min(16).max(100).optional();

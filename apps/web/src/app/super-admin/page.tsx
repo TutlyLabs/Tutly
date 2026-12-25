@@ -3,6 +3,7 @@
 import { api } from "@/trpc/react";
 import { Building2, Globe, Users, Clock, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { NotificationSending } from "./_components/NotificationSending";
 import { StatusBadge } from "./_components/StatusBadge";
 
 export default function SuperAdminDashboard() {
@@ -65,6 +66,8 @@ export default function SuperAdminDashboard() {
           href="/super-admin/organizations?status=PENDING"
         />
       </div>
+
+      <NotificationSending />
 
       {/* Recent organizations */}
       <div className="bg-card rounded-xl border">

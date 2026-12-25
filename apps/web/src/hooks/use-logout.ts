@@ -8,17 +8,27 @@ import { authClient } from "@/server/auth/client";
 import { clearBearerToken } from "@/lib/bearer-token";
 import { setBiometricLockEnabled } from "@/lib/biometric";
 import { resetCrispSession } from "@/components/Crisp";
+import { pushToken } from "@/lib/push-token";
+import { api } from "@/trpc/react";
 
 export function useLogout() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { mutateAsync: unregister } = api.deviceTokens.unregister.useMutation({
+    onError: () => undefined,
+  });
 
   return useCallback(async () => {
+    const token = pushToken.get();
+    if (token) {
+      await unregister({ token }).catch(() => undefined);
+      pushToken.clear();
+    }
     clearBearerToken();
     await setBiometricLockEnabled(false);
     queryClient.clear();
     resetCrispSession();
     await authClient.signOut();
     router.push("/sign-in");
-  }, [router, queryClient]);
+  }, [router, queryClient, unregister]);
 }
