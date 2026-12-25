@@ -60,16 +60,21 @@ async function createScene() {
       },
     }),
   ]);
-  const [otherOrgStudent, otherOrgMentor] = await Promise.all([
-    createUser(elsewhere),
-    createUser(elsewhere, { role: "MENTOR" }),
-  ]);
+  const [otherOrgStudent, otherOrgMentor, otherOrgInstructor, otherOrgAdmin] =
+    await Promise.all([
+      createUser(elsewhere),
+      createUser(elsewhere, { role: "MENTOR" }),
+      createUser(elsewhere, { role: "INSTRUCTOR" }),
+      createUser(elsewhere, { role: "ADMIN" }),
+    ]);
   return {
     ...room,
     submission,
     idleMentor,
     otherOrgStudent,
     otherOrgMentor,
+    otherOrgInstructor,
+    otherOrgAdmin,
     /** An assignment nobody has submitted yet. */
     draft,
     /** A class in a folder, with the student's attendance. */
@@ -93,6 +98,8 @@ const ACTORS = {
   outsider: "a student who is not enrolled",
   otherOrgStudent: "a student of another organisation",
   otherOrgMentor: "a mentor of another organisation",
+  otherOrgInstructor: "an instructor of another organisation",
+  otherOrgAdmin: "an admin of another organisation",
   visitor: "a visitor who is not signed in",
 } as const;
 
