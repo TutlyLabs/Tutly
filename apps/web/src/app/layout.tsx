@@ -2,9 +2,11 @@ import "@/styles/globals.css";
 
 import { type Metadata, type Viewport } from "next";
 import { Geist } from "next/font/google";
+import localFont from "next/font/local";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Suspense } from "react";
 
+import { DEFAULT_LOOK, LOOK_SCRIPT } from "@/lib/look";
 import { TRPCReactProvider } from "@/trpc/react";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { LayoutProvider } from "@/providers/layout-provider";
@@ -39,12 +41,35 @@ const geist = Geist({
   variable: "--font-geist-sans",
 });
 
+// Not preloaded: nobody downloads these while today's look is on.
+const onest = localFont({
+  src: "../styles/fonts/onest-latin.woff2",
+  weight: "400 700",
+  variable: "--font-onest",
+  preload: false,
+});
+
+const jetbrainsMono = localFont({
+  src: "../styles/fonts/jetbrains-mono-latin.woff2",
+  weight: "400 700",
+  variable: "--font-jetbrains-mono",
+  adjustFontFallback: false,
+  preload: false,
+});
+
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geist.variable}`} suppressHydrationWarning>
-      <head />
+    <html
+      lang="en"
+      className={`${geist.variable} ${onest.variable} ${jetbrainsMono.variable}`}
+      data-look={DEFAULT_LOOK}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+      </head>
       <body>
         <ThemeProvider
           attribute="class"
