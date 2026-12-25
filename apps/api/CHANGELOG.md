@@ -1,5 +1,11 @@
 # api
 
+## 0.0.3
+
+### Patch Changes
+
+- [#238](https://github.com/TutlyLabs/Tutly/pull/238) [`75053b9`](https://github.com/TutlyLabs/Tutly/commit/75053b93b57dbf7a4b5a9c24b2f95f07fe77e571) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add liveness and readiness checks, JSON request logs with a request id, and a clean shutdown to the API. Web images built without a version still make browsers on the previous release reload.
+
 ## 0.0.2
 
 ### Patch Changes
