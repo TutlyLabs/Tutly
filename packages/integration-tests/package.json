@@ -6,8 +6,8 @@
   "scripts": {
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
     "lint:fix": "eslint \"src/**/*.ts\" --fix",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:integration": "vitest run",
-    "test:integration:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
@@ -27,6 +27,7 @@
     "flydrive": "^2.2.0",
     "next": "^16.5.0",
     "pg": "^8.16.3",
+    "playwright-core": "^1.66.1",
     "prisma": "^7.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

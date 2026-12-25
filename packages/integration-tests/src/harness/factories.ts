@@ -39,6 +39,17 @@ export interface NewUser
   password?: string;
 }
 
+export async function setPassword(user: Pick<User, "id">, password: string) {
+  await db.account.create({
+    data: {
+      accountId: user.id,
+      userId: user.id,
+      providerId: "credential",
+      password: await hash(password, 4),
+    },
+  });
+}
+
 export async function createUser(
   organization: Pick<Organization, "id"> | null,
   { password, role = "STUDENT", ...data }: NewUser = {},
@@ -54,16 +65,7 @@ export async function createUser(
       ...data,
     },
   });
-  if (password) {
-    await db.account.create({
-      data: {
-        accountId: user.id,
-        userId: user.id,
-        providerId: "credential",
-        password: await hash(password, 4),
-      },
-    });
-  }
+  if (password) await setPassword(user, password);
   return user;
 }
 
