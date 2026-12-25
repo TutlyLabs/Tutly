@@ -53,12 +53,14 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { marksToSave, markText } from "@/lib/marks";
 import { api } from "@/trpc/react";
 import { GitTemplateSection } from "./GitTemplateSection";
 import { GitSubmissionSection } from "./GitSubmissionSection";
 import { TestRunStatusBadge } from "./TestRunStatusBadge";
 import { TestReportModal } from "./TestReportModal";
 import { DeadlineLockedBanner } from "./DeadlineLockedBanner";
+import { MarkInput } from "./MarkInput";
 import { ScoreFormulaHint } from "./ScoreFormulaHint";
 
 interface GitFsConfig {
@@ -130,9 +132,7 @@ export default function AssignmentPage({
   const [modal, setModal] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [editingIndex, setEditingIndex] = useState(-1);
-  const [editedScores, setEditedScores] = useState({
-    other: 0,
-  });
+  const [mark, setMark] = useState("");
   const [feedback, setFeedback] = useState("");
   const [isEditClassDialogOpen, setIsEditClassDialogOpen] = useState(false);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
@@ -233,31 +233,17 @@ export default function AssignmentPage({
   const handleEdit = (index: number, submissionId: string) => {
     setEditingIndex(index);
     const submission = assignments.find((x: any) => x.id === submissionId);
-
-    const getScore = (category: string) => {
-      return (
-        submission?.points.find((point: any) => point.category === category)
-          ?.score || 0
-      );
-    };
-
-    setEditedScores({
-      other: getScore("OTHER"),
-    });
+    setMark(markText(submission?.points));
   };
 
   const handleSave = async (index: number) => {
-    const marks = Object.entries(editedScores)
-      .filter(([_, score]) => score > 0)
-      .map(([category, score]) => ({
-        category: category.toUpperCase(),
-        score,
-      }));
-
-    await addPointsMutation.mutateAsync({
-      submissionId: assignments[index].id,
-      marks,
-    });
+    const marks = marksToSave(mark, assignments[index].points);
+    if (marks.length > 0) {
+      await addPointsMutation.mutateAsync({
+        submissionId: assignments[index].id,
+        marks,
+      });
+    }
 
     if (feedback) {
       await handleFeedback(assignments[index].id);
@@ -419,8 +405,8 @@ export default function AssignmentPage({
             searchQuery={searchQuery}
             onSearch={handleSearch}
             editingIndex={editingIndex}
-            editedScores={editedScores}
-            setEditedScores={setEditedScores}
+            mark={mark}
+            setMark={setMark}
             feedback={feedback}
             setFeedback={setFeedback}
             onEdit={handleEdit}
@@ -816,10 +802,6 @@ function FeedbackCell({ value }: { value?: string | null }) {
   );
 }
 
-type Scores = {
-  other: number;
-};
-
 type AdminTableProps = {
   assignmentId: string;
   assignments: any[];
@@ -831,8 +813,8 @@ type AdminTableProps = {
   searchQuery: string;
   onSearch: (value: string) => void;
   editingIndex: number;
-  editedScores: Scores;
-  setEditedScores: (scores: Scores) => void;
+  mark: string;
+  setMark: (mark: string) => void;
   feedback: string;
   setFeedback: (feedback: string) => void;
   onEdit: (index: number, submissionId: string) => void;
@@ -860,8 +842,8 @@ const AdminAssignmentTable = ({
   searchQuery,
   onSearch,
   editingIndex,
-  editedScores,
-  setEditedScores,
+  mark,
+  setMark,
   feedback,
   setFeedback,
   onEdit,
@@ -1103,28 +1085,13 @@ const AdminAssignmentTable = ({
                     </TableCell>
                     <TableCell className="text-foreground">
                       {editingIndex === index ? (
-                        <Input
-                          type="number"
-                          value={editedScores.other}
-                          onChange={(e) => {
-                            const newScore = parseInt(e.target.value);
-                            if (
-                              !isNaN(newScore) &&
-                              newScore >= 0 &&
-                              newScore <= 10
-                            ) {
-                              setEditedScores({
-                                ...editedScores,
-                                other: newScore,
-                              });
-                            }
-                          }}
-                          min={0}
-                          max={10}
+                        <MarkInput
+                          value={mark}
+                          onChange={setMark}
                           className="w-20"
                         />
                       ) : (
-                        oValue?.score || "NA"
+                        (oValue?.score ?? "NA")
                       )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
@@ -1134,7 +1101,7 @@ const AdminAssignmentTable = ({
                       />
                     </TableCell>
                     <TableCell className="text-foreground">
-                      {oValue?.score || testValue?.score ? totalScore : "NA"}
+                      {oValue || testValue ? totalScore : "NA"}
                     </TableCell>
                     <TableCell className="text-foreground">
                       {editingIndex === index ? (

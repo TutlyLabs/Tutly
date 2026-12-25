@@ -75,6 +75,42 @@ describe("classes", () => {
     });
   });
 
+  it("stay at their time when the form of an installed app is saved again", async () => {
+    const live = {
+      courseId: room.course.id,
+      classTitle: "Evening session",
+      classType: "LIVE",
+      liveProvider: "GOOGLE_MEET",
+      meetingUrl: "https://meet.example.test/abc",
+      videoLink: null,
+      videoType: "ZOOM",
+    } as const;
+    const { id } = await instructor.classes.createClass({
+      ...live,
+      startTime: "2030-01-31T18:00",
+      endTime: "2030-01-31T19:00",
+    });
+    const stored = {
+      startTime: new Date("2030-01-31T18:00:00+05:30"),
+      endTime: new Date("2030-01-31T19:00:00+05:30"),
+    };
+    expect(await findClass(id)).toMatchObject(stored);
+
+    /** What the form shows to someone in India, and sends back. */
+    const onTheClock = (at: Date | null) =>
+      new Date(at!.getTime() + 330 * 60_000).toISOString().slice(0, 16);
+    for (let edit = 0; edit < 2; edit += 1) {
+      const cls = await findClass(id);
+      await instructor.classes.updateClass({
+        ...live,
+        classId: id,
+        startTime: onTheClock(cls!.startTime),
+        endTime: onTheClock(cls!.endTime),
+      });
+    }
+    expect(await findClass(id)).toMatchObject(stored);
+  });
+
   it("need a title", async () => {
     await expectError(
       instructor.classes.createClass({

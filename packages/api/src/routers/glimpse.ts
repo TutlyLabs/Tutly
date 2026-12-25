@@ -5,7 +5,7 @@ import { Prisma } from "@tutly/db/client";
 
 import type { TRPCContext } from "../trpc";
 import { requireUser } from "../lib/authorization";
-import { pointsCtes } from "../lib/points";
+import { assignmentsOf, pointsCtes } from "../lib/points";
 import {
   courseIdSchema,
   paginationSchema,
@@ -104,9 +104,9 @@ function cohortCtes(
     ? Prisma.sql`and e."mentorUsername" = ${mentorUsername}`
     : Prisma.empty;
   return Prisma.sql`
-    ${pointsCtes(Prisma.sql`a."courseId" in (${courses}) ${mentees}`)},
+    ${pointsCtes(Prisma.sql`e."courseId" in (${courses}) ${mentees}`)},
     work as (
-      select "assignmentCourseId" as "courseId", username,
+      select "courseId", username,
         count(*)::int as submissions,
         (count(*) filter (where marks > 0))::int as evaluated,
         (count(*) filter (where "submissionDate" >= ${cutoffs.recent}))::int as recent,
@@ -219,14 +219,12 @@ export const glimpseRouter = createTRPCRouter({
           orderBy: { createdAt: "desc" },
         }),
         ctx.db.attachment.findMany({
-          where: {
-            courseId: { in: courseIds },
-            attachmentType: "ASSIGNMENT",
-          },
+          where: assignmentsOf(courseIds),
           select: {
             id: true,
             title: true,
             courseId: true,
+            class: { select: { courseId: true } },
             createdAt: true,
             dueDate: true,
           },
@@ -276,7 +274,7 @@ export const glimpseRouter = createTRPCRouter({
             select "courseId", username, count(*) as seats
             from students group by 1, 2
           ), per_student as (
-            select "assignmentCourseId" as "courseId", "attachmentId", username,
+            select "courseId", "attachmentId", username,
               count(*) as subs, count(*) filter (where marks > 0) as evaluated
             from attempts group by 1, 2, 3
           )
@@ -348,7 +346,12 @@ export const glimpseRouter = createTRPCRouter({
           : [],
       ]);
 
-      const assignmentsByCourse = groupByCourse(assignments);
+      const assignmentsByCourse = groupByCourse(
+        assignments.map((a) => ({
+          ...a,
+          courseId: a.courseId ?? a.class?.courseId ?? null,
+        })),
+      );
       const mentorsByCourse = groupByCourse(mentorRows);
       const pendingByCourse = groupByCourse(pendingClasses);
       const flaggedByCourse = groupByCourse(flagged);

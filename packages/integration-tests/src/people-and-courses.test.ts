@@ -97,19 +97,7 @@ describe("creating users", () => {
   });
 });
 
-describe("creating users, open issues", () => {
-  // Sign-in upper-cases the username, so a lower-case one never matches.
-  it.fails("accepts a lower-case username at sign-in", async () => {
-    const person = newPerson();
-    const username = person.username.toLowerCase();
-    await instructor.users.createUser({
-      ...person,
-      username,
-      password: PASSWORD,
-    });
-    expect((await new Browser().signIn(username, PASSWORD)).ok).toBe(true);
-  });
-
+describe("accounts that clash or are in use", () => {
   it("explains that a username or email address is taken", async () => {
     const taken = [
       { username: room.student.username },

@@ -9,6 +9,11 @@ import {
 } from "../lib/authorization";
 import { withLock } from "../lib/idempotency";
 import { enqueueTestRun, enqueueTestRunBatch } from "../lib/runner-client";
+import {
+  canReplaceTestScore,
+  isReviewSettled,
+  trustedTestResults,
+} from "../lib/submission-rules";
 import { queueTestRun } from "../lib/submission-writes";
 import { scoreReportedResults } from "../lib/test-run-scoring";
 import { projectTestRunForViewer } from "../lib/test-visibility";
@@ -44,6 +49,41 @@ export const testRunsRouter = createTRPCRouter({
         ctx,
         input.submissionId,
       );
+      if (submission.enrolledUser.username !== ctx.session.user.username) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Only the enrolled student can report tests",
+        });
+      }
+      if (input.serviceConnectionId) {
+        const owned = await ctx.db.serviceConnection.count({
+          where: { id: input.serviceConnectionId, userId: ctx.session.user.id },
+        });
+        if (owned === 0) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Service connection not found",
+          });
+        }
+      }
+      const artifactIds = [
+        ...new Set(
+          [input.logsArtifactId, input.reportArtifactId].filter(
+            (id): id is string => Boolean(id),
+          ),
+        ),
+      ];
+      if (artifactIds.length > 0) {
+        const found = await ctx.db.assignmentArtifact.count({
+          where: { id: { in: artifactIds }, submissionId: submission.id },
+        });
+        if (found !== artifactIds.length) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Artifact not found",
+          });
+        }
+      }
       const visibleResults = input.results.filter(
         (result) => result.visibility !== "HIDDEN",
       );
@@ -71,7 +111,29 @@ export const testRunsRouter = createTRPCRouter({
         }),
       ]);
 
-      const score = scoreReportedResults(visibleResults, visibleCases);
+      const reported = scoreReportedResults(
+        trustedTestResults(visibleResults, visibleCases),
+        visibleCases,
+      );
+      const score = {
+        ...reported,
+        score: Math.min(reported.score, reported.maxScore),
+      };
+      const [existingPoint, existingReview] = await Promise.all([
+        ctx.db.point.findUnique({
+          where: {
+            submissionId_category: {
+              submissionId: submission.id,
+              category: "TESTS",
+            },
+          },
+          select: { source: true },
+        }),
+        ctx.db.submissionReview.findUnique({
+          where: { submissionId: submission.id },
+          select: { status: true },
+        }),
+      ]);
       const status = score.score >= score.maxScore ? "PASSED" : "FAILED";
       const completedAt = new Date();
 
@@ -99,6 +161,10 @@ export const testRunsRouter = createTRPCRouter({
           completedAt,
         },
       });
+
+      if (!canReplaceTestScore(existingPoint) || isReviewSettled(existingReview)) {
+        return run;
+      }
 
       await ctx.db.point.upsert({
         where: {

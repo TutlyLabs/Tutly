@@ -49,6 +49,7 @@ import {
   TableRow,
 } from "@tutly/ui/table";
 import ProfessionalProfiles from "@/app/(protected)/profile/_components/ProfessionalProfiles";
+import { isEvaluated } from "@/lib/evaluated";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 
@@ -133,7 +134,9 @@ const AssignmentTable = ({
                       : "destructive"
                   }
                 >
-                  {assignment.status}
+                  {assignment.submissions?.some(isEvaluated)
+                    ? "Evaluated"
+                    : assignment.status}
                 </Badge>
               </TableCell>
               <TableCell className="font-medium whitespace-nowrap">
@@ -143,11 +146,7 @@ const AssignmentTable = ({
                 {assignment.submissions?.length || 0}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {assignment.submissions?.reduce(
-                  (total, submission) =>
-                    total + (submission.points?.[0]?.score ?? 0),
-                  0,
-                )}
+                {assignment.points}
               </TableCell>
             </TableRow>
           ))}

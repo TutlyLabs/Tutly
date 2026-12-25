@@ -11,7 +11,7 @@ export function EvaluationStats({
   courseId: string;
   mentorUsername?: string;
 }) {
-  const { data, isLoading } = api.statistics.getPiechartData.useQuery({
+  const { data, isLoading } = api.statistics.getEvaluationStats.useQuery({
     courseId,
     mentorUsername,
   });
@@ -20,8 +20,8 @@ export function EvaluationStats({
     return null;
   }
 
-  const completed = data[0] || 0;
-  const total = (data[0] || 0) + (data[1] || 0);
+  const completed = data.evaluated;
+  const total = data.submissions;
 
   if (total === 0) {
     return (

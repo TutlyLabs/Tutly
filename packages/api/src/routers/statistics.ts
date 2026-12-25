@@ -14,9 +14,10 @@ import {
 } from "../lib/authorization";
 import { cacheCourseStatistics } from "../lib/cached-reads";
 import {
-  getStudentTotals,
+  assignmentsOf,
   getWorkByAssignment,
   getWorkTotals,
+  pointsCtes,
 } from "../lib/points";
 import { paginationSchema, toPage } from "../schemas/common";
 import { createTRPCRouter, mentorProcedure, protectedProcedure } from "../trpc";
@@ -108,6 +109,28 @@ async function listMembers(
   return toPage(users, total, input);
 }
 
+/** Undefined for roles whose charts stay empty. */
+function workScope(
+  user: SessionUser,
+  courseId: string,
+  mentorUsername: string | undefined,
+): { work: Prisma.Sql; students: Prisma.UserWhereInput } | undefined {
+  if (mentorUsername !== undefined) {
+    return {
+      work: Prisma.sql`e."courseId" = ${courseId} and e."mentorUsername" = ${mentorUsername}`,
+      students: {
+        role: "STUDENT",
+        enrolledUsers: { some: { courseId, mentorUsername } },
+      },
+    };
+  }
+  if (user.role !== "INSTRUCTOR") return undefined;
+  return {
+    work: Prisma.sql`e."courseId" = ${courseId}`,
+    students: { role: "STUDENT", enrolledUsers: { some: { courseId } } },
+  };
+}
+
 export const statisticsRouter = createTRPCRouter({
   getPiechartData: protectedProcedure
     .input(
@@ -124,45 +147,52 @@ export const statisticsRouter = createTRPCRouter({
         ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
         : undefined;
       const targetMentor = requestedMentor ?? currentUser.username;
-      let work = { submissions: 0, evaluated: 0 };
-      let noOfTotalMentees = 0;
-      if (currentUser.role === "MENTOR" || requestedMentor) {
-        [work, noOfTotalMentees] = await Promise.all([
-          getWorkTotals(
-            ctx.db,
-            Prisma.sql`e."mentorUsername" = ${targetMentor} and e."courseId" = ${input.courseId}`,
-          ),
-          ctx.db.enrolledUsers.count({
-            where: {
-              mentorUsername: targetMentor,
-              courseId: input.courseId,
-            },
-          }),
-        ]);
-      } else if (currentUser.role === "INSTRUCTOR") {
-        [work, noOfTotalMentees] = await Promise.all([
-          getWorkTotals(ctx.db, Prisma.sql`a."courseId" = ${input.courseId}`),
-          ctx.db.enrolledUsers.count({
-            where: {
-              courseId: input.courseId,
-              user: {
-                role: "STUDENT",
-              },
-            },
-          }),
-        ]);
-      }
-      const noOfTotalAssignments = await ctx.db.attachment.count({
-        where: {
-          attachmentType: "ASSIGNMENT",
-          courseId: input.courseId,
-        },
-      });
+      const scope = workScope(
+        currentUser,
+        input.courseId,
+        currentUser.role === "MENTOR" || requestedMentor
+          ? targetMentor
+          : undefined,
+      );
+      const [work, students, assignments] = await Promise.all([
+        scope && getWorkTotals(ctx.db, scope.work),
+        scope && ctx.db.user.count({ where: scope.students }),
+        ctx.db.attachment.count({ where: assignmentsOf([input.courseId]) }),
+      ]);
+      const submitted = work?.assignments ?? 0;
+      const evaluated = work?.evaluatedAssignments ?? 0;
+
       return [
-        work.evaluated,
-        work.submissions - work.evaluated,
-        noOfTotalAssignments * noOfTotalMentees - work.submissions,
+        evaluated,
+        submitted - evaluated,
+        assignments * (students ?? 0) - submitted,
       ];
+    }),
+
+  /** Counts every attempt, unlike the pie chart, which counts assignments. */
+  getEvaluationStats: protectedProcedure
+    .input(menteesInput)
+    .query(async ({ ctx, input }) => {
+      const currentUser = ctx.session.user;
+      await requireCourseReadAccess(ctx, input.courseId);
+      const requestedMentor = input.mentorUsername
+        ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
+        : undefined;
+      const scope = workScope(
+        currentUser,
+        input.courseId,
+        requestedMentor ??
+          (currentUser.role === "MENTOR" ? currentUser.username : undefined),
+      );
+      if (!scope) return { submissions: 0, evaluated: 0 };
+      const [row] = await ctx.db.$queryRaw<
+        Array<{ submissions: number; evaluated: number }>
+      >`
+        with ${pointsCtes(scope.work)}
+        select count(*)::int as submissions,
+          (count(*) filter (where marks > 0))::int as evaluated
+        from attempts`;
+      return row ?? { submissions: 0, evaluated: 0 };
     }),
 
   getLinechartData: protectedProcedure
@@ -261,8 +291,8 @@ export const statisticsRouter = createTRPCRouter({
       const targetMentor = requestedMentor ?? currentUser.username;
       const workWhere =
         currentUser.role === "MENTOR" || requestedMentor
-          ? Prisma.sql`a."courseId" = ${input.courseId} and e."mentorUsername" = ${targetMentor}`
-          : Prisma.sql`a."courseId" = ${input.courseId}`;
+          ? Prisma.sql`e."courseId" = ${input.courseId} and e."mentorUsername" = ${targetMentor}`
+          : Prisma.sql`e."courseId" = ${input.courseId}`;
 
       const eligibleStudentsWhere: Prisma.UserWhereInput = {
         role: "STUDENT",
@@ -278,10 +308,7 @@ export const statisticsRouter = createTRPCRouter({
 
       const [assignments, totalEligible, work] = await Promise.all([
         ctx.db.attachment.findMany({
-          where: {
-            attachmentType: "ASSIGNMENT",
-            courseId: input.courseId,
-          },
+          where: assignmentsOf([input.courseId]),
           select: {
             id: true,
             title: true,
@@ -295,7 +322,7 @@ export const statisticsRouter = createTRPCRouter({
       ]);
 
       return assignments.map((a) => {
-        const total = work.get(a.id)?.submissions ?? 0;
+        const total = work.get(a.id)?.submitted ?? 0;
         const evaluated = work.get(a.id)?.evaluated ?? 0;
         const pending = total - evaluated;
         const notSubmitted = Math.max(0, totalEligible - total);
@@ -404,22 +431,18 @@ export const statisticsRouter = createTRPCRouter({
         input.studentUsername,
         input.courseId,
       );
-      const [totalsOf, allowed] = await Promise.all([
-        getStudentTotals(ctx.db, targetStudent),
-        ctx.db.attachment.aggregate({
-          where: {
-            attachmentType: "ASSIGNMENT",
-            courseId: input.courseId,
-          },
-          _sum: { maxSubmissions: true },
-        }),
+      const [work, assignments] = await Promise.all([
+        getWorkTotals(
+          ctx.db,
+          Prisma.sql`e.username = ${targetStudent} and e."courseId" = ${input.courseId}`,
+        ),
+        ctx.db.attachment.count({ where: assignmentsOf([input.courseId]) }),
       ]);
-      const totals = totalsOf(input.courseId);
       return {
-        evaluated: totals.evaluated,
-        unreviewed: totals.submissions - totals.evaluated,
-        unsubmitted: (allowed._sum.maxSubmissions ?? 0) - totals.submissions,
-        totalPoints: totals.points,
+        evaluated: work.evaluatedAssignments,
+        unreviewed: work.assignments - work.evaluatedAssignments,
+        unsubmitted: assignments - work.assignments,
+        totalPoints: work.points,
       };
     }),
 

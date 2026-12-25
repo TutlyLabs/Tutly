@@ -15,7 +15,7 @@ export const pointsRouter = createTRPCRouter({
         marks: z.array(
           z.object({
             category: z.string().transform((val) => val as pointCategory),
-            score: z.number(),
+            score: z.number().int().min(0).nullable(),
           }),
         ),
       }),
@@ -35,13 +35,18 @@ export const pointsRouter = createTRPCRouter({
             points.push(current);
             continue;
           }
-          points.push(
-            await tx.point.upsert({
-              where: { submissionId_category: { submissionId, category } },
-              create: { submissionId, category, score },
-              update: { score },
-            }),
-          );
+          if (score === null) {
+            if (!current) continue;
+            await tx.point.deleteMany({ where: { submissionId, category } });
+          } else {
+            points.push(
+              await tx.point.upsert({
+                where: { submissionId_category: { submissionId, category } },
+                create: { submissionId, category, score },
+                update: { score },
+              }),
+            );
+          }
           await tx.events.create({
             data: {
               eventCategory: "ASSIGNMENT_EVALUATION",

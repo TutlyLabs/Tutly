@@ -10,7 +10,7 @@ export interface RankingScope {
   courseId: string;
   /** Limits the board to one mentor's group. */
   mentorUsername?: string;
-  /** Student boards stay in the viewer's organisation and skip assignments without a class. */
+  /** Set for boards students see, which never cross organisations. */
   viewer?: Pick<SessionUser, "username" | "organizationId">;
 }
 
@@ -37,10 +37,6 @@ function pointsWithin(scopes: Array<RankingScope>) {
         viewer.organizationId
           ? Prisma.sql`u."organizationId" = ${viewer.organizationId}`
           : Prisma.sql`u.username = ${viewer.username}`,
-        Prisma.sql`exists (
-          select 1 from "Class" c
-          where c.id = a."classId" and c."courseId" = e."courseId"
-        )`,
       );
     }
     return Prisma.sql`(${Prisma.join(parts, " and ")})`;

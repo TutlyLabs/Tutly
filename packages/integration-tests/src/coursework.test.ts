@@ -153,10 +153,11 @@ describe("submitting", () => {
     expect(await submissionsOf(room.assignment.id)).toHaveLength(0);
   });
 
-  it.fails("works for an enrolled student without a mentor", async () => {
+  it("works for an enrolled student without a mentor", async () => {
     const newcomer = await createUser(room.organization);
     await enroll(newcomer, room.course);
     await submitLink(await as(newcomer));
+    expect(await submissionsOf(room.assignment.id)).toHaveLength(1);
   });
 
   it("stores the files of an in-browser submission", async () => {
@@ -236,6 +237,31 @@ describe("grading", () => {
         points.map(({ category, score }) => [category, score]),
       ),
     ).toEqual({ RESPOSIVENESS: 7, STYLING: 9 });
+  });
+
+  it("keeps a mark of zero, and removes a mark that was cleared", async () => {
+    const { id } = await submitLink(student);
+    const mark = (score: number | null) =>
+      mentor.points.addPoints({
+        submissionId: id,
+        marks: [{ category: "OTHER", score }],
+      });
+    const stored = () =>
+      db.point.findMany({
+        where: { submissionId: id },
+        select: { category: true, score: true },
+      });
+
+    await mark(null);
+    expect(await stored()).toEqual([]);
+    await mark(0);
+    expect(await stored()).toEqual([{ category: "OTHER", score: 0 }]);
+    await mark(7);
+    await mark(0);
+    expect(await stored()).toEqual([{ category: "OTHER", score: 0 }]);
+    await mark(null);
+    expect(await stored()).toEqual([]);
+    await expect(mark(-1)).rejects.toThrow();
   });
 
   it("stores written feedback", async () => {
@@ -425,6 +451,25 @@ describe("totals", () => {
       submissionEvaluatedLength: 0,
       score: 0,
     });
+  });
+
+  it("count the best graded attempt of a resubmitted assignment", async () => {
+    const courseId = room.course.id;
+    await createSubmission(room.enrollment, room.assignment, { STYLING: 9 });
+    await createSubmission(room.enrollment, room.assignment);
+
+    const dashboard = await student.dashboard.getStudentDashboardData();
+    expect(dashboard.courses).toMatchObject([
+      { assignmentsSubmitted: 2, totalPoints: 17 },
+    ]);
+    const ranking = await mentor.leaderboard.getCourseRanking({ courseId });
+    expect(ranking.items).toMatchObject([
+      { username: room.student.username, totalPoints: 17 },
+    ]);
+    const report = await instructor.report.generateReport({ courseId });
+    expect(
+      report.find(({ username }) => username === room.student.username),
+    ).toMatchObject({ submissionLength: 4, score: 17 });
   });
 
   it("in the report of a course without classes", async () => {

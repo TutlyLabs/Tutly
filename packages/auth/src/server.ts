@@ -15,6 +15,7 @@ import { username } from "better-auth/plugins/username";
 import type { Db } from "@tutly/db";
 import type { Role } from "@tutly/db/browser";
 
+import { usernameCase } from "./usernames";
 import type { CustomSessionInput, CustomSessionResult } from "./session";
 import { hasPermission } from "./access-control";
 import {
@@ -155,8 +156,9 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
     },
     plugins: [
       expo(),
+      usernameCase(opts.db),
       username({
-        usernameNormalization: (u) => u.toUpperCase(),
+        usernameNormalization: false,
         displayUsernameNormalization: false,
         usernameValidator: (u) => Boolean(u && u.trim().length),
         displayUsernameValidator: (displayUsername) => {
