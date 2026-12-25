@@ -23,9 +23,9 @@ function placeToStart(
  * Call `update` on every time update of the player and `flush` when it stops.
  * `startAtSec` is where to begin, `undefined` until that is known. Leave the
  * video out for an embed that reports nothing, and give the player a `key`, so
- * that another video starts afresh.
+ * that another video starts afresh. `link` is what is being played.
  */
-export function useWatchProgress(videoId: string | undefined) {
+export function useWatchProgress(videoId: string | undefined, link: string) {
   const userId = useAuthSession().user?.id;
   const utils = api.useUtils();
   const { data: saved, isFetching } = api.videos.getProgress.useQuery(
@@ -41,7 +41,7 @@ export function useWatchProgress(videoId: string | undefined) {
   const send = useCallback(
     (report: WatchReport | null, isLeaving = false) => {
       if (!report || !videoId || !userId) return;
-      const unsent = unsentReport(userId, videoId);
+      const unsent = unsentReport(userId, videoId, link);
       const input = { videoId, ...report };
       unsent.keep(report);
       const sent: Promise<unknown> = isLeaving
@@ -61,7 +61,7 @@ export function useWatchProgress(videoId: string | undefined) {
         () => tracker.putBack(report),
       );
     },
-    [mutateAsync, tracker, userId, utils, videoId],
+    [link, mutateAsync, tracker, userId, utils, videoId],
   );
 
   useEffect(() => {
@@ -84,10 +84,9 @@ export function useWatchProgress(videoId: string | undefined) {
     missed: WatchReport | null;
   }>();
   if (!start && videoId && userId && !isFetching) {
-    // Opening the class sets the time of a row without a position.
-    const lastAt = saved?.positionSec ? saved.updatedAt : null;
-    const missed = unsentReport(userId, videoId).newerThan(lastAt);
-    setStart({ missed, atSec: placeToStart(missed ?? saved ?? null) });
+    const last = saved ?? null;
+    const missed = unsentReport(userId, videoId, link).missedBy(last);
+    setStart({ missed, atSec: placeToStart(missed ?? last) });
   }
   useEffect(() => {
     send(start?.missed ?? null);

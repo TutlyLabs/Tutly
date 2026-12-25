@@ -392,7 +392,7 @@ export default function Class({
 
     return (
       <VideoPlayer
-        key={video?.id}
+        key={`${video?.id}:${videoId}`}
         progressId={video?.id}
         videoId={videoId}
         videoType={videoType as "YOUTUBE" | "DRIVE"}

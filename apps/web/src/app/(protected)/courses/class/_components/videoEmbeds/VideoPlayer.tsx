@@ -111,8 +111,12 @@ const VideoPlayer = ({ videoId, progressId, videoType }: VideoPlayerProps) => {
   const [hasStarted, setHasStarted] = useState(false);
   const { startAtSec, update, flush } = useWatchProgress(
     videoType === "YOUTUBE" ? progressId : undefined,
+    videoId,
   );
-  const shownTime = hasStarted ? currentTime : (startAtSec ?? 0);
+  // A replaced recording can be shorter than the place in the old one.
+  const isPastEnd = duration > 0 && (startAtSec ?? 0) >= duration;
+  const resumeAtSec = isPastEnd ? 0 : (startAtSec ?? 0);
+  const shownTime = hasStarted ? currentTime : resumeAtSec;
 
   useEffect(() => {
     let ytPlayer: YouTubePlayer | undefined;
@@ -278,10 +282,10 @@ const VideoPlayer = ({ videoId, progressId, videoType }: VideoPlayerProps) => {
   };
 
   useEffect(() => {
-    if (!player || !startAtSec || hasStarted) return;
+    if (!player || !resumeAtSec || hasStarted) return;
     // Unlike `seekTo`, this does not start the video.
-    player.cueVideoById({ videoId, startSeconds: startAtSec });
-  }, [player, startAtSec, hasStarted, videoId]);
+    player.cueVideoById({ videoId, startSeconds: resumeAtSec });
+  }, [player, resumeAtSec, hasStarted, videoId]);
 
   const isRunning = isPlaying || isBuffering;
   useEffect(() => {

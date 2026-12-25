@@ -4,13 +4,18 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 interface Unsent {
   at: number;
+  link: string;
   report: WatchReport;
 }
 
-/** Holds a report until the server has it, for when the page is closed first. */
+/**
+ * Holds a report until the server has it, for when the page is closed first.
+ * `link` tells recordings apart, because staff can replace one within a class.
+ */
 export function unsentReport(
   userId: string,
   videoId: string,
+  link: string,
   store: () => Store = () => window.localStorage,
 ) {
   const key = `tutly:watch:${userId}:${videoId}`;
@@ -24,13 +29,21 @@ export function unsentReport(
   };
   return {
     keep: (report: WatchReport, at = Date.now()) =>
-      quietly(() => store().setItem(key, JSON.stringify({ at, report }))),
+      quietly(() => store().setItem(key, JSON.stringify({ at, link, report }))),
     drop: () => quietly(() => store().removeItem(key)),
-    /** `null` when the server has had a report since. */
-    newerThan: (lastAt: Date | null) =>
+    /** What the server never got, compared with the place it has saved. */
+    missedBy: (saved: { positionSec: number; updatedAt: Date } | null) =>
       quietly(() => {
-        const { at, report } = JSON.parse(store().getItem(key) ?? "") as Unsent;
-        return at > (lastAt?.getTime() ?? 0) ? report : null;
+        const kept = JSON.parse(store().getItem(key) ?? "") as Unsent;
+        // Opening the class sets the time of a row that has no position yet.
+        const hasArrived =
+          saved !== null &&
+          saved.positionSec > 0 &&
+          (saved.positionSec === kept.report.positionSec ||
+            saved.updatedAt.getTime() >= kept.at);
+        if (kept.link === link && !hasArrived) return kept.report;
+        store().removeItem(key);
+        return null;
       }),
   };
 }

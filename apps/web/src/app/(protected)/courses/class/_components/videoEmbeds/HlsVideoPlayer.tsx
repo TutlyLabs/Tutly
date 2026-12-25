@@ -67,7 +67,10 @@ export default function HlsVideoPlayer({
   const utils = api.useUtils();
   const [player, setPlayer] = useState<MediaPlayerInstance | null>(null);
   const hasResumed = useRef(false);
-  const { startAtSec, update, flush } = useWatchProgress(videoId);
+  const { startAtSec, update, flush } = useWatchProgress(
+    videoId,
+    initialPlaylistUrl ?? "",
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -135,7 +138,8 @@ export default function HlsVideoPlayer({
       if (!hasResumed.current && duration > 0 && startAtSec !== undefined) {
         hasResumed.current = true;
         // Whoever has pressed play already stays where they are.
-        if (startAtSec && currentTime < 3) player.currentTime = startAtSec;
+        if (startAtSec && startAtSec < duration && currentTime < 3)
+          player.currentTime = startAtSec;
         return;
       }
       update({

@@ -14,29 +14,53 @@ function memory() {
 }
 
 describe("unsentReport", () => {
+  const saved = (positionSec: number, at: number) => ({
+    positionSec,
+    updatedAt: new Date(at),
+  });
+
   it("comes back only while the server knows less", () => {
-    const unsent = unsentReport("me", "video", memory());
-    expect(unsent.newerThan(null)).toBeNull();
+    const unsent = unsentReport("me", "video", "link", memory());
+    expect(unsent.missedBy(null)).toBeNull();
     unsent.keep(report, 1000);
-    expect(unsent.newerThan(null)).toEqual(report);
-    expect(unsent.newerThan(new Date(999))).toEqual(report);
-    expect(unsent.newerThan(new Date(1000))).toBeNull();
+    expect(unsent.missedBy(null)).toEqual(report);
+    expect(unsent.missedBy(saved(60, 999))).toEqual(report);
+    expect(unsent.missedBy(saved(0, 5000))).toEqual(report);
     unsent.drop();
-    expect(unsent.newerThan(null)).toBeNull();
+    expect(unsent.missedBy(null)).toBeNull();
+  });
+
+  it.each([
+    ["has had a report since", saved(60, 1000)],
+    ["has this very place, whatever the clocks say", saved(90, 10)],
+  ])("is cleared away when the server %s", (_, last) => {
+    const unsent = unsentReport("me", "video", "link", memory());
+    unsent.keep(report, 1000);
+    expect(unsent.missedBy(last)).toBeNull();
+    expect(unsent.missedBy(null)).toBeNull();
+  });
+
+  it("belongs to one recording", () => {
+    const store = memory();
+    unsentReport("me", "video", "old", store).keep(report);
+    const unsent = unsentReport("me", "video", "new", store);
+    expect(unsent.missedBy(saved(0, 1))).toBeNull();
   });
 
   it("stays with the person who watched", () => {
     const store = memory();
-    unsentReport("me", "video", store).keep(report);
-    expect(unsentReport("you", "video", store).newerThan(null)).toBeNull();
+    unsentReport("me", "video", "link", store).keep(report);
+    expect(
+      unsentReport("you", "video", "link", store).missedBy(null),
+    ).toBeNull();
   });
 
   it("does without storage", () => {
-    const unsent = unsentReport("me", "video", () => {
+    const unsent = unsentReport("me", "video", "link", () => {
       throw new Error("blocked");
     });
     unsent.keep(report);
     unsent.drop();
-    expect(unsent.newerThan(null)).toBeNull();
+    expect(unsent.missedBy(null)).toBeNull();
   });
 });
