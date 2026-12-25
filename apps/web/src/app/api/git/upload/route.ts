@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { invalidateCoursesOf } from "@tutly/api/lib/cache-invalidation";
 import { recordAct } from "@tutly/api/lib/engagement/record-act";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
@@ -140,6 +141,7 @@ async function handlePost(req: NextRequest) {
           submissionDate: new Date(),
         },
       });
+      await invalidateCoursesOf(db, { submission: submission.id });
       recordAct(db, {
         type: "submission.submitted",
         submissionId: submission.id,

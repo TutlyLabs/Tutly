@@ -13,6 +13,15 @@ export async function expectDenied(call: Promise<unknown>) {
   expect(DENIED).toContain((error as TRPCError).code);
 }
 
+/** Accepts success or a deliberate error, but not an unexpected failure. */
+export async function expectHandled(call: Promise<unknown>) {
+  const code = await call.then(
+    () => "OK",
+    (reason: unknown) => (reason as Partial<TRPCError>).code,
+  );
+  expect(code).not.toBe("INTERNAL_SERVER_ERROR");
+}
+
 export async function expectError(call: Promise<unknown>, code: string) {
   await expect(call).rejects.toMatchObject({ code });
 }
