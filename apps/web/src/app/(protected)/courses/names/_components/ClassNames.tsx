@@ -131,8 +131,15 @@ function Names({
         </TabsList>
         <CourseMenu courseId={courseId} courses={courses} />
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
-        <div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:grid-rows-[auto_1fr]">
+        {others.length > 0 && (
+          <OtherBatches
+            others={others}
+            together={together}
+            onChange={setTogether}
+          />
+        )}
+        <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
           {lists.map(({ value, items }) => (
             <TabsContent key={value} value={value} className="mt-0">
               {items.length > 0 ? (
@@ -143,27 +150,21 @@ function Names({
             </TabsContent>
           ))}
         </div>
-        <aside className="flex flex-col gap-4 max-lg:mt-7">
-          {own.length > 0 && (
-            <Panel title="Your progress">
-              <Progress
-                value={named}
-                max={own.length}
-                label="Classes with a name"
-              />
-              <p className="text-muted-foreground mt-2.5 text-[0.90625rem]">
-                {named} of {own.length} classes have a name
-              </p>
-            </Panel>
-          )}
-          {others.length > 0 && (
-            <OtherBatches
-              others={others}
-              together={together}
-              onChange={setTogether}
+        {own.length > 0 && (
+          <Panel
+            title="Your progress"
+            className="lg:col-start-2 lg:row-start-1"
+          >
+            <Progress
+              value={named}
+              max={own.length}
+              label="Classes with a name"
             />
-          )}
-        </aside>
+            <p className="text-muted-foreground mt-2.5 text-[0.90625rem]">
+              {named} of {own.length} classes have a name
+            </p>
+          </Panel>
+        )}
       </div>
     </Tabs>
   );
@@ -278,7 +279,10 @@ function OtherBatches({
 }) {
   const id = useId();
   return (
-    <Panel title={others.map(({ label }) => label).join(", ")}>
+    <Panel
+      title={others.map(({ label }) => label).join(", ")}
+      className="self-start lg:col-start-2 lg:row-start-2"
+    >
       <p className="text-muted-foreground text-[0.90625rem]">
         Same number, same name.
       </p>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Plus, UserRoundPlus, Users } from "lucide-react";
 
 import { CoursePicker, scopesOf } from "@/components/learn/CoursePicker";
-import { groupCourses } from "@/lib/batches";
+import { groupCourses, inTeachingOrder } from "@/lib/batches";
 import { hasName } from "@/lib/class-names";
 import { capital, dayName } from "@/lib/when";
 import { api } from "@/trpc/react";
@@ -72,9 +72,13 @@ export default function InstructorHome() {
       ),
     ),
   );
-  const classes = teaching.data.classes.filter(({ courseId }) =>
-    courseIds.includes(courseId),
+  const classes = inTeachingOrder(
+    teaching.data.classes.filter(({ courseId }) =>
+      courseIds.includes(courseId),
+    ),
+    labels,
   );
+  const newWork = classes.find(({ id }) => id === workFor);
   const unnamed = classes.filter(({ title }) => !hasName(title));
   const places = courseIds.map((id) => ({ id, label: labels.get(id) ?? "" }));
 
@@ -116,8 +120,13 @@ export default function InstructorHome() {
         </div>
       )}
       <NewWorkDialog
-        item={classes.find(({ id }) => id === workFor)}
+        item={newWork}
         classes={classes}
+        place={
+          newWork && teaching.data.courses.length > 1
+            ? labels.get(newWork.courseId)
+            : undefined
+        }
         onClose={() => setWorkFor(undefined)}
       />
     </div>
@@ -154,7 +163,7 @@ function Questions({
               <PersonAvatar
                 accountId={person.id}
                 src={person.image}
-                size={44}
+                size={40}
               />
             }
             title={

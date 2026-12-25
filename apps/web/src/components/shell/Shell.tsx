@@ -96,6 +96,19 @@ function Frame({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // Tabs and menus take the focus by script, which shows a ring for a mouse too.
+  useEffect(() => {
+    const root = document.documentElement;
+    const onPointer = () => root.toggleAttribute("data-pointer", true);
+    const onKey = () => root.toggleAttribute("data-pointer", false);
+    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, []);
+
   return (
     <div className="bg-background flex h-dvh w-full overflow-hidden">
       <a
