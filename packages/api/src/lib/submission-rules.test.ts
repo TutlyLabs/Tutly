@@ -235,7 +235,7 @@ describe("reported test results", () => {
     results: [{ title: "a", passed: true, points: 500 }],
   };
 
-  it("scores from the assignment's cases and asks for a review", async () => {
+  it("scores from the assignment's cases without changing points or the review", async () => {
     const { api, db } = setup("STU", "STUDENT");
     db.assignmentTestCase.findMany.mockResolvedValue([
       { id: "case-1", points: 5 },
@@ -243,10 +243,8 @@ describe("reported test results", () => {
     ]);
     const run = await api.testRuns.runVisible(report);
     expect(run).toMatchObject({ score: 1, maxScore: 10 });
-    expect(db.submissionReview.upsert.mock.calls[0]?.[0]).toMatchObject({
-      create: { status: "NEEDS_REVIEW" },
-      update: { status: "NEEDS_REVIEW" },
-    });
+    expect(db.point.upsert).not.toHaveBeenCalled();
+    expect(db.submissionReview.upsert).not.toHaveBeenCalled();
   });
 
   it("never exceeds the maximum score", async () => {
@@ -261,24 +259,6 @@ describe("reported test results", () => {
     }));
     const run = await api.testRuns.runVisible({ ...report, results });
     expect(run).toMatchObject({ score: 2, maxScore: 2 });
-  });
-
-  it.each(["manual_override", "runner-orchestrator"])(
-    "keeps a %s score",
-    async (source) => {
-      const { api, db } = setup("STU", "STUDENT");
-      db.point.findUnique.mockResolvedValue({ source });
-      await api.testRuns.runVisible(report);
-      expect(db.point.upsert).not.toHaveBeenCalled();
-      expect(db.submissionReview.upsert).not.toHaveBeenCalled();
-    },
-  );
-
-  it("keeps a finished review", async () => {
-    const { api, db } = setup("STU", "STUDENT");
-    db.submissionReview.findUnique.mockResolvedValue({ status: "REVIEWED" });
-    await api.testRuns.runVisible(report);
-    expect(db.point.upsert).not.toHaveBeenCalled();
   });
 
   it("comes from the enrolled student with their own references", async () => {
