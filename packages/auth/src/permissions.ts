@@ -107,7 +107,7 @@ export const statement = {
   serviceConnection: ["create", "read", "list", "update", "delete", "test"],
   portSession: ["create", "read", "list", "close"],
   integration: ["read", "update", "delete"],
-  featureFlag: ["read"],
+  featureFlag: ["read", "update"],
   // A key inherits its owner's role, so issuing one stays INSTRUCTOR+.
   apiKey: ["create", "read", "list", "delete"],
 } as const;
@@ -289,6 +289,7 @@ const INSTRUCTOR_GRANTS = {
   ],
   chat: [...MENTOR_GRANTS.chat, "manage"],
   ai: ["read", "execute"],
+  featureFlag: [...MENTOR_GRANTS.featureFlag, "update"],
   apiKey: ["create", "read", "list", "delete"],
 } satisfies Grants;
 

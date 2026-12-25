@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { pointCategory } from "@tutly/db/browser";
 
 import { requireSubmissionReviewAccess } from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
 import { withLock } from "../lib/idempotency";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -24,7 +25,8 @@ export const pointsRouter = createTRPCRouter({
       await requireSubmissionReviewAccess(ctx, input.submissionId);
 
       const { submissionId } = input;
-      return withLock(ctx.db, ["points", submissionId], async (tx) => {
+      const lock = ["points", submissionId];
+      const points = await withLock(ctx.db, lock, async (tx) => {
         const existing = await tx.point.findMany({ where: { submissionId } });
         const points = [];
         for (const { category, score } of input.marks) {
@@ -55,5 +57,7 @@ export const pointsRouter = createTRPCRouter({
         }
         return points;
       });
+      recordAct(ctx.db, { type: "submission.marked", submissionId });
+      return points;
     }),
 });

@@ -1127,6 +1127,10 @@ model FeatureFlag {
   payload      Json?
   allowedRoles Role[]
 
+  // For features that are switched on per course or organisation.
+  courseIds       String[] @default([])
+  organizationIds String[] @default([])
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

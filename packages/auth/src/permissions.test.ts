@@ -142,6 +142,11 @@ const EXPECTED: {
     allowed: HIERARCHY,
   },
   {
+    name: "featureFlag:update",
+    request: { featureFlag: ["update"] },
+    allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
+  },
+  {
     name: "organization:create",
     request: { organization: ["create"] },
     allowed: ["SUPER_ADMIN"],
