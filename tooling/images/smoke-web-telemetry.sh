@@ -30,14 +30,14 @@ step "serves requests while exporting"
 retry 60 expect 405 "http://$(address backend 4318)/v1/traces"
 retry 30 expect 200 "http://$(address app 3000)/sign-in"
 for _ in $(seq 1 40); do
-  expect 404 "http://$(address app 3000)/$procedure"
+  expect 200 "http://$(address app 3000)/$procedure"
   expect 401 "http://$(address app 3000)/api/trpc/courses.getAllCourses"
   sleep 0.5
 done
 
 step "serves requests when the endpoint is unreachable"
 retry 30 expect 200 "http://$(address unreachable 3000)/sign-in"
-for _ in $(seq 1 20); do expect 404 "http://$(address unreachable 3000)/$procedure"; done
+for _ in $(seq 1 20); do expect 200 "http://$(address unreachable 3000)/$procedure"; done
 
 step "the backend received usable metrics and traces"
 PROMETHEUS="http://$(address backend 9090)" TEMPO="http://$(address backend 3200)" \
