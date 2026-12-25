@@ -1,5 +1,6 @@
 import { Role } from "@tutly/db/browser";
 
+import { getStudentTotals } from "../lib/points";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const dashboardRouter = createTRPCRouter({
@@ -52,24 +53,20 @@ export const dashboardRouter = createTRPCRouter({
       },
     });
 
+    const totalsOf = await getStudentTotals(ctx.db, currentUser.username);
+
     return {
       courses: enrolledCourses.map((enrolledCourse) => {
         const courseAssignments = enrolledCourse.course?.attachments ?? [];
-        const submissions = courseAssignments.flatMap((a) => a.submissions);
-
-        const totalPoints = submissions.reduce(
-          (acc, curr) =>
-            acc + curr.points.reduce((acc, curr) => acc + curr.score, 0),
-          0,
-        );
+        const totals = totalsOf(enrolledCourse.course?.id);
 
         return {
           courseId: enrolledCourse.course?.id,
           courseTitle: enrolledCourse.course?.title,
           mentorUsername: enrolledCourse.mentorUsername,
           assignments: courseAssignments,
-          assignmentsSubmitted: submissions.length,
-          totalPoints,
+          assignmentsSubmitted: totals.submissions,
+          totalPoints: totals.points,
           totalAssignments: courseAssignments.length,
         };
       }),
@@ -91,61 +88,40 @@ export const dashboardRouter = createTRPCRouter({
           },
         },
       },
-      select: {
-        id: true,
-        title: true,
-        attachments: {
-          where: {
-            attachmentType: "ASSIGNMENT",
-          },
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-        enrolledUsers: {
-          where: {
-            mentorUsername: currentUser.username,
-          },
-          select: {
-            user: {
-              select: {
-                username: true,
-              },
-            },
-            submission: {
-              select: {
-                id: true,
-                points: {
-                  select: {
-                    score: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      select: { id: true, title: true },
       orderBy: {
         createdAt: "desc",
       },
     });
 
-    return {
-      courses: mentorCourses.map((mentorCourse) => {
-        const courseEnrollments = mentorCourse.enrolledUsers;
-        const submissions = courseEnrollments.flatMap((e) => e.submission);
-        const evaluatedSubmissions = submissions.filter((s) =>
-          s.points.some((p) => p.score > 0),
-        );
+    const totals = await ctx.db.$queryRaw<
+      Array<{
+        courseId: string;
+        menteeCount: number;
+        totalSubmissions: number;
+        evaluatedAssignments: number;
+      }>
+    >`
+      select e."courseId", count(distinct e.id)::int as "menteeCount",
+        count(s.id)::int as "totalSubmissions",
+        (count(s.id) filter (where exists (
+          select 1 from "Point" p where p."submissionId" = s.id and p.score > 0
+        )))::int as "evaluatedAssignments"
+      from "EnrolledUsers" e
+      left join submission s on s."enrolledUserId" = e.id
+      where e."mentorUsername" = ${currentUser.username}
+      group by e."courseId"`;
+    const totalsByCourse = new Map(totals.map((row) => [row.courseId, row]));
 
+    return {
+      courses: mentorCourses.map((course) => {
+        const row = totalsByCourse.get(course.id);
         return {
-          courseId: mentorCourse.id,
-          courseTitle: mentorCourse.title,
-          assignments: mentorCourse.attachments,
-          menteeCount: courseEnrollments.length,
-          evaluatedAssignments: evaluatedSubmissions.length,
-          totalSubmissions: submissions.length,
+          courseId: course.id,
+          courseTitle: course.title,
+          menteeCount: row?.menteeCount ?? 0,
+          evaluatedAssignments: row?.evaluatedAssignments ?? 0,
+          totalSubmissions: row?.totalSubmissions ?? 0,
         };
       }),
     };

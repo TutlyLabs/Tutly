@@ -4,6 +4,7 @@ import { Prisma } from "@tutly/db/client";
 
 import type { PaginationInput } from "../schemas/common";
 import { toPage } from "../schemas/common";
+import { pointsCtes } from "./points";
 
 export interface RankingScope {
   courseId: string;
@@ -25,7 +26,7 @@ export interface RankedStudent {
 
 type RankedRow = RankedStudent & { total: number };
 
-function scoredSubmissions(scopes: Array<RankingScope>) {
+function pointsWithin(scopes: Array<RankingScope>) {
   const conditions = scopes.map(({ courseId, mentorUsername, viewer }) => {
     const parts = [Prisma.sql`e."courseId" = ${courseId}`];
     if (mentorUsername !== undefined) {
@@ -37,21 +38,14 @@ function scoredSubmissions(scopes: Array<RankingScope>) {
           ? Prisma.sql`u."organizationId" = ${viewer.organizationId}`
           : Prisma.sql`u.username = ${viewer.username}`,
         Prisma.sql`exists (
-          select 1 from "Attachment" a
-          join "Class" c on c.id = a."classId"
-          where a.id = s."attachmentId" and c."courseId" = e."courseId"
+          select 1 from "Class" c
+          where c.id = a."classId" and c."courseId" = e."courseId"
         )`,
       );
     }
     return Prisma.sql`(${Prisma.join(parts, " and ")})`;
   });
-
-  return Prisma.sql`
-    from "EnrolledUsers" e
-    join "User" u on u.username = e.username
-    join submission s on s."enrolledUserId" = e.id and s.status = 'SUBMITTED'
-    join "Point" p on p."submissionId" = s.id
-    where (${Prisma.join(conditions, " or ")})`;
+  return pointsCtes(Prisma.sql`(${Prisma.join(conditions, " or ")})`);
 }
 
 /** Rank 1 is always read because every row carries the total. */
@@ -62,16 +56,17 @@ function readRanking(
   since?: Date,
 ) {
   const pointsSince = since
-    ? Prisma.sql`coalesce(sum(p.score) filter (where p."createdAt" >= ${since}), 0)`
+    ? Prisma.sql`coalesce(sum(c.score) filter (where c."gradedAt" >= ${since}), 0)`
     : Prisma.sql`0`;
 
   return db.$queryRaw<Array<RankedRow>>`
-    with totals as (
+    with ${pointsWithin([scope])},
+    totals as (
       select u.id as "userId", u.name, u.username, u.image,
-        sum(p.score)::int as "totalPoints", (${pointsSince})::int as "pointsSince"
-      ${scoredSubmissions([scope])}
+        sum(c.score)::int as "totalPoints", (${pointsSince})::int as "pointsSince"
+      from counted c join "User" u on u.username = c.username
       group by u.id
-      having sum(p.score) > 0
+      having sum(c.score) > 0
     ), ranked as (
       select *,
         (row_number() over (order by "totalPoints" desc, username))::int as rank,
@@ -155,10 +150,11 @@ export async function getLegacyTotals(db: Db, scopes: Array<RankingScope>) {
       submissionDate: Date;
     }>
   >`
-    select min(s.id) as id, e."courseId", e."mentorUsername",
+    with ${pointsWithin(scopes)}
+    select min(c.id) as id, c."courseId", c."mentorUsername",
       u.id as "userId", u.name, u.username, u.image,
-      sum(p.score)::int as "totalPoints", max(s."submissionDate") as "submissionDate"
-    ${scoredSubmissions(scopes)}
-    group by u.id, e."courseId", e."mentorUsername"
+      sum(c.score)::int as "totalPoints", max(c."submissionDate") as "submissionDate"
+    from counted c join "User" u on u.username = c.username
+    group by u.id, c."courseId", c."mentorUsername"
     order by "totalPoints" desc, u.username`;
 }

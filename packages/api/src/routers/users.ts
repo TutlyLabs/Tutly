@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Role } from "@tutly/db/browser";
 
 import { isStaff, requireCourseReadAccess } from "../lib/authorization";
+import { getStudentSummary } from "../lib/points";
 import {
   assertCanManageAccount,
   publicProfileDetails,
@@ -1058,6 +1059,14 @@ export const usersRouter = createTRPCRouter({
         return { isPrivate: true as const };
       }
 
+      const viewer = ctx.session?.user;
+      const isSelf = viewer?.id === user.id;
+      const isOwnStaff =
+        Boolean(viewer && isStaff(viewer)) &&
+        Boolean(user.organizationId) &&
+        viewer?.organizationId === user.organizationId;
+      const canViewPrivate = isSelf || isOwnStaff;
+
       // For instructors/mentors also fetch courses they teach/mentor + stats
       let taughtCourses: Array<{
         id: string;
@@ -1075,24 +1084,18 @@ export const usersRouter = createTRPCRouter({
           select: { id: true, title: true, image: true },
         });
         taughtCourses = courses.slice(0, 10);
-        const courseIds = courses.map((c) => c.id);
-        const [studentCount, assignmentCount] = await Promise.all([
-          courseIds.length > 0
-            ? ctx.db.enrolledUsers.count({
-                where: { courseId: { in: courseIds } },
-              })
-            : Promise.resolve(0),
-          courseIds.length > 0
-            ? ctx.db.attachment.count({
-                where: { courseId: { in: courseIds } },
-              })
-            : Promise.resolve(0),
-        ]);
-        instructorStats = {
-          totalStudents: studentCount,
-          totalCourses: courses.length,
-          totalAssignments: assignmentCount,
-        };
+        if (canViewPrivate) {
+          const inCourses = { courseId: { in: courses.map((c) => c.id) } };
+          const [totalStudents, totalAssignments] = await Promise.all([
+            ctx.db.enrolledUsers.count({ where: inCourses }),
+            ctx.db.attachment.count({ where: inCourses }),
+          ]);
+          instructorStats = {
+            totalStudents,
+            totalCourses: courses.length,
+            totalAssignments,
+          };
+        }
       }
 
       // Compute stats for students
@@ -1102,80 +1105,54 @@ export const usersRouter = createTRPCRouter({
         assignmentsEvaluated: number;
         attendancePercentage: number | null;
       } | null = null;
-      const activityCounts: Record<string, number> = {};
+      let activityHeatmap: Array<{ date: string; count: number }> = [];
       const oneYearAgo = new Date();
       oneYearAgo.setDate(oneYearAgo.getDate() - 364);
       oneYearAgo.setHours(0, 0, 0, 0);
 
       if (user.role === "STUDENT") {
-        const [submissions, attendance] = await Promise.all([
-          ctx.db.submission.findMany({
-            where: { enrolledUser: { username: user.username } },
-            include: { points: { select: { score: true } } },
-          }),
-          ctx.db.attendance.findMany({
-            where: { username: user.username },
-            select: { attended: true },
-          }),
-        ]);
-        const totalPoints = submissions.reduce(
-          (acc, s) => acc + s.points.reduce((a, p) => a + (p.score ?? 0), 0),
-          0,
-        );
-        const evaluatedCount = submissions.filter(
-          (s) => s.points.length > 0,
-        ).length;
-        const attendancePercentage =
-          attendance.length > 0
-            ? Math.round(
-                (attendance.filter((a) => a.attended).length /
-                  attendance.length) *
-                  100,
-              )
-            : null;
-        stats = {
-          totalPoints,
-          totalSubmissions: submissions.length,
-          assignmentsEvaluated: evaluatedCount,
-          attendancePercentage,
-        };
-
-        for (const s of submissions) {
-          const d = s.submissionDate ?? s.createdAt;
-          if (d && d >= oneYearAgo) {
-            const key = d.toISOString().slice(0, 10);
-            activityCounts[key] = (activityCounts[key] ?? 0) + 1;
-          }
+        activityHeatmap = await ctx.db.$queryRaw<
+          Array<{ date: string; count: number }>
+        >`
+          select to_char(s."submissionDate", 'YYYY-MM-DD') as date,
+            count(*)::int as count
+          from submission s
+          join "EnrolledUsers" e on e.id = s."enrolledUserId"
+          where e.username = ${user.username}
+            and s."submissionDate" >= ${oneYearAgo}
+          group by 1`;
+        if (canViewPrivate) {
+          const [work, attendance] = await Promise.all([
+            getStudentSummary(ctx.db, user.username),
+            ctx.db.attendance.groupBy({
+              by: ["attended"],
+              where: { username: user.username },
+              _count: true,
+            }),
+          ]);
+          const attended = attendance.find((row) => row.attended)?._count ?? 0;
+          const recorded = attendance.reduce((sum, row) => sum + row._count, 0);
+          stats = {
+            totalPoints: work.points,
+            totalSubmissions: work.submissions,
+            assignmentsEvaluated: work.evaluated,
+            attendancePercentage:
+              recorded > 0 ? Math.round((attended / recorded) * 100) : null,
+          };
         }
       } else if (user.role === "INSTRUCTOR" || user.role === "MENTOR") {
-        const points = await ctx.db.point.findMany({
-          where: {
-            createdAt: { gte: oneYearAgo },
-            submissions: {
-              enrolledUser: {
-                course: { createdById: user.id },
-              },
-            },
-          },
-          select: { createdAt: true },
-        });
-        for (const p of points) {
-          const key = p.createdAt.toISOString().slice(0, 10);
-          activityCounts[key] = (activityCounts[key] ?? 0) + 1;
-        }
+        activityHeatmap = await ctx.db.$queryRaw<
+          Array<{ date: string; count: number }>
+        >`
+          select to_char(p."createdAt", 'YYYY-MM-DD') as date,
+            count(*)::int as count
+          from "Course" c
+          join "EnrolledUsers" e on e."courseId" = c.id
+          join submission s on s."enrolledUserId" = e.id
+          join "Point" p on p."submissionId" = s.id
+          where c."createdById" = ${user.id} and p."createdAt" >= ${oneYearAgo}
+          group by 1`;
       }
-
-      const activityHeatmap = Object.entries(activityCounts).map(
-        ([date, count]) => ({ date, count }),
-      );
-
-      const viewer = ctx.session?.user;
-      const isSelf = viewer?.id === user.id;
-      const isOwnStaff =
-        Boolean(viewer && isStaff(viewer)) &&
-        Boolean(user.organizationId) &&
-        viewer?.organizationId === user.organizationId;
-      const canViewPrivate = isSelf || isOwnStaff;
 
       return {
         id: viewer ? user.id : "",
@@ -1193,8 +1170,8 @@ export const usersRouter = createTRPCRouter({
               })
             : user.profile,
         taughtCourses,
-        stats: canViewPrivate ? stats : null,
-        instructorStats: canViewPrivate ? instructorStats : null,
+        stats,
+        instructorStats,
         activityHeatmap,
       };
     }),
