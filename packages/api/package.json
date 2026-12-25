@@ -59,7 +59,6 @@
     "@tutly/storage": "workspace:*",
     "@tutly/telemetry": "workspace:*",
     "@tutly/utils": "workspace:*",
-    "bcryptjs": "^3.0.3",
     "cheerio": "^1.2.0",
     "firebase-admin": "^13.10.0",
     "superjson": "2.2.7",
@@ -68,7 +67,6 @@
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
-    "@types/bcryptjs": "^3.0.0",
     "eslint": "^9.39.5",
     "typescript": "5.9.3",
     "vitest": "4.1.12"

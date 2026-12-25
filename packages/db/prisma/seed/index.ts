@@ -1,9 +1,9 @@
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
-import bcrypt from "bcryptjs";
 import { config } from "dotenv";
 
 import type { Course, Role, User } from "../generated/client.js";
+import { hashPassword } from "../../../auth/src/password";
 import { PrismaClient } from "../generated/client.js";
 import {
   courses,
@@ -53,7 +53,7 @@ async function seedUsers(organizationId: string) {
     // Create Account for credentials
     const password = userPasswords[user.email];
     if (password) {
-      const hashedPassword = await bcrypt.hash(password, 10);
+      const hashedPassword = await hashPassword(password);
       await prisma.account.create({
         data: {
           id: `${createdUser.id}-credential`,

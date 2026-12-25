@@ -43,6 +43,10 @@
     "./mcp": {
       "types": "./src/mcp.ts",
       "default": "./src/mcp.ts"
+    },
+    "./password": {
+      "types": "./src/password.ts",
+      "default": "./src/password.ts"
     }
   },
   "scripts": {
@@ -57,12 +61,15 @@
     "@better-auth/expo": "1.7.29",
     "@better-auth/mcp": "1.7.29",
     "@better-auth/oauth-provider": "1.7.29",
+    "@node-rs/argon2": "^2.2.2",
     "@tutly/db": "workspace:*",
+    "bcryptjs": "^3.0.3",
     "better-auth": "1.7.29"
   },
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
+    "@types/bcryptjs": "^3.0.0",
     "auth": "1.7.29",
     "eslint": "^9.39.5",
     "typescript": "5.9.3",
