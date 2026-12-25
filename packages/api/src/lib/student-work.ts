@@ -1,0 +1,141 @@
+import { numberInTitle } from "@tutly/utils/titles";
+
+/** Rules shared by the pages a student sees: class order, numbers and marks. */
+
+interface ClassRow {
+  id: string;
+  title: string;
+  courseId: string | null;
+  classType: "LIVE" | "RECORDED";
+  startTime: Date | null;
+  endTime: Date | null;
+  createdAt: Date;
+  video: {
+    videoLink: string | null;
+    hlsPlaylistUrl: string | null;
+    status: string;
+  };
+}
+
+export const CLASS_FIELDS = {
+  id: true,
+  title: true,
+  courseId: true,
+  classType: true,
+  startTime: true,
+  endTime: true,
+  createdAt: true,
+  video: { select: { videoLink: true, hlsPlaylistUrl: true, status: true } },
+} as const;
+
+/**
+ * Past classes, newest first, a running one on top. The numbers are the ones in
+ * the titles. In a course without any, they count the classes by date.
+ */
+export function orderClasses<T extends ClassRow>(rows: T[], now: Date) {
+  const dated = rows
+    .map(({ video, startTime, endTime, createdAt, classType, ...item }) => {
+      const recorded = classType === "RECORDED";
+      const date = (!recorded && startTime) || createdAt;
+      return {
+        ...item,
+        recorded,
+        date,
+        live:
+          !recorded &&
+          !!startTime &&
+          !!endTime &&
+          startTime <= now &&
+          now <= endTime,
+        hasVideo:
+          video.status === "READY" &&
+          [video.videoLink, video.hlsPlaylistUrl].some(Boolean),
+      };
+    })
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  const numbered = new Set(
+    dated
+      .filter(({ title }) => numberInTitle(title) !== null)
+      .map(({ courseId }) => courseId),
+  );
+  const counts = new Map<string | null, number>();
+  const past = dated
+    .filter((item) => item.date <= now)
+    .map((item) => {
+      const place = (counts.get(item.courseId) ?? 0) + 1;
+      counts.set(item.courseId, place);
+      const number = numbered.has(item.courseId)
+        ? numberInTitle(item.title)
+        : place;
+      return { ...item, number };
+    })
+    .reverse()
+    .sort((a, b) => Number(b.live) - Number(a.live));
+  const coming = dated.filter((item) => item.date > now);
+  return { past, coming };
+}
+
+export const POINT_FIELDS = {
+  category: true,
+  feedback: true,
+  score: true,
+  maxScore: true,
+  source: true,
+  updatedAt: true,
+} as const;
+
+interface Point {
+  category: string;
+  score: number;
+  maxScore: number | null;
+}
+
+/** The marking forms give 0 to 10 per part without storing it. Tests store it. */
+const FORM_MAX = 10;
+
+export function addMarks(points: Point[]) {
+  const limits = points.map(({ category, score, maxScore }) => {
+    if (maxScore) return maxScore;
+    return category !== "TESTS" && score <= FORM_MAX ? FORM_MAX : null;
+  });
+  return {
+    score: points.reduce((sum, point) => sum + point.score, 0),
+    maxScore: limits.every((max) => max !== null)
+      ? limits.reduce((sum, max) => sum + max, 0)
+      : null,
+  };
+}
+
+interface Attempt {
+  status: string;
+  points: Point[];
+}
+
+export type WorkStatus =
+  | { kind: "todo"; started: boolean }
+  | { kind: "waiting" }
+  | { kind: "marked"; score: number; maxScore: number | null };
+
+/** Where one assignment stands. Of several attempts the best mark counts. */
+export function workStatus(attempts: Attempt[]): WorkStatus {
+  const handedIn = attempts.filter(({ status }) => status === "SUBMITTED");
+  if (handedIn.length === 0) {
+    return { kind: "todo", started: attempts.length > 0 };
+  }
+  const [best] = handedIn
+    .filter(({ points }) => points.length > 0)
+    .map(({ points }) => addMarks(points))
+    .sort((a, b) => b.score - a.score);
+  return best ? { kind: "marked", ...best } : { kind: "waiting" };
+}
+
+/** The average of all marks with a known limit, out of 10. */
+export function averageMark(all: WorkStatus[]) {
+  const shares = all.flatMap((item) =>
+    item.kind === "marked" && item.maxScore ? [item.score / item.maxScore] : [],
+  );
+  if (shares.length === 0) return null;
+  const mean = shares.reduce((sum, share) => sum + share, 0) / shares.length;
+  return Math.round(mean * 100) / 10;
+}

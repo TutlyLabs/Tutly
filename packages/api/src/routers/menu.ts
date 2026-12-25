@@ -1,3 +1,5 @@
+import type { Prisma } from "@tutly/db/client";
+
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const menuRouter = createTRPCRouter({
@@ -6,12 +8,15 @@ export const menuRouter = createTRPCRouter({
     const { username, organizationId } = ctx.session.user;
     const course = { enrolledUsers: { some: { username } } };
     const coming = { gte: new Date() };
+    const assignment: Prisma.AttachmentWhereInput = {
+      attachmentType: "ASSIGNMENT",
+      OR: [{ course }, { courseId: null, class: { course } }],
+    };
 
     const [openWork, liveClass, dueDate, holiday] = await Promise.all([
       ctx.db.attachment.count({
         where: {
-          attachmentType: "ASSIGNMENT",
-          course,
+          ...assignment,
           submissions: {
             none: { enrolledUser: { username }, status: "SUBMITTED" },
           },
@@ -22,7 +27,7 @@ export const menuRouter = createTRPCRouter({
         select: { id: true },
       }),
       ctx.db.attachment.findFirst({
-        where: { course, attachmentType: "ASSIGNMENT", dueDate: coming },
+        where: { ...assignment, dueDate: coming },
         select: { id: true },
       }),
       ctx.db.holidays.findFirst({

@@ -39,6 +39,9 @@ ENV SKIP_ENV_VALIDATION=1
 
 ENV NODE_ENV=production
 ENV NEXT_PUBLIC_SANDPACK_BUNDLER_URL=/sandpack
+# "new" turns the new look on for everyone.
+ARG NEXT_PUBLIC_LOOK=
+ENV NEXT_PUBLIC_LOOK=$NEXT_PUBLIC_LOOK
 
 WORKDIR /app/packages/db
 RUN pnpm prisma generate
