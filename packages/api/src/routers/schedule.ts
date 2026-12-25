@@ -1,106 +1,144 @@
+import { z } from "zod";
+
+import type { Prisma } from "@tutly/db/client";
+
 import { isStaff } from "../lib/authorization";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
+const HOUR = 60 * 60 * 1000;
+/** Used when a class has no end time. */
+const DEFAULT_CLASS_LENGTH = 2 * HOUR;
+/** Finds classes that started before the range but are still running in it. */
+const LONGEST_CLASS = 24 * HOUR;
+
+const rangeSchema = z
+  .object({ from: z.date(), to: z.date() })
+  .refine(({ from, to }) => from < to, "The range must end after it starts");
+
+const oldestFirst = [
+  { createdAt: "asc" },
+  { id: "asc" },
+] satisfies Prisma.ClassOrderByWithRelationInput[];
+
 export const scheduleRouter = createTRPCRouter({
-  getScheduleData: protectedProcedure.query(async ({ ctx }) => {
-    const currentUser = ctx.session.user;
+  /**
+   * Events marked `allDay` belong to the day of their dates in the viewer's
+   * time zone, which only the client knows. Installed apps send no range.
+   */
+  getScheduleData: protectedProcedure
+    .input(rangeSchema.optional())
+    .query(async ({ ctx, input: range }) => {
+      const currentUser = ctx.session.user;
+      const { organizationId } = currentUser;
+      const inCourses = {
+        course: { enrolledUsers: { some: { username: currentUser.username } } },
+      };
 
-    const courses = await ctx.db.course.findMany({
-      where: {
-        enrolledUsers: {
-          some: {
-            username: currentUser.username,
+      const [classes, assignments, holidays] = await Promise.all([
+        ctx.db.class.findMany({
+          where: {
+            ...inCourses,
+            ...(range && {
+              OR: [
+                {
+                  startTime: null,
+                  createdAt: {
+                    gte: new Date(range.from.getTime() - DEFAULT_CLASS_LENGTH),
+                    lt: range.to,
+                  },
+                },
+                {
+                  startTime: {
+                    gte: new Date(range.from.getTime() - LONGEST_CLASS),
+                    lt: range.to,
+                  },
+                },
+              ],
+            }),
           },
-        },
-      },
-      include: {
-        classes: {
-          include: {
-            attachments: {
-              where: {
-                attachmentType: "ASSIGNMENT",
-              },
-            },
+          select: {
+            id: true,
+            title: true,
+            courseId: true,
+            createdAt: true,
+            startTime: true,
+            endTime: true,
           },
-        },
-      },
-    });
-
-    const { organizationId } = currentUser;
-    const holidays = await ctx.db.holidays.findMany({
-      where: {
-        OR: [
-          { organizationId: null, courseId: null },
-          { courseId: { in: courses.map((course) => course.id) } },
-          ...(organizationId
-            ? [
-                isStaff(currentUser)
-                  ? { organizationId }
-                  : { organizationId, courseId: null },
-              ]
-            : []),
-        ],
-      },
-    });
-
-    const assignments = courses.flatMap((course) =>
-      course.classes.flatMap((classItem) =>
-        classItem.attachments.map((attachment) => {
-          const createdAtDate = new Date(attachment.createdAt);
-          const startDate = new Date(createdAtDate);
-          startDate.setHours(0, 0, 0, 0);
-          const endDate = new Date(createdAtDate);
-          endDate.setHours(23, 59, 59, 999);
-
-          return {
-            type: "Assignment",
-            name: attachment.title,
-            description: `Assignment added on ${new Date(attachment.createdAt).toLocaleString()}`,
-            startDate,
-            endDate,
-            link: `assignments/${attachment.id}`,
-          };
+          orderBy: oldestFirst,
         }),
-      ),
-    );
+        ctx.db.attachment.findMany({
+          where: {
+            attachmentType: "ASSIGNMENT",
+            OR: [inCourses, { class: inCourses }],
+            ...(range && { createdAt: { gte: range.from, lt: range.to } }),
+          },
+          select: { id: true, title: true, createdAt: true },
+          orderBy: oldestFirst,
+        }),
+        ctx.db.holidays.findMany({
+          where: {
+            OR: [
+              { organizationId: null, courseId: null },
+              inCourses,
+              ...(organizationId
+                ? [
+                    isStaff(currentUser)
+                      ? { organizationId }
+                      : { organizationId, courseId: null },
+                  ]
+                : []),
+            ],
+          },
+          orderBy: [{ startDate: "asc" }, { id: "asc" }],
+        }),
+      ]);
 
-    const classEvents = courses.flatMap((course) =>
-      course.classes.map((classItem) => ({
-        type: "Class",
-        name: classItem.title,
-        description: `Session starts at ${new Date(classItem.createdAt).toLocaleString()}`,
-        startDate: new Date(classItem.createdAt),
-        endDate: new Date(classItem.createdAt.getTime() + 2000 * 60 * 60),
-        link: `courses/${course.id}/classes/${classItem.id}`,
-      })),
-    );
+      const assignmentEvents = assignments.map(({ id, title, createdAt }) => ({
+        type: "Assignment",
+        name: title,
+        description: `Assignment added on ${createdAt.toLocaleString()}`,
+        startDate: createdAt,
+        endDate: createdAt,
+        allDay: true,
+        link: `/assignments/detail?id=${id}`,
+      }));
 
-    const holidayEvents = holidays.map((holiday) => {
-      const startDate = new Date(holiday.startDate);
-      const endDate = new Date(holiday.endDate);
-      startDate.setHours(0, 0, 0, 0);
-      endDate.setHours(23, 59, 59, 999);
+      const classEvents = classes.map((row) => {
+        const startDate = row.startTime ?? row.createdAt;
+        return {
+          type: "Class",
+          name: row.title,
+          description: `Session starts at ${startDate.toLocaleString()}`,
+          startDate,
+          endDate:
+            row.endTime && row.endTime > startDate
+              ? row.endTime
+              : new Date(startDate.getTime() + DEFAULT_CLASS_LENGTH),
+          allDay: false,
+          link: `/courses/class?id=${row.courseId}&classId=${row.id}`,
+        };
+      });
+
+      const holidayEvents = holidays
+        .filter(
+          ({ startDate, endDate }) =>
+            !range || (startDate < range.to && endDate >= range.from),
+        )
+        .map((holiday) => ({
+          type: "Holiday",
+          name: holiday.reason,
+          description: holiday.description ?? "Observed holiday",
+          startDate: holiday.startDate,
+          endDate: holiday.endDate,
+          allDay: true,
+          link: "/schedule",
+        }));
 
       return {
-        type: "Holiday",
-        name: holiday.reason,
-        description: holiday.description ?? "Observed holiday",
-        startDate: startDate,
-        endDate: endDate,
-        link: "/schedule",
+        events: [...assignmentEvents, ...classEvents, ...holidayEvents],
+        isAuthorized:
+          currentUser.role === "INSTRUCTOR" || currentUser.role === "MENTOR",
+        holidays,
       };
-    });
-
-    const isAuthorized =
-      currentUser.role === "INSTRUCTOR" ||
-      currentUser.role === "MENTOR" ||
-      false;
-    const events = [...assignments, ...classEvents, ...holidayEvents];
-
-    return {
-      events,
-      isAuthorized,
-      holidays,
-    };
-  }),
+    }),
 });

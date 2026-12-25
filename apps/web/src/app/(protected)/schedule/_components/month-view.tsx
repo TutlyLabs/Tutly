@@ -8,7 +8,7 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import type { Event } from "./types";
+import { isOnDay, type Event } from "./types";
 
 interface MonthViewProps {
   selectedDate: Date;
@@ -38,14 +38,8 @@ export function MonthView({
     weeks.push(week);
   }
 
-  const getEventsForDay = (day: Date) => {
-    return events.filter((event) => {
-      const eventStart = new Date(event.startDate).setHours(0, 0, 0, 0);
-      const eventEnd = new Date(event.endDate).setHours(23, 59, 59, 999);
-      const currentDay = day.setHours(0, 0, 0, 0);
-      return currentDay >= eventStart && currentDay <= eventEnd;
-    });
-  };
+  const getEventsForDay = (day: Date) =>
+    events.filter((event) => isOnDay(event, day));
 
   const dayLabels = ["S", "M", "T", "W", "T", "F", "S"];
   const dayLabelsLong = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

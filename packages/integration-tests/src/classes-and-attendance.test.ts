@@ -152,7 +152,7 @@ describe("classes", () => {
       expect(event?.startDate.toISOString()).toContain("2030-01-31");
     });
 
-    it.fails("are in the calendar at the time they start", async () => {
+    it("are in the calendar at the time they start", async () => {
       const [event] = await inCalendar();
       expect(event?.startDate).toEqual(seen.startTime);
     });
