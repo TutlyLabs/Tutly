@@ -8,7 +8,11 @@ import {
   resolveTargetMentorUsername,
   resolveTargetUsername,
 } from "../lib/authorization";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import {
+  createTRPCRouter,
+  mentorProcedure,
+  protectedProcedure,
+} from "../trpc";
 
 type AttendanceWithClass = {
   class: {
@@ -337,7 +341,7 @@ export const statisticsRouter = createTRPCRouter({
       return students ?? [];
     }),
 
-  getAllMentors: protectedProcedure
+  getAllMentors: mentorProcedure
     .input(
       z.object({
         courseId: z.string(),
