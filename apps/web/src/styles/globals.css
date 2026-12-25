@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import './_variables.scss';
-@import './_keyframe-animations.scss';
+@import "./_variables.scss";
+@import "./_keyframe-animations.scss";
+@import "../../../../packages/ui/src/look.css";
+@import "./look-bridge.css";
 
 /* Scan workspace packages so Tailwind generates the utilities they use. */
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";

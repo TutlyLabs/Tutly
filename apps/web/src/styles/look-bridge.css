@@ -1,0 +1,33 @@
+/*
+ * Keeps screens that are not rebuilt yet in line with the new look: their
+ * blue-tinted greys and blues become the neutral ones, and resting cards lose
+ * their shadow. Delete this file once every screen is rebuilt.
+ */
+:root[data-look="new"] {
+  --color-slate-50: #f6f6f5;
+  --color-slate-100: #f3f2f0;
+  --color-slate-200: #e9e9e7;
+  --color-slate-300: #d6d6d2;
+  --color-slate-400: #a3a3a3;
+  --color-slate-500: #666a72;
+  --color-slate-600: #4b4f57;
+  --color-slate-700: #333539;
+  --color-slate-800: #242424;
+  --color-slate-900: #181818;
+  --color-slate-950: #0e0e0e;
+  --color-gray-50: #f6f6f5;
+  --color-gray-100: #f3f2f0;
+  --color-gray-200: #e9e9e7;
+  --color-gray-300: #d6d6d2;
+  --color-gray-400: #a3a3a3;
+  --color-gray-500: #666a72;
+  --color-gray-600: #4b4f57;
+  --color-gray-700: #333539;
+  --color-gray-800: #242424;
+  --color-gray-900: #181818;
+  --color-gray-950: #0e0e0e;
+}
+
+[data-look="new"] :is(.shadow-xs, .shadow-sm, .shadow) {
+  --tw-shadow: 0 0 #0000;
+}
