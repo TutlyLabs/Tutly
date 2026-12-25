@@ -729,6 +729,8 @@ model Attachment {
   submissionMode  submissionMode @default(HTML_CSS_JS)
   sandboxTemplate String?        @db.Text
   hiddenTestFiles Json?
+  /// Names from the tests that students can see; never from hidden ones.
+  testNames       Json?
 
   gitTemplateRepo String?
   workspaceConfig AssignmentConfig?
