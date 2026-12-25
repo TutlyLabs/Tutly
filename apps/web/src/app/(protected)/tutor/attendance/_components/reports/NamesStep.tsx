@@ -232,7 +232,8 @@ export function NamesStep({
         {names.length > 0 ? (
           <StepHead title="Who is this?">
             <p className="text-muted-foreground mt-1">
-              {count > 1 && `Settled once, it counts in all ${count} reports. `}
+              {count > 1 &&
+                `Settled once, it counts in ${count === 2 ? "both" : `all ${count}`} reports. `}
               {plural(placed, "person is", "people are")} placed,{" "}
               {open > 0
                 ? `${plural(open, "name is", "names are")} open.`

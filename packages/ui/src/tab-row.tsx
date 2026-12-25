@@ -1,3 +1,7 @@
+"use client";
+
+import * as React from "react";
+
 import { cn } from "@tutly/utils";
 
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
@@ -25,16 +29,29 @@ export function TabRow<Name extends string>({
   quiet?: boolean;
   className?: string;
 }) {
+  const row = React.useRef<HTMLDivElement>(null);
+  // On a phone the chosen tab may be outside the screen.
+  React.useEffect(() => {
+    const list = row.current?.getBoundingClientRect();
+    const chosen = row.current
+      ?.querySelector("[data-state=active]")
+      ?.getBoundingClientRect();
+    if (!list || !chosen) return;
+    const hidden = chosen.right + 16 - list.right;
+    if (hidden > 0) row.current!.scrollLeft += hidden;
+    else if (chosen.left < list.left) row.current!.scrollLeft = 0;
+  }, [value]);
+
   return (
     <Tabs
       value={value}
       onValueChange={(name) => onChange(name as Name)}
       className={cn(
-        "max-w-full max-md:-mr-4 max-md:max-w-[calc(100%+1rem)]",
+        "max-w-full max-md:-mr-2.75 max-md:max-w-[calc(100%+0.6875rem)]",
         className,
       )}
     >
-      <TabsList aria-label={label} className="max-md:pr-4">
+      <TabsList ref={row} aria-label={label} className="max-md:pr-4">
         {tabs.map(({ name, label: text, count }) => (
           <TabsTrigger
             key={name}
