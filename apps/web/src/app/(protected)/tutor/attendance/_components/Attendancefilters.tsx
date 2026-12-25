@@ -220,8 +220,8 @@ export default function AttendanceClient({
       toast.success("Attendance uploaded successfully");
       void utils.attendances.invalidate();
     },
-    onError: () => {
-      toast.error("Failed to upload attendance");
+    onError: (error) => {
+      toast.error(error.message || "Failed to upload attendance");
     },
   });
 
