@@ -9,6 +9,7 @@ import {
   resolveTargetUsername,
 } from "../lib/authorization";
 import { cacheCourseStatistics } from "../lib/cached-reads";
+import { getStudentTotals } from "../lib/points";
 import {
   createTRPCRouter,
   mentorProcedure,
@@ -294,9 +295,7 @@ export const statisticsRouter = createTRPCRouter({
       type MenteeSelect = { course: true; enrolledUsers: true };
       let students:
         | Awaited<
-            ReturnType<
-              typeof ctx.db.user.findMany<{ include: MenteeSelect }>
-            >
+            ReturnType<typeof ctx.db.user.findMany<{ include: MenteeSelect }>>
           >
         | undefined;
       if (currentUser.role === "MENTOR" || requestedMentor) {
@@ -385,46 +384,22 @@ export const statisticsRouter = createTRPCRouter({
         input.studentUsername,
         input.courseId,
       );
-      let assignments = await ctx.db.submission.findMany({
-        where: {
-          enrolledUser: {
-            username: targetStudent,
-          },
-          assignment: {
+      const [totalsOf, allowed] = await Promise.all([
+        getStudentTotals(ctx.db, targetStudent),
+        ctx.db.attachment.aggregate({
+          where: {
+            attachmentType: "ASSIGNMENT",
             courseId: input.courseId,
           },
-          status: "SUBMITTED",
-        },
-        include: {
-          points: true,
-        },
-      });
-      let totalPoints = 0;
-      const tem = assignments;
-      assignments = assignments.filter(
-        (assignment) => assignment.points.length > 0,
-      );
-      const underReview = tem.length - assignments.length;
-      assignments.forEach((assignment) => {
-        assignment.points.forEach((point) => {
-          totalPoints += point.score;
-        });
-      });
-      const noOfTotalAssignments = await ctx.db.attachment.findMany({
-        where: {
-          attachmentType: "ASSIGNMENT",
-          courseId: input.courseId,
-        },
-      });
-      let totalAssignments = 0;
-      noOfTotalAssignments.forEach((assignment) => {
-        totalAssignments += assignment.maxSubmissions ?? 0;
-      });
+          _sum: { maxSubmissions: true },
+        }),
+      ]);
+      const totals = totalsOf(input.courseId);
       return {
-        evaluated: assignments.length,
-        unreviewed: underReview,
-        unsubmitted: totalAssignments - assignments.length - underReview,
-        totalPoints: totalPoints,
+        evaluated: totals.evaluated,
+        unreviewed: totals.submissions - totals.evaluated,
+        unsubmitted: (allowed._sum.maxSubmissions ?? 0) - totals.submissions,
+        totalPoints: totals.points,
       };
     }),
 

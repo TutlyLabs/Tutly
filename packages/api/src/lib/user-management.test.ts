@@ -220,8 +220,8 @@ describe("getPublicProfile", () => {
         enrolledUsers: [],
       }),
     },
-    submission: { findMany: vi.fn().mockResolvedValue([]) },
-    attendance: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    attendance: { groupBy: vi.fn().mockResolvedValue([]) },
   };
   const load = async (viewer: SessionUser | null) => {
     const result = await caller(viewer, db).getPublicProfile({
@@ -265,6 +265,7 @@ describe("getPublicProfile", () => {
     expect(result).not.toHaveProperty("organizationId");
     expect(result.id).toBe("");
     expect(result.stats).toBeNull();
+    expect(db.attendance.groupBy).not.toHaveBeenCalled();
     expect(result.profile).toEqual({
       headline: "Hi",
       academicDetails: { college: "C", branch: "B" },
