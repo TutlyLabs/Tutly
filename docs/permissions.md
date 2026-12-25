@@ -153,34 +153,24 @@ future cleanup can grep for them:
 Neither is used by the sidebar or by any converted call site yet; they exist so
 the sweep does not have to re-invent the distinction per file.
 
-### The sidebar's `isAdmin` branch was already dead
+## The navigation
 
-`getDefaultSidebarItems` previously routed an `isAdmin` INSTRUCTOR to a separate
-`AdminItems` table. That table was **byte-identical** to `InstructorItems`, so
-the branch never changed a single rendered entry. The parameter is still
-accepted (so `AppSidebar` needs no change) and is now explicitly ignored;
-`src/config/sidebar.test.ts` asserts `isAdmin: true` and `isAdmin: false` produce
-identical navs for every role.
+`src/config/navigation.ts` holds the menu for each audience: `LEARNER_NAV`,
+`STAFF_NAV` and `CONSOLE_NAV`. Every link declares the permission it needs, and
+`getNavigation(role, flags)` returns the groups with only the links that role may
+open. Adding a destination means adding one row.
 
-## The sidebar
+- **The super-admin console replaces the app menu**, selected by
+  `organization:list`, a SUPER_ADMIN-only grant.
+- **The staff menu is selected by `submission:list`**, the lowest grant that
+  separates MENTOR and above from STUDENT.
+- **AI assistant and Integrations are gated by feature flag only**, for every
+  role. Gating the assistant on `ai:execute` would hide it from students who see
+  it today, so that change is deferred rather than made silently.
+- `user.isAdmin` has no effect on the menu.
 
-`src/config/sidebar.ts` is now one ordered data table (`APP_NAV`) where each
-entry declares the permission it needs, plus a pure `filterNavItems(items, ctx)`.
-Groups are kept only when a child survives. Adding a nav item means adding a row,
-not editing five per-role copies.
-
-Two things the table cannot express purely, both documented in place:
-
-- **The super-admin console replaces the app nav** rather than extending it, so
-  it is a second table selected by `organization:list` (a SUPER_ADMIN-only
-  grant).
-- **The Integrations and AI Assistant entries are feature-flag gated only**, for
-  every role, which is what the previous revision did. Gating "AI Assistant" on
-  `ai:execute` (INSTRUCTOR+) would be more correct but would hide it from
-  students who see it today, so it is deferred rather than changed silently.
-
-`src/config/sidebar.test.ts` pins the derived nav against the previous
-hand-written tables for all five roles, entry for entry, in order.
+`src/config/navigation.test.ts` pins the full set of destinations each role can
+reach, so regrouping can never lose one.
 
 ## Adding a resource or action
 

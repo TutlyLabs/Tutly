@@ -1,219 +1,197 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@tutly/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@tutly/ui/dialog";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@tutly/ui/select";
+import { Textarea } from "@tutly/ui/textarea";
 
-import type { Column } from "./DisplayTable";
+import type { Column } from "./types";
 
-interface AdvancedCrudDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSubmit: (data: Record<string, any>) => Promise<void>;
-  onDelete: () => Promise<void>;
-  title: string;
-  columns: Column[];
-  initialData: Record<string, any> | undefined;
-  mode: "create" | "edit" | "delete";
+type Form = Record<string, any>;
+
+function problemWith(column: Column, value: any): string | undefined {
+  const { validation } = column;
+  if (!validation) return undefined;
+  const text = value === null || value === undefined ? "" : String(value);
+  if (validation.required && !text.trim()) return `${column.name} is required`;
+  if (text && validation.regex) {
+    const candidate =
+      column.type === "datetime-local" && text.includes("/")
+        ? new Date(text).toISOString().slice(0, 16)
+        : text;
+    if (!validation.regex.test(candidate))
+      return validation.message ?? "This doesn't look right";
+  }
+  return validation.custom?.(value);
 }
 
 export function AdvancedCrudDialog({
-  isOpen,
+  open,
   onClose,
   onSubmit,
-  onDelete,
   title,
+  description,
   columns,
   initialData,
   mode,
-}: AdvancedCrudDialogProps) {
-  const [formData, setFormData] = useState<Record<string, any>>(
-    initialData || {},
-  );
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (data: Form) => Promise<void>;
+  title: string;
+  description?: string;
+  columns: Column[];
+  initialData?: Form;
+  mode: "create" | "edit";
+}) {
+  const [form, setForm] = useState<Form>(initialData ?? {});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const fields = columns.filter(
+    (column) => mode === "create" || !column.hidden,
+  );
 
-  useEffect(() => {
-    setFormData(initialData || {});
-    setErrors({});
-  }, [initialData, isOpen]);
-
-  const validateField = (column: Column, value: any): string | undefined => {
-    const validation = column.validation;
-
-    if (validation) {
-      if (validation.required && (!value || value.toString().trim() === "")) {
-        return `${column.name} is required`;
-      }
-
-      if (value && validation.regex) {
-        if (column.type === "datetime-local") {
-          let dateValue = value;
-          if (typeof value === "string" && value.includes("/")) {
-            const date = new Date(value);
-            dateValue = date.toISOString().slice(0, 16);
-          }
-
-          if (!validation.regex.test(dateValue)) {
-            return validation.message || "Invalid datetime format";
-          }
-        } else if (!validation.regex.test(value.toString())) {
-          return validation.message || "Invalid format";
-        }
-      }
-
-      if (validation.custom) {
-        return validation.custom(value);
-      }
-    }
-
-    return undefined;
-  };
-
-  const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = {};
-    let isValid = true;
-
-    columns.forEach((column) => {
-      if (mode === "edit" && column.hidden) {
-        return;
-      }
-      const error = validateField(column, formData[column.key]);
-      if (error) {
-        newErrors[column.key] = error;
-        isValid = false;
-      }
+  const set = (column: Column, value: any) => {
+    setForm((current) => ({ ...current, [column.key]: value }));
+    setErrors(({ [column.key]: previous, ...rest }) => {
+      const problem = previous && problemWith(column, value);
+      return problem ? { ...rest, [column.key]: problem } : rest;
     });
-
-    setErrors(newErrors);
-    return isValid;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (mode === "delete") {
-      try {
-        await onDelete();
-        onClose();
-      } catch (error) {
-        toast.error("Failed to delete record");
-      }
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const found = Object.fromEntries(
+      fields.flatMap((column) => {
+        const problem = problemWith(column, form[column.key]);
+        return problem ? [[column.key, problem]] : [];
+      }),
+    );
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
+      document.getElementById(`field-${first}`)?.focus();
       return;
     }
-    if (!validateForm()) {
-      toast.error("Please fill in all required fields");
-      return;
-    }
-
+    setSaving(true);
     try {
-      await onSubmit(formData);
-      onClose();
-    } catch (error) {
-      toast.error(`Failed to ${mode} record`);
+      await onSubmit(form);
+    } finally {
+      setSaving(false);
     }
   };
 
   const renderField = (column: Column) => {
-    const commonProps = {
-      id: column.key,
-      name: column.key,
-      value: formData[column.key] || "",
-      onChange: (
-        e: React.ChangeEvent<
-          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-        >,
-      ) => {
-        setFormData({ ...formData, [column.key]: e.target.value });
-        const error = validateField(column, e.target.value);
-        setErrors((prev) => ({ ...prev, [column.key]: error || "" }));
-      },
-      className: `w-full rounded-md border ${errors[column.key] ? "border-red-500" : "border-input"} bg-background px-3 py-2`,
-      min: column.min,
-      max: column.max,
-      step: column.step,
+    const id = `field-${column.key}`;
+    const shared = {
+      id,
+      "aria-invalid": !!errors[column.key],
+      "aria-describedby": errors[column.key] ? `${id}-error` : undefined,
     };
-
-    switch (column.type) {
-      case "select":
-        return (
-          <select {...commonProps}>
-            <option value="">Select {column.name}</option>
+    if (column.type === "select") {
+      return (
+        <Select
+          value={form[column.key] ? String(form[column.key]) : ""}
+          onValueChange={(value) => set(column, value)}
+        >
+          <SelectTrigger {...shared}>
+            <SelectValue placeholder="Choose one" />
+          </SelectTrigger>
+          <SelectContent>
             {column.options?.map((option) => (
-              <option key={option.value} value={option.value}>
+              <SelectItem key={option.value} value={String(option.value)}>
                 {option.label}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-        );
-
-      case "textarea":
-        return <textarea {...commonProps} rows={column.rows} />;
-
-      default:
-        return (
-          <Input
-            type={column.type}
-            {...commonProps}
-            accept={column.type === "file" ? column.accept : undefined}
-            multiple={column.type === "file" ? column.multiple : undefined}
-          />
-        );
+          </SelectContent>
+        </Select>
+      );
     }
+    if (column.type === "textarea") {
+      return (
+        <Textarea
+          {...shared}
+          rows={column.rows}
+          value={form[column.key] ?? ""}
+          onChange={(event) => set(column, event.target.value)}
+        />
+      );
+    }
+    return (
+      <Input
+        {...shared}
+        type={column.type}
+        autoComplete="off"
+        placeholder={column.placeholder}
+        min={column.min}
+        max={column.max}
+        step={column.step}
+        accept={column.type === "file" ? column.accept : undefined}
+        multiple={column.type === "file" ? column.multiple : undefined}
+        value={form[column.key] ?? ""}
+        onChange={(event) => set(column, event.target.value)}
+      />
+    );
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className={description ? undefined : "sr-only"}>
+            {description ?? "Fields marked required must be filled in."}
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {(mode === "edit" || mode === "create") &&
-            columns
-              .filter((column) => mode === "create" || !column.hidden)
-              .map((column) => (
-                <div key={column.key} className="space-y-2">
-                  <Label htmlFor={column.key}>
-                    {column.label || column.name}
-                    {column.validation?.required && (
-                      <span className="ml-1 text-red-500">*</span>
-                    )}
-                  </Label>
-                  {renderField(column)}
-                  {errors[column.key] && (
-                    <p className="text-sm text-red-500">{errors[column.key]}</p>
-                  )}
-                </div>
-              ))}
-          {mode === "delete" && (
-            <p>
-              Are you sure you want to delete this record? This action cannot be
-              undone.
-            </p>
-          )}
-          <div className="flex justify-end space-x-2">
+        <form onSubmit={submit} noValidate className="space-y-4">
+          {fields.map((column) => (
+            <div key={column.key} className="space-y-1.5">
+              <Label htmlFor={`field-${column.key}`}>
+                {column.label ?? column.name}
+                {column.validation?.required && (
+                  <span className="text-muted-foreground font-normal">
+                    Required
+                  </span>
+                )}
+              </Label>
+              {renderField(column)}
+              {errors[column.key] && (
+                <p
+                  id={`field-${column.key}-error`}
+                  className="text-destructive text-[13px]"
+                >
+                  {errors[column.key]}
+                </p>
+              )}
+            </div>
+          ))}
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              variant={mode === "delete" ? "destructive" : "default"}
-            >
-              {mode === "create"
-                ? "Create"
-                : mode === "edit"
-                  ? "Save"
-                  : "Confirm Delete"}
+            <Button type="submit" disabled={saving}>
+              {saving && <Loader2 className="animate-spin" />}
+              {mode === "create" ? title : "Save changes"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

@@ -1,7 +1,7 @@
 "use client";
 
-import { FullPageSpinnerSkeleton } from "./Skeletons";
+import { PageSkeleton } from "./Skeletons";
 
 export default function PageLoader() {
-  return <FullPageSpinnerSkeleton />;
+  return <PageSkeleton />;
 }

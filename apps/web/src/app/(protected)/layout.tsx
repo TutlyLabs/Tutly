@@ -3,17 +3,12 @@
 import { Suspense } from "react";
 
 import "@/styles/globals.css";
-import { AppSidebar } from "@/components/sidebar/AppSidebar";
-import { AppHeader } from "@/components/sidebar/AppHeader";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutProvider } from "@/providers/layout-provider";
-import { LayoutContent } from "@/components/LayoutContent";
 import Crisp from "@/components/Crisp";
-import {
-  AppShellSkeleton,
-  FullPageSpinnerSkeleton,
-} from "@/components/loader/Skeletons";
+import { AppShellSkeleton, PageSkeleton } from "@/components/loader/Skeletons";
 import { ProtectedShell } from "@/components/auth/ProtectedShell";
+import { AppShell } from "@/components/shell/AppShell";
 import { authClient } from "@/server/auth/client";
 import { api } from "@/trpc/react";
 import { NotificationsProvider } from "@/providers/notifications-provider";
@@ -47,24 +42,16 @@ function ProtectedLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <LayoutProvider>
       <NotificationsProvider>
-        <div className="flex h-screen w-full overflow-hidden">
-          <div>
-            <AppSidebar
-              user={user}
-              isIntegrationsEnabled={integrationsQ.data ?? false}
-              isAIAssistantEnabled={aiAssistantQ.data ?? false}
-            />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out">
-            {isImpersonating && <ImpersonationBanner user={user} />}
-            <AppHeader user={user} />
-            <LayoutContent>
-              <Suspense fallback={<FullPageSpinnerSkeleton />}>
-                {children}
-              </Suspense>
-            </LayoutContent>
-          </div>
-        </div>
+        <AppShell
+          user={user}
+          flags={{
+            integrations: integrationsQ.data ?? false,
+            assistant: aiAssistantQ.data ?? false,
+          }}
+          banner={isImpersonating && <ImpersonationBanner user={user} />}
+        >
+          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+        </AppShell>
         <Crisp user={user} organization={user.organization} />
       </NotificationsProvider>
     </LayoutProvider>

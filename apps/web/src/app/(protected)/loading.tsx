@@ -1,5 +1,5 @@
-import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
+import { PageSkeleton } from "@/components/loader/Skeletons";
 
 export default function ProtectedRouteLoading() {
-  return <FullPageSpinnerSkeleton />;
+  return <PageSkeleton />;
 }

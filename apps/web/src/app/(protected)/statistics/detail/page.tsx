@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 import { Navigate } from "@/components/auth/Navigate";
-import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
+import { PageSkeleton } from "@/components/loader/Skeletons";
 import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
 import { api } from "@/trpc/react";
 import { cn } from "@tutly/utils";
@@ -18,7 +18,7 @@ export default function StatisticsDetailPage() {
   const q = api.courses.getAllCourses.useQuery();
 
   if (!courseId) return <Navigate to="/404" />;
-  if (q.isLoading) return <FullPageSpinnerSkeleton />;
+  if (q.isLoading) return <PageSkeleton />;
   const courses = q.data ?? [];
   const hasAccess = courses.some((c) => c.id === courseId);
   if (!hasAccess) return <Navigate to="/404" />;

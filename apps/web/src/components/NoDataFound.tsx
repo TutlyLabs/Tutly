@@ -1,46 +1,32 @@
-import Image from "next/image";
+import type { ReactNode } from "react";
 
-import { cn } from "@tutly/utils";
+import { EmptyState } from "@tutly/ui/empty-state";
+import type { IllustrationName } from "@tutly/ui/illustration";
 
 interface NoDataFoundProps {
   message?: string;
   description?: string;
   className?: string;
   hideIllustration?: boolean;
+  illustration?: IllustrationName;
+  action?: ReactNode;
 }
 
-const NoDataFound = ({
-  message = "No data found",
+export default function NoDataFound({
+  message = "Nothing here yet",
   description,
   className,
   hideIllustration = false,
-}: NoDataFoundProps) => {
+  illustration = "papers",
+  action,
+}: NoDataFoundProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-3 px-4 py-8 text-center",
-        className,
-      )}
-    >
-      {!hideIllustration && (
-        <Image
-          src="/notify_nodata_found.svg"
-          height={200}
-          width={200}
-          className="mx-auto h-32 w-32 opacity-90 sm:h-40 sm:w-40"
-          alt={message}
-        />
-      )}
-      <div className="space-y-1">
-        <p className="text-foreground text-base font-semibold sm:text-lg">
-          {message}
-        </p>
-        {description && (
-          <p className="text-muted-foreground text-sm">{description}</p>
-        )}
-      </div>
-    </div>
+    <EmptyState
+      title={message}
+      description={description}
+      illustration={hideIllustration ? undefined : illustration}
+      action={action}
+      className={className}
+    />
   );
-};
-
-export default NoDataFound;
+}

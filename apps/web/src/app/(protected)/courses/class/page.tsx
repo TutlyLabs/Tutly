@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 
 import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
-import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
+import { PageSkeleton } from "@/components/loader/Skeletons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@tutly/ui/sheet";
 import { useIsMobile } from "@tutly/hooks";
 import { PageLayout } from "@/components/PageLayout";
@@ -21,14 +21,14 @@ export default function ClassPage() {
   const isMobile = useIsMobile();
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  if (!user) return <FullPageSpinnerSkeleton />;
+  if (!user) return <PageSkeleton />;
   if (!id || !classId) return <Navigate to="/courses" />;
 
   const isCourseAdmin = user.role === "INSTRUCTOR";
 
   return (
     <PageLayout forceClose className="!p-0">
-      <div className="flex h-[calc(100vh-3.5rem)] w-full overflow-hidden sm:h-[calc(100vh-4rem)]">
+      <div className="flex h-full w-full overflow-hidden">
         {!isMobile && (
           <ClassSidebar
             courseId={id}

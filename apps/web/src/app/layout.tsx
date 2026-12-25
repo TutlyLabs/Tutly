@@ -1,7 +1,7 @@
 import "@/styles/globals.css";
 
 import { type Metadata, type Viewport } from "next";
-import { Geist } from "next/font/google";
+import { JetBrains_Mono, Onest } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Suspense } from "react";
 
@@ -34,16 +34,26 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const geist = Geist({
+const onest = Onest({
   subsets: ["latin"],
-  variable: "--font-geist-sans",
+  variable: "--font-onest",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  preload: false,
 });
 
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geist.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${onest.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head />
       <body>
         <ThemeProvider

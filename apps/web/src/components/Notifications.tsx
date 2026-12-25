@@ -2,6 +2,7 @@
 
 import type { Notification, NotificationEvent } from "@tutly/db/browser";
 import { api } from "@/trpc/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -652,10 +653,10 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
     <Button
       variant="ghost"
       size="icon"
-      className="hover:bg-accent/60 relative h-9 w-9"
+      className="relative shrink-0"
       aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ""}`}
     >
-      <Bell className="h-5 w-5" />
+      <Bell className="size-5" />
       {unreadCount > 0 && (
         <span className="bg-destructive ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white ring-2">
           {unreadCount > 99 ? "99+" : unreadCount}
@@ -672,7 +673,14 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
         className="flex w-full flex-col gap-0 p-0 sm:max-w-md"
       >
         <SheetHeader className="border-b px-3 py-3">
-          <SheetTitle className="text-base">Notifications</SheetTitle>
+          <SheetTitle className="text-heading">Notifications</SheetTitle>
+          <Link
+            href="/notifications"
+            onClick={() => setOpen(false)}
+            className="text-primary w-fit text-[13px] font-medium underline-offset-4 hover:underline"
+          >
+            Open the full list
+          </Link>
         </SheetHeader>
         <div className="flex flex-1 flex-col overflow-hidden">
           <NotificationsPanel

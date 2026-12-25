@@ -673,6 +673,7 @@ export const assignmentsRouter = createTRPCRouter({
         pagination: {
           currentPage: page,
           totalPages,
+          totalCount,
           pageSize: limit,
         },
       };

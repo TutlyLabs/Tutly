@@ -35,7 +35,7 @@ export default function SchedulePage() {
 
   if (isMobile) {
     return (
-      <div className="mx-auto flex h-[calc(100vh-7rem)] w-full max-w-7xl flex-col gap-3">
+      <div className="mx-auto flex h-(--page-h) w-full max-w-7xl flex-col gap-3">
         <div className="flex items-center justify-between">
           <h1 className="text-foreground text-lg font-semibold">Schedule</h1>
           <Sheet open={open} onOpenChange={setOpen}>
@@ -70,7 +70,7 @@ export default function SchedulePage() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-7rem)] w-full max-w-7xl gap-4">
+    <div className="mx-auto flex h-(--page-h) w-full max-w-7xl gap-4">
       <div className="w-[280px] shrink-0">
         <EventsSidebar events={events} />
       </div>

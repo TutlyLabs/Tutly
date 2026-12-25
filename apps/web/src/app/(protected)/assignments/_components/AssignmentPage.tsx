@@ -16,7 +16,7 @@ import Link from "next/link";
 
 import ContentPreview from "@/components/ContentPreview";
 import { UserLink } from "@/components/UserLink";
-import { Pagination } from "@/components/table/Pagination";
+import { Pagination } from "@tutly/ui/pagination";
 import { Button } from "@tutly/ui/button";
 import {
   Dialog,
@@ -97,6 +97,7 @@ interface Props {
   pagination: {
     currentPage: number;
     totalPages: number;
+    totalCount: number;
     pageSize: number;
   };
   isSandboxSubmissionEnabled: boolean;
@@ -439,9 +440,10 @@ export default function AssignmentPage({
       </div>
 
       <Pagination
-        currentPage={pagination.currentPage}
-        totalPages={pagination.totalPages}
+        page={pagination.currentPage}
+        total={pagination.totalCount}
         pageSize={pagination.pageSize}
+        noun={["submission", "submissions"]}
         onPageChange={handlePageChange}
         onPageSizeChange={handlePageSizeChange}
       />

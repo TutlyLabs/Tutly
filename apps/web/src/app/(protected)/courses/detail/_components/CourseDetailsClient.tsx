@@ -342,7 +342,7 @@ export default function CourseDetailsClient({
       : null;
 
   return (
-    <div className="bg-background min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)]">
+    <div className="bg-background min-h-full">
       <div className="border-border/60 border-b">
         <div className="mx-auto w-full max-w-7xl px-4 pt-5 pb-3 sm:px-6">
           <button
