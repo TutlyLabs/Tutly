@@ -12,6 +12,10 @@
       "types": "./prisma/generated/client.ts",
       "default": "./prisma/generated/client.ts"
     },
+    "./health": {
+      "types": "./src/health.ts",
+      "default": "./src/health.ts"
+    },
     "./browser": {
       "types": "./prisma/generated/browser.ts",
       "default": "./prisma/generated/browser.ts"
@@ -26,6 +30,7 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed/index.ts",
+    "db:seed-volume": "tsx scripts/seed-volume.ts",
     "db:studio": "prisma studio",
     "db:sync-groups": "bun run scripts/sync-community-groups.ts",
     "postinstall": "prisma generate",

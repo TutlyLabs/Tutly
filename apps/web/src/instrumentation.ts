@@ -2,6 +2,8 @@ import type { Instrumentation } from "next";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { setOutboundDefaults } = await import("./server/outbound-defaults");
+    setOutboundDefaults();
     const { startInstrumentation } = await import("./server/instrumentation");
     await startInstrumentation();
   }

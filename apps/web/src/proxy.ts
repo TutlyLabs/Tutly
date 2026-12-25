@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { REQUEST_ID_HEADER, resolveRequestId } from "@tutly/logger/request-id";
 
 import { buildCorsHeaders, isTrustedOrigin } from "@/lib/cors";
 
@@ -7,10 +8,21 @@ const CORS_PATH_RE = /^\/api\//;
 
 export function proxy(request: NextRequest) {
   const url = new URL(request.url);
+  const requestId = resolveRequestId(request.headers.get(REQUEST_ID_HEADER));
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(REQUEST_ID_HEADER, requestId);
+
+  const next = () => {
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    response.headers.set(REQUEST_ID_HEADER, requestId);
+    return response;
+  };
 
   if (CORS_PATH_RE.test(url.pathname)) {
     const origin = request.headers.get("origin");
-    if (!origin || !isTrustedOrigin(origin)) return NextResponse.next();
+    if (!origin || !isTrustedOrigin(origin)) return next();
 
     const corsHeaders = buildCorsHeaders(origin);
 
@@ -18,16 +30,15 @@ export function proxy(request: NextRequest) {
       return new NextResponse(null, { status: 204, headers: corsHeaders });
     }
 
-    const response = NextResponse.next();
+    const response = next();
     for (const [k, v] of Object.entries(corsHeaders)) {
       response.headers.set(k, v);
     }
     return response;
   }
 
-  const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-url", request.url);
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  return next();
 }
 
 export const config = {

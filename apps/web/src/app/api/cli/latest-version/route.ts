@@ -8,6 +8,7 @@ export async function GET() {
   try {
     const response = await fetch("https://registry.npmjs.org/tutly/latest", {
       next: { revalidate: 3600 }, // Cache for 1 hour
+      signal: AbortSignal.timeout(5_000),
     });
 
     if (!response.ok) {

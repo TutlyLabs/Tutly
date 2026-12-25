@@ -1,0 +1,22 @@
+name: Backup check
+
+on:
+  pull_request:
+    paths:
+      - "ops/backup/**"
+      - ".github/workflows/backup-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    name: restore check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Test the backup scripts
+        run: bash ops/backup/test.sh

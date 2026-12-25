@@ -32,6 +32,26 @@ export function isStaff(user: AuthedUser) {
   return STAFF_ROLES.has(user.role);
 }
 
+/** Staff powers stop at the organisation boundary; only SUPER_ADMIN crosses it. */
+export function isStaffOfOrganization(
+  user: AuthedUser,
+  organizationId: string | null | undefined,
+) {
+  if (user.role === "SUPER_ADMIN") return true;
+  return (
+    isStaff(user) &&
+    Boolean(user.organizationId) &&
+    user.organizationId === organizationId
+  );
+}
+
+/** `where` fragment for users the caller shares an organisation with. */
+export function organizationUserFilter(user: AuthedUser) {
+  return user.organizationId
+    ? { organizationId: user.organizationId }
+    : { id: user.id };
+}
+
 /** Anyone above STUDENT. */
 export function isMentorOrAbove(user: AuthedUser) {
   return user.role !== "STUDENT";
@@ -120,6 +140,7 @@ export async function requireUsernameInOrganization(
 type CourseForAccess = {
   id: string;
   createdById: string;
+  createdBy?: { organizationId: string | null } | null;
   courseAdmins: { id: string }[];
 };
 
@@ -132,9 +153,13 @@ export function isCourseAdmin(user: AuthedUser, course: CourseForAccess) {
   return user.adminForCourses.some((c) => c.id === course.id);
 }
 
-/** Owner, explicit course admin, or a global staff role. */
+/** Owner, explicit course admin, or staff of the course's organisation. */
 export function canManageCourse(user: AuthedUser, course: CourseForAccess) {
-  return isCourseOwner(user, course) || isCourseAdmin(user, course) || isStaff(user);
+  return (
+    isCourseOwner(user, course) ||
+    isCourseAdmin(user, course) ||
+    isStaffOfOrganization(user, course.createdBy?.organizationId)
+  );
 }
 
 async function loadCourse(ctx: TRPCContext, courseId: string) {
@@ -143,6 +168,7 @@ async function loadCourse(ctx: TRPCContext, courseId: string) {
     select: {
       id: true,
       createdById: true,
+      createdBy: { select: { organizationId: true } },
       courseAdmins: { select: { id: true } },
     },
   });
@@ -242,6 +268,58 @@ export async function requireClassManageAccess(
   }
   await requireCourseManageAccess(ctx, cls.courseId);
   return cls;
+}
+
+/** A class may reuse a folder of its own course, or one nothing uses yet. */
+export async function requireFolderForCourse(
+  ctx: TRPCContext,
+  folderId: string,
+  courseId: string,
+) {
+  const folder = await ctx.db.folder.findUnique({
+    where: { id: folderId },
+    select: { Class: { select: { courseId: true } } },
+  });
+  if (
+    !folder ||
+    (folder.Class.length > 0 &&
+      !folder.Class.some((cls) => cls.courseId === courseId))
+  ) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Folder not found" });
+  }
+}
+
+/** The uploader, or anyone who manages a course the video is already used in. */
+export async function requireVideoLinkAccess(
+  ctx: TRPCContext,
+  videoId: string,
+) {
+  const user = requireUser(ctx);
+  const video = await ctx.db.video.findUnique({
+    where: { id: videoId },
+    select: {
+      uploadedById: true,
+      class: {
+        select: {
+          course: {
+            select: {
+              id: true,
+              createdById: true,
+              createdBy: { select: { organizationId: true } },
+              courseAdmins: { select: { id: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (
+    !video ||
+    (video.uploadedById !== user.id &&
+      !video.class.some((cls) => cls.course && canManageCourse(user, cls.course)))
+  ) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -357,28 +435,43 @@ export function requireRecordOwner(
 /* Files                                                                      */
 /* -------------------------------------------------------------------------- */
 
+const fileInclude = {
+  uploadedBy: { select: { organizationId: true } },
+} as const;
+
 /**
  * Files carry no course link, only an uploader and a public flag, so scoping
  * stops at uploader / public / staff. Anything finer needs a schema change.
  */
 export async function requireFileReadAccess(ctx: TRPCContext, fileId: string) {
   const user = requireUser(ctx);
-  const file = await ctx.db.file.findUnique({ where: { id: fileId } });
+  const file = await ctx.db.file.findUnique({
+    where: { id: fileId },
+    include: fileInclude,
+  });
   if (!file) {
     throw new TRPCError({ code: "NOT_FOUND", message: "File not found" });
   }
   if (file.isPublic) return file;
   if (file.uploadedById === user.id) return file;
-  if (isStaff(user)) return file;
+  if (isStaffOfOrganization(user, file.uploadedBy?.organizationId)) return file;
   throw new TRPCError({ code: "NOT_FOUND", message: "File not found" });
 }
 
 export async function requireFileManageAccess(ctx: TRPCContext, fileId: string) {
   const user = requireUser(ctx);
-  const file = await ctx.db.file.findUnique({ where: { id: fileId } });
+  const file = await ctx.db.file.findUnique({
+    where: { id: fileId },
+    include: fileInclude,
+  });
   if (!file) {
     throw new TRPCError({ code: "NOT_FOUND", message: "File not found" });
   }
-  if (file.uploadedById === user.id || isStaff(user)) return file;
+  if (
+    file.uploadedById === user.id ||
+    isStaffOfOrganization(user, file.uploadedBy?.organizationId)
+  ) {
+    return file;
+  }
   throw new TRPCError({ code: "NOT_FOUND", message: "File not found" });
 }

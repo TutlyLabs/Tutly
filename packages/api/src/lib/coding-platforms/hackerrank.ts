@@ -1,3 +1,7 @@
+import { createPlatformFetch } from "./client";
+
+const fetch = createPlatformFetch("HackerRank");
+
 const HACKERRANK_API = "https://www.hackerrank.com/rest/";
 
 type HackerrankResponse = {
@@ -23,18 +27,19 @@ const makeRequest = async <TResponse>(endpoint: string): Promise<TResponse> => {
 };
 
 export async function isHandleValid(handle: string): Promise<boolean> {
-  try {
-    const data = await makeRequest<HackerrankResponse>(`hackers/${handle}`);
-    return data.status;
-  } catch {
-    return false;
-  }
+  const response = await fetch(
+    `${HACKERRANK_API}hackers/${encodeURIComponent(handle)}`,
+    { headers: { Accept: "application/json" } },
+  );
+  if (!response.ok) return false;
+  const data = (await response.json()) as HackerrankResponse;
+  return data.status;
 }
 
 export async function getScore(handle: string) {
   try {
     const data = await makeRequest<HackerrankResponse>(
-      `hackers/${handle}/scores_elo`,
+      `hackers/${encodeURIComponent(handle)}/scores_elo`,
     );
     let score = 0;
     let currentRating = 0;

@@ -11,9 +11,14 @@ import {
   queryDslSchema,
   runCompiledQuery,
 } from "../lib/aiQueryDsl";
+import { geminiFetch as fetch } from "../lib/gemini-client";
+import { ServiceUnavailableError } from "../lib/outbound";
 import { createTRPCRouter, staffProcedure } from "../trpc";
 
 const logger = createLogger("api:aiQuery");
+
+/** For the whole question, which can take three model calls and retries. */
+const QUESTION_TIMEOUT_MS = 75_000;
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -29,6 +34,12 @@ interface GeminiModelListResponse {
     version?: string;
     supportedGenerationMethods?: string[];
   }[];
+}
+
+class GeminiResponseError extends Error {
+  constructor(status: number) {
+    super(`Gemini API error: ${status}`);
+  }
 }
 
 export const aiQueryRouter = createTRPCRouter({
@@ -122,6 +133,7 @@ export const aiQueryRouter = createTRPCRouter({
         }
 
         const apiKey = account.accessToken;
+        const deadline = AbortSignal.timeout(QUESTION_TIMEOUT_MS);
 
         const callGemini = async (
           prompt: string,
@@ -150,6 +162,7 @@ export const aiQueryRouter = createTRPCRouter({
                     contents: [{ parts: [{ text: prompt }] }],
                     generationConfig,
                   }),
+                  signal: deadline,
                 },
               );
 
@@ -163,15 +176,19 @@ export const aiQueryRouter = createTRPCRouter({
                   await new Promise((resolve) => setTimeout(resolve, waitTime));
                   continue;
                 }
-                throw new Error(
-                  `Gemini API error: ${response.status} after ${attempt} attempts`,
-                );
+                throw new GeminiResponseError(response.status);
               }
 
               const data = (await response.json()) as GeminiCandidateResponse;
               return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
             } catch (error) {
-              if (attempt === maxRetries) throw error;
+              const isFinal =
+                attempt === maxRetries ||
+                deadline.aborted ||
+                error instanceof GeminiResponseError ||
+                (error instanceof ServiceUnavailableError &&
+                  !(error.reason instanceof TypeError));
+              if (isFinal) throw error;
               const waitTime = 500 + Math.pow(2, attempt) * 1000;
               logger.warn(
                 { err: error, attempt, maxRetries, waitTime },

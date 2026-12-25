@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
+import { STATIC_PREVIEW_SANDBOX, withStorageShim } from "./staticPreview";
 
 type StaticPreviewProps = {
   onConsoleLog?: (log: { type: string; args: unknown[] }) => void;
@@ -84,7 +85,7 @@ function StaticPreview({
       `${override}\n${scripts.join("\n")}\n</body>`,
     );
 
-    return html;
+    return withStorageShim(html);
   }, [sandpack.files]);
 
   // Push srcDoc to the iframe imperatively, debounced — re-binding the React
@@ -122,6 +123,7 @@ function StaticPreview({
     const cb = onConsoleLog;
     if (!cb) return;
     function handle(e: MessageEvent) {
+      if (e.source !== iframeRef.current?.contentWindow) return;
       if (e.data && e.data.source === "tutly-static-console") {
         cb!({ type: e.data.type, args: e.data.args });
       }
@@ -134,7 +136,7 @@ function StaticPreview({
     <iframe
       ref={iframeRef}
       className="bg-background h-full w-full"
-      sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+      sandbox={STATIC_PREVIEW_SANDBOX}
     />
   );
 }

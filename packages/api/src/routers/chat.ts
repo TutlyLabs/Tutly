@@ -2,7 +2,16 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import type { TRPCContext } from "../trpc";
-import { requireUser, requireUserInOrganization } from "../lib/authorization";
+import {
+  organizationUserFilter,
+  requireUser,
+  requireUserInOrganization,
+} from "../lib/authorization";
+import {
+  idempotencyKeySchema,
+  idempotentId,
+  isUniqueViolation,
+} from "../lib/idempotency";
 
 const MESSAGE_PAGE_SIZE = 40;
 const CHAT_NOTIFICATION_EVENTS = ["DIRECT_MESSAGE", "CHAT_MENTION"] as const;
@@ -176,6 +185,7 @@ export const chatRouter = createTRPCRouter({
         replyToId: z.string().optional(),
         type: z.enum(["TEXT", "IMAGE", "FILE"]).default("TEXT"),
         metadata: z.record(z.string(), z.unknown()).optional(),
+        idempotencyKey: idempotencyKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -211,25 +221,37 @@ export const chatRouter = createTRPCRouter({
         }
       }
 
-      const message = await ctx.db.message.create({
-        data: {
-          groupId: input.groupId,
-          senderId: userId,
-          content: input.content,
-          type: input.type as any,
-          replyToId: input.replyToId,
-          metadata: input.metadata as any,
-        },
-        include: {
-          sender: { select: { id: true, name: true, username: true, image: true } },
-          reactions: { include: { user: { select: { id: true, name: true } } } },
-          replyTo: {
-            include: {
-              sender: { select: { id: true, name: true, username: true, image: true } },
-            },
+      const id = input.idempotencyKey
+        ? idempotentId(userId, `message:${input.groupId}`, input.idempotencyKey)
+        : undefined;
+      const include = {
+        sender: { select: { id: true, name: true, username: true, image: true } },
+        reactions: { include: { user: { select: { id: true, name: true } } } },
+        replyTo: {
+          include: {
+            sender: { select: { id: true, name: true, username: true, image: true } },
           },
         },
-      });
+      } as const;
+
+      let message;
+      try {
+        message = await ctx.db.message.create({
+          data: {
+            id,
+            groupId: input.groupId,
+            senderId: userId,
+            content: input.content,
+            type: input.type as any,
+            replyToId: input.replyToId,
+            metadata: input.metadata as any,
+          },
+          include,
+        });
+      } catch (error) {
+        if (!id || !isUniqueViolation(error)) throw error;
+        return ctx.db.message.findUniqueOrThrow({ where: { id }, include });
+      }
 
       // bump group updatedAt
       await ctx.db.chatGroup.update({
@@ -640,7 +662,7 @@ export const chatRouter = createTRPCRouter({
 
       const users = await ctx.db.user.findMany({
         where: {
-          organizationId: user.organizationId ?? undefined,
+          AND: [organizationUserFilter(user)],
           id: { not: user.id },
           ...(hasQuery && {
             OR: [
@@ -656,7 +678,10 @@ export const chatRouter = createTRPCRouter({
 
       if (input.excludeGroupId) {
         const members = await ctx.db.groupMember.findMany({
-          where: { groupId: input.excludeGroupId },
+          where: {
+            groupId: input.excludeGroupId,
+            group: { members: { some: { userId: user.id } } },
+          },
           select: { userId: true },
         });
         const memberIds = new Set(members.map((m) => m.userId));

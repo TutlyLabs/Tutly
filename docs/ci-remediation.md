@@ -40,8 +40,8 @@ when unset, turbo silently uses only the local `.turbo` cache.
 
 `main` currently has **zero required status checks**, allows force-pushes, and
 lets PRs merge with red CI. The command below matches the job names as they are
-now defined in `.github/workflows/ci.yml` (`build`, `lint`, `format`,
-`typecheck`, `test`, `changeset`).
+now defined in `.github/workflows/ci.yml`: `build` (format, lint, typecheck and
+build), `test` and `changeset`.
 
 Review it before running — it is a full replacement of the protection object,
 not a patch.
@@ -54,9 +54,6 @@ gh api -X PUT repos/TutlyLabs/Tutly/branches/main/protection \
     "strict": true,
     "contexts": [
       "build",
-      "lint",
-      "format",
-      "typecheck",
       "test",
       "changeset"
     ]
@@ -76,12 +73,9 @@ gh api -X PUT repos/TutlyLabs/Tutly/branches/main/protection \
 JSON
 ```
 
-Note on `changeset`: the job is skipped (not failed) for the release bot's
-`changeset-release/main` PR and for PRs labelled `no changeset`. A skipped job
-does **not** satisfy a required status check, so if you require `changeset`
-above, those PRs will sit unmergeable. Either drop `"changeset"` from
-`contexts`, or convert that job to always run and pass early instead of being
-skipped.
+`build` and `test` are skipped when a pull request only touches docs, workflows
+or operations files, and `changeset` always runs. A skipped job counts as passing
+for a required check.
 
 ## 5. `apps/web` does not typecheck (blocks the new `typecheck` job)
 

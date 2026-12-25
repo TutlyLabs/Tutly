@@ -21,9 +21,21 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Check the token
+      shell: bash
+      run: |
+        status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+          -H "Authorization: Bearer $VERCEL_TOKEN" https://api.vercel.com/v2/user || true)"
+        if [ "$status" = 401 ] || [ "$status" = 403 ]; then
+          echo "::error::VERCEL_TOKEN is not valid or has expired. Create a new token and update the repository secret."
+          exit 1
+        fi
+      env:
+        VERCEL_TOKEN: ${{ inputs.token }}
+
     - name: Install Vercel CLI
       shell: bash
-      run: npm install -g vercel@latest
+      run: npm install -g vercel@latest turbo
 
     - name: Pull Vercel environment
       shell: bash

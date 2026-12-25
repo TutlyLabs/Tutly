@@ -1,3 +1,5 @@
+import { requestIdHeaders } from "@tutly/logger";
+
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 
@@ -37,6 +39,7 @@ async function postWithRetry(path: string, body: unknown): Promise<Response> {
         headers: {
           "Content-Type": "application/json",
           "X-Service-Token": env.TEST_RUNNER_SECRET,
+          ...requestIdHeaders(),
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(15_000),
@@ -60,7 +63,11 @@ export async function postResults(body: CallbackBody): Promise<boolean> {
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       logger.warn(
-        { status: res.status, body: text, testRunId: body.testRunId },
+        {
+          status: res.status,
+          detail: text.slice(0, 300),
+          testRunId: body.testRunId,
+        },
         "callback non-2xx",
       );
     }
