@@ -111,6 +111,9 @@ export async function resolveSession({
     session: syntheticSession,
     touchLastSeen: false,
     onError,
+  }).catch((error: unknown) => {
+    onError?.(error);
+    return ANONYMOUS;
   });
 
   if (!enriched.user) return ANONYMOUS;

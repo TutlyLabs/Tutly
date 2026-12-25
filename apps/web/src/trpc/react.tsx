@@ -11,12 +11,11 @@ import SuperJSON from "superjson";
 
 import { type AppRouter } from "@tutly/api";
 import { createQueryClient } from "./query-client";
+import { getBearerToken } from "@/lib/bearer-token";
 import { getPreviewUrl, NODE_ENV } from "@/lib/constants";
 import { authClient } from "@/server/auth/client";
 import { isCapacitorBuild } from "@/lib/native";
 import { capacitorAsyncStorage } from "@/lib/persist-storage";
-
-const BEARER_TOKEN_KEY = "bearer_token";
 
 let clientQueryClientSingleton: QueryClient | undefined = undefined;
 const getQueryClient = () => {
@@ -51,10 +50,8 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
           headers: () => {
             const headers = new Headers();
             headers.set("x-trpc-source", "nextjs-react");
-            if (typeof window !== "undefined") {
-              const token = window.localStorage.getItem(BEARER_TOKEN_KEY);
-              if (token) headers.set("authorization", `Bearer ${token}`);
-            }
+            const token = getBearerToken();
+            if (token) headers.set("authorization", `Bearer ${token}`);
             return headers;
           },
         }),
