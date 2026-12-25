@@ -237,7 +237,11 @@ export interface NavFlags {
   assistant?: boolean;
   /** Off while a student has nothing planned. The page itself stays open. */
   schedule?: boolean;
+  /** Weekly leagues are on in a course of this person. */
+  league?: boolean;
 }
+
+const RANKINGS = new Set(["/leaderboard", "/tutor/leaderboard"]);
 
 export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
   const ctx: PermissionContext = {
@@ -256,7 +260,11 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
     links: links
       .filter((link) => can(ctx, link.permission))
       .filter((link) => link !== SCHEDULE || (flags.schedule ?? true))
-      .map(({ permission: _permission, ...link }) => link),
+      .map(({ permission: _permission, ...link }) =>
+        flags.league && RANKINGS.has(link.url)
+          ? { ...link, title: "League" }
+          : link,
+      ),
   }));
 
   const extras: NavLink[] = [

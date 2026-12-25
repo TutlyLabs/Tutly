@@ -1,0 +1,265 @@
+"use client";
+
+import { useState } from "react";
+import { Ellipsis } from "lucide-react";
+
+import { useFeatures } from "@/lib/use-feature";
+import { api, type RouterOutputs } from "@/trpc/react";
+import { Button } from "@tutly/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@tutly/ui/dropdown-menu";
+import { EmptyState, LoadError } from "@tutly/ui/empty-state";
+import { PersonAvatar } from "@tutly/ui/person-avatar";
+import { Row, Rows } from "@tutly/ui/row";
+import { Section } from "@tutly/ui/section";
+import { Skeleton } from "@tutly/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
+import { toast } from "@tutly/ui/toast";
+import { addDays, weekKeyOf } from "@tutly/utils/engagement";
+
+import { CourseMarks, useCourse } from "./MarksRanking";
+import { RankTable } from "./RankTable";
+import { TakePoints } from "./TakePoints";
+import { pointsText } from "./words";
+
+type BoardRow = RouterOutputs["league"]["courseTop"]["rows"][number];
+type Unusual = RouterOutputs["league"]["audit"][number];
+
+/** Points where they are switched on, and always the marks. */
+export function StaffLeague({
+  user,
+}: {
+  user: { username: string; role: string };
+}) {
+  const { isPending, has } = useFeatures();
+  const isMentor = user.role === "MENTOR";
+  const marks = <CourseMarks username={user.username} isMentor={isMentor} />;
+  if (isPending) return <Skeleton className="rounded-panel h-80" />;
+  return (
+    <div className="max-w-[52rem]">
+      {has("engagement.points") ? (
+        <Tabs defaultValue="points">
+          <TabsList className="mb-5">
+            <TabsTrigger value="points">Points</TabsTrigger>
+            <TabsTrigger value="marks">Marks</TabsTrigger>
+          </TabsList>
+          <TabsContent value="points">
+            <Points isMentor={isMentor} />
+          </TabsContent>
+          <TabsContent value="marks">{marks}</TabsContent>
+        </Tabs>
+      ) : (
+        marks
+      )}
+    </div>
+  );
+}
+
+function Points({ isMentor }: { isMentor: boolean }) {
+  const { hasIn } = useFeatures();
+  const filters = api.leaderboard.getFilters.useQuery();
+  const { course, picker } = useCourse(filters.data);
+  if (filters.isError)
+    return <LoadError onRetry={() => void filters.refetch()} />;
+  if (!filters.data) return <Skeleton className="rounded-panel h-80" />;
+  if (!course) return null;
+  const isOn = hasIn(course.id, "engagement.groupBoards");
+  return (
+    <>
+      {picker}
+      {!isOn ? (
+        <EmptyState thing="hourglass" title="Boards are off in this course">
+          Students earn points, but nobody sees a ranking of the course.
+        </EmptyState>
+      ) : isMentor ? (
+        <OwnGroup courseId={course.id} />
+      ) : (
+        <WholeCourse courseId={course.id} />
+      )}
+      {!isMentor && hasIn(course.id, "engagement.league") && (
+        <WorthALook courseId={course.id} />
+      )}
+    </>
+  );
+}
+
+const NobodyYet = () => (
+  <EmptyState thing="hourglass" title="Nobody has points yet">
+    Students show here with their first hand-in, notes or practice.
+  </EmptyState>
+);
+
+/** A mentor sees everyone, also those who have not started this week. */
+function OwnGroup({ courseId }: { courseId: string }) {
+  const { data, isError, refetch } = api.league.mentorGroup.useQuery({
+    courseId,
+  });
+  if (isError) return <LoadError onRetry={() => void refetch()} />;
+  if (data === undefined) return <Skeleton className="rounded-panel h-80" />;
+  if (data === null) {
+    return (
+      <EmptyState thing="speech" title="No students yet">
+        Your group shows here once students are assigned to you.
+      </EmptyState>
+    );
+  }
+  return (
+    <>
+      <p className="text-muted-foreground mb-2">
+        This week, {data.average} points per student. Last week{" "}
+        {data.lastWeekAverage}.
+      </p>
+      <Board rows={data.rows} courseId={courseId} />
+    </>
+  );
+}
+
+function WholeCourse({ courseId }: { courseId: string }) {
+  const { data, isError, refetch } = api.league.courseTop.useQuery({
+    courseId,
+  });
+  if (isError) return <LoadError onRetry={() => void refetch()} />;
+  if (!data) return <Skeleton className="rounded-panel h-80" />;
+  if (data.rows.length === 0) return <NobodyYet />;
+  return (
+    <>
+      <p className="text-muted-foreground mb-2">
+        The first ten, with all points since the course began.
+      </p>
+      <Board rows={data.rows} courseId={courseId} canChange />
+    </>
+  );
+}
+
+function Board({
+  rows,
+  courseId,
+  canChange = false,
+}: {
+  rows: BoardRow[];
+  courseId: string;
+  canChange?: boolean;
+}) {
+  const [chosen, setChosen] = useState<BoardRow["student"]>(null);
+  const utils = api.useUtils();
+  const { mutate } = api.engagement.removeNickname.useMutation({
+    onSuccess: ({ isRemoved }) => {
+      if (isRemoved) toast.done("Nickname removed. The student was told.");
+      else toast.check("The student has already changed it.");
+      void utils.league.invalidate();
+    },
+  });
+  if (rows.length === 0) return <NobodyYet />;
+  return (
+    <>
+      <RankTable
+        people={rows}
+        detail={(row) => {
+          const isNickname = row.student && row.student.name !== row.name;
+          const open = row.classOpenPoints
+            ? `${pointsText(row.classOpenPoints)} from open classes`
+            : null;
+          const text = [isNickname && row.student?.name, open]
+            .filter(Boolean)
+            .join(", ");
+          return (
+            text && (
+              <p className="text-muted-foreground text-small truncate">
+                {text}
+              </p>
+            )
+          );
+        }}
+        action={
+          canChange
+            ? ({ name, student }) =>
+                student && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`More about ${student.name}`}
+                      >
+                        <Ellipsis />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {student.name !== name && (
+                        <DropdownMenuItem
+                          onSelect={() =>
+                            mutate({
+                              courseId,
+                              username: student.username,
+                              nickname: name,
+                            })
+                          }
+                        >
+                          Remove nickname
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem onSelect={() => setChosen(student)}>
+                        Take points away…
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )
+            : undefined
+        }
+      />
+      {chosen && (
+        <TakePoints
+          courseId={courseId}
+          student={chosen}
+          onClose={() => setChosen(null)}
+        />
+      )}
+    </>
+  );
+}
+
+const REASONS: Record<Unusual["reasons"][number], string> = {
+  SUDDEN_JUMP: "Far more than in the weeks before",
+  MOSTLY_CLASS_OPEN: "Mostly from open classes",
+};
+
+/** Weeks that stand out. Nothing happens by itself. */
+function WorthALook({ courseId }: { courseId: string }) {
+  const thisWeek = weekKeyOf(new Date());
+  const current = api.league.audit.useQuery({ courseId, weekKey: thisWeek });
+  const last = api.league.audit.useQuery({
+    courseId,
+    weekKey: addDays(thisWeek, -7),
+  });
+  const found = [
+    ...(current.data ?? []).map((one) => ({ ...one, when: "This week" })),
+    ...(last.data ?? []).map((one) => ({ ...one, when: "Last week" })),
+  ];
+  if (found.length === 0) return null;
+  return (
+    <Section title="Worth a look">
+      <Rows>
+        {found.map(({ when, student, points, reasons }) => (
+          <Row
+            key={`${when} ${student.username}`}
+            lead={
+              <PersonAvatar
+                accountId={student.username}
+                src={student.image}
+                size={40}
+              />
+            }
+            title={student.name}
+            facts={[when, ...reasons.map((reason) => REASONS[reason])]}
+          >
+            <span className="font-semibold">{pointsText(points)}</span>
+          </Row>
+        ))}
+      </Rows>
+    </Section>
+  );
+}

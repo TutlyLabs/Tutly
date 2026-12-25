@@ -13,6 +13,7 @@ import {
   type NavFlags,
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
+import { useFeatures } from "@/lib/use-feature";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
@@ -25,7 +26,7 @@ const CommandPalette = dynamic(() =>
   import("@/components/CommandPalette").then((m) => m.CommandPalette),
 );
 
-export interface ShellProps extends Omit<NavFlags, "schedule"> {
+export interface ShellProps extends Omit<NavFlags, "schedule" | "league"> {
   user: SessionUser;
   impersonating?: boolean;
   children: React.ReactNode;
@@ -62,9 +63,12 @@ function Frame({
   // Nothing is planned in most courses, so students see it only when it is.
   const schedule = !isStudent || (menu?.planned ?? false);
 
+  const league = useFeatures().has("engagement.league");
+
   const groups = useMemo(
-    () => getNavigation(user.role, { integrations, assistant, schedule }),
-    [user.role, integrations, assistant, schedule],
+    () =>
+      getNavigation(user.role, { integrations, assistant, schedule, league }),
+    [user.role, integrations, assistant, schedule, league],
   );
   const onDesktop = useMemo(
     () =>
