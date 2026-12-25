@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight, Pencil } from "lucide-react";
 
 import { PanelLink } from "@/components/learn/PanelLink";
 import type { RouterOutputs } from "@/trpc/react";
@@ -63,5 +64,21 @@ export function LookAt({ students }: { students: People["lookAt"] }) {
         ))}
       </ul>
     </Panel>
+  );
+}
+
+export function Unnamed({ count, href }: { count: number; href: string }) {
+  if (count === 0) return null;
+  return (
+    <Link
+      href={href}
+      className="text-muted-foreground text-small hover:text-foreground flex items-center gap-2.25 rounded-lg px-5 py-1.5 transition-colors duration-150"
+    >
+      <Pencil className="size-4" aria-hidden />
+      <span className="flex-1">
+        {count === 1 ? "1 class has no name" : `${count} classes have no name`}
+      </span>
+      <ChevronRight className="size-4" aria-hidden />
+    </Link>
   );
 }
