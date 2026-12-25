@@ -469,36 +469,46 @@ export async function placeName(
   return { classIds: changed };
 }
 
-async function peopleOf(db: Db, courseId: string): Promise<CoursePerson[]> {
+interface PersonOfCourse extends CoursePerson {
+  id: string;
+  image: string | null;
+}
+
+async function peopleOf(db: Db, courseId: string): Promise<PersonOfCourse[]> {
+  const person = {
+    id: true,
+    username: true,
+    name: true,
+    email: true,
+    image: true,
+  } as const;
   const [enrolled, course] = await Promise.all([
     db.enrolledUsers.findMany({
       where: { courseId },
       distinct: ["username"],
       select: {
-        user: {
-          select: { username: true, name: true, email: true, role: true },
-        },
+        user: { select: { ...person, role: true } },
       },
     }),
     db.course.findUniqueOrThrow({
       where: { id: courseId },
       select: {
-        createdBy: { select: { username: true, name: true, email: true } },
-        courseAdmins: { select: { username: true, name: true, email: true } },
+        createdBy: { select: person },
+        courseAdmins: { select: person },
       },
     }),
   ]);
   const people = new Map(
-    [course.createdBy, ...course.courseAdmins].map((person) => [
-      person.username,
-      { ...person, isStaff: true },
+    [course.createdBy, ...course.courseAdmins].map((staff) => [
+      staff.username,
+      { ...staff, isStaff: true },
     ]),
   );
   for (const { user } of enrolled) {
-    const { role, ...person } = user;
+    const { role, ...rest } = user;
     const isStaff = role !== "STUDENT";
-    if (!people.has(person.username))
-      people.set(person.username, { ...person, isStaff });
+    if (!people.has(rest.username))
+      people.set(rest.username, { ...rest, isStaff });
   }
   return [...people.values()];
 }

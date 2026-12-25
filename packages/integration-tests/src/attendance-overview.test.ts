@@ -113,6 +113,27 @@ describe("the attendance overview", () => {
     });
   });
 
+  it("puts the classes that nobody added a report for in the menu", async () => {
+    const second = await held(10, "Second");
+    await held(5, "Third");
+    await held(-5, "Tomorrow");
+    await record(room.student, room.cls, 60);
+    const instructor = await as(room.instructor);
+    const waiting = () => instructor.menu.staff();
+    expect(await waiting()).toEqual({ withoutAttendance: 2 });
+
+    const name = "Someone";
+    await instructor.attendances.saveReport({
+      classId: second.id,
+      presentFrom: 30,
+      people: [],
+      open: [{ name, joins: [{ name, minutes: 30, from: null, to: null }] }],
+    });
+    expect(await waiting()).toEqual({ withoutAttendance: 1 });
+    await expectDenied((await as(room.mentor)).menu.staff());
+    await expectDenied((await as(room.student)).menu.staff());
+  });
+
   it("counts only the own students for a mentor", async () => {
     await record(room.student, room.cls, 60);
     await record(room.classmate, room.cls, 60);

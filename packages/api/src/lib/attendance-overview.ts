@@ -11,27 +11,53 @@ import type { PaginationInput } from "../schemas/common";
 import type { History, HistoryScope } from "./attendance-history";
 import { toPage } from "../schemas/common";
 import { attendanceHistory, IS_EARLY } from "./attendance-history";
+import { classNumbers } from "./class-numbers";
 
 const NO_NAMES = { names: 0, classes: 0, first: [] };
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role">;
 
-function coursesOf(db: Db, { id, username, role }: Viewer) {
-  const enrolledUsers = { some: { username } };
+function coursesSeenBy({
+  id,
+  username,
+  role,
+}: Viewer): Prisma.CourseWhereInput {
+  return role === "MENTOR"
+    ? {
+        isPublished: true,
+        enrolledUsers: { some: { mentorUsername: username } },
+      }
+    : {
+        OR: [
+          { createdById: id },
+          { courseAdmins: { some: { id } } },
+          { enrolledUsers: { some: { username } } },
+        ],
+      };
+}
+
+/** Classes held until now that nobody added a report for. */
+export function countWithoutAttendance(
+  db: Db,
+  viewer: Viewer,
+  now = new Date(),
+) {
+  return db.class.count({
+    where: {
+      course: coursesSeenBy(viewer),
+      attendanceReport: { equals: Prisma.AnyNull },
+      Attendence: { none: {} },
+      OR: [
+        { startTime: { lte: now } },
+        { startTime: null, createdAt: { lte: now } },
+      ],
+    },
+  });
+}
+
+function coursesOf(db: Db, viewer: Viewer) {
   return db.course.findMany({
-    where:
-      role === "MENTOR"
-        ? {
-            isPublished: true,
-            enrolledUsers: { some: { mentorUsername: username } },
-          }
-        : {
-            OR: [
-              { createdById: id },
-              { courseAdmins: { some: { id } } },
-              { enrolledUsers },
-            ],
-          },
+    where: coursesSeenBy(viewer),
     select: { id: true, title: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
@@ -40,7 +66,6 @@ function coursesOf(db: Db, { id, username, role }: Viewer) {
 interface ClassRow {
   id: string;
   courseId: string;
-  number: number;
   title: string;
   heldAt: Date;
   hasTime: boolean;
@@ -101,9 +126,6 @@ export async function attendanceOverview(
         group by r."classId"
       )
       select h.id, h."courseId", h.title, h."heldAt", h."hasTime",
-        (row_number() over (
-          partition by h."courseId" order by h."heldAt", h.id
-        ))::int as number,
         c."classId" is not null as "isTaken",
         coalesce(c.recorded, 0) as recorded, coalesce(c.present, 0) as present,
         coalesce(c.early, 0) as early, h.report->>'by' as by,
@@ -114,9 +136,10 @@ export async function attendanceOverview(
         ) as open
       from held h left join counted c on c."classId" = h.id
       where h."heldAt" <= ${now}
-      order by h."heldAt" desc, h.id`,
+      order by h."heldAt" desc, h.id desc`,
   ]);
 
+  const numbers = classNumbers([...classes].reverse());
   const studentsOf = new Map(
     counts.map(({ courseId, students: count }) => [courseId, count]),
   );
@@ -128,6 +151,7 @@ export async function attendanceOverview(
         .filter(({ courseId }) => courseId === course.id)
         .map(({ by, at, presentFrom, open, ...cls }) => ({
           ...cls,
+          number: numbers.get(cls.id) ?? null,
           report:
             by !== null && at !== null && presentFrom !== null
               ? { by, at, presentFrom, openNames: open.length }

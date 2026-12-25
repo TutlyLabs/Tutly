@@ -7,6 +7,7 @@ import type { AttendanceClass } from "../schemas/attendance";
 import type { RosterInput, RosterScope, RosterSort } from "./attendance";
 import { getRosterPage } from "./attendance";
 import { attendanceHistory, IS_EARLY } from "./attendance-history";
+import { classNumbers } from "./class-numbers";
 import { withLock } from "./idempotency";
 import { hasRecording } from "./recording";
 
@@ -45,7 +46,7 @@ export async function attendanceClass(
   scope: RosterScope,
 ): Promise<AttendanceClass> {
   const { classId } = scope;
-  const [cls, [counts], [place]] = await Promise.all([
+  const [cls, [counts], [place], ordered] = await Promise.all([
     db.class.findUniqueOrThrow({
       where: { id: classId },
       select: {
@@ -86,7 +87,6 @@ export async function attendanceClass(
       from students`,
     db.$queryRaw<
       {
-        number: number;
         isTaken: boolean;
         at: string | null;
         presentFrom: number | null;
@@ -96,13 +96,7 @@ export async function attendanceClass(
         image: string | null;
       }[]
     >`
-      select (
-          select count(*)::int from "Class" o
-          where o."courseId" = k."courseId" and
-            (coalesce(o."startTime", o."createdAt"), o.id)
-              <= (coalesce(k."startTime", k."createdAt"), k.id)
-        ) as number,
-        exists (select 1 from "Attendance" a where a."classId" = k.id)
+      select exists (select 1 from "Attendance" a where a."classId" = k.id)
           as "isTaken",
         k."attendanceReport"->>'at' as at,
         (k."attendanceReport"->>'presentFrom')::int as "presentFrom",
@@ -113,12 +107,16 @@ export async function attendanceClass(
       from "Class" k
       left join "User" u on u.username = k."attendanceReport"->>'by'
       where k.id = ${classId}`,
+    db.$queryRaw<{ id: string; courseId: string; title: string }[]>`
+      select id, "courseId", title from "Class"
+      where "courseId" = ${scope.courseId}
+      order by coalesce("startTime", "createdAt"), id`,
   ]);
-  const { number, isTaken, at, presentFrom, openNames, username } = place!;
+  const { isTaken, at, presentFrom, openNames, username } = place!;
   return {
     id: cls.id,
     title: cls.title,
-    number,
+    number: classNumbers(ordered).get(classId) ?? null,
     heldAt: cls.startTime ?? cls.createdAt,
     hasTime: cls.classType === "LIVE" && cls.startTime !== null,
     course: cls.course!,
