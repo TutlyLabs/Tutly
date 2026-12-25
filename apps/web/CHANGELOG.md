@@ -1,5 +1,15 @@
 # web
 
+## 4.13.1
+
+### Patch Changes
+
+- [#322](https://github.com/TutlyLabs/Tutly/pull/322) [`744915d`](https://github.com/TutlyLabs/Tutly/commit/744915d06b8d01c57aaf801235aaa05aa956eceb) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tell students about a class they missed when its attendance report is uploaded or corrected, once a super admin turns this notice on.
+
+- [#336](https://github.com/TutlyLabs/Tutly/pull/336) [`03442b0`](https://github.com/TutlyLabs/Tutly/commit/03442b09ee1c617fe68096b4c610f9c6f04c7cc4) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Previews of code run on their own, apart from the rest of the app. Projects that use local storage or cookies keep working in them.
+
+- [#329](https://github.com/TutlyLabs/Tutly/pull/329) [`45d12c3`](https://github.com/TutlyLabs/Tutly/commit/45d12c3b5e59c2ee8424085bbb319cce1568b608) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Production now refuses to start without a real `BETTER_AUTH_SECRET` or `DATABASE_URL`, naming the variable at fault in the log. Object storage turns off with a clear error when its keys are missing, instead of falling back to a placeholder credential.
+
 ## 4.13.0
 
 ### Minor Changes
