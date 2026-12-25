@@ -23,8 +23,10 @@ import {
   assertCanImpersonate,
   DISABLED_ADMIN_PATHS,
 } from "./admin-policy";
+import { CLIENT_IP_HEADER } from "./client-ip";
 import { hashPassword, verifyPassword } from "./password";
 import { ac } from "./permissions";
+import { accountRateLimit, addressRateLimit } from "./rate-limit";
 import { hideTokenFromBrowser } from "./session";
 
 export interface CreateServerAuthOptions {
@@ -104,10 +106,11 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
       useSecureCookies: opts.useSecureCookies,
       database: { generateId: () => randomUUID() },
       ipAddress: {
-        ipAddressHeaders: ["x-real-ip", "x-forwarded-for"],
+        ipAddressHeaders: [CLIENT_IP_HEADER],
         disableIpTracking: false,
       },
     },
+    rateLimit: addressRateLimit(),
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
@@ -160,6 +163,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         }),
     },
     plugins: [
+      accountRateLimit(),
       expo(),
       usernameCase(opts.db),
       username({

@@ -83,6 +83,8 @@ export async function visit(
     baseURL: APP_URL,
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
+    // Where people use the app; the server runs in UTC.
+    timezoneId: "Asia/Kolkata",
     extraHTTPHeaders: { "x-real-ip": `10.0.0.${++visitors}` },
   });
   context.setDefaultTimeout(20_000);

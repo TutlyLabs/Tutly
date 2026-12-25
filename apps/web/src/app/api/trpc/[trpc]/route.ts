@@ -2,6 +2,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { type NextRequest } from "next/server";
 
 import { appRouter, createTRPCContext } from "@tutly/api";
+import { retryAfterHeaders } from "@tutly/api/lib/rate-limit";
 import { resolveSession } from "@tutly/auth/api-key-session";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
@@ -29,6 +30,7 @@ const handler = withRequestContext(async (req: NextRequest) => {
         session: user && session ? { user, session } : null,
         authMethod,
       }),
+    responseMeta: ({ errors }) => ({ headers: retryAfterHeaders(errors) }),
     onError:
       process.env.NODE_ENV === "development"
         ? ({ path, error }) => {

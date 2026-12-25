@@ -38,15 +38,20 @@ function messageOf(error: unknown): string {
   return DEFAULT_MESSAGE;
 }
 
+/** One toast for failures that hit every call of a page at the same time. */
+function toastIdOf(error: unknown, message: string): string | undefined {
+  if (message === SESSION_EXPIRED_MESSAGE) return "session-expired";
+  if (httpStatusOf(error) === 429) return "rate-limited";
+  return undefined;
+}
+
 // Queries render their own empty/error states, so only mutations toast by
 // default. Both caches still stop the silent-failure case where a call site
 // forgets `onError`.
 function reportError(error: unknown) {
   if (typeof window === "undefined") return;
   const message = messageOf(error);
-  toast.error(message, {
-    id: message === SESSION_EXPIRED_MESSAGE ? "session-expired" : undefined,
-  });
+  toast.error(message, { id: toastIdOf(error, message) });
 }
 
 export interface CreateQueryClientOptions {

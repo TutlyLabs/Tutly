@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CalendarDays,
@@ -35,8 +36,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
+import { ListSkeleton } from "@/components/loader/Skeletons";
 import NoDataFound from "@/components/NoDataFound";
+import { Pagination } from "@/components/table/Pagination";
 import { UserLink } from "@/components/UserLink";
+import { api } from "@/trpc/react";
+import type { RouterInputs, RouterOutputs } from "@/trpc/react";
+import { isEvaluated, scoreOf } from "@/lib/evaluated";
 import { cn } from "@tutly/utils";
 
 type SubmissionMode =
@@ -104,104 +110,62 @@ function Dot() {
   );
 }
 
-type SimpleCourse = { id: string; title: string };
+type BoardFilter = NonNullable<
+  RouterInputs["assignments"]["listAssignments"]["filter"]
+>;
 
-type Student = {
-  username: string;
-  name: string;
-  image: string | null;
-  email: string | null;
-};
+const FILTER_OPTIONS: Array<{
+  value: BoardFilter;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { value: "all", label: "All", icon: Eye },
+  { value: "submitted", label: "Submitted", icon: CheckCircle2 },
+  { value: "reviewed", label: "Reviewed", icon: CheckCircle },
+  { value: "unreviewed", label: "Unreviewed", icon: Clock },
+  { value: "not-submitted", label: "Not submitted", icon: XCircle },
+];
+
+const NO_WORK = { total: 0, submitted: 0, reviewed: 0 };
 
 export default function StudentWiseAssignments({
   courses,
-  assignments,
-  userId,
   student,
-}: {
-  courses: SimpleCourse[];
-  assignments: any[];
-  userId: string;
-  student?: Student | null;
-}) {
+}: RouterOutputs["assignments"]["getStudentOverview"]) {
   const router = useRouter();
   const [currentCourse, setCurrentCourse] = useState<string>(
     courses[0]?.id || "",
   );
-  const [filterOption, setFilterOption] = useState<string>("all");
-  const [isMounted, setIsMounted] = useState(false);
+  const [filterOption, setFilterOption] = useState<BoardFilter>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
 
-  useEffect(() => setIsMounted(true), []);
+  const board = api.assignments.listAssignments.useQuery(
+    {
+      username: student.username,
+      courseId: currentCourse,
+      filter: filterOption,
+      page,
+      limit: pageSize,
+    },
+    { enabled: Boolean(currentCourse), placeholderData: keepPreviousData },
+  );
+  const assignments = board.data?.items ?? [];
+  const aggregate = board.data?.summary ?? NO_WORK;
 
-  const allAttachments = useMemo(() => {
-    if (!Array.isArray(assignments)) return [] as any[];
-    return assignments.flatMap((course: any) => {
-      const courseClasses = course.classes ?? [];
-      return courseClasses.flatMap((cls: any) =>
-        (cls.attachments ?? []).map((a: any) => ({
-          ...a,
-          _courseId: course.id,
-        })),
-      );
-    });
-  }, [assignments]);
-
-  const visibleAttachments = useMemo(() => {
-    const inCourse = allAttachments.filter(
-      (a: any) => a._courseId === currentCourse,
-    );
-    return inCourse.filter((assignment: any) => {
-      if (filterOption === "all") return true;
-      if (filterOption === "not-submitted")
-        return assignment.submissions.length === 0;
-      if (filterOption === "submitted")
-        return assignment.submissions.length > 0;
-      if (filterOption === "unreviewed") {
-        return (
-          assignment.submissions.length > 0 &&
-          assignment.submissions.some((x: any) => x.points.length === 0)
-        );
-      }
-      if (filterOption === "reviewed") {
-        return (
-          assignment.submissions.length > 0 &&
-          assignment.submissions.some((x: any) => x.points.length > 0)
-        );
-      }
-      return true;
-    });
-  }, [allAttachments, currentCourse, filterOption]);
-
-  const aggregate = useMemo(() => {
-    const courseAttachments = allAttachments.filter(
-      (a: any) => a._courseId === currentCourse,
-    );
-    const total = courseAttachments.length;
-    const submitted = courseAttachments.filter(
-      (a: any) => a.submissions.length > 0,
-    ).length;
-    const reviewed = courseAttachments.filter((a: any) =>
-      a.submissions.some((s: any) => s.points.length > 0),
-    ).length;
-    return { total, submitted, reviewed };
-  }, [allAttachments, currentCourse]);
-
-  if (!isMounted) return null;
-
-  const filterOptions = [
-    { value: "all", label: "All", icon: Eye },
-    { value: "submitted", label: "Submitted", icon: CheckCircle2 },
-    { value: "reviewed", label: "Reviewed", icon: CheckCircle },
-    { value: "unreviewed", label: "Unreviewed", icon: Clock },
-    { value: "not-submitted", label: "Not submitted", icon: XCircle },
-  ];
+  const changeCourse = (courseId: string) => {
+    setCurrentCourse(courseId);
+    setPage(1);
+  };
 
   const goToDetail = (assignmentId: string) => {
-    router.push(`/assignments/detail?id=${assignmentId}&username=${userId}`);
+    router.push(
+      `/assignments/detail?id=${assignmentId}&username=${student.username}`,
+    );
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5 md:pb-14">
       {/* Hero band */}
       <div className="bg-card relative overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-6">
         <div className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-linear-to-br from-emerald-500/10 via-sky-500/10 to-transparent blur-2xl" />
@@ -215,30 +179,28 @@ export default function StudentWiseAssignments({
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
-              {student && (
-                <UserLink username={student.username} stopPropagation>
-                  <Image
-                    src={student.image || "/placeholder.jpg"}
-                    width={56}
-                    height={56}
-                    alt={student.name}
-                    className="bg-muted h-14 w-14 shrink-0 rounded-full object-cover transition-opacity hover:opacity-80"
-                  />
-                </UserLink>
-              )}
+              <UserLink username={student.username} stopPropagation>
+                <Image
+                  src={student.image || "/placeholder.jpg"}
+                  width={56}
+                  height={56}
+                  alt={student.name}
+                  className="bg-muted h-14 w-14 shrink-0 rounded-full object-cover transition-opacity hover:opacity-80"
+                />
+              </UserLink>
               <div className="min-w-0">
                 <div className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wider uppercase">
                   <Users className="h-3.5 w-3.5 text-emerald-500" />
                   Student
                 </div>
                 <h1 className="text-foreground mt-1 truncate text-xl font-semibold tracking-tight sm:text-2xl">
-                  {student?.name ?? userId}
+                  {student.name}
                 </h1>
                 <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center text-[12px]">
                   <span className="inline-flex items-center gap-1">
-                    @{student?.username ?? userId}
+                    @{student.username}
                   </span>
-                  {student?.email && (
+                  {student.email && (
                     <>
                       <Dot />
                       <a
@@ -255,7 +217,7 @@ export default function StudentWiseAssignments({
               </div>
             </div>
             <div className="shrink-0 sm:hidden">
-              <Select value={currentCourse} onValueChange={setCurrentCourse}>
+              <Select value={currentCourse} onValueChange={changeCourse}>
                 <SelectTrigger
                   size="sm"
                   className="bg-background h-9 max-w-40 rounded-full"
@@ -308,7 +270,7 @@ export default function StudentWiseAssignments({
                 key={course.id}
                 variant={currentCourse === course.id ? "default" : "outline"}
                 size="sm"
-                onClick={() => setCurrentCourse(course.id)}
+                onClick={() => changeCourse(course.id)}
                 className="h-8 shrink-0 rounded-full whitespace-nowrap"
               >
                 {course.title}
@@ -320,13 +282,16 @@ export default function StudentWiseAssignments({
 
         <ScrollArea className="-mx-3 sm:mx-0 sm:shrink-0">
           <div className="bg-muted/40 mx-3 inline-flex items-center gap-1 rounded-full p-1 sm:mx-0">
-            {filterOptions.map((option) => {
+            {FILTER_OPTIONS.map((option) => {
               const Icon = option.icon;
               const active = filterOption === option.value;
               return (
                 <button
                   key={option.value}
-                  onClick={() => setFilterOption(option.value)}
+                  onClick={() => {
+                    setFilterOption(option.value);
+                    setPage(1);
+                  }}
                   className={cn(
                     "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
                     active
@@ -345,13 +310,15 @@ export default function StudentWiseAssignments({
       </div>
 
       {/* List */}
-      {visibleAttachments.length === 0 ? (
+      {board.isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : assignments.length === 0 ? (
         <div className="bg-card rounded-xl border py-12 shadow-sm">
           <NoDataFound message="No assignments found" />
         </div>
       ) : (
         <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border shadow-sm">
-          {visibleAttachments.map((assignment: any) => {
+          {assignments.map((assignment) => {
             const meta = getModeMeta(assignment.submissionMode);
             const Icon = meta.Icon;
             const dueDate = assignment.dueDate
@@ -379,12 +346,12 @@ export default function StudentWiseAssignments({
                       <span className={cn("font-medium", meta.text)}>
                         {meta.label}
                       </span>
-                      {assignment.class?.title && (
+                      {assignment.classTitle && (
                         <>
                           <Dot />
                           <span className="inline-flex items-center gap-1">
                             <ExternalLink className="h-3 w-3" />
-                            {assignment.class.title}
+                            {assignment.classTitle}
                           </span>
                         </>
                       )}
@@ -409,7 +376,7 @@ export default function StudentWiseAssignments({
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                    {assignment.submissions.length === 0 ? (
+                    {assignment.attempts.length === 0 ? (
                       <Badge
                         variant="destructive"
                         className="h-6 gap-1 rounded-full text-[11px]"
@@ -418,34 +385,26 @@ export default function StudentWiseAssignments({
                         Not submitted
                       </Badge>
                     ) : (
-                      assignment.submissions.map(
-                        (submission: any, index: number) => {
-                          if (submission.points.length === 0) {
-                            return (
-                              <Badge
-                                key={index}
-                                className="h-6 gap-1 rounded-full bg-amber-500 text-[11px] text-white hover:bg-amber-600"
-                              >
-                                <Clock className="h-3 w-3" />
-                                Under review
-                              </Badge>
-                            );
-                          }
-                          const total = submission.points.reduce(
-                            (sum: number, point: any) =>
-                              sum + (point.score || 0),
-                            0,
-                          );
-                          return (
-                            <Badge
-                              key={index}
-                              className="h-6 gap-1 rounded-full bg-emerald-500 text-[11px] text-white hover:bg-emerald-600"
-                            >
-                              <Trophy className="h-3 w-3" />
-                              Score: {total}
-                            </Badge>
-                          );
-                        },
+                      assignment.attempts.map((attempt, index) =>
+                        !isEvaluated(attempt) ? (
+                          <Badge
+                            key={index}
+                            className="h-6 gap-1 rounded-full bg-amber-500 text-[11px] text-white hover:bg-amber-600"
+                          >
+                            <Clock className="h-3 w-3" />
+                            Under review
+                          </Badge>
+                        ) : (
+                          <Badge
+                            key={index}
+                            className="h-6 gap-1 rounded-full bg-emerald-500 text-[11px] text-white hover:bg-emerald-600"
+                          >
+                            <Trophy className="h-3 w-3" />
+                            {attempt.points.length > 0
+                              ? `Score: ${scoreOf(attempt)}`
+                              : "Evaluated"}
+                          </Badge>
+                        ),
                       )
                     )}
                   </div>
@@ -455,6 +414,19 @@ export default function StudentWiseAssignments({
             );
           })}
         </ul>
+      )}
+
+      {(board.data?.totalPages ?? 1) > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={board.data?.totalPages ?? 1}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );

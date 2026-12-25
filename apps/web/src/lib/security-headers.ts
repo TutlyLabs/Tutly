@@ -40,6 +40,12 @@ const FRAME_HOSTS = [
 
 const CONNECT_HOSTS = ["https://*.crisp.chat", "wss://*.crisp.chat"];
 
+// Third-party scripts: the YouTube iframe player API and the Crisp chat loader.
+const SCRIPT_HOSTS = ["https://www.youtube.com", "https://client.crisp.chat"];
+
+// Crisp serves its stylesheet and fonts from this host too.
+const CRISP_ASSET_HOST = "https://client.crisp.chat";
+
 export function buildContentSecurityPolicy(): string {
   const preview = previewOrigins();
   const directives: Record<string, string[]> = {
@@ -52,11 +58,22 @@ export function buildContentSecurityPolicy(): string {
       "'unsafe-inline'",
       "'unsafe-eval'",
       "blob:",
+      ...SCRIPT_HOSTS,
       ...preview,
     ],
-    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    "style-src": [
+      "'self'",
+      "'unsafe-inline'",
+      "https://fonts.googleapis.com",
+      CRISP_ASSET_HOST,
+    ],
     "img-src": ["'self'", "data:", "blob:", "https:", "http:"],
-    "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+    "font-src": [
+      "'self'",
+      "data:",
+      "https://fonts.gstatic.com",
+      CRISP_ASSET_HOST,
+    ],
     "connect-src": ["'self'", "https:", "wss:", ...CONNECT_HOSTS, ...preview],
     "frame-src": ["'self'", "blob:", ...FRAME_HOSTS, ...preview],
     "worker-src": ["'self'", "blob:"],

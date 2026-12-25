@@ -16,6 +16,7 @@ import { createLogger } from "@tutly/logger";
 import { withProcedureTelemetry } from "@tutly/telemetry/procedure";
 
 import { invalidateAfter } from "./lib/cache-invalidation";
+import { enforceRateLimit, withRetryAfter } from "./lib/rate-limit";
 
 const logger = createLogger("api:trpc");
 
@@ -67,6 +68,7 @@ export const createTRPCContext = async (opts: {
 
 const t = initTRPC.context<TRPCContext>().create({
   transformer: superjson,
+  errorFormatter: withRetryAfter,
 });
 
 export const createCallerFactory = t.createCallerFactory;
@@ -80,9 +82,15 @@ const errorLoggingMiddleware = t.middleware((opts) =>
   withRequestLogging(opts, () => opts.next()),
 );
 
+const rateLimitMiddleware = t.middleware(async ({ ctx, next, path }) => {
+  await enforceRateLimit(ctx, path);
+  return next();
+});
+
 const baseProcedure = t.procedure
   .use(errorLoggingMiddleware)
   .use(timingMiddleware)
+  .use(rateLimitMiddleware)
   .use(t.middleware((opts) => invalidateAfter(opts)));
 
 export const publicProcedure = baseProcedure.use((opts) =>

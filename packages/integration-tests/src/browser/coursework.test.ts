@@ -15,6 +15,7 @@ import {
 import { launchBrowser, startApp, visit } from "./app";
 
 const PASSWORD = "correct-horse-battery";
+const HOUR = 60 * 60 * 1000;
 
 let app: Awaited<ReturnType<typeof startApp>>;
 let browser: Browser;
@@ -127,6 +128,124 @@ describe("coursework in the browser", () => {
 
       await page.reload();
       await row.getByRole("cell", { name: "8", exact: true }).first().waitFor();
+    });
+  });
+
+  it("shows each correction of a mark without a reload", async () => {
+    const submission = await createSubmission(room.enrollment, room.assignment);
+
+    await visit(browser, "instructor-corrects-mark", async (page) => {
+      await signIn(page, room.instructor);
+      await page.goto(
+        `/assignments/evaluate?id=${room.assignment.id}&submissionId=${submission.id}`,
+      );
+      const row = page.getByRole("row", { name: room.student.username });
+      const edit = row.getByRole("button", { name: "Edit" });
+      const mark = row.getByRole("spinbutton");
+      const shown = (score: string) =>
+        row.getByRole("cell", { name: score, exact: true });
+
+      let previous = "";
+      for (const score of ["8", "6", "7"]) {
+        await edit.click();
+        expect(await mark.inputValue()).toBe(previous);
+        await mark.fill(score);
+        await row.getByRole("button", { name: "Save" }).click();
+        // While editing, the typed value already counts as the cell's text.
+        await edit.waitFor();
+        await shown(score).first().waitFor();
+        previous = score;
+      }
+      expect(await shown("8").count()).toBe(0);
+    });
+    expect(
+      await db.point.findMany({ where: { submissionId: submission.id } }),
+    ).toMatchObject([{ score: 7 }]);
+  });
+
+  it("shows a student the score of evaluated work", async () => {
+    await createSubmission(room.enrollment, room.assignment, { OTHER: 8 });
+
+    await visit(browser, "student-sees-score", async (page) => {
+      await signIn(page, room.student);
+      await page.goto("/assignments");
+      await page.getByText("Evaluated, 8/10").waitFor();
+    });
+  });
+
+  it("sets a due date with one click", async () => {
+    const title = `Due in a week ${uid()}`;
+
+    await visit(browser, "instructor-sets-due-date", async (page) => {
+      await signIn(page, room.instructor);
+      await page.goto(
+        `/courses/classes?id=${room.course.id}&modal=newAssignment`,
+      );
+      const dialog = page.getByRole("dialog", {
+        name: "Create New Assignment",
+      });
+      await dialog.getByPlaceholder("eg., Assignment 1").fill(title);
+      await dialog.getByRole("button", { name: "In a week" }).click();
+      await dialog.getByRole("button", { name: "Create", exact: true }).click();
+
+      const inAWeek = new Date(Date.now() + 7 * 24 * HOUR + 5.5 * HOUR);
+      const day = inAWeek.toISOString().slice(0, 10);
+      await expect
+        .poll(() => db.attachment.findFirst({ where: { title } }), {
+          timeout: 20_000,
+        })
+        .toMatchObject({
+          classId: room.cls.id,
+          dueDate: new Date(`${day}T23:59:59+05:30`),
+        });
+    });
+  });
+
+  it("gives students the recording of a live class that has ended", async () => {
+    const minute = Math.floor(Date.now() / 60_000) * 60_000;
+    const times = {
+      startTime: new Date(minute - 2 * HOUR),
+      endTime: new Date(minute - HOUR),
+    };
+    await db.class.update({
+      where: { id: room.cls.id },
+      data: {
+        ...times,
+        classType: "LIVE",
+        liveProvider: "GOOGLE_MEET",
+        meetingUrl: "https://meet.example.test/abc",
+        video: { update: { videoLink: null, videoType: "DRIVE" } },
+      },
+    });
+    const openClass = async (page: Page, user: TestUser) => {
+      await signIn(page, user);
+      await page.goto(
+        `/courses/class?id=${room.course.id}&classId=${room.cls.id}`,
+      );
+    };
+    const recording = (page: Page) =>
+      page
+        .locator('iframe[src*="/file/d/recording-1/"]')
+        .waitFor({ state: "attached" });
+
+    await visit(browser, "instructor-adds-recording", async (page) => {
+      await openClass(page, room.instructor);
+      await page.getByRole("heading", { name: "Class Ended" }).waitFor();
+      await page.getByRole("button", { name: "Edit class" }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit Class" });
+      await dialog
+        .getByLabel("Recording link")
+        .fill("https://drive.google.com/file/d/recording-1/view");
+      await dialog.getByRole("button", { name: "Update Class" }).click();
+      await recording(page);
+    });
+    expect(
+      await db.class.findUnique({ where: { id: room.cls.id } }),
+    ).toMatchObject(times);
+
+    await visit(browser, "student-opens-recording", async (page) => {
+      await openClass(page, room.student);
+      await recording(page);
     });
   });
 

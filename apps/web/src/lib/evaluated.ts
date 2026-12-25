@@ -15,7 +15,7 @@ export const isEvaluated = ({ points, review }: Submission) =>
   review?.status === "REVIEWED" ||
   review?.status === "AUTO_SCORED";
 
-const scoreOf = ({ points = [] }: Submission) =>
+export const scoreOf = ({ points = [] }: Submission) =>
   points.reduce((sum, mark) => sum + mark.score, 0);
 
 /** Both marking forms take 0 to 10 without storing it. Test runs store it. */

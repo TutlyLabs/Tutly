@@ -36,6 +36,10 @@
       "types": "./src/api-key-session.ts",
       "default": "./src/api-key-session.ts"
     },
+    "./client-ip": {
+      "types": "./src/client-ip.ts",
+      "default": "./src/client-ip.ts"
+    },
     "./client": {
       "types": "./src/client.ts",
       "default": "./src/client.ts"
@@ -58,11 +62,13 @@
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.29",
+    "@better-auth/core": "1.7.29",
     "@better-auth/expo": "1.7.29",
     "@better-auth/mcp": "1.7.29",
     "@better-auth/oauth-provider": "1.7.29",
     "@node-rs/argon2": "^2.2.2",
     "@tutly/db": "workspace:*",
+    "@tutly/redis": "workspace:*",
     "bcryptjs": "^3.0.3",
     "better-auth": "1.7.29"
   },
