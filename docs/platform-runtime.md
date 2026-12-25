@@ -96,11 +96,12 @@ Slow work runs after the response, in `packages/api/src/jobs`. To add a job,
 create one file with `defineJob(...)`, add it to `registry.ts`, and start it with
 `enqueueAndForget(job, input, { key })`.
 
-| Job            | Does                                                          |
-| -------------- | ------------------------------------------------------------- |
-| `users.import` | Imports users in small steps and reports the rows that failed |
-| `email.send`   | Sends one email, at most two per second                       |
-| `chat.notify`  | Creates in-app notifications for a chat message               |
+| Job                     | Does                                                          |
+| ----------------------- | ------------------------------------------------------------- |
+| `users.import`          | Imports users in small steps and reports the rows that failed |
+| `email.send`            | Sends one email, at most two per second                       |
+| `coding-scores.refresh` | Fetches a new coding score while the old one is still shown   |
+| `chat.notify`           | Creates in-app notifications for a chat message               |
 
 - **Where jobs run.** Every web server process also runs a worker, so there is
   nothing extra to deploy. To move the work away from request traffic, start a

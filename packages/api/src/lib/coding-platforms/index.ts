@@ -1,5 +1,7 @@
 import { createLogger } from "@tutly/logger";
 
+import { getStoredScore } from "./stored-scores";
+
 const logger = createLogger("api:coding-platforms");
 
 export type ValidationResult = {
@@ -37,6 +39,17 @@ const PLATFORMS: Record<string, () => Promise<PlatformModule>> = {
 
 const loaderFor = (platform: string) =>
   Object.keys(PLATFORMS).includes(platform) ? PLATFORMS[platform] : undefined;
+
+/** Asks the platform itself; pages use `getPlatformScores`. */
+export async function fetchScore(
+  platform: string,
+  handle: string,
+): Promise<PlatformScore> {
+  const load = loaderFor(platform);
+  if (!load) throw new Error(`unknown platform ${platform}`);
+  const { getScore } = await load();
+  return getScore(handle);
+}
 
 export async function validatePlatformHandles(
   handles: Record<string, string>,
@@ -82,14 +95,12 @@ export async function getPlatformScores(
 
   const scorePromises = Object.entries(handles).map(
     async ([platform, handle]) => {
-      const load = loaderFor(platform);
-      if (!handle || !load) return;
+      if (!handle || !loaderFor(platform)) return;
 
       try {
-        const { getScore } = await load();
-        const score = await getScore(handle);
+        const score = await getStoredScore(platform, handle);
         scores[platform] = score;
-        scores.totalScore += parseInt(score.score);
+        if (score) scores.totalScore += parseInt(score.score);
       } catch (error) {
         logger.error(
           { err: error, platform },
