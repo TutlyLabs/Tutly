@@ -1,12 +1,17 @@
 "use client";
 
-import type { NoteCategory, Notes } from "@tutly/db/browser";
+import { keepPreviousData } from "@tanstack/react-query";
+import type { NoteCategory } from "@tutly/db/browser";
 import { formatDistanceToNow } from "date-fns";
 import { BookOpen, FileQuestion, NotebookPen, ScrollText } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 
 import ContentPreview from "@/components/ContentPreview";
+import PageLoader from "@/components/loader/PageLoader";
+import { Pagination } from "@/components/table/Pagination";
+import { api } from "@/trpc/react";
+import { useDebounce } from "@tutly/hooks";
 import {
   Card,
   CardContent,
@@ -51,45 +56,32 @@ const getNoteDetails = (
   return config[category];
 };
 
-export const NotesComponent = ({ notes }: { notes: Notes[] }) => {
+export const NotesComponent = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [category, setCategory] = useState<NoteCategory | "ALL">("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(30);
+  const search = useDebounce(searchTerm.trim(), 300);
 
-  const categories = [
-    "ALL",
-    ...Array.from(new Set(notes.map((n) => n.category))),
-  ];
-  const allTags = Array.from(new Set(notes.flatMap((note) => note.tags)));
+  const { data, isLoading } = api.notes.listNotes.useQuery(
+    {
+      category: category === "ALL" ? undefined : category,
+      tags: selectedTags,
+      search: search || undefined,
+      page,
+      limit: pageSize,
+    },
+    { placeholderData: keepPreviousData },
+  );
+  if (isLoading) return <PageLoader />;
 
-  const filteredNotes = notes.filter((note) => {
-    const searchLower = searchTerm.toLowerCase();
-
-    const matchesDescription = note.description
-      ?.toLowerCase()
-      .includes(searchLower);
-
-    const matchesJsonContent =
-      note.descriptionJson && typeof note.descriptionJson === "object"
-        ? JSON.stringify(note.descriptionJson)
-            .toLowerCase()
-            .includes(searchLower)
-        : false;
-
-    const matchesTags = note.tags.some((tag) =>
-      tag.toLowerCase().includes(searchLower),
-    );
-
-    const matchesSearch =
-      matchesDescription || matchesJsonContent || matchesTags;
-
-    const matchesSelectedTags =
-      selectedTags.length === 0 ||
-      selectedTags.every((tag) => note.tags.includes(tag));
-
-    return matchesSearch && matchesSelectedTags;
-  });
+  const notes = data?.items ?? [];
+  const categories = ["ALL", ...(data?.categories ?? [])];
+  const allTags = data?.tags ?? [];
 
   const toggleTag = (tag: string) => {
+    setPage(1);
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
@@ -101,7 +93,10 @@ export const NotesComponent = ({ notes }: { notes: Notes[] }) => {
         <Input
           placeholder="Search notes..."
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setPage(1);
+          }}
           className="w-full"
         />
 
@@ -122,7 +117,14 @@ export const NotesComponent = ({ notes }: { notes: Notes[] }) => {
         </div>
       </div>
 
-      <Tabs defaultValue="ALL" className="w-full space-y-3">
+      <Tabs
+        value={category}
+        onValueChange={(value) => {
+          setCategory(value as NoteCategory | "ALL");
+          setPage(1);
+        }}
+        className="w-full space-y-3"
+      >
         <div className="-mx-3 overflow-x-auto pb-2 sm:mx-0">
           <TabsList className="bg-muted/40 mx-3 inline-flex h-9 w-max items-center gap-1 rounded-lg p-1 sm:mx-0">
             {categories.map((category) => (
@@ -137,84 +139,90 @@ export const NotesComponent = ({ notes }: { notes: Notes[] }) => {
           </TabsList>
         </div>
 
-        {categories.map((category) => {
-          const visibleNotes = filteredNotes.filter(
-            (note) => category === "ALL" || note.category === category,
-          );
-          return (
-            <TabsContent key={category} value={category} className="m-0">
-              {visibleNotes.length === 0 ? (
-                <NotesEmptyState
-                  hasNotes={notes.length > 0}
-                  hasSearch={searchTerm.length > 0 || selectedTags.length > 0}
-                  category={category}
-                />
-              ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {visibleNotes.map((note) => {
-                    const details = getNoteDetails(
-                      note.category,
-                      note.objectId,
-                      note.causedObjects as unknown as CausedObjects,
-                    );
-                    const Icon = details.icon;
+        <TabsContent value={category} className="m-0">
+          {notes.length === 0 ? (
+            <NotesEmptyState
+              hasNotes={categories.length > 1}
+              hasSearch={searchTerm.length > 0 || selectedTags.length > 0}
+              category={category}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {notes.map((note) => {
+                const details = getNoteDetails(
+                  note.category,
+                  note.objectId,
+                  note.causedObjects as unknown as CausedObjects,
+                );
+                const Icon = details.icon;
 
-                    return (
-                      <Card
-                        key={note.id}
-                        className="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                return (
+                  <Card
+                    key={note.id}
+                    className="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`bg-muted/60 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${details.style}`}
                       >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`bg-muted/60 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${details.style}`}
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-foreground text-sm font-medium">
+                          {details.label}
+                        </p>
+                        <p className="text-muted-foreground text-[11px]">
+                          {formatDistanceToNow(note.createdAt, {
+                            addSuffix: true,
+                          })}
+                        </p>
+                      </div>
+                      <Link
+                        href={details.href}
+                        className="text-muted-foreground hover:text-primary text-xs font-medium transition-colors"
+                      >
+                        View
+                      </Link>
+                    </div>
+                    <div className="prose prose-sm dark:prose-invert text-foreground/90 max-w-none">
+                      <ContentPreview
+                        content={note.description || ""}
+                        jsonContent={note.descriptionJson}
+                        className="text-xs sm:text-sm"
+                      />
+                    </div>
+                    {note.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {note.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium"
                           >
-                            <Icon className="h-4 w-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-foreground text-sm font-medium">
-                              {details.label}
-                            </p>
-                            <p className="text-muted-foreground text-[11px]">
-                              {formatDistanceToNow(note.createdAt, {
-                                addSuffix: true,
-                              })}
-                            </p>
-                          </div>
-                          <Link
-                            href={details.href}
-                            className="text-muted-foreground hover:text-primary text-xs font-medium transition-colors"
-                          >
-                            View
-                          </Link>
-                        </div>
-                        <div className="prose prose-sm dark:prose-invert text-foreground/90 max-w-none">
-                          <ContentPreview
-                            content={note.description || ""}
-                            jsonContent={note.descriptionJson}
-                            className="text-xs sm:text-sm"
-                          />
-                        </div>
-                        {note.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {note.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
-            </TabsContent>
-          );
-        })}
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
       </Tabs>
+
+      {(data?.totalPages ?? 1) > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={data?.totalPages ?? 1}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      )}
     </div>
   );
 };

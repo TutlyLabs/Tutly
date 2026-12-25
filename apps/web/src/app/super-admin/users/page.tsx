@@ -8,6 +8,8 @@ import { useState } from "react";
 
 import { UserLink } from "@/components/UserLink";
 import { useQueryState } from "nuqs";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useDebounce } from "@tutly/hooks";
 
 export default function UsersPage() {
   const [search, setSearch] = useQueryState("search", { defaultValue: "" });
@@ -17,13 +19,17 @@ export default function UsersPage() {
   });
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = api.superAdmin.listUsers.useQuery({
-    page,
-    limit: 15,
-    search: search || undefined,
-    orgId: orgId || undefined,
-    role: (roleFilter as any) || undefined,
-  });
+  const debounced = useDebounce(search.trim(), 300);
+  const { data, isLoading } = api.superAdmin.listUsers.useQuery(
+    {
+      page,
+      limit: 15,
+      search: debounced || undefined,
+      orgId: orgId || undefined,
+      role: (roleFilter as any) || undefined,
+    },
+    { placeholderData: keepPreviousData },
+  );
 
   return (
     <div className="space-y-6">

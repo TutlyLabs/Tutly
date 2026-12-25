@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 import { NoteCategory } from "@tutly/db/browser";
+import { Prisma } from "@tutly/db/client";
 
 import {
   requireRecordOwner,
   requireUserInOrganization,
 } from "../lib/authorization";
+import { paginationSchema, toPage } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const notesRouter = createTRPCRouter({
@@ -89,11 +91,63 @@ export const notesRouter = createTRPCRouter({
       });
     }),
 
+  listNotes: permissionProcedure("note", "list")
+    .input(
+      paginationSchema.extend({
+        category: z.nativeEnum(NoteCategory).optional(),
+        /** Notes must carry every tag. */
+        tags: z.array(z.string()).max(50).default([]),
+        search: z.string().trim().max(100).optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const { category, tags, search, page, limit } = input;
+      const own = Prisma.sql`"userId" = ${ctx.session.user.id}`;
+      const listed = Prisma.sql`${own}
+        and ${category ? Prisma.sql`category = ${category}::"NoteCategory"` : Prisma.sql`true`}
+        and ${tags.length > 0 ? Prisma.sql`tags @> ${tags}::text[]` : Prisma.sql`true`}
+        and ${
+          search
+            ? Prisma.sql`strpos(lower(concat_ws(
+                ' ', description, "descriptionJson"::text, array_to_string(tags, ' ')
+              )), lower(${search})) > 0`
+            : Prisma.sql`true`
+        }`;
+
+      const [ids, [count], ownTags, categories] = await Promise.all([
+        ctx.db.$queryRaw<Array<{ id: string }>>`
+          select id from "Notes" where ${listed}
+          order by "createdAt" desc, id desc
+          limit ${limit} offset ${(page - 1) * limit}`,
+        ctx.db.$queryRaw<Array<{ total: number }>>`
+          select count(*)::int as total from "Notes" where ${listed}`,
+        ctx.db.$queryRaw<Array<{ tag: string }>>`
+          select distinct unnest(tags) as tag from "Notes" where ${own}
+          order by tag`,
+        ctx.db.notes.groupBy({
+          by: ["category"],
+          where: { userId: ctx.session.user.id },
+          orderBy: { category: "asc" },
+        }),
+      ]);
+      const items = await ctx.db.notes.findMany({
+        where: { id: { in: ids.map(({ id }) => id) } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      });
+      return {
+        ...toPage(items, count?.total ?? 0, { page, limit }),
+        tags: ownTags.map(({ tag }) => tag),
+        categories: categories.map((row) => row.category),
+      };
+    }),
+
+  /** Kept for installed apps; new clients use `listNotes`. */
   getNotes: permissionProcedure("note", "list").query(async ({ ctx }) => {
     return ctx.db.notes.findMany({
       where: {
         userId: ctx.session.user.id,
       },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
   }),
 });

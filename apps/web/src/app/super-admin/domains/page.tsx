@@ -5,15 +5,22 @@ import { StatusBadge } from "../_components/StatusBadge";
 import { Globe } from "lucide-react";
 import Link from "next/link";
 import { useQueryState } from "nuqs";
+import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { Pagination } from "@/components/table/Pagination";
 
 export default function DomainsPage() {
   const [statusFilter, setStatusFilter] = useQueryState("status", {
     defaultValue: "",
   });
 
-  const { data: domains, isLoading } = api.superAdmin.listDomains.useQuery({
-    status: (statusFilter as any) || undefined,
-  });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+
+  const { data, isLoading } = api.superAdmin.listDomainsPage.useQuery(
+    { status: (statusFilter as any) || undefined, page, limit: pageSize },
+    { placeholderData: keepPreviousData },
+  );
 
   return (
     <div className="space-y-6">
@@ -30,7 +37,10 @@ export default function DomainsPage() {
       <div className="flex items-center gap-3">
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            void setStatusFilter(e.target.value);
+            setPage(1);
+          }}
           className="bg-background border-border focus:border-primary rounded-lg border px-3 py-2 text-sm focus:outline-none"
         >
           <option value="">All Statuses</option>
@@ -71,7 +81,7 @@ export default function DomainsPage() {
               </tr>
             </thead>
             <tbody className="divide-border divide-y">
-              {domains?.map((domain) => (
+              {data?.items.map((domain) => (
                 <tr
                   key={domain.id}
                   className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/50"
@@ -113,7 +123,7 @@ export default function DomainsPage() {
                   </td>
                 </tr>
               ))}
-              {domains?.length === 0 && (
+              {data?.total === 0 && (
                 <tr>
                   <td
                     colSpan={5}
@@ -127,6 +137,19 @@ export default function DomainsPage() {
           </table>
         )}
       </div>
+
+      {(data?.totalPages ?? 1) > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={data?.totalPages ?? 1}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      )}
     </div>
   );
 }
