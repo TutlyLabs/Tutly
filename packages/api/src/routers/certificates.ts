@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 
-import { getStudentTotals } from "../lib/points";
+import { Prisma } from "@tutly/db/client";
+
+import { assignmentsOf, getWorkByCourse } from "../lib/points";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const certificatesRouter = createTRPCRouter({
@@ -29,29 +31,24 @@ export const certificatesRouter = createTRPCRouter({
     });
     const enrolledCourses = enrolments.flatMap(({ course }) => course ?? []);
 
-    const [totalsOf, assignmentCounts] = await Promise.all([
-      getStudentTotals(ctx.db, currentUser.username),
-      ctx.db.attachment.groupBy({
-        by: ["courseId"],
-        where: {
-          courseId: { in: enrolledCourses.map((course) => course.id) },
-          attachmentType: "ASSIGNMENT",
-        },
-        _count: true,
+    const [totalsOf, assignments] = await Promise.all([
+      getWorkByCourse(ctx.db, Prisma.sql`e.username = ${currentUser.username}`),
+      ctx.db.attachment.findMany({
+        where: assignmentsOf(enrolledCourses.map((course) => course.id)),
+        select: { courseId: true, class: { select: { courseId: true } } },
       }),
     ]);
-    const assignmentsByCourse = new Map(
-      assignmentCounts.map((row) => [row.courseId, row._count]),
-    );
 
     const courses = enrolledCourses.map((course) => {
       const totals = totalsOf(course.id);
       return {
         courseId: course.id,
         courseTitle: course.title,
-        assignmentsSubmitted: totals.submissions,
+        assignmentsSubmitted: totals.assignments,
         totalPoints: totals.points,
-        totalAssignments: assignmentsByCourse.get(course.id) ?? 0,
+        totalAssignments: assignments.filter(
+          (a) => a.courseId === course.id || a.class?.courseId === course.id,
+        ).length,
       };
     });
 

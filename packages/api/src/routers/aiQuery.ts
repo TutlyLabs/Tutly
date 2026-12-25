@@ -7,8 +7,8 @@ import {
   describeAllowlist,
   geminiResponseSchema,
   MAX_TAKE,
-  QueryValidationError,
   queryDslSchema,
+  QueryValidationError,
   runCompiledQuery,
 } from "../lib/aiQueryDsl";
 import { geminiFetch as fetch } from "../lib/gemini-client";
@@ -221,6 +221,7 @@ QUERY OBJECT:
 - orderBy: array of { field, direction }.
 - take: row limit, at most ${MAX_TAKE}.
 - aggregate: { count, avg, sum, min, max } where avg/sum/min/max are arrays of numeric field names. Only used with operation "aggregate".
+- Points: a student can submit an assignment several times and only their best graded attempt counts. Never sum point.score to answer how many points a student has; plan a query for the course instead, so they can open its leaderboard or report.
 
 WHO IS ASKING:
 - user id: "${currentUser.id}"
@@ -241,7 +242,12 @@ USER QUESTION: "${userQuery}"`;
               ? basePrompt
               : `${basePrompt}\n\nYour previous attempt was rejected: ${planningError}\nProduce a corrected query object that only uses the listed models and fields.`;
 
-          const raw = await callGemini(prompt, 1024, 0.2, geminiResponseSchema());
+          const raw = await callGemini(
+            prompt,
+            1024,
+            0.2,
+            geminiResponseSchema(),
+          );
 
           let parsed: unknown;
           try {
