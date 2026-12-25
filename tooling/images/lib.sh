@@ -30,6 +30,19 @@ start_postgres() {
   retry 30 docker exec "$run_id-db" pg_isready -q -h 127.0.0.1 -U postgres
 }
 
+# Creates every table straight from the Prisma schema.
+push_schema() {
+  local root version
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  version="$(node -p "require('$root/packages/db/package.json').devDependencies.prisma.replace(/[^0-9.]/g, '')")"
+  # Even an offline diff needs a config file that names a datasource.
+  docker run --rm -v "$root/packages/db/prisma:/schema:ro" -w /tmp node:22-alpine sh -ec "
+    echo 'export default { datasource: { url: \"postgresql://unused/unused\" } }' > prisma.config.mjs
+    npx --yes prisma@$version migrate diff --from-empty --to-schema /schema/schema.prisma --script" |
+    docker exec -i "$run_id-db" psql -q -v ON_ERROR_STOP=1 -U postgres >/dev/null
+  docker exec "$run_id-db" psql -qAt -U postgres -c 'select 1 from "User" limit 0' >/dev/null
+}
+
 # address <name> <port>
 address() {
   docker port "$run_id-$1" "$2/tcp" | head -n 1

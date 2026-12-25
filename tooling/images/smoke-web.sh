@@ -4,7 +4,6 @@ set -euo pipefail
 image="${1:?usage: smoke-web.sh <image>}"
 # shellcheck source=tooling/images/lib.sh
 source "$(dirname "$0")/lib.sh"
-root="$(cd "$(dirname "$0")/../.." && pwd)"
 
 health_is() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$run_id-app")" = "$1" ]; }
 
@@ -24,10 +23,7 @@ echo
 if health_is healthy; then echo "healthy without a schema"; exit 1; fi
 
 step "becomes ready and healthy once the schema is there"
-version="$(node -p "require('$root/packages/db/package.json').devDependencies.prisma.replace(/[^0-9.]/g, '')")"
-docker run --rm -v "$root/packages/db/prisma:/schema:ro" -w /tmp node:22-alpine \
-  npx --yes "prisma@$version" migrate diff --from-empty --to-schema /schema/schema.prisma --script |
-  docker exec -i "$run_id-db" psql -q -v ON_ERROR_STOP=1 -U postgres >/dev/null
+push_schema
 retry 30 expect 200 "$url/api/health/ready"
 retry 30 health_is healthy
 expect 200 "$url/sign-in"
