@@ -1,3 +1,5 @@
+import { dayKeyOf } from "@tutly/utils/engagement";
+
 interface Course {
   id: string;
   title: string;
@@ -42,4 +44,24 @@ export function groupCourses<T extends Course>(courses: T[]): CourseGroup<T>[] {
       courses: [{ ...course, label: course.title }],
     }));
   });
+}
+
+interface HeldClass {
+  courseId: string;
+  number: number | null;
+  heldAt: Date;
+}
+
+/** Latest day first. On the same day the number decides, then the batch. */
+export function inTeachingOrder<T extends HeldClass>(
+  classes: readonly T[],
+  labels: ReadonlyMap<string, string>,
+) {
+  const labelOf = ({ courseId }: T) => labels.get(courseId) ?? "";
+  return [...classes].sort(
+    (a, b) =>
+      dayKeyOf(b.heldAt).localeCompare(dayKeyOf(a.heldAt)) ||
+      (b.number ?? 0) - (a.number ?? 0) ||
+      labelOf(a).localeCompare(labelOf(b), "en", { numeric: true }),
+  );
 }

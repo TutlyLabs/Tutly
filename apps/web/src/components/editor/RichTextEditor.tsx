@@ -106,8 +106,33 @@ export interface RichTextEditorProps {
   allowUpload?: boolean;
   fileUploadOptions?: FileUploadOptions;
   readonly?: boolean;
+  /** For a narrow place: the usual buttons only, and as high as the place. */
+  compact?: boolean;
   className?: string;
 }
+
+const CompactToolbarContent = ({
+  onLinkClick,
+  isMobile,
+  allowUpload,
+}: {
+  onLinkClick: () => void;
+  isMobile: boolean;
+  allowUpload: boolean;
+}) => (
+  <ToolbarGroup>
+    <HeadingDropdownMenu levels={[1, 2, 3, 4]} portal={isMobile} />
+    <MarkButton type="bold" />
+    <MarkButton type="italic" />
+    <ListDropdownMenu
+      types={["bulletList", "orderedList", "taskList"]}
+      portal={isMobile}
+    />
+    <CodeBlockButton />
+    {isMobile ? <LinkButton onClick={onLinkClick} /> : <LinkPopover />}
+    {allowUpload && <ImageUploadButton />}
+  </ToolbarGroup>
+);
 
 const MainToolbarContent = ({
   onHighlighterClick,
@@ -221,6 +246,7 @@ export default function RichTextEditor({
   allowUpload = false,
   fileUploadOptions,
   readonly = false,
+  compact = false,
   className,
 }: RichTextEditorProps) {
   const [isLegacyContent, setIsLegacyContent] = React.useState(false);
@@ -449,7 +475,13 @@ export default function RichTextEditor({
                 : {}),
             }}
           >
-            {mobileView === "main" ? (
+            {mobileView === "main" && compact ? (
+              <CompactToolbarContent
+                onLinkClick={() => setMobileView("link")}
+                isMobile={isMobile}
+                allowUpload={allowUpload}
+              />
+            ) : mobileView === "main" ? (
               <MainToolbarContent
                 onHighlighterClick={() => setMobileView("highlighter")}
                 onLinkClick={() => setMobileView("link")}
@@ -509,7 +541,7 @@ export default function RichTextEditor({
           </div>
         )}
 
-        <div className="relative">
+        <div className={cn("relative", compact && "flex flex-1 flex-col")}>
           <EditorContent
             editor={editor}
             role="presentation"
@@ -520,6 +552,7 @@ export default function RichTextEditor({
               "bg-background text-foreground",
               "focus:outline-none",
               "simple-editor-content",
+              compact && "flex-1",
               height,
             )}
           />

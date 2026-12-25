@@ -1,6 +1,7 @@
 import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 import { Prisma } from "@tutly/db/client";
+import { isSharedName } from "@tutly/utils/attendance";
 
 import type {
   AttendanceOverview,
@@ -17,22 +18,47 @@ const NO_NAMES = { names: 0, classes: 0, first: [] };
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role">;
 
-function coursesOf(db: Db, { id, username, role }: Viewer) {
-  const enrolledUsers = { some: { username } };
+function coursesSeenBy({
+  id,
+  username,
+  role,
+}: Viewer): Prisma.CourseWhereInput {
+  return role === "MENTOR"
+    ? {
+        isPublished: true,
+        enrolledUsers: { some: { mentorUsername: username } },
+      }
+    : {
+        OR: [
+          { createdById: id },
+          { courseAdmins: { some: { id } } },
+          { enrolledUsers: { some: { username } } },
+        ],
+      };
+}
+
+/** Classes held until now that nobody added a report for. */
+export function countWithoutAttendance(
+  db: Db,
+  viewer: Viewer,
+  now = new Date(),
+) {
+  return db.class.count({
+    where: {
+      course: coursesSeenBy(viewer),
+      attendanceReport: { equals: Prisma.AnyNull },
+      Attendence: { none: {} },
+      OR: [
+        { startTime: { lte: now } },
+        { startTime: null, createdAt: { lte: now } },
+      ],
+    },
+  });
+}
+
+function coursesOf(db: Db, viewer: Viewer) {
   return db.course.findMany({
-    where:
-      role === "MENTOR"
-        ? {
-            isPublished: true,
-            enrolledUsers: { some: { mentorUsername: username } },
-          }
-        : {
-            OR: [
-              { createdById: id },
-              { courseAdmins: { some: { id } } },
-              { enrolledUsers },
-            ],
-          },
+    where: coursesSeenBy(viewer),
     select: { id: true, title: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
@@ -137,12 +163,16 @@ export async function attendanceOverview(
   };
 }
 
-/** A name counts once in a course, and the most frequent ones come first. */
+/**
+ * A name counts once in a course, and one that anybody can have once in each
+ * class. The most frequent ones come first.
+ */
 function openNamesIn(classes: ClassRow[]) {
   const names = new Map<string, { name: string; classes: number }>();
-  for (const { courseId, open } of classes) {
+  for (const { id, courseId, open } of classes) {
     for (const name of open) {
-      const key = `${courseId} ${name.toLowerCase()}`;
+      const place = isSharedName(name) ? id : courseId;
+      const key = `${place} ${name.toLowerCase()}`;
       const known = names.get(key);
       names.set(key, {
         name: known?.name ?? name,

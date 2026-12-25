@@ -315,7 +315,7 @@ const VideoPlayer = ({
   return (
     <div
       ref={playerContainerRef}
-      className={`group relative aspect-video overflow-hidden bg-black ${bare ? "" : "rounded-lg"}`}
+      className={`group relative aspect-video overflow-hidden ${bare ? "" : "rounded-lg bg-black"}`}
     >
       <div ref={videoRef} className="absolute inset-0" />
 

@@ -58,6 +58,10 @@ function Frame({
     enabled: isStudent,
     staleTime: 60_000,
   });
+  const { data: staffMenu } = api.menu.staff.useQuery(undefined, {
+    enabled: user.role === "INSTRUCTOR",
+    staleTime: 60_000,
+  });
   // Nothing is planned in most courses, so students see it only when it is.
   const schedule = !isStudent || (menu?.planned ?? false);
 
@@ -84,6 +88,7 @@ function Frame({
   const counts = {
     "/community": unread?.count ?? 0,
     "/assignments": menu?.openWork ?? 0,
+    "/tutor/attendance": staffMenu?.withoutAttendance ?? 0,
   };
 
   useEffect(() => {
@@ -94,6 +99,19 @@ function Frame({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Tabs and menus take the focus by script, which shows a ring for a mouse too.
+  useEffect(() => {
+    const root = document.documentElement;
+    const onPointer = () => root.toggleAttribute("data-pointer", true);
+    const onKey = () => root.toggleAttribute("data-pointer", false);
+    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("keydown", onKey, true);
+    };
   }, []);
 
   return (
