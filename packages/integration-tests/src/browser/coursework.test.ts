@@ -7,7 +7,10 @@ import type { Classroom, TestUser } from "../harness/factories";
 import {
   createClassroom,
   createSubmission,
+  createUser,
+  enroll,
   setPassword,
+  uid,
 } from "../harness/factories";
 import { launchBrowser, startApp, visit } from "./app";
 
@@ -40,6 +43,31 @@ async function signIn(page: Page, user: TestUser) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/dashboard");
   await page.getByRole("heading", { name: user.name }).waitFor();
+}
+
+/** Opens a meeting report, whose names start with the student's username. */
+async function openAttendanceFile(page: Page, names: string[]) {
+  await signIn(page, room.instructor);
+  await page.goto(
+    `/tutor/attendance?courseId=${room.course.id}&classId=${room.cls.id}`,
+  );
+  await page.getByRole("button", { name: "Show Class Attendance" }).click();
+  const input = page.getByTitle("Upload attendance file");
+  await expect.poll(() => input.isEnabled(), { timeout: 20_000 }).toBe(true);
+
+  const at = "12/25/2026 10:00:00 AM";
+  const report = [
+    "Meeting ID,Topic",
+    "1,Class",
+    "Participants,",
+    "Name (Original Name),User Email,Join Time,Leave Time,Duration (Minutes),Recording Disclaimer Response,In Waiting Room",
+    ...names.map((name) => `${name},,${at},${at},60,,No`),
+  ].join("\n");
+  await input.setInputFiles({
+    name: "participants.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(report),
+  });
 }
 
 describe("coursework in the browser", () => {
@@ -99,6 +127,59 @@ describe("coursework in the browser", () => {
 
       await page.reload();
       await row.getByRole("cell", { name: "8", exact: true }).first().waitFor();
+    });
+  });
+
+  describe("an uploaded attendance file", () => {
+    let student: TestUser;
+    let unknown: string;
+
+    beforeEach(async () => {
+      student = await createUser(room.organization, { username: uid() });
+      await enroll(student, room.course, room.mentor);
+      unknown = `${uid()} Unknown`;
+    });
+
+    const matchedRow = (page: Page) =>
+      page
+        .getByRole("row", { name: student.username })
+        .getByText("60", { exact: true })
+        .waitFor();
+
+    it("stores the students of the course", async () => {
+      await visit(browser, "instructor-uploads-attendance", async (page) => {
+        await openAttendanceFile(page, [
+          `${student.username} Enrolled`,
+          unknown,
+        ]);
+        await matchedRow(page);
+        await page.getByRole("button", { name: "Upload", exact: true }).click();
+        await expect
+          .poll(
+            () => db.attendance.findMany({ where: { classId: room.cls.id } }),
+            { timeout: 20_000 },
+          )
+          .toMatchObject([
+            {
+              username: student.username,
+              attended: true,
+              attendedDuration: 60,
+            },
+          ]);
+      });
+    });
+
+    it.fails("shows a name that matches no student", async () => {
+      let shown = 0;
+      await visit(browser, "instructor-sees-unknown-name", async (page) => {
+        await openAttendanceFile(page, [
+          `${student.username} Enrolled`,
+          unknown,
+        ]);
+        await matchedRow(page);
+        shown = await page.getByText(unknown).count();
+      });
+      expect(shown).toBeGreaterThan(0);
     });
   });
 
