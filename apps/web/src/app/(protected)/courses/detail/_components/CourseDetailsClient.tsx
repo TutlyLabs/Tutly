@@ -52,6 +52,7 @@ import {
 import { cn } from "@tutly/utils";
 import { api } from "@/trpc/react";
 
+import { countedAttempt, evaluationLabel } from "@/lib/evaluated";
 import NewClassDialog from "@/app/(protected)/courses/class/_components/newClass";
 
 function formatDuration(minutes: number): string {
@@ -82,6 +83,8 @@ type AssignmentRow = {
   dueDate: Date | null;
   hasLink: boolean;
   submitted: boolean;
+  /** The student's own result, once there is one. */
+  evaluation: string | null;
   createdAt: Date;
   classId: string | null;
   folderId: string | null;
@@ -167,6 +170,7 @@ export default function CourseDetailsClient({
     });
 
     const assignmentRows: AssignmentRow[] = assignments.map((a) => {
+      const counted = isStudent ? countedAttempt(a.submissions) : undefined;
       const cls = a.classId ? classes.find((c) => c.id === a.classId) : null;
       return {
         kind: "assignment",
@@ -176,6 +180,7 @@ export default function CourseDetailsClient({
         dueDate: a.dueDate ? new Date(a.dueDate as unknown as string) : null,
         hasLink: Boolean(a.link),
         submitted: isStudent && a.submissions.length > 0,
+        evaluation: counted ? evaluationLabel(counted) : null,
         createdAt: new Date(a.createdAt as unknown as string),
         classId: a.classId ?? null,
         folderId: cls?.folderId ?? null,
@@ -980,7 +985,7 @@ function ItemRow({
                   : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
               )}
             >
-              {isComplete ? "Submitted" : "Pending"}
+              {row.evaluation ?? (isComplete ? "Submitted" : "Pending")}
             </Badge>
           ) : (
             <Badge
