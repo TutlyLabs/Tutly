@@ -14,6 +14,8 @@ import { hasPermission } from "@tutly/auth/access-control";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 
+import { invalidateAfter } from "./lib/cache-invalidation";
+
 const logger = createLogger("api:trpc");
 
 export interface SessionContext {
@@ -77,7 +79,8 @@ const errorLoggingMiddleware = t.middleware((opts) =>
 
 const baseProcedure = t.procedure
   .use(errorLoggingMiddleware)
-  .use(timingMiddleware);
+  .use(timingMiddleware)
+  .use(t.middleware((opts) => invalidateAfter(opts)));
 
 export const publicProcedure = baseProcedure;
 

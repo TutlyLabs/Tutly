@@ -29,3 +29,36 @@ a Redis failure and hidden from the caller.
 | `maxmemory-policy` | `noeviction` | Queues lose jobs if keys are evicted. A full cache is only a miss. |
 
 Each server process opens one connection for this client.
+
+## Cached reads
+
+Only reads that are both expensive and shared are cached, at the moment the
+course statistics. Add the middleware after `.input(...)`:
+
+```ts
+getPiechartData: protectedProcedure
+  .input(schema)
+  .use(cacheCourseStatistics)
+  .query(...)
+```
+
+- **Access is checked on every call**, also when the answer comes from the
+  cache. `authorize` is required.
+- **Entries are personal by default.** The key holds the organisation, role,
+  user and the whole input. `sharedBy` lets people in the same organisation and
+  role share an entry, and must name everything about the viewer that the
+  result depends on. Users without an organisation never share.
+- **Writes drop entries at once.** `COURSE_CHANGES` in
+  `packages/api/src/lib/cache-invalidation.ts` maps each mutation to the course
+  it changes. A test fails when a new mutation is in neither that list nor the
+  list of mutations without an effect. Code that writes outside a procedure
+  calls `invalidateCoursesOf`.
+- **Entries expire** after five minutes. That is also the longest an answer can
+  be out of date if Redis is unreachable at the moment of a write.
+- **A crowd causes one load** per server process.
+- Results over 1 MB are not stored.
+
+Before caching something new, measure it. Session loading, feature flags and
+course lists take one to four indexed queries, so a cache would only replace one
+round trip with another. Caching the session would also delay disabling an
+account or changing a role.
