@@ -59,13 +59,25 @@ export async function getStudentTotals(db: Db, username: string) {
     (courseId && byCourse.get(courseId)) || NO_WORK;
 }
 
-/** One student's work across all of their courses. */
-export async function getStudentSummary(db: Db, username: string) {
+/** All work matching `where`, added up. */
+export async function getWorkTotals(db: Db, where: Prisma.Sql) {
   const [row] = await db.$queryRaw<Array<WorkTotals>>`
-    with ${pointsCtes(Prisma.sql`e.username = ${username}`)}
+    with ${pointsCtes(where)}
     select count(*)::int as submissions,
       (count(*) filter (where marks > 0))::int as evaluated,
       (select coalesce(sum(score), 0)::int from counted) as points
     from attempts`;
   return row ?? NO_WORK;
+}
+
+/** Submitted and evaluated work per assignment. */
+export async function getWorkByAssignment(db: Db, where: Prisma.Sql) {
+  const rows = await db.$queryRaw<
+    Array<{ attachmentId: string; submissions: number; evaluated: number }>
+  >`
+    with ${pointsCtes(where)}
+    select "attachmentId", count(*)::int as submissions,
+      (count(*) filter (where marks > 0))::int as evaluated
+    from attempts group by "attachmentId"`;
+  return new Map(rows.map((row) => [row.attachmentId, row]));
 }

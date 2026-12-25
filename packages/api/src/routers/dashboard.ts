@@ -105,10 +105,11 @@ export const dashboardRouter = createTRPCRouter({
       select e."courseId", count(distinct e.id)::int as "menteeCount",
         count(s.id)::int as "totalSubmissions",
         (count(s.id) filter (where exists (
-          select 1 from "Point" p where p."submissionId" = s.id and p.score > 0
+          select 1 from "Point" p where p."submissionId" = s.id
         )))::int as "evaluatedAssignments"
       from "EnrolledUsers" e
-      left join submission s on s."enrolledUserId" = e.id
+      left join submission s
+        on s."enrolledUserId" = e.id and s.status = 'SUBMITTED'
       where e."mentorUsername" = ${currentUser.username}
       group by e."courseId"`;
     const totalsByCourse = new Map(totals.map((row) => [row.courseId, row]));

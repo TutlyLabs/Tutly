@@ -311,7 +311,7 @@ describe("totals", () => {
     ]);
   });
 
-  it.fails("on the mentor dashboard, without unfinished work", async () => {
+  it("on the mentor dashboard, without unfinished work", async () => {
     const workspace = await createAssignment(room.cls, {
       submissionMode: "WORKSPACE",
     });
@@ -320,7 +320,7 @@ describe("totals", () => {
     expect(courses).toMatchObject([{ totalSubmissions: 2 }]);
   });
 
-  it.fails("on the mentor dashboard, with a mark of zero", async () => {
+  it("on the mentor dashboard, with a mark of zero", async () => {
     const third = await createAssignment(room.cls);
     await createSubmission(room.enrollment, third, { STYLING: 0 });
     const { courses } = await mentor.dashboard.getMentorDashboardData();
@@ -346,15 +346,14 @@ describe("totals", () => {
     ]);
   });
 
-  // The charts count the instructor and mentors as students.
-  it.fails("in the assignment chart, for students only", async () => {
+  it("in the assignment chart, for students only", async () => {
     const [first] = await instructor.statistics.getBarchartData({
       courseId: room.course.id,
     });
     expect(first).toMatchObject({ submissions: 2, notSubmitted: 0 });
   });
 
-  it.fails("in the attendance chart, for students only", async () => {
+  it("in the attendance chart, for students only", async () => {
     const [first] = await instructor.statistics.getLinechartData({
       courseId: room.course.id,
       menteesCount: 2,
@@ -428,7 +427,7 @@ describe("totals", () => {
     });
   });
 
-  it.fails("in the report of a course without classes", async () => {
+  it("in the report of a course without classes", async () => {
     const empty = await createCourse(room.instructor);
     await enroll(room.student, empty, room.mentor);
     const [row] = await instructor.report.generateReport({

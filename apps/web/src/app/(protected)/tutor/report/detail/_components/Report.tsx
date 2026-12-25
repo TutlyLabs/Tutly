@@ -3,9 +3,12 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { Styles } from "jspdf-autotable";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
+import { toast } from "sonner";
 import { api } from "@/trpc/react";
+import type { RouterOutputs } from "@/trpc/react";
 
 import {
   DropdownMenu,
@@ -24,8 +27,9 @@ import { Button } from "@tutly/ui/button";
 import { Download, Columns3 } from "lucide-react";
 import day from "@tutly/utils/dayjs";
 
-import type { Course } from "@tutly/db/browser";
+import { ListSkeleton } from "@/components/loader/Skeletons";
 import NoDataFound from "@/components/NoDataFound";
+import { Pagination } from "@/components/table/Pagination";
 
 export interface DataItem {
   username: string;
@@ -38,29 +42,38 @@ export interface DataItem {
   mentorUsername: string | null;
 }
 
+const ALL_MENTORS = "all";
+const NO_MENTOR = "none";
+const MIN_PAGE_SIZE = 10;
+
 const Report = ({
   isMentor = false,
   allCourses = [],
   courseId,
 }: {
   isMentor?: boolean;
-  allCourses?: (Course | null)[];
+  allCourses?: RouterOutputs["report"]["getReportPageData"]["courses"];
   courseId: string;
 }) => {
-  const { data: reportData } = api.report.generateReport.useQuery({ courseId });
-  const [data, setData] = useState<DataItem[]>([]);
-
-  useEffect(() => {
-    if (reportData) {
-      setData(
-        [...reportData].sort((a, b) => a.username.localeCompare(b.username)),
-      );
-    }
-  }, [reportData]);
-
-  const [sortColumn, setSortColumn] = useState<string>("submissionLength");
-  const [sortOrder, setSortOrder] = useState<string>("desc");
-  const [selectedMentor, setSelectedMentor] = useState<string>("");
+  const utils = api.useUtils();
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+  const [sortColumn, setSortColumn] = useState<keyof DataItem>("username");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [selectedMentor, setSelectedMentor] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const { data: report, isLoading } = api.report.listReport.useQuery(
+    {
+      courseId,
+      page,
+      limit,
+      sort: sortColumn,
+      direction: sortOrder,
+      mentorUsername: selectedMentor ?? undefined,
+    },
+    { placeholderData: keepPreviousData },
+  );
+  const data = report?.items ?? [];
   const [selectedFormat, setSelectedFormat] = useState<string>("pdf");
   const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>(
     {
@@ -78,9 +91,7 @@ const Report = ({
   const isAllView = courseId === "all";
   const currentCourse = allCourses.find((course) => course?.id === courseId);
 
-  const uniqueMentors = Array.from(
-    new Set(data.map((item) => item.mentorUsername)),
-  );
+  const uniqueMentors = report?.mentors ?? [];
 
   const columnMapping: Record<string, keyof DataItem> = {
     Username: "username",
@@ -95,38 +106,48 @@ const Report = ({
 
   const handleSort = (column: string) => {
     const key = columnMapping[column] || "username";
-    if (!key) return;
-
-    const order = sortColumn === key && sortOrder === "asc" ? "desc" : "asc";
-    const sortedData = [...data].sort((a, b) => {
-      const aValue = a[key];
-      const bValue = b[key];
-      if (aValue === null) return 1;
-      if (bValue === null) return -1;
-      if (aValue < bValue) return order === "asc" ? -1 : 1;
-      if (aValue > bValue) return order === "asc" ? 1 : -1;
-      return 0;
-    });
+    setSortOrder(sortColumn === key && sortOrder === "asc" ? "desc" : "asc");
     setSortColumn(key);
-    setSortOrder(order);
-    setData(sortedData);
+    setPage(1);
   };
 
   const handleMentorChange = (value: string) => {
-    setSelectedMentor(value === "all" ? "" : value);
+    setSelectedMentor(
+      value === ALL_MENTORS ? null : value === NO_MENTOR ? "" : value,
+    );
+    setPage(1);
   };
 
   const handleFormatChange = (value: string) => {
     setSelectedFormat(value);
   };
 
-  const filteredData = selectedMentor
-    ? data.filter((item) => item.mentorUsername === selectedMentor)
-    : data;
+  /** Exports cover every page, in the order and filter shown on screen. */
+  const loadExportRows = async (): Promise<DataItem[]> => {
+    const rows = await utils.report.generateReport.fetch({ courseId });
+    const value = (row: DataItem) =>
+      sortColumn === "attendance"
+        ? parseFloat(row.attendance)
+        : row[sortColumn];
+    return rows
+      .filter(
+        (row) =>
+          selectedMentor === null || row.mentorUsername === selectedMentor,
+      )
+      .sort((a, b) => {
+        const [first, second] =
+          sortOrder === "asc" ? [value(a), value(b)] : [value(b), value(a)];
+        const order =
+          typeof first === "number" && typeof second === "number"
+            ? first - second
+            : String(first ?? "").localeCompare(String(second ?? ""));
+        return order || a.username.localeCompare(b.username);
+      });
+  };
 
-  const downloadCSV = () => {
+  const downloadCSV = (rowsToExport: DataItem[]) => {
     const headers = Object.keys(columnMapping);
-    const rows = filteredData.map((item) =>
+    const rows = rowsToExport.map((item) =>
       headers.map((header) => {
         const key = columnMapping[header] || "username";
         const value = item[key];
@@ -153,7 +174,7 @@ const Report = ({
     document.body.removeChild(link);
   };
 
-  const downloadPDF = () => {
+  const downloadPDF = (rowsToExport: DataItem[]) => {
     const doc = new jsPDF({
       orientation: "landscape",
       unit: "mm",
@@ -176,7 +197,7 @@ const Report = ({
         .map((column) => column),
     ];
 
-    const tableData = filteredData.map((item, index) => [
+    const tableData = rowsToExport.map((item, index) => [
       index + 1,
       ...Object.entries(columnMapping)
         .filter(([column]) => visibleColumns[column])
@@ -261,11 +282,16 @@ const Report = ({
     doc.save(`Report-${formattedDate}.pdf`);
   };
 
-  const handleDownload = () => {
-    if (selectedFormat === "csv") {
-      downloadCSV();
-    } else if (selectedFormat === "pdf") {
-      downloadPDF();
+  const handleDownload = async () => {
+    setIsDownloading(true);
+    try {
+      const rows = await loadExportRows();
+      if (selectedFormat === "csv") downloadCSV(rows);
+      else downloadPDF(rows);
+    } catch {
+      toast.error("Failed to download the report");
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -280,7 +306,7 @@ const Report = ({
   };
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="flex w-full flex-col gap-4 md:pb-14">
       {/* Course navigation pills */}
       <div className="-mx-1 overflow-x-auto px-1">
         <div className="bg-muted/40 inline-flex min-w-max items-center gap-1 rounded-full p-1">
@@ -315,7 +341,9 @@ const Report = ({
         </div>
       </div>
 
-      {data.length === 0 ? (
+      {isLoading ? (
+        <ListSkeleton rows={8} />
+      ) : data.length === 0 && selectedMentor === null ? (
         <div>
           <p className="mt-20 mb-5 flex items-center justify-center text-xl font-semibold">
             No data available to generate report!
@@ -337,17 +365,21 @@ const Report = ({
               </div>
             ) : (
               <Select
-                value={selectedMentor || "all"}
+                value={
+                  selectedMentor === null
+                    ? ALL_MENTORS
+                    : selectedMentor || NO_MENTOR
+                }
                 onValueChange={handleMentorChange}
               >
                 <SelectTrigger className="h-9 w-full text-sm sm:w-[200px]">
                   <SelectValue placeholder="All Mentors" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Mentors</SelectItem>
+                  <SelectItem value={ALL_MENTORS}>All Mentors</SelectItem>
                   {uniqueMentors.map((mentor) => (
-                    <SelectItem key={mentor} value={mentor ?? "none"}>
-                      {mentor ?? "No Mentor"}
+                    <SelectItem key={mentor} value={mentor || NO_MENTOR}>
+                      {mentor || "No Mentor"}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -400,7 +432,8 @@ const Report = ({
                   </SelectContent>
                 </Select>
                 <Button
-                  onClick={handleDownload}
+                  onClick={() => void handleDownload()}
+                  disabled={isDownloading}
                   size="sm"
                   className="h-9 flex-1 gap-2 rounded-none whitespace-nowrap"
                 >
@@ -436,13 +469,13 @@ const Report = ({
                 </tr>
               </thead>
               <tbody>
-                {filteredData.map((row, index) => (
+                {data.map((row, index) => (
                   <tr
-                    key={index}
+                    key={row.username}
                     className="hover:bg-muted/40 border-border border-b transition-colors last:border-0"
                   >
                     <td className="text-muted-foreground px-3 py-2.5 tabular-nums sm:px-4 sm:py-3">
-                      {index + 1}
+                      {(page - 1) * limit + index + 1}
                     </td>
                     {Object.entries(columnMapping).map(
                       ([column, key]) =>
@@ -471,6 +504,20 @@ const Report = ({
               </tbody>
             </table>
           </div>
+          {(report?.total ?? 0) > MIN_PAGE_SIZE && (
+            <div className="border-t p-3">
+              <Pagination
+                currentPage={page}
+                totalPages={report?.totalPages ?? 1}
+                pageSize={limit}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setLimit(size);
+                  setPage(1);
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>
