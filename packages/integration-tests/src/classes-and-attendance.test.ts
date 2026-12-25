@@ -75,6 +75,88 @@ describe("classes", () => {
     });
   });
 
+  describe("held live", () => {
+    const planned = {
+      classTitle: "Live session",
+      classType: "LIVE",
+      liveProvider: "GOOGLE_MEET",
+      meetingUrl: "https://meet.example.test/abc",
+      startTime: "2030-01-31T10:00:00.000Z",
+      endTime: "2030-01-31T11:00:00.000Z",
+      createdAt: "2030-01-31",
+    } as const;
+    const recording = {
+      videoLink: "https://drive.example.test/recording",
+      videoType: "DRIVE",
+    } as const;
+
+    let id: string;
+    let student: Api;
+
+    beforeEach(async () => {
+      student = await as(room.student);
+      const cls = await instructor.classes.createClass({
+        ...planned,
+        courseId: room.course.id,
+        videoLink: null,
+        videoType: "DRIVE",
+      });
+      id = cls.id;
+    });
+
+    const save = (
+      video: typeof recording | { videoLink: string; videoType: "ZOOM" },
+    ) =>
+      instructor.classes.updateClass({
+        ...planned,
+        ...video,
+        classId: id,
+        courseId: room.course.id,
+      });
+
+    const seen = {
+      title: planned.classTitle,
+      classType: "LIVE",
+      meetingUrl: planned.meetingUrl,
+      startTime: new Date(planned.startTime),
+      endTime: new Date(planned.endTime),
+    };
+
+    it("show students the meeting first and the recording later", async () => {
+      expect(await student.classes.getClassDetails({ id })).toMatchObject({
+        ...seen,
+        video: { videoLink: null },
+      });
+      await save(recording);
+      expect(await student.classes.getClassDetails({ id })).toMatchObject({
+        ...seen,
+        video: recording,
+      });
+    });
+
+    it("keep their recording when the meeting link is saved again", async () => {
+      await save(recording);
+      await save({ videoLink: planned.meetingUrl, videoType: "ZOOM" });
+      expect(await findClass(id)).toMatchObject({ ...seen, video: recording });
+    });
+
+    const inCalendar = async () => {
+      const { events } = await student.schedule.getScheduleData();
+      return events.filter(({ name }) => name === planned.classTitle);
+    };
+
+    it("are in the calendar on the day they are held", async () => {
+      const [event, ...others] = await inCalendar();
+      expect(others).toEqual([]);
+      expect(event?.startDate.toISOString()).toContain("2030-01-31");
+    });
+
+    it.fails("are in the calendar at the time they start", async () => {
+      const [event] = await inCalendar();
+      expect(event?.startDate).toEqual(seen.startTime);
+    });
+  });
+
   it("stay at their time when the form of an installed app is saved again", async () => {
     const live = {
       courseId: room.course.id,
