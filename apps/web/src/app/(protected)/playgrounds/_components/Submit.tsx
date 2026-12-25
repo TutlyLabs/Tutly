@@ -1,10 +1,9 @@
 "use client";
 
-import { isTRPCClientError } from "@trpc/client";
 import { useSandpack } from "@codesandbox/sandpack-react";
 import { useState } from "react";
 import Confetti from "react-confetti";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { IoWarningOutline } from "react-icons/io5";
 import { useRouter } from "next/navigation";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
@@ -45,18 +44,19 @@ const Submit = ({
 
   const handleSubmit = async () => {
     if (!user?.username || !user.email || !assignmentDetails?.title) {
-      toast.error("Error submitting assignment");
+      toast.failed("hand it in");
       return;
     }
 
+    let work: ReturnType<typeof toast.working> | undefined;
     try {
       const maxSubmissions = assignmentDetails.maxSubmissions;
       if (maxSubmissions <= assignmentDetails.submissions.length) {
-        toast.error("Assignment has reached maximum number of submissions");
+        toast.check("You have used all attempts");
         return;
       }
       setSubmitting(true);
-      toast.loading("Submitting assignment");
+      work = toast.working("Handing in");
 
       const result = await createSubmission.mutateAsync({
         assignmentDetails,
@@ -66,17 +66,13 @@ const Submit = ({
       });
       submissionKey.done();
 
-      toast.dismiss();
-
       setConfetti(true);
       setTimeout(() => setConfetti(false), 5000);
-      toast.success("Assignment submitted successfully");
+      work.done("Handed in");
       setStatus("Submitted");
       router.push("/assignments");
     } catch (e) {
-      toast.dismiss();
-      // tRPC failures already toast via the global mutation handler.
-      if (!isTRPCClientError(e)) toast.error("Error submitting assignment");
+      work?.failed("hand it in", e);
     } finally {
       setSubmitting(false);
     }

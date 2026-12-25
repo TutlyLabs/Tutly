@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Bookmark, ExternalLink, MessageCircle } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import {
   allClassesWords,
@@ -216,8 +216,8 @@ function BookmarkButton({
   const { data } = api.bookmarks.getBookmark.useQuery(key);
   const toggle = api.bookmarks.toggleBookmark.useMutation({
     onSuccess: ({ bookmarked }) =>
-      toast.success(bookmarked ? "Bookmark added" : "Bookmark removed"),
-    onError: () => toast.error("Could not save the bookmark. Try again."),
+      toast.done(bookmarked ? "Bookmark added" : "Bookmark removed"),
+    onError: () => toast.failed("save the bookmark"),
     onSettled: () => utils.bookmarks.invalidate(),
   });
   const marked = toggle.isPending ? !data : !!data;

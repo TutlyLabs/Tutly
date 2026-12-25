@@ -2,7 +2,7 @@
 
 import { zipSync, strToU8 } from "fflate";
 
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 const BINARY_EXTS = new Set([
   "png",
@@ -77,10 +77,10 @@ If it is a Node/React/Vite project, use the package.json scripts:
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    toast.success(`Downloaded ${a.download}`);
+    toast.done(`Downloaded ${a.download}`);
   } catch (e) {
     console.error("[tutly] zip failed", e);
-    toast.error("Could not create zip. See console.");
+    toast.failed("make the zip file");
   }
 }
 
@@ -115,7 +115,7 @@ export async function readFilesForImport(
   const skipped: { path: string; reason: string }[] = [];
 
   if (arr.length > MAX_FILES) {
-    toast.error(`Too many files (${arr.length}). Limit is ${MAX_FILES}.`);
+    toast.check(`${arr.length} files are too many. ${MAX_FILES} fit in.`);
     return { files, skipped };
   }
 

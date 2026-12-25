@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Input } from "@tutly/ui/input";
@@ -104,19 +104,19 @@ function Audience({
       utils.notificationSettings.getSending.setData(undefined, settings);
       setUsername("");
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.failed("save", error),
   });
   const sendTest = api.notificationSettings.sendTest.useMutation({
     onSuccess: (phones) => {
       if (phones.length === 0) {
-        toast.warning("No phone found. Sign in with the phone app first.");
+        toast.check("No phone found. Sign in with the phone app first.");
       }
       for (const { platform, outcome } of phones) {
         const show = outcome === "sent" ? toast.success : toast.error;
         show(`${PLATFORMS[platform]}: ${TEST_RESULTS[outcome]}`);
       }
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.failed("send the test", error),
   });
 
   const names = testUsers.map((user) => user.username);

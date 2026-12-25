@@ -11,7 +11,7 @@ import {
   Sun,
   UserRound,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { openCrispChat } from "@/components/Crisp";
 import BiometricToggle from "@/components/native/BiometricToggle";
@@ -132,7 +132,7 @@ export function AccountMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => {
-            toast.info("Logging out");
+            toast.done("Signing out");
             void logout();
           }}
         >

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { Profile } from "@tutly/db/browser";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import {
   RiCodeBoxLine,
   RiCodeLine,
@@ -105,20 +105,19 @@ export default function ProfessionalProfiles({
     api.codingPlatforms.validatePlatformHandles.useMutation({
       onSuccess: async (data) => {
         if (!data.valid) {
-          toast.error(`Invalid handles: ${data.invalidFields.join(", ")}`);
+          toast.check(`Not found: ${data.invalidFields.join(", ")}`);
           return;
         }
-        toast.dismiss();
         try {
           await onUpdate({ professionalProfiles: form.getValues() });
         } catch {
-          toast.error("Failed to save professional profiles");
+          toast.failed("save the profiles");
           return;
         }
         setIsEditing(false);
       },
       onError: (error) => {
-        toast.error(error.message || "Something went wrong");
+        toast.failed("check the names", error);
       },
     });
 
@@ -141,12 +140,13 @@ export default function ProfessionalProfiles({
           ([_, value]) => value !== "" && value !== undefined,
         ),
       );
-      toast.loading("Validating handles...");
-      validateHandles({
-        handles: validationValues as Record<string, string>,
-      });
+      const work = toast.working("Checking the names");
+      validateHandles(
+        { handles: validationValues as Record<string, string> },
+        { onSettled: () => work.close() },
+      );
     } catch (error) {
-      toast.error("Something went wrong");
+      toast.failed("check the names");
     }
   }
 

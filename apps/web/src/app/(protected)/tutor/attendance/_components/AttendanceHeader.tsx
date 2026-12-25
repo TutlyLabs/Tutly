@@ -2,7 +2,7 @@
 
 import dayjs from "dayjs";
 import { useEffect, useId, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { BiSolidCloudUpload } from "react-icons/bi";
 import { MdDeleteOutline } from "react-icons/md";
 
@@ -187,10 +187,10 @@ export default function AttendanceHeader({
   const deleteAttendance = api.attendances.deleteClassAttendance.useMutation({
     onSuccess: () => {
       void utils.attendances.invalidate();
-      toast.success("Attendance deleted successfully");
+      toast.deleted("attendance");
     },
     onError: () => {
-      toast.error("Failed to delete attendance");
+      toast.failed("delete the attendance");
     },
   });
 
@@ -345,11 +345,11 @@ export default function AttendanceHeader({
                             onChange={(e) => {
                               const files = e.target.files;
                               if (!currentClass) {
-                                toast.error("Please select a class first");
+                                toast.check("Choose a class first");
                               } else if (files && files.length > 0) {
                                 const file = files[0];
                                 onSelectFile(file as Blob);
-                                toast.success(`File selected`);
+                                toast.done("File chosen");
                               }
                             }}
                           />

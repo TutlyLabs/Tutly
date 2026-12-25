@@ -2,7 +2,7 @@
 
 import { FileType } from "@tutly/db/browser";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { loadWithRetry } from "@/lib/load-with-retry";
 import { api } from "@/trpc/react";
@@ -114,15 +114,13 @@ export const useFileUpload = (options: FileUploadOptions) => {
 
       if (!updatedFile) throw new Error("Failed to mark file as uploaded");
 
-      toast.success("File uploaded successfully");
+      toast.done("File uploaded");
       if (onUpload) {
         await onUpload(updatedFile);
       }
       return updatedFile;
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Error uploading file",
-      );
+      toast.failed("upload the file", error);
       return null;
     } finally {
       setIsUploading(false);

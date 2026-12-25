@@ -1,9 +1,9 @@
 import js from "@eslint/js";
+import nextVitals from "eslint-config-next/core-web-vitals";
 import eslintConfigPrettier from "eslint-config-prettier";
 import turboPlugin from "eslint-config-turbo/flat";
-import tseslint from "typescript-eslint";
 import globals from "globals";
-import nextVitals from "eslint-config-next/core-web-vitals";
+import tseslint from "typescript-eslint";
 
 /**
  * Shared ESLint configuration for Next.js applications.
@@ -32,6 +32,30 @@ export default [
     },
     rules: {
       "no-undef": "off",
+    },
+  },
+  {
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "sonner",
+              message: "Use `toast` from @tutly/ui/toast.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.object.name='toast'] > Literal[value=/successfully|!$|^(Failed|Error|Please)\\b/]",
+          message:
+            'Say it plainly: toast.saved("profile"), toast.failed("save the name").',
+        },
+      ],
     },
   },
   {

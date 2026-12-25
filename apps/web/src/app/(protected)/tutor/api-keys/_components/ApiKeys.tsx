@@ -2,7 +2,7 @@
 
 import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
@@ -81,7 +81,7 @@ export default function ApiKeys() {
     ) => {
       if (!shouldApply()) return;
       if (result.error) {
-        toast.error(result.error.message ?? "Failed to load API keys");
+        toast.failed("load the keys", result.error);
         setKeys([]);
       } else {
         setKeys((result.data?.apiKeys ?? []) as unknown as ApiKeyRow[]);
@@ -112,7 +112,7 @@ export default function ApiKeys() {
     const trimmed = name.trim();
     // `requireName` is set server-side; caught here for a better message.
     if (!trimmed) {
-      toast.error("Give the key a name so you can recognise it later");
+      toast.check("Give the key a name so you can recognise it later");
       return;
     }
 
@@ -125,7 +125,7 @@ export default function ApiKeys() {
     setCreating(false);
 
     if (error) {
-      toast.error(error.message ?? "Failed to create API key");
+      toast.failed("create the key", error);
       return;
     }
 
@@ -150,10 +150,10 @@ export default function ApiKeys() {
     setRevoking(null);
 
     if (error) {
-      toast.error(error.message ?? "Failed to revoke API key");
+      toast.failed("delete the key", error);
       return;
     }
-    toast.success("API key revoked");
+    toast.deleted("API key");
     void refresh();
   };
 
@@ -162,9 +162,9 @@ export default function ApiKeys() {
     try {
       await navigator.clipboard.writeText(newKey);
       setCopied(true);
-      toast.success("Copied to clipboard");
+      toast.copied();
     } catch {
-      toast.error("Could not copy — select the key and copy it manually");
+      toast.check("Could not copy. Select the key and copy it yourself.");
     }
   };
 

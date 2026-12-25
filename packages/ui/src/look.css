@@ -556,37 +556,17 @@
   }
 }
 
-[data-look="new"] [data-sonner-toaster][data-sonner-toaster] {
-  --normal-bg: var(--raised);
-  --normal-border: transparent;
-  --normal-text: var(--foreground);
-  --success-bg: var(--raised);
-  --success-border: transparent;
-  --success-text: var(--foreground);
-  --info-bg: var(--raised);
-  --info-border: transparent;
-  --info-text: var(--foreground);
-  --warning-bg: var(--raised);
-  --warning-border: transparent;
-  --warning-text: var(--foreground);
-  --error-bg: var(--raised);
-  --error-border: transparent;
-  --error-text: var(--foreground);
-  --border-radius: 1rem;
+/* Above the tabs on a phone. */
+:root {
+  --toast-bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
+}
+@media (min-width: 48rem) {
+  :root {
+    --toast-bottom: 1.5rem;
+  }
+}
+[data-sonner-toaster][data-sonner-toaster] {
   font-family: inherit;
-}
-[data-look="new"] [data-sonner-toast][data-sonner-toast] {
-  border: 0;
-  background: var(--raised);
-  color: var(--foreground);
-  box-shadow: var(--float);
-  font-size: 0.90625rem;
-}
-[data-look="new"] [data-sonner-toast][data-type="success"] [data-icon] {
-  color: var(--success);
-}
-[data-look="new"] [data-sonner-toast][data-type="error"] [data-icon] {
-  color: var(--danger);
 }
 
 @media (prefers-reduced-motion: reduce) {

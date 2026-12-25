@@ -10,7 +10,7 @@ import {
   Trash2,
   WifiOff,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import {
   AlertDialog,
@@ -54,7 +54,7 @@ export default function DownloadsPage() {
     await removeOfflineVideo(videoId);
     setItems((prev) => prev.filter((i) => i.videoId !== videoId));
     setConfirm(null);
-    toast.success("Removed offline copy");
+    toast.deleted("offline copy");
   };
 
   return (

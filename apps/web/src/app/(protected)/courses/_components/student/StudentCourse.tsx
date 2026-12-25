@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import {
   ClassRow,
@@ -266,7 +266,7 @@ function MessageButton({ userId, name }: { userId: string; name: string }) {
   const router = useRouter();
   const open = api.chat.createOrGetDM.useMutation({
     onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
-    onError: () => toast.error("Could not open the chat. Try again."),
+    onError: () => toast.failed("open the chat"),
   });
   return (
     <Button

@@ -2,7 +2,7 @@
 
 import { useSandpack } from "@codesandbox/sandpack-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import {
   isLocalSyncSupported,
@@ -83,7 +83,7 @@ export function useLocalSync() {
 
   const start = async () => {
     if (!isLocalSyncSupported()) {
-      toast.error("Local sync needs Chrome, Edge or Brave.");
+      toast.check("Local sync needs Chrome, Edge or Brave");
       return;
     }
     const session = await startLocalSync();
@@ -104,7 +104,7 @@ export function useLocalSync() {
 
     sessionRef.current = session;
     setStatus({ kind: "active", folderName: session.rootName });
-    toast.success(`Synced with ${session.rootName}`);
+    toast.done(`Synced with ${session.rootName}`);
   };
 
   const stop = () => {

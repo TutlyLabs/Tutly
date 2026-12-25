@@ -818,9 +818,6 @@ importers:
       simple-git:
         specifier: ^4.1.0
         version: 4.1.0
-      sonner:
-        specifier: ^2.0.8
-        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       superjson:
         specifier: 2.2.7
         version: 2.2.7

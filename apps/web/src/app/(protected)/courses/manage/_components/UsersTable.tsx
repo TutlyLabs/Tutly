@@ -3,7 +3,7 @@
 import { MessageCircle, Search, UserPlus, UserX, Users } from "lucide-react";
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { useRefresh } from "@/hooks/use-refresh";
 import { ListSkeleton } from "@/components/loader/Skeletons";
 import { Pagination } from "@/components/table/Pagination";
@@ -89,7 +89,7 @@ const UserTable = ({ courseId }: { courseId: string }) => {
   };
 
   const handleEnroll = async (username: string) => {
-    const toastId = toast.loading("Enrolling user...");
+    const work = toast.working("Adding to the course");
     try {
       setLoading(true);
 
@@ -98,20 +98,18 @@ const UserTable = ({ courseId }: { courseId: string }) => {
         username,
       });
 
-      toast.dismiss(toastId);
-      toast.success(`${username} enrolled successfully`);
+      work.done(`${username} is in the course`);
       refresh();
       setLoading(false);
     } catch (err: any) {
       refresh();
       setLoading(false);
-      toast.dismiss(toastId);
-      toast.error(err.message);
+      work.failed("add this person", err);
     }
   };
 
   const handleUnenroll = async (username: string) => {
-    const toastId = toast.loading("Unenrolling user...");
+    const work = toast.working("Removing from the course");
     try {
       setLoading(true);
 
@@ -120,14 +118,12 @@ const UserTable = ({ courseId }: { courseId: string }) => {
         username,
       });
 
-      toast.dismiss(toastId);
-      toast.success(`${username} unenrolled successfully`);
+      work.done(`${username} is not in the course any more`);
       setLoading(false);
       refresh();
     } catch (err: any) {
       setLoading(false);
-      toast.dismiss(toastId);
-      toast.error(err.message);
+      work.failed("remove this person", err);
     }
   };
 
@@ -135,7 +131,7 @@ const UserTable = ({ courseId }: { courseId: string }) => {
     username: string,
     mentorUsername: string,
   ) => {
-    const toastId = toast.loading("Updating mentor...");
+    const work = toast.working("Saving the mentor");
     try {
       setLoading(true);
 
@@ -145,14 +141,12 @@ const UserTable = ({ courseId }: { courseId: string }) => {
         mentorUsername,
       });
 
-      toast.dismiss(toastId);
-      toast.success(`Mentor updated successfully`);
+      work.done("Mentor saved");
       setLoading(false);
       refresh();
     } catch (err: any) {
       setLoading(false);
-      toast.dismiss(toastId);
-      toast.error(err.message);
+      work.failed("save the mentor", err);
     }
   };
 

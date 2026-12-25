@@ -11,7 +11,7 @@ import {
 // import {  Settings } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import type { SessionUser } from "@/lib/auth";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@tutly/ui/avatar";
@@ -161,7 +161,7 @@ export function UserMenu({ user }: UserMenuProps) {
           )}
           <DropdownMenuItem
             onClick={async () => {
-              toast.info("Logging out...");
+              toast.done("Signing out");
               await logout();
             }}
             className="flex cursor-pointer items-center gap-2 text-red-600"

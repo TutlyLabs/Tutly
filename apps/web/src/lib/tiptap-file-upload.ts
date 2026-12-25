@@ -1,5 +1,5 @@
 import { FileType } from "@tutly/db/browser";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { useCallback } from "react";
 
 import { loadWithRetry } from "@/lib/load-with-retry";
@@ -120,16 +120,14 @@ export const useTiptapFileUpload = (fileUploadOptions?: FileUploadOptions) => {
           throw new Error("Failed to get file URL");
         }
 
-        toast.success("Image uploaded successfully");
+        toast.done("Image uploaded");
         return updatedFile.publicUrl;
       } catch (error) {
         if (abortSignal?.aborted) {
           throw new Error("Upload cancelled");
         }
 
-        const errorMessage =
-          error instanceof Error ? error.message : "Upload failed";
-        toast.error(errorMessage);
+        toast.failed("upload the picture", error);
         throw error;
       }
     },

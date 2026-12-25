@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Copy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import type { Outline } from "@/components/learn/ClassRow";
 import type { SessionUser } from "@/lib/auth";
@@ -173,7 +173,7 @@ function CopyLine({ name, value }: { name: string; value: string | null }) {
       type="button"
       onClick={() => {
         void navigator.clipboard.writeText(value);
-        toast.success(`${name} copied`);
+        toast.copied(name);
       }}
       className="hover:text-foreground flex cursor-pointer items-center gap-1.5 py-0.5"
     >

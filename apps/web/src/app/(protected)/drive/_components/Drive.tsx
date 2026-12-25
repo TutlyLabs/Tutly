@@ -4,7 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Download, FileText, Trash2, Upload } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
@@ -56,16 +56,16 @@ const Drive = () => {
     fileType: "OTHER",
     onUpload: async (file) => {
       if (!file?.publicUrl) return;
-      toast.success("File uploaded successfully");
+      toast.done("File uploaded");
     },
   });
 
   const { mutateAsync: archiveFile } = api.fileupload.archiveFile.useMutation({
     onSuccess: () => {
-      toast.success("File deleted successfully");
+      toast.deleted("file");
     },
     onError: () => {
-      toast.error("Failed to delete file");
+      toast.failed("delete the file");
     },
   });
 
@@ -75,7 +75,7 @@ const Drive = () => {
       if (url) void openExternalUrl(url);
     },
     onError: () => {
-      toast.error("Failed to download file");
+      toast.failed("download the file");
     },
   });
 
@@ -87,9 +87,9 @@ const Drive = () => {
     if (!file) return;
     try {
       await uploadFile(file);
-      toast.success("File uploaded successfully");
+      toast.done("File uploaded");
     } catch (err) {
-      toast.error("Upload failed");
+      toast.failed("upload the file");
       console.error("Upload error:", err);
     }
     refresh();
