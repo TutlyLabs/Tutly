@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   requireCourseReadAccess,
   requireRecordOwner,
+  requireUserInOrganization,
 } from "../lib/authorization";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
@@ -28,6 +29,7 @@ export const doubtsRouter = createTRPCRouter({
       if (doubt.courseId) {
         await requireCourseReadAccess(ctx, doubt.courseId);
       } else {
+        await requireUserInOrganization(ctx, doubt.userId);
         requireRecordOwner(ctx, doubt, { allowStaff: true });
       }
 

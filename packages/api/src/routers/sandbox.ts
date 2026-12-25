@@ -6,6 +6,11 @@ import {
 } from "@tutly/storage";
 import { z } from "zod";
 
+import {
+  canManageAssignment,
+  requireAssignmentReadAccess,
+  requireSubmissionReadAccess,
+} from "../lib/authorization";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import {
   mergeForAudience,
@@ -13,7 +18,18 @@ import {
 } from "../lib/template-policy";
 
 import { createTRPCRouter, protectedProcedure } from "../trpc";
+import { TRPCError } from "@trpc/server";
 import { db } from "@tutly/db";
+
+/** Resolves to null when the caller has no access, so the page can say so. */
+async function orNull<T>(access: Promise<T>): Promise<T | null> {
+  try {
+    return await access;
+  } catch (error) {
+    if (error instanceof TRPCError) return null;
+    throw error;
+  }
+}
 
 async function createTestSandbox(apiKey: string) {
   const sdk = new CodeSandbox(apiKey);
@@ -45,13 +61,35 @@ export const sandboxRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
 
+      const submissionAccess = input.submissionId
+        ? await orNull(requireSubmissionReadAccess(ctx, input.submissionId))
+        : null;
+      if (input.submissionId && !submissionAccess) {
+        return { allowed: false as const };
+      }
+
+      const requestedAssignmentId =
+        input.assignmentId ?? submissionAccess?.attachmentId ?? null;
+      const assignmentAccess = requestedAssignmentId
+        ? await orNull(requireAssignmentReadAccess(ctx, requestedAssignmentId))
+        : null;
+      if (requestedAssignmentId && !assignmentAccess) {
+        return { allowed: false as const };
+      }
+
       const submission = input.submissionId
         ? await ctx.db.submission.findUnique({
             where: { id: input.submissionId, status: "SUBMITTED" },
             include: {
-              enrolledUser: { include: { user: true } },
+              enrolledUser: {
+                include: {
+                  user: {
+                    select: { id: true, name: true, username: true, image: true },
+                  },
+                },
+              },
               points: true,
-              assignment: true,
+              assignment: { omit: { hiddenTestFiles: true, sandboxTemplate: true } },
             },
           })
         : null;
@@ -91,8 +129,9 @@ export const sandboxRouter = createTRPCRouter({
           })()
         : null;
 
-      const canEditTemplate =
-        currentUser.role === "INSTRUCTOR" || currentUser.role === "ADMIN";
+      const canEditTemplate = assignmentAccess
+        ? canManageAssignment(currentUser, assignmentAccess)
+        : false;
 
       let decodedSandboxTemplate: SandpackTemplate | null = null;
       const resolvedAssignmentId =
