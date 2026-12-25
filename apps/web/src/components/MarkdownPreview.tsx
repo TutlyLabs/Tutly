@@ -2,6 +2,8 @@ import MDEditor from "@uiw/react-md-editor";
 
 import { cn } from "@tutly/utils";
 
+import { isAllowedMarkdownElement, safeMarkdownUrl } from "./markdown-safety";
+
 interface MarkdownPreviewProps {
   content: string;
   className?: string;
@@ -92,6 +94,8 @@ const MarkdownPreview = ({
     >
       <MDEditor.Markdown
         source={processedContent}
+        allowElement={isAllowedMarkdownElement}
+        urlTransform={safeMarkdownUrl}
         style={{
           backgroundColor: "transparent",
           color: "inherit",

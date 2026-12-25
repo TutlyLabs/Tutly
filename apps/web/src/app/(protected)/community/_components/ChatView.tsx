@@ -34,6 +34,7 @@ import { GroupAvatar } from "./GroupSidebar";
 import { GroupInfoSheet } from "./GroupInfoSheet";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserLink } from "@/components/UserLink";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useFileUpload } from "@/components/useFileUpload";
 import { FileType } from "@tutly/db/browser";
 
@@ -181,8 +182,10 @@ export function ChatView({
     { refetchInterval: POLL_MS, staleTime: 0 },
   );
 
+  const messageKey = useIdempotencyKey();
   const send = api.chat.sendMessage.useMutation({
     onSuccess: () => {
+      messageKey.done();
       setSinceDate(new Date());
       void utils.chat.getMessages.invalidate({ groupId: group.id });
       void utils.chat.getMyGroups.invalidate();
@@ -293,12 +296,12 @@ export function ChatView({
     setText("");
     setReplyTo(null);
     setMentionQuery(null);
+    const message = { groupId: group.id, content, replyToId: replyTo?.id };
     await send.mutateAsync({
-      groupId: group.id,
-      content,
-      replyToId: replyTo?.id,
+      ...message,
+      idempotencyKey: messageKey.keyFor(message),
     });
-  }, [text, group.id, replyTo, send]);
+  }, [text, group.id, replyTo, send, messageKey]);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value;

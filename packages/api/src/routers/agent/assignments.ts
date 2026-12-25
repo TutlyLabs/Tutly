@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import {
+  canManageAssignment,
   requireAssignmentManageAccess,
   requireAssignmentReadAccess,
   requireClassManageAccess,
@@ -85,13 +86,17 @@ export const agentAssignmentsRouter = createTRPCRouter({
   get: protectedProcedure
     .input(z.object({ assignmentId: z.string() }))
     .query(async ({ ctx, input }) => {
-      await requireAssignmentReadAccess(ctx, input.assignmentId);
+      const access = await requireAssignmentReadAccess(ctx, input.assignmentId);
+      const { user } = ctx.session;
+      const canReview =
+        user.role !== "STUDENT" || canManageAssignment(user, access);
 
       const assignment = await ctx.db.attachment.findUnique({
         where: { id: input.assignmentId },
         include: {
           workspaceConfig: true,
           testCases: {
+            where: canReview ? {} : { visibility: "VISIBLE" },
             orderBy: [{ visibility: "asc" }, { createdAt: "asc" }],
             select: {
               id: true,

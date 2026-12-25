@@ -1,5 +1,21 @@
 # web
 
+## 4.9.3
+
+### Patch Changes
+
+- [#191](https://github.com/TutlyLabs/Tutly/pull/191) [`82d4f87`](https://github.com/TutlyLabs/Tutly/commit/82d4f87216244e2a940a92b34111a1d9c7c620c2) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tighten organisation checks on account administration.
+
+- [#202](https://github.com/TutlyLabs/Tutly/pull/202) [`1c6421d`](https://github.com/TutlyLabs/Tutly/commit/1c6421dd9b9ad41c674532ea47976b3ee4a6c313) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Run static previews in their own origin and tighten markdown rendering.
+
+- [#203](https://github.com/TutlyLabs/Tutly/pull/203) [`4a9cb1b`](https://github.com/TutlyLabs/Tutly/commit/4a9cb1bef5503f4b11afacbff69766336150c114) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tighten repository access checks and upload handling.
+
+- [#196](https://github.com/TutlyLabs/Tutly/pull/196) [`95713ce`](https://github.com/TutlyLabs/Tutly/commit/95713ce1dc080ac9ab0441c48e4d5effa2aa79f2) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Scope class, leaderboard and attendance data to the viewer.
+
+- [#192](https://github.com/TutlyLabs/Tutly/pull/192) [`1a847f0`](https://github.com/TutlyLabs/Tutly/commit/1a847f0d6070a82ecb2d3d28dfba69b18f4fab31) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tighten organisation checks on courses, assignments, files and videos.
+
+- [#197](https://github.com/TutlyLabs/Tutly/pull/197) [`c6cd1d9`](https://github.com/TutlyLabs/Tutly/commit/c6cd1d9a89cde1f4cd8692f1bf288390210979d7) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tighten account management checks and trim profile and people responses.
+
 ## 4.9.2
 
 ### Patch Changes

@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
 import { createLogger } from "@tutly/logger";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:vscode");
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const token = searchParams.get("token");
@@ -16,6 +17,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Missing token" }, { status: 400 });
     }
 
+    if (!process.env.TUTLY_VSCODE_SECRET) {
+      throw new Error("TUTLY_VSCODE_SECRET is not set");
+    }
     const secret = new TextEncoder().encode(process.env.TUTLY_VSCODE_SECRET);
 
     try {
@@ -36,3 +40,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestContext(handleGet);

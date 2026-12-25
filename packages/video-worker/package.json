@@ -6,8 +6,8 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
-    "dev": "tsx watch --env-file=.env src/index.ts",
-    "start": "node --env-file=.env dist/index.js",
+    "dev": "tsx watch --env-file=.env src/index.ts | pino-pretty",
+    "start": "node --import tsx --env-file=.env dist/index.js",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
     "typecheck": "tsc --noEmit"
   },
@@ -17,12 +17,11 @@
     "@bull-board/express": "^6.21.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@tutly/db": "workspace:*",
+    "@tutly/logger": "workspace:*",
     "bullmq": "^5.81.6",
     "express": "^5.3.0",
     "fluent-ffmpeg": "^2.1.3",
     "ioredis": "^5.11.1",
-    "pino": "^9.14.0",
-    "pino-pretty": "^11.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -32,6 +31,7 @@
     "@types/fluent-ffmpeg": "^2.1.28",
     "@types/node": "^25.9.12",
     "eslint": "^9.39.5",
+    "pino-pretty": "^11.3.0",
     "tsx": "^4.23.15",
     "typescript": "5.9.3"
   }

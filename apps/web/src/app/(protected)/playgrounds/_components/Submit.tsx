@@ -7,6 +7,7 @@ import Confetti from "react-confetti";
 import { toast } from "sonner";
 import { IoWarningOutline } from "react-icons/io5";
 import { useRouter } from "next/navigation";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { api } from "@/trpc/react";
 import Link from "next/link";
 
@@ -40,6 +41,7 @@ const Submit = ({
   const { files } = sandpack || {};
   const router = useRouter();
   const createSubmission = api.submissions.createSubmission.useMutation();
+  const submissionKey = useIdempotencyKey();
 
   const handleSubmit = async () => {
     if (!user?.username || !user.email || !assignmentDetails?.title) {
@@ -60,7 +62,9 @@ const Submit = ({
         assignmentDetails,
         mentorDetails,
         files,
+        idempotencyKey: submissionKey.keyFor([assignmentDetails.id, files]),
       });
+      submissionKey.done();
 
       toast.dismiss();
 

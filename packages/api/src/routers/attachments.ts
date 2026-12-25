@@ -47,6 +47,12 @@ export const attachmentsRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
+      if (!input.courseId && !input.classId) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "An assignment needs a course or a class",
+        });
+      }
       // The role grant alone does not say *which* course may be written to.
       if (input.courseId) await requireCourseManageAccess(ctx, input.courseId);
       if (input.classId) await requireClassManageAccess(ctx, input.classId);
@@ -253,7 +259,7 @@ export const attachmentsRouter = createTRPCRouter({
         where: {
           attachmentType: "ASSIGNMENT",
           classId: null,
-          OR: [{ courseId: input.courseId }, { courseId: null }],
+          courseId: input.courseId,
         },
         include: {
           course: { select: { id: true, title: true } },

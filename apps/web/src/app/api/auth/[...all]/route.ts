@@ -1,3 +1,4 @@
+import { withRequestContext } from "@/lib/request-context";
 import { toNextJsHandler } from "better-auth/next-js";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -5,7 +6,11 @@ import { hasPermission } from "@tutly/auth/access-control";
 import type { Role } from "@tutly/db/browser";
 import { auth } from "@/server/auth";
 
-const handlers = toNextJsHandler(auth);
+const authHandlers = toNextJsHandler(auth);
+const handlers = {
+  GET: withRequestContext(authHandlers.GET),
+  POST: withRequestContext(authHandlers.POST),
+};
 
 /**
  * The api-key plugin mounts `/api-key/*` here and requires only *a* session, so

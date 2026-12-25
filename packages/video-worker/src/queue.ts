@@ -1,5 +1,6 @@
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
+import { resolveRequestId, runWithRequestContext } from "@tutly/logger";
 
 import { env } from "./env.js";
 import { processVideoJob, type VideoJobData } from "./job.js";
@@ -17,7 +18,11 @@ export const videoQueue = new Queue<VideoJobData>(QUEUE_NAME, { connection });
 export function startWorker() {
   const worker = new Worker<VideoJobData>(
     QUEUE_NAME,
-    async (job) => processVideoJob(job.data, job),
+    async (job) =>
+      runWithRequestContext(
+        { requestId: resolveRequestId(job.data.requestId) },
+        () => processVideoJob(job.data, job),
+      ),
     {
       connection,
       concurrency: env.CONCURRENCY,

@@ -1,17 +1,17 @@
+import { createPlatformFetch } from "./client";
+
 const GITHUB_API = "https://api.github.com/users/";
 
+const fetch = createPlatformFetch("GitHub");
+
 export async function isHandleValid(handle: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${GITHUB_API}${handle}`);
-    return response.ok;
-  } catch {
-    return false;
-  }
+  const response = await fetch(`${GITHUB_API}${encodeURIComponent(handle)}`);
+  return response.ok;
 }
 
 export async function getScore(handle: string) {
   try {
-    const response = await fetch(`${GITHUB_API}${handle}`);
+    const response = await fetch(`${GITHUB_API}${encodeURIComponent(handle)}`);
     if (!response.ok) throw new Error("User not found");
 
     const data = (await response.json()) as {

@@ -9,6 +9,7 @@ import { createLogger } from "@tutly/logger";
 import { TOOLS, type ToolDefinition } from "@tutly/mcp-tools";
 import { auth } from "@/server/auth";
 import { MCP_RESOURCE_URL } from "@/lib/constants";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:mcp");
 
@@ -165,4 +166,4 @@ const handler = withTutlyMcpAuth(
   },
 );
 
-export { handler as POST };
+export const POST = withRequestContext(handler);

@@ -8,7 +8,12 @@ import {
   resolveTargetMentorUsername,
   resolveTargetUsername,
 } from "../lib/authorization";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import { cacheCourseStatistics } from "../lib/cached-reads";
+import {
+  createTRPCRouter,
+  mentorProcedure,
+  protectedProcedure,
+} from "../trpc";
 
 type AttendanceWithClass = {
   class: {
@@ -28,6 +33,7 @@ export const statisticsRouter = createTRPCRouter({
         mentorUsername: z.string().optional(),
       }),
     )
+    .use(cacheCourseStatistics)
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
       await requireCourseReadAccess(ctx, input.courseId);
@@ -108,6 +114,7 @@ export const statisticsRouter = createTRPCRouter({
         mentorUsername: z.string().optional(),
       }),
     )
+    .use(cacheCourseStatistics)
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
       await requireCourseReadAccess(ctx, input.courseId);
@@ -196,6 +203,7 @@ export const statisticsRouter = createTRPCRouter({
         mentorUsername: z.string().optional(),
       }),
     )
+    .use(cacheCourseStatistics)
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
       await requireCourseReadAccess(ctx, input.courseId);
@@ -269,7 +277,7 @@ export const statisticsRouter = createTRPCRouter({
       });
     }),
 
-  getAllMentees: protectedProcedure
+  getAllMentees: mentorProcedure
     .input(
       z.object({
         courseId: z.string(),
@@ -303,9 +311,7 @@ export const statisticsRouter = createTRPCRouter({
               },
             },
             role: "STUDENT",
-            organization: {
-              id: currentUser.organization?.id,
-            },
+            organizationId: currentUser.organizationId ?? "",
           },
           include: {
             course: true,
@@ -323,9 +329,7 @@ export const statisticsRouter = createTRPCRouter({
               },
             },
             role: "STUDENT",
-            organization: {
-              id: currentUser.organization?.id,
-            },
+            organizationId: currentUser.organizationId ?? "",
           },
           include: {
             course: true,
@@ -337,7 +341,7 @@ export const statisticsRouter = createTRPCRouter({
       return students ?? [];
     }),
 
-  getAllMentors: protectedProcedure
+  getAllMentors: mentorProcedure
     .input(
       z.object({
         courseId: z.string(),
@@ -356,9 +360,7 @@ export const statisticsRouter = createTRPCRouter({
             },
           },
           role: "MENTOR",
-          organization: {
-            id: currentUser.organization?.id,
-          },
+          organizationId: currentUser.organizationId ?? "",
         },
         include: {
           course: true,

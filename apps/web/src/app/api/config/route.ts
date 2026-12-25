@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@tutly/db";
 import { SignJWT } from "jose";
 import { createLogger } from "@tutly/logger";
+import { createTRPCContext } from "@tutly/api";
+import {
+  canManageAssignment,
+  requireAssignmentReadAccess,
+} from "@tutly/api/lib/authorization";
+import type { SessionWithUser } from "@tutly/auth/session";
 import { auth } from "@/server/auth";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:config");
 
@@ -28,11 +35,12 @@ interface TutlyConfig {
   readonly?: string[];
 }
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
-    const isInstructor =
-      session?.user?.role === "INSTRUCTOR" || session?.user?.role === "ADMIN";
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const { searchParams } = new URL(req.url);
     const assignmentId = searchParams.get("assignmentId");
@@ -44,6 +52,24 @@ export async function GET(req: NextRequest) {
         { status: 400 },
       );
     }
+
+    const ctx = await createTRPCContext({
+      headers: req.headers,
+      session: session as SessionWithUser,
+    });
+    const access = await requireAssignmentReadAccess(ctx, assignmentId).catch(
+      () => null,
+    );
+    if (!access) {
+      return NextResponse.json(
+        { error: "Assignment not found" },
+        { status: 404 },
+      );
+    }
+    const isInstructor = canManageAssignment(
+      session.user as SessionWithUser["user"],
+      access,
+    );
 
     const assignment = await db.attachment.findUnique({
       where: { id: assignmentId },
@@ -85,6 +111,9 @@ export async function GET(req: NextRequest) {
       isInstructor,
     };
 
+    if (!process.env.TUTLY_VSCODE_SECRET) {
+      throw new Error("TUTLY_VSCODE_SECRET is not set");
+    }
     const secret = new TextEncoder().encode(process.env.TUTLY_VSCODE_SECRET);
 
     const token = await new SignJWT(configPayload)
@@ -105,3 +134,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestContext(handleGet);

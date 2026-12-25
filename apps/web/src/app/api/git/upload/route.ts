@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { invalidateCoursesOf } from "@tutly/api/lib/cache-invalidation";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { commitAndPushZip } from "@/lib/git-operations";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:git");
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+async function handlePost(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     if (!session?.user) {
@@ -27,16 +31,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: "File is too large" }, { status: 413 });
+    }
+
+    const target = await db.attachment.findUnique({
+      where: { id: assignmentId },
+      select: { courseId: true },
+    });
+    if (!target?.courseId) {
+      return NextResponse.json(
+        { error: "Assignment not found" },
+        { status: 404 },
+      );
+    }
+
     // 1. Get Submission Repo Info
     const enrolledUser = await db.enrolledUsers.findFirst({
       where: {
         username: session.user.username,
-        courseId: (
-          await db.attachment.findUnique({
-            where: { id: assignmentId },
-            select: { courseId: true },
-          })
-        )?.courseId,
+        courseId: target.courseId,
       },
       include: {
         user: true,
@@ -126,6 +140,7 @@ export async function POST(req: NextRequest) {
           submissionDate: new Date(),
         },
       });
+      await invalidateCoursesOf(db, { submission: submission.id });
     }
 
     return NextResponse.json({
@@ -141,3 +156,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withRequestContext(handlePost);

@@ -8,6 +8,18 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./lib/outbound": {
+      "types": "./src/lib/outbound.ts",
+      "default": "./src/lib/outbound.ts"
+    },
+    "./lib/authorization": {
+      "types": "./src/lib/authorization.ts",
+      "default": "./src/lib/authorization.ts"
+    },
+    "./lib/cache-invalidation": {
+      "types": "./src/lib/cache-invalidation.ts",
+      "default": "./src/lib/cache-invalidation.ts"
+    },
     "./lib/test-run-scoring": {
       "types": "./src/lib/test-run-scoring.ts",
       "default": "./src/lib/test-run-scoring.ts"
@@ -39,6 +51,7 @@
     "@tutly/auth": "workspace:*",
     "@tutly/db": "workspace:*",
     "@tutly/logger": "workspace:*",
+    "@tutly/redis": "workspace:*",
     "@tutly/storage": "workspace:*",
     "@tutly/utils": "workspace:*",
     "bcryptjs": "^3.0.3",

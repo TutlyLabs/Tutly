@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -6,7 +7,9 @@ import {
   requireAssignmentManageAccess,
   requireSubmissionReadAccess,
 } from "../lib/authorization";
+import { withLock } from "../lib/idempotency";
 import { enqueueTestRun, enqueueTestRunBatch } from "../lib/runner-client";
+import { queueTestRun } from "../lib/submission-writes";
 import { scoreReportedResults } from "../lib/test-run-scoring";
 import { projectTestRunForViewer } from "../lib/test-visibility";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
@@ -183,36 +186,14 @@ export const testRunsRouter = createTRPCRouter({
         });
       }
 
-      const previousAttempts = await ctx.db.submissionTestRun.count({
-        where: { submissionId: submission.id },
-      });
-
-      const run = await ctx.db.submissionTestRun.create({
-        data: {
+      const run = await withLock(ctx.db, ["test-run", submission.id], (tx) =>
+        queueTestRun(tx, {
           submissionId: submission.id,
           assignmentId: submission.attachmentId,
-          provider: "LOCAL",
           trigger: "instructor-rerun",
-          status: "QUEUED",
-          attempt: previousAttempts + 1,
-          triggeredByUserId: user.id,
-          outputSummary: { queued: true } as never,
-        },
-      });
-
-      await ctx.db.submissionReview.upsert({
-        where: { submissionId: submission.id },
-        create: {
-          submissionId: submission.id,
-          assignmentId: submission.attachmentId,
-          status: "NEEDS_REVIEW",
-          testRunId: run.id,
-        },
-        update: {
-          status: "NEEDS_REVIEW",
-          testRunId: run.id,
-        },
-      });
+          userId: user.id,
+        }),
+      );
 
       void enqueueTestRun(run.id);
 
@@ -228,50 +209,48 @@ export const testRunsRouter = createTRPCRouter({
       );
       const user = ctx.session.user;
 
-      const recentBulk = await ctx.db.submissionTestRun.count({
-        where: {
-          assignmentId: assignment.id,
-          trigger: "rerun-all",
-          createdAt: { gt: new Date(Date.now() - 5 * 60 * 1000) },
-        },
-      });
-      if (recentBulk > 0) {
-        throw new TRPCError({
-          code: "TOO_MANY_REQUESTS",
-          message:
-            "A bulk rerun was triggered for this assignment in the last 5 minutes",
-        });
-      }
-
-      const submissions = await ctx.db.submission.findMany({
-        where: { attachmentId: assignment.id },
-        select: { id: true, _count: { select: { testRuns: true } } },
-      });
-
-      if (submissions.length === 0) {
-        return { count: 0 };
-      }
-
-      const created = await ctx.db.$transaction(
-        submissions.map((submission) =>
-          ctx.db.submissionTestRun.create({
-            data: {
-              submissionId: submission.id,
+      const runIds = await withLock(
+        ctx.db,
+        ["rerun-all", assignment.id],
+        async (tx) => {
+          const recentBulk = await tx.submissionTestRun.count({
+            where: {
               assignmentId: assignment.id,
-              provider: "LOCAL",
               trigger: "rerun-all",
-              status: "QUEUED",
-              attempt: submission._count.testRuns + 1,
-              triggeredByUserId: user.id,
-              outputSummary: { queued: true } as never,
+              createdAt: { gt: new Date(Date.now() - 5 * 60 * 1000) },
             },
-          }),
-        ),
+          });
+          if (recentBulk > 0) {
+            throw new TRPCError({
+              code: "TOO_MANY_REQUESTS",
+              message:
+                "A bulk rerun was triggered for this assignment in the last 5 minutes",
+            });
+          }
+
+          const submissions = await tx.submission.findMany({
+            where: { attachmentId: assignment.id },
+            select: { id: true, _count: { select: { testRuns: true } } },
+          });
+          const runs = submissions.map((submission) => ({
+            id: randomUUID(),
+            submissionId: submission.id,
+            assignmentId: assignment.id,
+            provider: "LOCAL" as const,
+            trigger: "rerun-all",
+            status: "QUEUED" as const,
+            attempt: submission._count.testRuns + 1,
+            triggeredByUserId: user.id,
+            outputSummary: { queued: true },
+          }));
+          await tx.submissionTestRun.createMany({ data: runs });
+          return runs.map((run) => run.id);
+        },
       );
 
-      void enqueueTestRunBatch(created.map((run) => run.id));
+      if (runIds.length > 0) void enqueueTestRunBatch(runIds);
 
-      return { count: created.length };
+      return { count: runIds.length };
     }),
 
   getForSubmission: protectedProcedure

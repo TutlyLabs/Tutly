@@ -1,0 +1,35 @@
+{
+  "name": "@tutly/redis",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/fake-redis.ts",
+      "default": "./src/testing/fake-redis.ts"
+    }
+  },
+  "scripts": {
+    "lint": "eslint \"src/**/*.ts*\" --max-warnings 0",
+    "lint:fix": "eslint \"src/**/*.ts*\" --fix",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tutly/logger": "workspace:*",
+    "ioredis": "^5.11.1",
+    "superjson": "2.2.7"
+  },
+  "devDependencies": {
+    "@tutly/eslint-config": "workspace:*",
+    "@tutly/typescript-config": "workspace:*",
+    "@types/node": "^25.9.12",
+    "eslint": "^9.39.5",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

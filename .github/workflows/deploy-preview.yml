@@ -1,0 +1,113 @@
+name: Deploy Previews
+
+# Off unless the repository variable VERCEL_PREVIEWS is "true". Without a valid
+# token it is skipped with a warning, so it can never block a pull request.
+
+on:
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "apps/landing/**"
+      - "apps/web/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  plan:
+    name: plan previews
+    if: ${{ vars.VERCEL_PREVIEWS == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.plan.outputs.apps }}
+    steps:
+      - name: Choose apps to deploy
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          skip() {
+            echo "::warning::Previews skipped: $1"
+            echo "apps=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          [ -n "$VERCEL_TOKEN" ] || skip "no token is available."
+          status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer $VERCEL_TOKEN" https://api.vercel.com/v2/user || true)"
+          [ "$status" = 200 ] || skip "the token was rejected ($status)."
+
+          files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --paginate --jq '.[].filename')"
+          changed() { grep -qE "$1" <<< "$files"; }
+          apps=()
+          for app in web landing api; do
+            if changed "^apps/$app/" || changed '^(packages/|pnpm-lock\.yaml$)'; then apps+=("$app"); fi
+          done
+          echo "apps=$(printf '%s\n' "${apps[@]}" | jq -Rnc '[inputs | select(. != "")]')" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: preview (${{ matrix.app }})
+    needs: plan
+    if: ${{ needs.plan.outputs.apps != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ matrix.app == 'web' && secrets.VERCEL_PROJECT_ID_WEB || matrix.app == 'landing' && secrets.VERCEL_PROJECT_ID_LANDING || secrets.VERCEL_PROJECT_ID_API }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./tooling/github/setup
+
+      - name: Build API app
+        if: matrix.app == 'api'
+        run: pnpm turbo run build --filter=api
+
+      - name: Deploy to Vercel
+        id: deploy
+        uses: ./tooling/github/vercel-deploy
+        with:
+          token: ${{ secrets.VERCEL_TOKEN }}
+          environment: preview
+          working-directory: ${{ matrix.app == 'api' && 'apps/api' || '.' }}
+
+      - name: Comment on PR
+        uses: actions/github-script@v9
+        env:
+          APP: ${{ matrix.app }}
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+        with:
+          script: |
+            const marker = `<!-- preview:${process.env.APP} -->`;
+            const body = `${marker}\n**Preview (${process.env.APP}):** ${process.env.DEPLOYMENT_URL}`;
+            const target = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            };
+            const comments = await github.paginate(github.rest.issues.listComments, target);
+            const existing = comments.find(
+              (c) => c.user.login === "github-actions[bot]" && c.body.includes(marker),
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({ ...target, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...target, body });
+            }

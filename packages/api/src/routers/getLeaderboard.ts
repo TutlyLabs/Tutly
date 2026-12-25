@@ -1,7 +1,11 @@
 import { z } from "zod";
 
 import { requireCourseReadAccess } from "../lib/authorization";
-import { createTRPCRouter, permissionProcedure } from "../trpc";
+import {
+  createTRPCRouter,
+  mentorProcedure,
+  permissionProcedure,
+} from "../trpc";
 
 export const leaderboardRouter = createTRPCRouter({
   getLeaderboardData: permissionProcedure("leaderboard", "read").query(
@@ -168,7 +172,7 @@ export const leaderboardRouter = createTRPCRouter({
     },
   ),
 
-  getTutorLeaderboardData: permissionProcedure("leaderboard", "read")
+  getTutorLeaderboardData: mentorProcedure
     .input(
       z.object({
         course: z.string().optional(),
