@@ -9,9 +9,9 @@ import { isStaff, requireCourseReadAccess } from "../lib/authorization";
 import { getStudentSummary } from "../lib/points";
 import {
   assertCanManageAccount,
+  claimIdentities,
   deleteUnusedAccount,
   publicProfileDetails,
-  requireFreeIdentities,
   requireManageableUser,
   saveCredentialPassword,
   storingIdentity,
@@ -244,13 +244,13 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      await requireFreeIdentities(ctx.db, [input]);
+      const [username] = await claimIdentities(ctx.db, [input]);
 
       const creation = ctx.db.$transaction(async (tx) => {
         const createdUser = await tx.user.create({
           data: {
             name: input.name,
-            username: input.username,
+            username: username!,
             email: input.email,
             role: input.role as Role,
             organization: {
@@ -289,14 +289,14 @@ export const usersRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       assertCanAssignRole(ctx.session.user.role, input.role);
       await requireManageableUser(ctx, input.id);
-      await requireFreeIdentities(ctx.db, [input]);
+      const [username] = await claimIdentities(ctx.db, [input]);
 
       return storingIdentity(
         ctx.db.user.update({
           where: { id: input.id },
           data: {
             name: input.name,
-            username: input.username,
+            username,
             email: input.email,
             role: input.role as Role,
           },
@@ -351,13 +351,14 @@ export const usersRouter = createTRPCRouter({
         assertCanManageAccount(ctx.session.user, colleague);
       }
       const byEmail = new Map(colleagues.map((user) => [user.email, user]));
-      await requireFreeIdentities(
+      const usernames = await claimIdentities(
         ctx.db,
         input.map((row) => ({ ...row, id: byEmail.get(row.email)?.id })),
       );
 
       const writes = Promise.all(
-        input.map(async (userData) => {
+        input.map(async (userData, index) => {
+          const username = usernames[index]!;
           const existingUser = byEmail.get(userData.email);
 
           const hashedPassword =
@@ -371,7 +372,7 @@ export const usersRouter = createTRPCRouter({
                 where: { id: existingUser.id },
                 data: {
                   name: userData.name,
-                  username: userData.username,
+                  username,
                   role: userData.role as Role,
                 },
               });
@@ -393,7 +394,7 @@ export const usersRouter = createTRPCRouter({
             const createdUser = await tx.user.create({
               data: {
                 name: userData.name,
-                username: userData.username,
+                username,
                 email: userData.email,
                 organization: {
                   connect: { id: ctx.session.user.organization?.id },
