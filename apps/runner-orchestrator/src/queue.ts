@@ -47,9 +47,23 @@ export function enqueue(testRunId: string) {
   void tick();
 }
 
+let draining = false;
+
+export function isDraining(): boolean {
+  return draining;
+}
+
+/** Starts nothing new and resolves when the running jobs have finished. */
+export async function drainQueue(pollMs = 250): Promise<void> {
+  draining = true;
+  while (active.size > 0) {
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
 let ticking = false;
 async function tick() {
-  if (ticking) return;
+  if (ticking || draining) return;
   ticking = true;
   try {
     while (pending.length > 0 && active.size < env.CONCURRENCY) {
