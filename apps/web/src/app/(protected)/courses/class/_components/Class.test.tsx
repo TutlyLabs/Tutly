@@ -23,7 +23,9 @@ vi.mock("@/trpc/react", () => {
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/components/editor/RichTextEditor", () => ({
-  default: () => <div>notes editor</div>,
+  default: ({ initialValue }: { initialValue: unknown }) => (
+    <div>notes editor {JSON.stringify(initialValue)}</div>
+  ),
 }));
 vi.mock("./videoEmbeds/VideoPlayer", () => ({
   default: ({ videoId }: { videoId: string }) => <div>player {videoId}</div>,
@@ -94,6 +96,17 @@ describe("class notes", () => {
 
   it("keeps the editor closed until it knows whether there is a note", () => {
     expect(render(recorded, undefined)).toContain("Loading notes");
+  });
+
+  it.each([
+    ["text", { descriptionJson: { type: "doc", content: "Roll back" } }],
+    [
+      "an older plain note",
+      { descriptionJson: null, description: "Roll back" },
+    ],
+  ])("opens with the saved note as %s", (_, note) => {
+    // The first render counts: the editor does not look again later.
+    expect(render(recorded, { tags: [], ...note })).toContain("Roll back");
   });
 
   it("keeps no old copy that could cover the saved note", () => {

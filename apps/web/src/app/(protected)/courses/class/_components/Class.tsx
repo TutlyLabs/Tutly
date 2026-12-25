@@ -304,6 +304,7 @@ export default function Class({
   } = classDetails;
   const { videoLink, videoType } = video ?? {};
   const isBookmarked = !!bookmarkData;
+  const savedNote = notesData?.descriptionJson ?? notesData?.description ?? "";
 
   const isCourseAdmin = currentUser?.adminForCourses?.some(
     (course: { id: string }) => course.id === courseId,
@@ -921,7 +922,7 @@ export default function Class({
 
         {notesData !== undefined ? (
           <RichTextEditor
-            initialValue={notesJson ?? notes ?? ""}
+            initialValue={notesJson ?? (notes || savedNote)}
             onChange={(jsonValue: string) => {
               setNotesJson(jsonValue ? JSON.parse(jsonValue) : null);
             }}
