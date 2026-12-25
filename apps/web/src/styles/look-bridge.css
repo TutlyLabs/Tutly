@@ -1,0 +1,89 @@
+/*
+ * Keeps screens that are not rebuilt yet in line with the new look: their
+ * blue-tinted greys and blues become the neutral ones, amber and orange turn
+ * grey, and resting cards lose their shadow. Delete this file once every
+ * screen is rebuilt.
+ */
+:root[data-look="new"] {
+  --color-slate-50: #f6f6f5;
+  --color-slate-100: #f3f2f0;
+  --color-slate-200: #e9e9e7;
+  --color-slate-300: #d6d6d2;
+  --color-slate-400: #a3a3a3;
+  --color-slate-500: #666a72;
+  --color-slate-600: #4b4f57;
+  --color-slate-700: #333539;
+  --color-slate-800: #242424;
+  --color-slate-900: #181818;
+  --color-slate-950: #0e0e0e;
+  --color-gray-50: #f6f6f5;
+  --color-gray-100: #f3f2f0;
+  --color-gray-200: #e9e9e7;
+  --color-gray-300: #d6d6d2;
+  --color-gray-400: #a3a3a3;
+  --color-gray-500: #666a72;
+  --color-gray-600: #4b4f57;
+  --color-gray-700: #333539;
+  --color-gray-800: #242424;
+  --color-gray-900: #181818;
+  --color-gray-950: #0e0e0e;
+  --color-amber-50: var(--color-slate-50);
+  --color-amber-100: var(--color-slate-100);
+  --color-amber-200: var(--color-slate-200);
+  --color-amber-300: var(--color-slate-300);
+  --color-amber-400: var(--color-slate-400);
+  --color-amber-500: var(--color-slate-500);
+  --color-amber-600: var(--color-slate-600);
+  --color-amber-700: var(--color-slate-700);
+  --color-amber-800: var(--color-slate-800);
+  --color-amber-900: var(--color-slate-900);
+  --color-amber-950: var(--color-slate-950);
+  --color-orange-50: var(--color-slate-50);
+  --color-orange-100: var(--color-slate-100);
+  --color-orange-200: var(--color-slate-200);
+  --color-orange-300: var(--color-slate-300);
+  --color-orange-400: var(--color-slate-400);
+  --color-orange-500: var(--color-slate-500);
+  --color-orange-600: var(--color-slate-600);
+  --color-orange-700: var(--color-slate-700);
+  --color-orange-800: var(--color-slate-800);
+  --color-orange-900: var(--color-slate-900);
+  --color-orange-950: var(--color-slate-950);
+  --color-yellow-50: var(--color-slate-50);
+  --color-yellow-100: var(--color-slate-100);
+  --color-yellow-200: var(--color-slate-200);
+  --color-yellow-300: var(--color-slate-300);
+  --color-yellow-400: var(--color-slate-400);
+  --color-yellow-500: var(--color-slate-500);
+  --color-yellow-600: var(--color-slate-600);
+  --color-yellow-700: var(--color-slate-700);
+  --color-yellow-800: var(--color-slate-800);
+  --color-yellow-900: var(--color-slate-900);
+  --color-yellow-950: var(--color-slate-950);
+}
+
+[data-look="new"] :is(.shadow-xs, .shadow-sm, .shadow) {
+  --tw-shadow: 0 0 #0000;
+}
+
+/* These pages count on the height of today's top bar. */
+[data-look="new"] {
+  & .h-\[calc\(100vh-4rem\)\],
+  & .sm\:h-\[calc\(100vh-4rem\)\] {
+    height: calc(100dvh - 5rem - env(safe-area-inset-top));
+  }
+  & .h-\[calc\(100vh-7rem\)\] {
+    height: calc(100dvh - 9rem - env(safe-area-inset-top));
+  }
+
+  @media (max-width: 47.9375rem) {
+    & .h-\[calc\(100vh-4rem\)\],
+    & .h-\[calc\(100vh-3\.5rem\)\],
+    & .h-\[calc\(100vh-7rem\)\] {
+      height: calc(
+        100dvh - 7.75rem - env(safe-area-inset-top) -
+          env(safe-area-inset-bottom)
+      );
+    }
+  }
+}

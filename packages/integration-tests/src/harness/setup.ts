@@ -11,6 +11,7 @@ import {
 } from "./services";
 
 const UNUSED_SERVICES = [
+  "REDIS_URL",
   "FIREBASE_SERVICE_ACCOUNT_JSON",
   "CLOUDFLARE_API_TOKEN",
   "COOLIFY_TOKEN",
@@ -40,6 +41,7 @@ async function prepareWorker() {
     AWS_ACCESS_KEY: "integration-tests",
     AWS_SECRET_KEY: "integration-tests",
     AWS_S3_PUBLIC_URL: "https://media.example.test",
+    RESEND_API_KEY: "integration-tests",
     TEST_RUNNER_URL: TEST_RUNNER,
     TEST_RUNNER_SECRET: SERVICE_SECRET,
     VIDEO_WORKER_URL: VIDEO_WORKER,

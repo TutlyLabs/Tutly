@@ -4,7 +4,6 @@ import { LayoutGrid, List, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
 import { useSearchParams } from "next/navigation";
 
 import { Badge } from "@tutly/ui/badge";
@@ -26,6 +25,7 @@ import {
 } from "@tutly/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { Pagination } from "@/components/table/Pagination";
+import { loadWithRetry } from "@/lib/load-with-retry";
 import { api } from "@/trpc/react";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
@@ -135,9 +135,10 @@ export default function AttendanceClient({
     setSelectedStudent(student);
   };
 
-  const onSelectFile = (file: Blob) => {
+  const onSelectFile = async (file: Blob) => {
     setSelectedFile(file);
     try {
+      const XLSX = await loadWithRetry(() => import("xlsx"));
       const reader = new FileReader();
 
       reader.onload = (e) => {
@@ -220,8 +221,8 @@ export default function AttendanceClient({
       toast.success("Attendance uploaded successfully");
       void utils.attendances.invalidate();
     },
-    onError: () => {
-      toast.error("Failed to upload attendance");
+    onError: (error) => {
+      toast.error(error.message || "Failed to upload attendance");
     },
   });
 

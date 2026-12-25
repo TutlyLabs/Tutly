@@ -13,7 +13,7 @@ import { requireDeletableAssignment } from "../lib/deletions";
 import { parseDueDate } from "../lib/india-time";
 import { sandpackTemplateSchema } from "../lib/sandpack-template-schema";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
-import { templateColumns } from "../lib/submission-rules";
+import { courseIdSchema, paginationSchema, toPage } from "../schemas/common";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -178,36 +178,48 @@ export const attachmentsRouter = createTRPCRouter({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const enrolledUser = await ctx.db.enrolledUsers.findFirst({
-        where: {
-          username: ctx.session.user.username,
-          courseId: input.courseId,
-        },
+      const ownEnrolment = {
+        username: ctx.session.user.username,
+        courseId: input.courseId,
+      };
+      const enrolments = await ctx.db.enrolledUsers.count({
+        where: ownEnrolment,
       });
+      if (enrolments === 0) return [];
 
       return ctx.db.attachment.findMany({
-        // Not enrolled: match nothing, but keep one return type for RouterOutputs.
-        where: enrolledUser
-          ? { courseId: input.courseId, attachmentType: "ASSIGNMENT" }
-          : { id: { in: [] } },
-        omit: templateColumns,
-        include: {
+        where: {
+          attachmentType: "ASSIGNMENT",
+          OR: [
+            { courseId: input.courseId },
+            { courseId: null, class: { courseId: input.courseId } },
+          ],
+        },
+        select: {
+          id: true,
+          title: true,
+          link: true,
+          dueDate: true,
+          classId: true,
+          courseId: true,
+          submissionMode: true,
+          maxSubmissions: true,
+          createdAt: true,
           submissions: {
-            where: {
-              enrolledUserId: enrolledUser?.id ?? "",
-              status: "SUBMITTED",
-            },
-            include: {
+            where: { enrolledUser: ownEnrolment, status: "SUBMITTED" },
+            select: {
+              id: true,
+              enrolledUserId: true,
+              submissionDate: true,
               points: {
                 select: { category: true, score: true, maxScore: true },
               },
               review: { select: { status: true } },
             },
+            orderBy: [{ submissionDate: "asc" }, { id: "asc" }],
           },
         },
-        orderBy: {
-          createdAt: "desc",
-        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       });
     }),
   // Writes the starter/hidden-test payload for an assignment, so it must be
@@ -255,6 +267,43 @@ export const attachmentsRouter = createTRPCRouter({
       });
     }),
 
+  listUnlinkedAssignments: permissionProcedure("assignment", "link")
+    .input(
+      paginationSchema.extend({
+        courseId: courseIdSchema,
+        search: z.string().trim().max(100).optional(),
+      }),
+    )
+    .query(async ({ ctx, input: { courseId, search, page, limit } }) => {
+      await requireCourseManageAccess(ctx, courseId);
+      const where = {
+        attachmentType: "ASSIGNMENT" as const,
+        classId: null,
+        courseId,
+        ...(search && {
+          title: { contains: search, mode: "insensitive" as const },
+        }),
+      };
+      const [items, total] = await Promise.all([
+        ctx.db.attachment.findMany({
+          where,
+          select: {
+            id: true,
+            title: true,
+            submissionMode: true,
+            dueDate: true,
+            course: { select: { id: true, title: true } },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        ctx.db.attachment.count({ where }),
+      ]);
+      return toPage(items, total, { page, limit });
+    }),
+
+  /** Kept for installed apps; new clients use `listUnlinkedAssignments`. */
   // `courseId` is now required: without it the query spanned every tenant's
   // unlinked assignments, and Attachment carries no owner to scope it by.
   getUnlinkedAssignments: permissionProcedure("assignment", "link")

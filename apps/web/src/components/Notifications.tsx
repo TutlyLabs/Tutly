@@ -251,7 +251,7 @@ function NotificationsCTA() {
 
   if (!native) {
     return (
-      <div className="bg-primary/5 border-primary/20 mx-3 my-2 flex items-start gap-3 rounded-lg border p-3">
+      <div className="bg-primary/5 border-primary/20 look:bg-(--track) look:rounded-box look:border-transparent mx-3 my-2 flex items-start gap-3 rounded-lg border p-3">
         <Smartphone className="text-primary mt-0.5 h-5 w-5 shrink-0" />
         <div className="flex-1 text-xs">
           <p className="text-foreground font-medium">
@@ -293,7 +293,7 @@ function NotificationsCTA() {
   };
 
   return (
-    <div className="bg-primary/5 border-primary/20 mx-3 my-2 flex items-center gap-3 rounded-lg border p-3">
+    <div className="bg-primary/5 border-primary/20 look:bg-(--track) look:rounded-box look:border-transparent mx-3 my-2 flex items-center gap-3 rounded-lg border p-3">
       <BellRing className="text-primary h-5 w-5 shrink-0" />
       <div className="flex-1 text-xs">
         <p className="text-foreground font-medium">Enable push notifications</p>
@@ -357,7 +357,7 @@ function NotificationsPanel({
       className={cn("flex h-full flex-col")}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-        <TabsList className="bg-muted/50 h-9 p-1">
+        <TabsList className="bg-muted/50 look:bg-transparent h-9 p-1">
           <TabsTrigger value="all" className="h-7 px-3 text-xs">
             <Bell className="mr-1.5 h-3.5 w-3.5" />
             All
@@ -490,13 +490,16 @@ function NotificationsPanel({
                     >
                       <div
                         className={cn(
-                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                          "look:!bg-(--track) flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
                           config.bgColor,
                           notification.readAt && "opacity-60",
                         )}
                       >
                         <config.icon
-                          className={cn("h-[18px] w-[18px]", config.color)}
+                          className={cn(
+                            "look:!text-foreground h-[18px] w-[18px]",
+                            config.color,
+                          )}
                         />
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
@@ -650,12 +653,12 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
     <Button
       variant="ghost"
       size="icon"
-      className="hover:bg-accent/60 relative h-9 w-9"
+      className="hover:bg-accent/60 look:size-11 look:max-md:-mx-2.5 look:md:size-10.5 look:md:bg-soft look:hover:bg-(--quiet-hover) relative h-9 w-9"
       aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ""}`}
     >
-      <Bell className="h-5 w-5" />
+      <Bell className="look:!h-5.5 look:!w-5.5 look:md:!h-5.25 look:md:!w-5.25 h-5 w-5" />
       {unreadCount > 0 && (
-        <span className="bg-destructive ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white ring-2">
+        <span className="bg-destructive look:bg-foreground look:text-background look:max-md:top-1 look:max-md:right-1 ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white ring-2">
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       )}

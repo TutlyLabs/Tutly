@@ -1,10 +1,14 @@
 import { createLogger } from "@tutly/logger";
 
+import { getStoredScore } from "./stored-scores";
+
 const logger = createLogger("api:coding-platforms");
 
 export type ValidationResult = {
   valid: boolean;
   invalidFields: Array<string>;
+  /** Could not be checked, so they are accepted as they are. */
+  unavailableFields: Array<string>;
 };
 
 export type PlatformScore = {
@@ -36,6 +40,17 @@ const PLATFORMS: Record<string, () => Promise<PlatformModule>> = {
 const loaderFor = (platform: string) =>
   Object.keys(PLATFORMS).includes(platform) ? PLATFORMS[platform] : undefined;
 
+/** Asks the platform itself; pages use `getPlatformScores`. */
+export async function fetchScore(
+  platform: string,
+  handle: string,
+): Promise<PlatformScore> {
+  const load = loaderFor(platform);
+  if (!load) throw new Error(`unknown platform ${platform}`);
+  const { getScore } = await load();
+  return getScore(handle);
+}
+
 export async function validatePlatformHandles(
   handles: Record<string, string>,
 ): Promise<ValidationResult> {
@@ -50,17 +65,21 @@ export async function validatePlatformHandles(
         return { platform, status: isValid ? "valid" : "invalid" } as const;
       } catch (error) {
         logger.warn({ err: error, platform }, "could not check handle");
-        return { platform, status: "invalid" as const };
+        return { platform, status: "unavailable" as const };
       }
     },
   );
 
   const results = await Promise.all(validationPromises);
-  const invalidFields = results
-    .filter((r) => r.status === "invalid")
-    .map((r) => r.platform);
+  const fieldsWith = (status: (typeof results)[number]["status"]) =>
+    results.filter((r) => r.status === status).map((r) => r.platform);
+  const invalidFields = fieldsWith("invalid");
 
-  return { valid: invalidFields.length === 0, invalidFields };
+  return {
+    valid: invalidFields.length === 0,
+    invalidFields,
+    unavailableFields: fieldsWith("unavailable"),
+  };
 }
 
 export async function getPlatformScores(
@@ -76,14 +95,12 @@ export async function getPlatformScores(
 
   const scorePromises = Object.entries(handles).map(
     async ([platform, handle]) => {
-      const load = loaderFor(platform);
-      if (!handle || !load) return;
+      if (!handle || !loaderFor(platform)) return;
 
       try {
-        const { getScore } = await load();
-        const score = await getScore(handle);
+        const score = await getStoredScore(platform, handle);
         scores[platform] = score;
-        scores.totalScore += parseInt(score.score);
+        if (score) scores.totalScore += parseInt(score.score);
       } catch (error) {
         logger.error(
           { err: error, platform },

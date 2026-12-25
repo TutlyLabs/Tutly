@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const page = vi.hoisted(() => ({ role: "STUDENT", search: "" }));
+const listAssignments = vi.hoisted(() => vi.fn());
 
 vi.mock("@/hooks/use-refresh", () => ({ useRefresh: () => vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -15,34 +16,52 @@ vi.mock("@/components/auth/ProtectedShell", () => ({
 vi.mock("@/app/(protected)/courses/class/_components/NewAssignments", () => ({
   default: () => null,
 }));
+vi.mock("@/trpc/react", () => ({
+  api: { assignments: { listAssignments: { useQuery: listAssignments } } },
+}));
 
 import AssignmentBoard from "./AssignmentBoard";
 
-const mark = { id: "point-1", score: 8, maxScore: null, category: "OTHER" };
+const mark = { score: 8, maxScore: null, category: "OTHER" };
 
-function render(submissions: object[], { role = "STUDENT", search = "" } = {}) {
+function render(
+  work: object,
+  { role = "STUDENT", search = "", totalPages = 1 } = {},
+) {
   page.role = role;
   page.search = search;
-  return renderToStaticMarkup(
-    <AssignmentBoard
-      courses={[{ id: "course-1", title: "Databases" }]}
-      assignments={[
+  listAssignments.mockReturnValue({
+    isLoading: false,
+    data: {
+      items: [
         {
-          id: "course-1",
-          classes: [
-            {
-              attachments: [
-                { id: "work-1", title: "Joins worksheet", submissions },
-              ],
-            },
-          ],
+          id: "work-1",
+          title: "Joins worksheet",
+          courseId: "course-1",
+          submissionMode: "SANDBOX",
+          submissions: 0,
+          evaluated: 0,
+          attempts: [],
+          ...work,
         },
-      ]}
-    />,
+      ],
+      total: 1,
+      totalPages,
+      modes: [],
+    },
+  });
+  return renderToStaticMarkup(
+    <AssignmentBoard courses={[{ id: "course-1", title: "Databases" }]} />,
   );
 }
 
+beforeEach(() => listAssignments.mockReset());
+
 describe("a student's assignment", () => {
+  it("says when nothing was submitted", () => {
+    expect(render({ attempts: [] })).toContain("Not submitted");
+  });
+
   it.each([
     ["marks and no review", { points: [mark], review: null }],
     [
@@ -51,8 +70,8 @@ describe("a student's assignment", () => {
     ],
     ["a finished review", { points: [], review: { status: "REVIEWED" } }],
     ["an automatic score", { points: [], review: { status: "AUTO_SCORED" } }],
-  ])("is no longer under review with %s", (_, submission) => {
-    expect(render([submission])).not.toContain("Under review");
+  ])("is no longer under review with %s", (_, attempt) => {
+    expect(render({ attempts: [attempt] })).not.toContain("Under review");
   });
 
   it.each([
@@ -61,44 +80,50 @@ describe("a student's assignment", () => {
       "no marks and an open review",
       { points: [], review: { status: "NEEDS_REVIEW" } },
     ],
-  ])("stays under review with %s", (_, submission) => {
-    expect(render([submission])).toContain("Under review");
+  ])("stays under review with %s", (_, attempt) => {
+    expect(render({ attempts: [attempt] })).toContain("Under review");
   });
 
   it("shows the result of each attempt", () => {
-    const board = render([
-      { points: [mark], review: null },
-      { points: [{ ...mark, score: 9 }], review: null },
-      { points: [], review: { status: "REVIEWED" } },
-    ]);
+    const board = render({
+      attempts: [
+        { points: [mark], review: null },
+        { points: [{ ...mark, score: 9 }], review: null },
+        { points: [], review: { status: "REVIEWED" } },
+      ],
+    });
     expect(board).toContain("Evaluated, 8/10");
     expect(board).toContain("Evaluated, 9/10");
     expect(board).toMatch(/Evaluated<\/span>/);
   });
-
-  it("is found by the filter that matches what the badge says", () => {
-    const marked = [{ points: [mark], review: null }];
-    expect(render(marked, { search: "filter=reviewed" })).toContain(
-      "Joins worksheet",
-    );
-    expect(render(marked, { search: "filter=unreviewed" })).not.toContain(
-      "Joins worksheet",
-    );
-  });
 });
 
 describe("the staff view", () => {
-  it("counts marked work as evaluated", () => {
-    const board = render(
-      [
-        { points: [{ id: "point-1" }], review: null },
-        { points: [], review: { status: "REVIEWED" } },
-        { points: [], review: { status: "NEEDS_REVIEW" } },
-      ],
-      { role: "MENTOR" },
-    );
+  it("counts evaluated and open work", () => {
+    const board = render({ submissions: 3, evaluated: 2 }, { role: "MENTOR" });
     expect(board).toContain("2 evaluated");
     expect(board).toContain("1 under review");
     expect(board).not.toContain("Evaluated,");
+  });
+});
+
+describe("the list", () => {
+  it("is filtered by the server", () => {
+    render({}, { search: "filter=reviewed&course=course-1" });
+    expect(listAssignments.mock.lastCall?.[0]).toMatchObject({
+      courseId: "course-1",
+      filter: "reviewed",
+      page: 1,
+    });
+    render({}, { search: "filter=unknown" });
+    expect(listAssignments.mock.lastCall?.[0]).toMatchObject({
+      courseId: undefined,
+      filter: "all",
+    });
+  });
+
+  it("offers pages only when there is more than one", () => {
+    expect(render({})).not.toContain("Rows per page");
+    expect(render({}, { totalPages: 2 })).toContain("Rows per page");
   });
 });

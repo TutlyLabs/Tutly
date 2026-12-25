@@ -41,29 +41,35 @@ describe("deadline", () => {
   });
 
   it("covers a body that stalls half way", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const { url } = await serve((_req, res) => void res.write("partial"));
     const response = await client({ timeoutMs: 80 })(url);
+    vi.advanceTimersByTime(80);
     await expect(response.text()).rejects.toThrow();
   });
 
   it("lets a streamed body outlive the deadline when asked to", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let finish = () => {};
     const { url } = await serve((_req, res) => {
       res.write("first ");
-      setTimeout(() => res.end("second"), 150);
+      finish = () => res.end("second");
     });
     const response = await client({ timeoutMs: 60, untilHeaders: true })(url);
+    vi.advanceTimersByTime(1_000);
+    finish();
     expect(await response.text()).toBe("first second");
   });
 
   it("passes a caller's own cancellation through and does not count it", async () => {
-    const { url, requests } = await serve(() => undefined);
+    let caller = new AbortController();
+    const { url, requests } = await serve(() => caller.abort());
     const call = client({ failureLimit: 1 });
     await expect(
-      call(url, { signal: AbortSignal.timeout(30) }),
+      call(url, { signal: caller.signal }),
     ).rejects.not.toBeInstanceOf(ServiceUnavailableError);
-    await expect(
-      call(url, { signal: AbortSignal.timeout(30) }),
-    ).rejects.toThrow();
+    caller = new AbortController();
+    await expect(call(url, { signal: caller.signal })).rejects.toThrow();
     expect(requests).toHaveBeenCalledTimes(2);
   });
 });

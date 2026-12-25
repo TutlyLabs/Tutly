@@ -29,8 +29,17 @@ export default function EvaluatePage() {
   const username = sp.get("username") ?? undefined;
 
   const q = api.assignments.getAssignmentEvaluateData.useQuery(
-    { assignmentId: assignmentId ?? "", submissionId, username },
-    { enabled: Boolean(user && assignmentId) },
+    {
+      assignmentId: assignmentId ?? "",
+      submissionId,
+      username,
+      compact: true,
+    },
+    {
+      enabled: Boolean(user && assignmentId),
+      placeholderData: (previous) =>
+        previous?.assignment?.id === assignmentId ? previous : undefined,
+    },
   );
 
   if (!user || q.isLoading) return <PageLoader />;
@@ -42,7 +51,7 @@ export default function EvaluatePage() {
     return <Navigate to="/assignments" />;
   }
 
-  const { assignment, submissions, submission } = q.data;
+  const { assignment, submission } = q.data;
   const assignmentWithDecodedTemplate = assignment
     ? {
         ...assignment,
@@ -57,10 +66,10 @@ export default function EvaluatePage() {
       <ResizablePanelLayout
         assignmentId={assignmentId}
         assignment={assignmentWithDecodedTemplate}
-        submissions={submissions}
         submissionId={submissionId}
         username={username}
         submission={submission}
+        isLoading={q.isPlaceholderData}
         submissionMode={
           (assignmentWithDecodedTemplate as { submissionMode?: unknown })
             ?.submissionMode

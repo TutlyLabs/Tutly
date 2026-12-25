@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { Card, CardContent } from "@tutly/ui/card";
 import { Button } from "@tutly/ui/button";
 import { Badge } from "@tutly/ui/badge";
@@ -40,19 +41,35 @@ import {
   XCircle,
 } from "lucide-react";
 import { useRefresh } from "@/hooks/use-refresh";
+import { ListSkeleton } from "@/components/loader/Skeletons";
+import { PullToRefresh } from "@/components/native/PullToRefresh";
 import NoDataFound from "@/components/NoDataFound";
-import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
+import { Pagination } from "@/components/table/Pagination";
+import NewAttachmentPage from "@/app/(protected)/courses/class/_components/LazyNewAssignments";
 import { evaluationLabel, isEvaluated } from "@/lib/evaluated";
 import { cn } from "@tutly/utils";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
+import { api } from "@/trpc/react";
+import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 
-const FILTER_VALUES = new Set([
-  "all",
-  "reviewed",
-  "unreviewed",
-  "submitted",
-  "not-submitted",
-]);
+type BoardFilter = NonNullable<
+  RouterInputs["assignments"]["listAssignments"]["filter"]
+>;
+
+const FILTER_OPTIONS: Array<{
+  value: BoardFilter;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { value: "all", label: "All", icon: Eye },
+  { value: "submitted", label: "Submitted", icon: CheckCircle2 },
+  { value: "reviewed", label: "Reviewed", icon: CheckCircle },
+  { value: "unreviewed", label: "Unreviewed", icon: Clock },
+  { value: "not-submitted", label: "Not submitted", icon: XCircle },
+];
+
+const toFilter = (value: string | null) =>
+  FILTER_OPTIONS.find((option) => option.value === value)?.value;
 
 const ALL_COURSES_VALUE = "__all__";
 
@@ -145,7 +162,11 @@ function Dot() {
   );
 }
 
-export default function AssignmentBoard({ courses, assignments, userId }: any) {
+export default function AssignmentBoard({
+  courses,
+}: {
+  courses: RouterOutputs["assignments"]["getBoardCourses"];
+}) {
   const router = useRouter();
   const refresh = useRefresh();
   const pathname = usePathname();
@@ -161,97 +182,51 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
   const initialCourse =
     courseParam &&
     (courseParam === ALL_COURSES_VALUE ||
-      courses?.some((c: any) => c.id === courseParam))
+      courses.some((c) => c.id === courseParam))
       ? courseParam
       : ALL_COURSES_VALUE;
-  const initialFilter =
-    filterParam && FILTER_VALUES.has(filterParam) ? filterParam : "all";
 
   const [currentCourse, setCurrentCourse] = useState<string>(initialCourse);
-  const [filterOption, setFilterOption] = useState<string>(initialFilter);
+  const [filterOption, setFilterOption] = useState<BoardFilter>(
+    toFilter(filterParam) ?? "all",
+  );
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
 
   useEffect(() => {
     if (
       courseParam &&
       (courseParam === ALL_COURSES_VALUE ||
-        courses?.some((c: any) => c.id === courseParam))
+        courses.some((c) => c.id === courseParam))
     ) {
       setCurrentCourse(courseParam);
     }
   }, [courseParam, courses]);
 
   useEffect(() => {
-    if (filterParam && FILTER_VALUES.has(filterParam)) {
-      setFilterOption(filterParam);
-    }
+    const filter = toFilter(filterParam);
+    if (filter) setFilterOption(filter);
   }, [filterParam]);
 
-  const filterOptions = [
-    { value: "all", label: "All", icon: Eye },
-    { value: "submitted", label: "Submitted", icon: CheckCircle2 },
-    { value: "reviewed", label: "Reviewed", icon: CheckCircle },
-    { value: "unreviewed", label: "Unreviewed", icon: Clock },
-    { value: "not-submitted", label: "Not submitted", icon: XCircle },
-  ];
-
-  const allAttachments = useMemo(() => {
-    if (!Array.isArray(assignments)) return [] as any[];
-    return assignments.flatMap((course: any) => {
-      const courseClasses = course.classes ?? [];
-      return courseClasses.flatMap((cls: any) =>
-        (cls.attachments ?? []).map((a: any) => ({
-          ...a,
-          _courseId: course.id,
-        })),
-      );
-    });
-  }, [assignments]);
+  const board = api.assignments.listAssignments.useQuery(
+    {
+      courseId: currentCourse === ALL_COURSES_VALUE ? undefined : currentCourse,
+      filter: filterOption,
+      page,
+      limit: pageSize,
+    },
+    { placeholderData: keepPreviousData },
+  );
+  const visibleAssignments = board.data?.items ?? [];
+  const total = board.data?.total ?? 0;
 
   const courseTitleById = useMemo(() => {
-    const m = new Map<string, string>();
-    (courses ?? []).forEach((c: any) => m.set(c.id, c.title));
-    return m;
+    return new Map(courses.map((course) => [course.id, course.title]));
   }, [courses]);
-
-  const visibleAttachments = useMemo(() => {
-    const inCourse =
-      currentCourse === ALL_COURSES_VALUE
-        ? allAttachments
-        : allAttachments.filter((a: any) => a._courseId === currentCourse);
-
-    return inCourse.filter((assignment: any) => {
-      if (filterOption === "all") return true;
-      if (filterOption === "not-submitted")
-        return assignment.submissions.length === 0;
-      if (filterOption === "submitted")
-        return assignment.submissions.length > 0;
-      if (filterOption === "unreviewed") {
-        return (
-          assignment.submissions.length > 0 &&
-          assignment.submissions.some((x: any) => !isEvaluated(x))
-        );
-      }
-      if (filterOption === "reviewed") {
-        return (
-          assignment.submissions.length > 0 &&
-          assignment.submissions.some((x: any) => isEvaluated(x))
-        );
-      }
-      return true;
-    });
-  }, [allAttachments, currentCourse, filterOption]);
-
-  const modeBreakdown = useMemo(() => {
-    const counts = new Map<string, number>();
-    visibleAttachments.forEach((a: any) => {
-      const key = a.submissionMode ?? "OTHER";
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    });
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-  }, [visibleAttachments]);
 
   const updateCourse = (value: string) => {
     setCurrentCourse(value);
+    setPage(1);
     const params = new URLSearchParams(searchParams.toString());
     if (value === ALL_COURSES_VALUE) {
       params.delete("course");
@@ -262,8 +237,9 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
-  const updateFilter = (value: string) => {
+  const updateFilter = (value: BoardFilter) => {
     setFilterOption(value);
+    setPage(1);
     const params = new URLSearchParams(searchParams.toString());
     if (value === "all") {
       params.delete("filter");
@@ -275,341 +251,327 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
   };
 
   const goToDetail = (assignmentId: string) => {
-    const url = userId
-      ? `/assignments/detail?id=${assignmentId}&username=${userId}`
-      : `/assignments/detail?id=${assignmentId}`;
-    router.push(url);
+    router.push(`/assignments/detail?id=${assignmentId}`);
   };
 
   const courseChipOptions = [
     { id: ALL_COURSES_VALUE, title: "All courses" },
-    ...(courses ?? []).map((c: any) => ({ id: c.id, title: c.title })),
+    ...courses,
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5">
-      {/* Hero band */}
-      <div className="bg-card relative overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-6">
-        <div className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-linear-to-br from-indigo-500/10 via-violet-500/10 to-transparent blur-2xl" />
-        <div className="flex flex-col gap-4">
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wider uppercase">
-                <Layers className="h-3.5 w-3.5 text-indigo-500" />
-                Assignments
+    <PullToRefresh onRefresh={() => board.refetch()}>
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5 md:pb-14">
+        {/* Hero band */}
+        <div className="bg-card relative overflow-hidden rounded-2xl border p-5 shadow-sm sm:p-6">
+          <div className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-linear-to-br from-indigo-500/10 via-violet-500/10 to-transparent blur-2xl" />
+          <div className="flex flex-col gap-4">
+            <div className="flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] font-medium tracking-wider uppercase">
+                  <Layers className="h-3.5 w-3.5 text-indigo-500" />
+                  Assignments
+                </div>
+                <h1 className="text-foreground mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
+                  {currentCourse === ALL_COURSES_VALUE
+                    ? "All assignments"
+                    : (courseTitleById.get(currentCourse) ?? "Assignments")}
+                </h1>
+                <p className="text-muted-foreground mt-0.5 text-sm">
+                  {total} {total === 1 ? "assignment" : "assignments"}
+                </p>
               </div>
-              <h1 className="text-foreground mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-                {currentCourse === ALL_COURSES_VALUE
-                  ? "All assignments"
-                  : (courseTitleById.get(currentCourse) ?? "Assignments")}
-              </h1>
-              <p className="text-muted-foreground mt-0.5 text-sm">
-                {visibleAttachments.length}{" "}
-                {visibleAttachments.length === 1 ? "assignment" : "assignments"}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {isInstructor && (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => setCreateOpen(true)}
-                    className="hidden h-9 gap-1.5 rounded-full sm:inline-flex"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    New assignment
-                  </Button>
-                  <Button
-                    size="icon"
-                    onClick={() => setCreateOpen(true)}
-                    className="h-9 w-9 rounded-full sm:hidden"
-                    aria-label="New assignment"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </>
-              )}
-              <div className="sm:hidden">
-                <Select value={currentCourse} onValueChange={updateCourse}>
-                  <SelectTrigger
-                    size="sm"
-                    className="bg-background h-9 max-w-[160px] rounded-full"
-                  >
-                    <SelectValue placeholder="Select course" />
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    {courseChipOptions.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="flex shrink-0 items-center gap-2">
+                {isInstructor && (
+                  <>
+                    <Button
+                      size="sm"
+                      onClick={() => setCreateOpen(true)}
+                      className="hidden h-9 gap-1.5 rounded-full sm:inline-flex"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      New assignment
+                    </Button>
+                    <Button
+                      size="icon"
+                      onClick={() => setCreateOpen(true)}
+                      className="h-9 w-9 rounded-full sm:hidden"
+                      aria-label="New assignment"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
+                <div className="sm:hidden">
+                  <Select value={currentCourse} onValueChange={updateCourse}>
+                    <SelectTrigger
+                      size="sm"
+                      className="bg-background h-9 max-w-[160px] rounded-full"
+                    >
+                      <SelectValue placeholder="Select course" />
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                      {courseChipOptions.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Mode breakdown chips */}
-          {modeBreakdown.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {modeBreakdown.map(([mode, count]) => {
-                const meta = getModeMeta(mode);
-                const Icon = meta.Icon;
+            {/* Mode breakdown chips */}
+            {total > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {board.data?.modes.map(({ mode, count }) => {
+                  const meta = getModeMeta(mode);
+                  const Icon = meta.Icon;
+                  return (
+                    <span
+                      key={mode}
+                      className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                    >
+                      <Icon className={cn("h-3 w-3", meta.text)} />
+                      <span className="text-foreground">{count}</span>{" "}
+                      {meta.short}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Course chips + filter chips */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <ScrollArea className="-mx-3 hidden min-w-0 flex-1 sm:mx-0 sm:block">
+            <div className="flex gap-2 px-3 pb-1 sm:px-0">
+              {courseChipOptions.map((course) => (
+                <Button
+                  key={course.id}
+                  variant={currentCourse === course.id ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => updateCourse(course.id)}
+                  className="h-8 shrink-0 rounded-full whitespace-nowrap"
+                >
+                  {course.title}
+                </Button>
+              ))}
+            </div>
+            <ScrollBar orientation="horizontal" className="hidden" />
+          </ScrollArea>
+
+          <ScrollArea className="-mx-3 sm:mx-0 sm:shrink-0">
+            <div className="bg-muted/40 mx-3 inline-flex items-center gap-1 rounded-full p-1 sm:mx-0">
+              {FILTER_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const active = filterOption === option.value;
                 return (
-                  <span
-                    key={mode}
-                    className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                  <button
+                    key={option.value}
+                    onClick={() => updateFilter(option.value)}
+                    className={cn(
+                      "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-foreground/70 hover:text-foreground",
+                    )}
                   >
-                    <Icon className={cn("h-3 w-3", meta.text)} />
-                    <span className="text-foreground">{count}</span>{" "}
-                    {meta.short}
-                  </span>
+                    <Icon className="h-3.5 w-3.5" />
+                    {option.label}
+                  </button>
                 );
               })}
             </div>
-          )}
+            <ScrollBar orientation="horizontal" className="hidden" />
+          </ScrollArea>
         </div>
-      </div>
 
-      {/* Course chips + filter chips */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <ScrollArea className="-mx-3 hidden min-w-0 flex-1 sm:mx-0 sm:block">
-          <div className="flex gap-2 px-3 pb-1 sm:px-0">
-            {courseChipOptions.map((course) => (
-              <Button
-                key={course.id}
-                variant={currentCourse === course.id ? "default" : "outline"}
-                size="sm"
-                onClick={() => updateCourse(course.id)}
-                className="h-8 shrink-0 rounded-full whitespace-nowrap"
-              >
-                {course.title}
-              </Button>
-            ))}
-          </div>
-          <ScrollBar orientation="horizontal" className="hidden" />
-        </ScrollArea>
+        {/* List */}
+        {board.isLoading ? (
+          <ListSkeleton rows={6} />
+        ) : visibleAssignments.length === 0 ? (
+          <Card className="bg-card rounded-xl border shadow-sm">
+            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+              <NoDataFound message="No assignments found" />
+            </CardContent>
+          </Card>
+        ) : null}
+        {/* Create assignment dialog (instructor) */}
+        {isInstructor && (
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <DialogContent className="!max-w-4xl">
+              <DialogHeader>
+                <DialogTitle>Create assignment</DialogTitle>
+                <DialogDescription>
+                  Pre-create an assignment. You can link it to a class later
+                  from the class page.
+                </DialogDescription>
+              </DialogHeader>
+              <ScrollArea className="max-h-[70vh] overflow-y-auto pr-2">
+                <NewAttachmentPage
+                  classes={[]}
+                  courseId={
+                    currentCourse !== ALL_COURSES_VALUE ? currentCourse : ""
+                  }
+                  classId=""
+                  onCancel={() => setCreateOpen(false)}
+                  onComplete={() => {
+                    setCreateOpen(false);
+                    refresh();
+                  }}
+                />
+              </ScrollArea>
+            </DialogContent>
+          </Dialog>
+        )}
 
-        <ScrollArea className="-mx-3 sm:mx-0 sm:shrink-0">
-          <div className="bg-muted/40 mx-3 inline-flex items-center gap-1 rounded-full p-1 sm:mx-0">
-            {filterOptions.map((option) => {
-              const Icon = option.icon;
-              const active = filterOption === option.value;
+        {visibleAssignments.length > 0 && (
+          <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border shadow-sm">
+            {visibleAssignments.map((assignment) => {
+              const meta = getModeMeta(assignment.submissionMode);
+              const Icon = meta.Icon;
+              const courseTitle = courseTitleById.get(assignment.courseId);
+              const dueDate = assignment.dueDate
+                ? new Date(assignment.dueDate)
+                : null;
+              const isPastDue = dueDate
+                ? dueDate.getTime() < Date.now()
+                : false;
               return (
-                <button
-                  key={option.value}
-                  onClick={() => updateFilter(option.value)}
-                  className={cn(
-                    "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
-                    active
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-foreground/70 hover:text-foreground",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          <ScrollBar orientation="horizontal" className="hidden" />
-        </ScrollArea>
-      </div>
-
-      {/* List */}
-      {visibleAttachments.length === 0 ? (
-        <Card className="bg-card rounded-xl border shadow-sm">
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <NoDataFound message="No assignments found" />
-          </CardContent>
-        </Card>
-      ) : null}
-      {/* Create assignment dialog (instructor) */}
-      {isInstructor && (
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogContent className="!max-w-4xl">
-            <DialogHeader>
-              <DialogTitle>Create assignment</DialogTitle>
-              <DialogDescription>
-                Pre-create an assignment. You can link it to a class later from
-                the class page.
-              </DialogDescription>
-            </DialogHeader>
-            <ScrollArea className="max-h-[70vh] overflow-y-auto pr-2">
-              <NewAttachmentPage
-                classes={[]}
-                courseId={
-                  currentCourse !== ALL_COURSES_VALUE ? currentCourse : ""
-                }
-                classId=""
-                onCancel={() => setCreateOpen(false)}
-                onComplete={() => {
-                  setCreateOpen(false);
-                  refresh();
-                }}
-              />
-            </ScrollArea>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {visibleAttachments.length > 0 && (
-        <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border shadow-sm">
-          {visibleAttachments.map((assignment: any) => {
-            const meta = getModeMeta(assignment.submissionMode);
-            const Icon = meta.Icon;
-            const courseTitle = courseTitleById.get(assignment._courseId);
-            const dueDate = assignment.dueDate
-              ? new Date(assignment.dueDate)
-              : null;
-            const isPastDue = dueDate ? dueDate.getTime() < Date.now() : false;
-            return (
-              <li key={assignment.id}>
-                <button
-                  type="button"
-                  onClick={() => goToDetail(assignment.id)}
-                  className="hover:bg-accent/40 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors sm:gap-4 sm:px-5 sm:py-3.5"
-                >
-                  <div
-                    className="bg-muted/60 text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
-                    aria-hidden
+                <li key={assignment.id}>
+                  <button
+                    type="button"
+                    onClick={() => goToDetail(assignment.id)}
+                    className="hover:bg-accent/40 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors sm:gap-4 sm:px-5 sm:py-3.5"
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h4 className="text-foreground truncate text-sm font-medium sm:text-[15px]">
-                      {assignment.title}
-                    </h4>
-                    <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center text-[11px]">
-                      <span className={cn("font-medium", meta.text)}>
-                        {meta.label}
-                      </span>
-                      {currentCourse === ALL_COURSES_VALUE && courseTitle && (
-                        <>
-                          <Dot />
-                          <span className="inline-flex items-center gap-1">
-                            <Layers className="h-3 w-3" />
-                            {courseTitle}
-                          </span>
-                        </>
-                      )}
-                      {assignment.class?.title && (
-                        <>
-                          <Dot />
-                          <span className="inline-flex items-center gap-1">
-                            <ExternalLink className="h-3 w-3" />
-                            {assignment.class.title}
-                          </span>
-                        </>
-                      )}
-                      {dueDate && (
-                        <>
-                          <Dot />
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1",
-                              isPastDue && "text-rose-600 dark:text-rose-400",
-                            )}
-                          >
-                            <CalendarDays className="h-3 w-3" />
-                            {isPastDue ? "Was due " : "Due "}
-                            {dueDate.toLocaleDateString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                            })}
-                          </span>
-                        </>
-                      )}
+                    <div
+                      className="bg-muted/60 text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
+                      aria-hidden
+                    >
+                      <Icon className="h-3.5 w-3.5" />
                     </div>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                    {isStaff ? (
-                      (() => {
-                        const total = assignment.submissions.length;
-                        const evaluated = assignment.submissions.filter(
-                          (s: any) => isEvaluated(s),
-                        ).length;
-                        const underReview = total - evaluated;
-                        return (
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-foreground truncate text-sm font-medium sm:text-[15px]">
+                        {assignment.title}
+                      </h4>
+                      <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center text-[11px]">
+                        <span className={cn("font-medium", meta.text)}>
+                          {meta.label}
+                        </span>
+                        {currentCourse === ALL_COURSES_VALUE && courseTitle && (
                           <>
-                            <Badge className="h-6 gap-1 rounded-full bg-emerald-500/15 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400">
-                              <CheckCircle className="h-3 w-3" />
-                              {evaluated} evaluated
-                            </Badge>
-                            {underReview > 0 && (
-                              <Badge className="h-6 gap-1 rounded-full bg-amber-500/15 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-400">
-                                <Clock className="h-3 w-3" />
-                                {underReview} under review
-                              </Badge>
-                            )}
-                            <Badge className="bg-muted text-muted-foreground hover:bg-muted/80 h-6 gap-1 rounded-full text-[11px] font-medium">
-                              {total}{" "}
-                              {total === 1 ? "submission" : "submissions"}
-                            </Badge>
+                            <Dot />
+                            <span className="inline-flex items-center gap-1">
+                              <Layers className="h-3 w-3" />
+                              {courseTitle}
+                            </span>
                           </>
-                        );
-                      })()
-                    ) : assignment.submissions.length === 0 ? (
-                      <Badge
-                        variant="destructive"
-                        className="h-6 gap-1 rounded-full text-[11px]"
-                      >
-                        <XCircle className="h-3 w-3" />
-                        Not submitted
-                      </Badge>
-                    ) : (
-                      assignment.submissions.map(
-                        (submission: any, index: number) => {
-                          const isClickable =
-                            (pathname.startsWith("/mentor/") ||
-                              pathname.startsWith("/instructor/")) &&
-                            submission.submissionLink;
-                          const isReviewed = isEvaluated(submission);
-
-                          if (!isReviewed) {
-                            return (
-                              <Badge
-                                key={index}
-                                className="h-6 gap-1 rounded-full bg-amber-500 text-[11px] text-white hover:bg-amber-600"
-                                onClick={(e) => {
-                                  if (isClickable) {
-                                    e.stopPropagation();
-                                    router.push(submission.submissionLink);
-                                  }
-                                }}
-                              >
-                                <Clock className="h-3 w-3" />
-                                Under review
-                              </Badge>
-                            );
-                          }
-
-                          return (
+                        )}
+                        {assignment.classTitle && (
+                          <>
+                            <Dot />
+                            <span className="inline-flex items-center gap-1">
+                              <ExternalLink className="h-3 w-3" />
+                              {assignment.classTitle}
+                            </span>
+                          </>
+                        )}
+                        {dueDate && (
+                          <>
+                            <Dot />
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1",
+                                isPastDue && "text-rose-600 dark:text-rose-400",
+                              )}
+                            >
+                              <CalendarDays className="h-3 w-3" />
+                              {isPastDue ? "Was due " : "Due "}
+                              {dueDate.toLocaleDateString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      {isStaff ? (
+                        <>
+                          <Badge className="h-6 gap-1 rounded-full bg-emerald-500/15 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400">
+                            <CheckCircle className="h-3 w-3" />
+                            {assignment.evaluated} evaluated
+                          </Badge>
+                          {assignment.submissions > assignment.evaluated && (
+                            <Badge className="h-6 gap-1 rounded-full bg-amber-500/15 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-400">
+                              <Clock className="h-3 w-3" />
+                              {assignment.submissions -
+                                assignment.evaluated}{" "}
+                              under review
+                            </Badge>
+                          )}
+                          <Badge className="bg-muted text-muted-foreground hover:bg-muted/80 h-6 gap-1 rounded-full text-[11px] font-medium">
+                            {assignment.submissions}{" "}
+                            {assignment.submissions === 1
+                              ? "submission"
+                              : "submissions"}
+                          </Badge>
+                        </>
+                      ) : assignment.attempts.length === 0 ? (
+                        <Badge
+                          variant="destructive"
+                          className="h-6 gap-1 rounded-full text-[11px]"
+                        >
+                          <XCircle className="h-3 w-3" />
+                          Not submitted
+                        </Badge>
+                      ) : (
+                        assignment.attempts.map((attempt, index) =>
+                          !isEvaluated(attempt) ? (
+                            <Badge
+                              key={index}
+                              className="h-6 gap-1 rounded-full bg-amber-500 text-[11px] text-white hover:bg-amber-600"
+                            >
+                              <Clock className="h-3 w-3" />
+                              Under review
+                            </Badge>
+                          ) : (
                             <Badge
                               key={index}
                               className="h-6 gap-1 rounded-full bg-emerald-500 text-[11px] text-white hover:bg-emerald-600"
-                              onClick={(e) => {
-                                if (isClickable) {
-                                  e.stopPropagation();
-                                  router.push(submission.submissionLink);
-                                }
-                              }}
                             >
                               <Trophy className="h-3 w-3" />
-                              {evaluationLabel(submission)}
+                              {evaluationLabel(attempt)}
                             </Badge>
-                          );
-                        },
-                      )
-                    )}
-                  </div>
-                  <ChevronRight className="text-muted-foreground/60 h-5 w-5 shrink-0" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+                          ),
+                        )
+                      )}
+                    </div>
+                    <ChevronRight className="text-muted-foreground/60 h-5 w-5 shrink-0" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {(board.data?.totalPages ?? 1) > 1 && (
+          <Pagination
+            currentPage={page}
+            totalPages={board.data?.totalPages ?? 1}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        )}
+      </div>
+    </PullToRefresh>
   );
 }

@@ -7,6 +7,9 @@ on:
       - "**/.dockerignore"
       - "tooling/images/**"
       - ".github/workflows/images.yml"
+      - "tooling/github/deploy/data-format.json"
+      - "packages/auth/package.json"
+      - "packages/auth/src/password*.ts"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

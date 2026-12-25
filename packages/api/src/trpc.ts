@@ -15,7 +15,7 @@ import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { withProcedureTelemetry } from "@tutly/telemetry/procedure";
 
-import { invalidateAfter } from "./lib/cache-invalidation";
+import { enforceRateLimit, withRetryAfter } from "./lib/rate-limit";
 
 const logger = createLogger("api:trpc");
 
@@ -32,6 +32,8 @@ export interface TRPCContext {
   headers: Headers;
   /** How the caller authenticated, for auditing agent traffic. */
   authMethod: AuthMethod;
+  /** Set by background jobs only; nothing in a request can set it. */
+  internal?: true;
 }
 
 /** Session narrowed to an authenticated user, as seen inside protected procedures. */
@@ -65,6 +67,7 @@ export const createTRPCContext = async (opts: {
 
 const t = initTRPC.context<TRPCContext>().create({
   transformer: superjson,
+  errorFormatter: withRetryAfter,
 });
 
 export const createCallerFactory = t.createCallerFactory;
@@ -78,10 +81,15 @@ const errorLoggingMiddleware = t.middleware((opts) =>
   withRequestLogging(opts, () => opts.next()),
 );
 
+const rateLimitMiddleware = t.middleware(async ({ ctx, next, path }) => {
+  await enforceRateLimit(ctx, path);
+  return next();
+});
+
 const baseProcedure = t.procedure
   .use(errorLoggingMiddleware)
   .use(timingMiddleware)
-  .use(t.middleware((opts) => invalidateAfter(opts)));
+  .use(rateLimitMiddleware);
 
 export const publicProcedure = baseProcedure.use((opts) =>
   withProcedureTelemetry(opts, () => opts.next()),

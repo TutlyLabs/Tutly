@@ -1,12 +1,12 @@
 "use client";
 
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import type { Styles } from "jspdf-autotable";
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
 import { toast } from "sonner";
+import { loadWithRetry } from "@/lib/load-with-retry";
+import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 
@@ -174,7 +174,10 @@ const Report = ({
     document.body.removeChild(link);
   };
 
-  const downloadPDF = (rowsToExport: DataItem[]) => {
+  const downloadPDF = async (rowsToExport: DataItem[]) => {
+    const [{ jsPDF }, { autoTable }] = await loadWithRetry(() =>
+      Promise.all([import("jspdf"), import("jspdf-autotable")]),
+    );
     const doc = new jsPDF({
       orientation: "landscape",
       unit: "mm",
@@ -287,7 +290,7 @@ const Report = ({
     try {
       const rows = await loadExportRows();
       if (selectedFormat === "csv") downloadCSV(rows);
-      else downloadPDF(rows);
+      else await downloadPDF(rows);
     } catch {
       toast.error("Failed to download the report");
     } finally {
@@ -488,7 +491,7 @@ const Report = ({
                               formatAttendance(row[key])
                             ) : column === "Username" ? (
                               <Link
-                                href={`/u/${row[key]}`}
+                                href={profilePath(String(row[key]))}
                                 className="text-primary hover:underline"
                               >
                                 {row[key]}

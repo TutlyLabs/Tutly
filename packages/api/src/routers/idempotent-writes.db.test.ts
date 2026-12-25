@@ -17,11 +17,14 @@ vi.mock("../lib/runner-client", () => ({
   enqueueTestRunBatch: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 const url = process.env.TEST_DATABASE_URL;
+const isMissing = !url && !process.env.CI;
 const tag = randomUUID().slice(0, 8);
 const key = () => randomUUID();
 
-describe.skipIf(!url)("double submits against a real database", () => {
+describe.skipIf(isMissing)("double submits against a real database", () => {
   let db: Db;
   let as: (
     user: SessionUser,
@@ -213,6 +216,18 @@ describe.skipIf(!url)("double submits against a real database", () => {
       where: { submissionId: submission.id },
     });
     expect(points.map((p) => p.score)).toEqual([9]);
+  });
+
+  it("accepts the same attendance sheet twice and refuses another", async () => {
+    const upload = (Duration: number) =>
+      as(teacher).attendances.postAttendance({
+        classId,
+        data: [{ username: student.username, Duration }],
+        maxInstructionDuration: 30,
+      });
+    const results = await Promise.all([upload(45), upload(45)]);
+    expect(results).toEqual([{ count: 1 }, { count: 1 }]);
+    await expect(upload(20)).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
   it("sends a chat message once per key", async () => {

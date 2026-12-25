@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 import path from "path";
 
-import { documentSecurityHeaders } from "./src/lib/security-headers";
+import {
+  documentSecurityHeaders,
+  OWN_HOST_PATTERN,
+  strictTransportSecurity,
+} from "./src/lib/security-headers";
 
 const isCapacitor = process.env.NEXT_PUBLIC_BUILD_TARGET === "capacitor";
 
@@ -15,6 +19,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   typescript: { ignoreBuildErrors: true },
+  serverExternalPackages: ["bullmq", "ioredis"],
 
   ...(isCapacitor
     ? {}
@@ -37,6 +42,29 @@ const nextConfig: NextConfig = {
               // rides along and is report-only until CSP_ENFORCE is set.
               source: "/:path*",
               headers: documentSecurityHeaders(),
+            },
+            {
+              // includeSubDomains + preload only for our own hosts. A college
+              // pointing its own domain here gets a plain max-age, so we never
+              // force https across the rest of that domain for two years.
+              source: "/:path*",
+              has: [{ type: "host", value: OWN_HOST_PATTERN }],
+              headers: [
+                {
+                  key: "Strict-Transport-Security",
+                  value: strictTransportSecurity(true),
+                },
+              ],
+            },
+            {
+              source: "/:path*",
+              missing: [{ type: "host", value: OWN_HOST_PATTERN }],
+              headers: [
+                {
+                  key: "Strict-Transport-Security",
+                  value: strictTransportSecurity(false),
+                },
+              ],
             },
             {
               // The profile pages carry noindex in the metadata and this header;

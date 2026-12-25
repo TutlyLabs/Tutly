@@ -343,13 +343,20 @@ export const classesRouter = createTRPCRouter({
         where: {
           courseId: input.courseId,
         },
-        include: {
-          video: true,
-          Folder: true,
+        select: {
+          id: true,
+          title: true,
+          courseId: true,
+          folderId: true,
+          classType: true,
+          liveProvider: true,
+          startTime: true,
+          endTime: true,
+          createdAt: true,
+          updatedAt: true,
+          Folder: { select: { id: true, title: true, createdAt: true } },
         },
-        orderBy: {
-          createdAt: "asc",
-        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       });
     }),
 
@@ -368,7 +375,11 @@ export const classesRouter = createTRPCRouter({
         },
         include: {
           video: {
-            omit: { rawObjectKey: true, uploadedById: true, errorMessage: true },
+            omit: {
+              rawObjectKey: true,
+              uploadedById: true,
+              errorMessage: true,
+            },
           },
           Folder: true,
           attachments: {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { api } from "@/trpc/server";
-import { ProfileViewClient } from "./_components/ProfileViewClient";
+import { ProfileViewClient } from "@/components/profile/ProfileViewClient";
 
 const getPage = cache(async (username: string) => {
   const page = await api.users.getPublicProfile({ username }).catch(() => null);

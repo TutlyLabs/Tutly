@@ -5,7 +5,6 @@ import type { Prisma } from "@tutly/db/browser";
 
 import type { RosterRow, RosterScope } from "../lib/attendance";
 import type { TRPCContext } from "../trpc";
-import { recordAct } from "../lib/engagement/record-act";
 import {
   getOverallAttendancePage,
   getRosterPage,
@@ -16,12 +15,14 @@ import {
   ROSTER_FILTERS,
   ROSTER_SORTS,
 } from "../lib/attendance";
+import { createAttendanceOnce } from "../lib/attendance-writes";
 import {
   requireClassManageAccess,
   requireClassReadAccess,
   requireUser,
   requireUsernameInOrganization,
 } from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
 import { classIdSchema, paginationSchema } from "../schemas/common";
 import {
   createTRPCRouter,
@@ -117,12 +118,13 @@ export const attendanceRouter = createTRPCRouter({
           return baseData;
         });
 
-      const postAttendance = await ctx.db.attendance.createMany({
-        data: attendanceData,
-      });
-
+      const uploaded = await createAttendanceOnce(
+        ctx.db,
+        input.classId,
+        attendanceData,
+      );
       recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
-      return postAttendance;
+      return uploaded;
     }),
 
   getStudentAttendanceByClassId: protectedProcedure

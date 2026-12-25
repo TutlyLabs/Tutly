@@ -36,12 +36,13 @@ export function LayoutContent({ children }: LayoutContentProps) {
       ref={mainRef}
       className={cn(
         "flex-1 overflow-auto p-4 pb-[calc(env(safe-area-inset-bottom)+72px)] sm:p-6 sm:pb-6",
+        "look:pt-0 look:max-md:pb-[calc(env(safe-area-inset-bottom)+92px)] look:md:pr-10 look:md:pb-16 look:md:pl-7",
         className,
       )}
     >
       <a
         href="#main-content"
-        className="bg-primary text-primary-foreground sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:px-3 focus:py-1.5 focus:text-sm focus:font-medium focus:shadow-md"
+        className="bg-primary text-primary-foreground look:hidden sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:px-3 focus:py-1.5 focus:text-sm focus:font-medium focus:shadow-md"
       >
         Skip to content
       </a>

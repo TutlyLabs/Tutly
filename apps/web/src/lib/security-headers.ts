@@ -40,6 +40,12 @@ const FRAME_HOSTS = [
 
 const CONNECT_HOSTS = ["https://*.crisp.chat", "wss://*.crisp.chat"];
 
+// Third-party scripts: the YouTube iframe player API and the Crisp chat loader.
+const SCRIPT_HOSTS = ["https://www.youtube.com", "https://client.crisp.chat"];
+
+// Crisp serves its stylesheet and fonts from this host too.
+const CRISP_ASSET_HOST = "https://client.crisp.chat";
+
 export function buildContentSecurityPolicy(): string {
   const preview = previewOrigins();
   const directives: Record<string, string[]> = {
@@ -52,11 +58,22 @@ export function buildContentSecurityPolicy(): string {
       "'unsafe-inline'",
       "'unsafe-eval'",
       "blob:",
+      ...SCRIPT_HOSTS,
       ...preview,
     ],
-    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    "style-src": [
+      "'self'",
+      "'unsafe-inline'",
+      "https://fonts.googleapis.com",
+      CRISP_ASSET_HOST,
+    ],
     "img-src": ["'self'", "data:", "blob:", "https:", "http:"],
-    "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+    "font-src": [
+      "'self'",
+      "data:",
+      "https://fonts.gstatic.com",
+      CRISP_ASSET_HOST,
+    ],
     "connect-src": ["'self'", "https:", "wss:", ...CONNECT_HOSTS, ...preview],
     "frame-src": ["'self'", "blob:", ...FRAME_HOSTS, ...preview],
     "worker-src": ["'self'", "blob:"],
@@ -78,12 +95,24 @@ export function cspEnforced(): boolean {
   return process.env.CSP_ENFORCE === "true";
 }
 
-/** Headers safe on every route, assets included. */
+const HSTS_MAX_AGE = 63072000; // two years
+
+/** Our own hosts: tutly.in and its subdomains. A college's own domain never matches. */
+export const OWN_HOST_PATTERN = "([a-z0-9-]+\\.)*tutly\\.in";
+
+/**
+ * HSTS. `includeSubDomains` and `preload` ride along only for our own hosts: on
+ * a college's own apex domain they would force https on all of its other
+ * subdomains for two years. Every other host gets a plain max-age.
+ */
+export function strictTransportSecurity(ownHost: boolean): string {
+  return ownHost
+    ? `max-age=${HSTS_MAX_AGE}; includeSubDomains; preload`
+    : `max-age=${HSTS_MAX_AGE}`;
+}
+
+/** Headers safe on every route, assets included. HSTS is added per host in next.config. */
 export const BASE_SECURITY_HEADERS: { key: string; value: string }[] = [
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
-  },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

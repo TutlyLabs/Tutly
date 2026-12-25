@@ -120,7 +120,6 @@ export function SandboxWrapper({
   return (
     <InstructorModeProvider value={showInstructorConfig}>
       <SandpackProvider
-        key={sandpackTheme}
         {...sandpackProps}
         style={{
           display: "flex",

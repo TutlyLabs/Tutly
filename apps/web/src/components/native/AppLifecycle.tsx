@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { setBearerToken } from "@/lib/bearer-token";
 import { isNative } from "@/lib/native";
+import { pathInApp } from "@/lib/profile-path";
 
 export default function AppLifecycle() {
   const router = useRouter();
@@ -48,7 +49,7 @@ export default function AppLifecycle() {
           void handleAuthCallback(url);
           return;
         }
-        router.push(`${url.pathname}${url.search}${url.hash}`);
+        router.push(pathInApp(url));
       } catch {
         // ignore non-URL deep links
       }

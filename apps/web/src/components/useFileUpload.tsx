@@ -1,11 +1,10 @@
 "use client";
 
 import { FileType } from "@tutly/db/browser";
-import axios from "axios";
-import imageCompression from "browser-image-compression";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { loadWithRetry } from "@/lib/load-with-retry";
 import { api } from "@/trpc/react";
 import { getExtension } from "@/utils/file";
 
@@ -70,6 +69,9 @@ export const useFileUpload = (options: FileUploadOptions) => {
           useWebWorker: true,
           initialQuality: 0.8,
         };
+        const { default: imageCompression } = await loadWithRetry(
+          () => import("browser-image-compression"),
+        );
         fileToUpload = await imageCompression(file, compressionOptions);
       } else if (!isImage && file.size > MAX_FILE_SIZE) {
         throw new Error("Files must not exceed 10MB");
@@ -90,6 +92,7 @@ export const useFileUpload = (options: FileUploadOptions) => {
       if (!signedUrl || !uploadedFile)
         throw new Error("Failed to get upload URL");
 
+      const { default: axios } = await loadWithRetry(() => import("axios"));
       await axios.put(signedUrl, fileToUpload, {
         headers: { "Content-Type": fileToUpload.type },
         onUploadProgress: (progressEvent: {

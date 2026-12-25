@@ -1,31 +1,34 @@
+import type { VariantProps } from "class-variance-authority";
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 
 import { cn } from "@tutly/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all cursor-pointer disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-(--control-radius) text-(length:--control-text) leading-(--control-leading) font-(--control-weight) whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-(--control-disabled) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-(--control-shadow) hover:bg-(--action-hover)",
         destructive:
-          "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive",
+          "focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 bg-(--destructive-fill) text-white shadow-(--control-shadow) hover:bg-(--destructive-hover) dark:bg-(--destructive-fill)",
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
+          "hover:text-accent-foreground border border-(--outline-line) bg-(--outline-bg) shadow-(--control-shadow) hover:bg-(--outline-hover) dark:border-(--outline-line) dark:bg-(--outline-bg) dark:hover:bg-(--outline-hover)",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+          "bg-secondary text-secondary-foreground shadow-(--control-shadow) hover:bg-(--quiet-hover)",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "hover:text-accent-foreground hover:bg-(--ghost-hover) dark:hover:bg-(--ghost-hover)",
         link: "text-primary underline-offset-4 hover:underline",
+        "on-dark": "bg-white text-[#17181c] hover:bg-white/90",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
+        default:
+          "h-(--control-h) px-(--control-px) py-2 has-[>svg]:px-(--control-px-icon)",
+        sm: "h-(--control-h-sm) gap-1.5 rounded-(--control-radius) px-(--control-px-sm) has-[>svg]:px-(--control-px-sm-icon)",
+        lg: "h-(--control-h-lg) rounded-(--control-radius) px-(--control-px-lg) text-(length:--control-text-lg) has-[>svg]:px-(--control-px-lg-icon)",
+        icon: "size-(--control-h)",
       },
     },
     defaultVariants: {

@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { Code2, Search, LayoutGrid, List } from "lucide-react";
 import { SiCodeforces, SiCodechef, SiHackerrank } from "react-icons/si";
 import { TbBrandLeetcode } from "react-icons/tb";
 import type { IconType } from "react-icons";
 
+import { Pagination } from "@/components/table/Pagination";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserLink } from "@/components/UserLink";
 import { api } from "@/trpc/react";
+import { useDebounce } from "@tutly/hooks";
 import { Input } from "@tutly/ui/input";
 import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
@@ -60,17 +63,15 @@ type ViewMode = "grid" | "list";
 export default function CodingLeaderboardPage() {
   const [search, setSearch] = useState("");
   const [view, setView] = useState<ViewMode>("list");
-  const { data: profiles = [], isLoading } =
-    api.codingPlatforms.getOrgCodingProfiles.useQuery();
-
-  const filtered = profiles.filter((p) => {
-    const q = search.toLowerCase();
-    return (
-      !q ||
-      (p.user.name ?? "").toLowerCase().includes(q) ||
-      p.user.username.toLowerCase().includes(q)
-    );
-  });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const debounced = useDebounce(search.trim(), 300);
+  const { data, isLoading } = api.codingPlatforms.listCodingProfiles.useQuery(
+    { search: debounced || undefined, page, limit: pageSize },
+    { placeholderData: keepPreviousData },
+  );
+  const profiles = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
@@ -92,7 +93,10 @@ export default function CodingLeaderboardPage() {
               placeholder="Search…"
               className="h-9 pl-9 text-sm"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
           <div className="bg-muted/50 flex shrink-0 items-center rounded-md border p-0.5">
@@ -143,7 +147,7 @@ export default function CodingLeaderboardPage() {
             />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : total === 0 ? (
         <div className="flex flex-col items-center gap-3 py-16 text-center">
           <Code2 className="text-muted-foreground/30 h-12 w-12" />
           <p className="text-muted-foreground text-sm">
@@ -160,7 +164,7 @@ export default function CodingLeaderboardPage() {
         </div>
       ) : view === "grid" ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((profile) => (
+          {profiles.map((profile) => (
             <div
               key={profile.user.id}
               className="bg-card flex items-center gap-3 rounded-xl border p-3 shadow-sm transition-shadow hover:shadow-md"
@@ -191,12 +195,25 @@ export default function CodingLeaderboardPage() {
           ))}
         </div>
       ) : (
-        <PlatformTable profiles={filtered} />
+        <PlatformTable profiles={profiles} />
       )}
 
-      {!isLoading && filtered.length > 0 && (
+      {(data?.totalPages ?? 1) > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={data?.totalPages ?? 1}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      )}
+
+      {!isLoading && total > 0 && (
         <p className="text-muted-foreground text-center text-xs">
-          {filtered.length} {filtered.length === 1 ? "member" : "members"}
+          {total} {total === 1 ? "member" : "members"}
           {search && ` matching "${search}"`}
         </p>
       )}

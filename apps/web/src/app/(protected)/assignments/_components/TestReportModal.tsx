@@ -46,7 +46,7 @@ export function TestReportModal({
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   const query = api.testRuns.getForSubmission.useQuery(
-    { submissionId: submissionId ?? "" },
+    { submissionId: submissionId ?? "", limit: 1 },
     { enabled: open && Boolean(submissionId) },
   );
 

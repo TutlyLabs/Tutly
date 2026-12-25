@@ -35,6 +35,7 @@ import {
 import { Badge } from "@tutly/ui/badge";
 import type { SessionUser } from "@/lib/auth";
 import { useLogout } from "@/hooks/use-logout";
+import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import { cn } from "@tutly/utils";
 
@@ -53,6 +54,9 @@ interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** One letter matches almost everything and is slow to look up. */
+const MIN_SEARCH_LENGTH = 2;
+
 export function CommandPalette({
   user,
   open,
@@ -68,7 +72,8 @@ export function CommandPalette({
   const [creationMode, setCreationMode] = React.useState<
     "class" | "assignment" | null
   >(null);
-  const debouncedSearch = useDebounce(searchQuery, 300);
+  const typed = useDebounce(searchQuery.trim(), 300);
+  const debouncedSearch = typed.length >= MIN_SEARCH_LENGTH ? typed : "";
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Reset search when dialog closes
@@ -834,7 +839,7 @@ export function CommandPalette({
                     <CommandItem
                       key={u.id}
                       onSelect={() =>
-                        handleSelect(() => router.push(`/u/${u.username}`))
+                        handleSelect(() => router.push(profilePath(u.username)))
                       }
                     >
                       <UsersIcon className="text-primary mr-2 h-4 w-4" />

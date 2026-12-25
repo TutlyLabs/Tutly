@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
-import { invalidateCoursesOf } from "@tutly/api/lib/cache-invalidation";
 import { recordAct } from "@tutly/api/lib/engagement/record-act";
+import {
+  rateLimitResponse,
+  REPOSITORY_UPLOAD_LIMIT,
+} from "@tutly/api/lib/rate-limit";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { commitAndPushZip } from "@/lib/git-operations";
@@ -19,6 +22,12 @@ async function handlePost(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const limited = await rateLimitResponse(
+      REPOSITORY_UPLOAD_LIMIT,
+      session.user.id,
+    );
+    if (limited) return limited;
 
     const formData = await req.formData();
     const action = (formData.get("action") as string) || "SUBMIT";
@@ -141,7 +150,6 @@ async function handlePost(req: NextRequest) {
           submissionDate: new Date(),
         },
       });
-      await invalidateCoursesOf(db, { submission: submission.id });
       recordAct(db, {
         type: "submission.submitted",
         submissionId: submission.id,

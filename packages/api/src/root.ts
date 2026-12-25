@@ -21,6 +21,7 @@ import { geminiRouter } from "./routers/gemini";
 import { leaderboardRouter } from "./routers/getLeaderboard";
 import { glimpseRouter } from "./routers/glimpse";
 import { holidaysRouter } from "./routers/holidays";
+import { menuRouter } from "./routers/menu";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
 import { oauthRouter } from "./routers/oauth";
@@ -36,6 +37,7 @@ import { statisticsRouter } from "./routers/statistics";
 import { submissionRouter } from "./routers/submission";
 import { superAdminRouter } from "./routers/superAdmin";
 import { testRunsRouter } from "./routers/testRuns";
+import { userImportsRouter } from "./routers/userImports";
 import { usersRouter } from "./routers/users";
 import { videosRouter } from "./routers/videos";
 import { vscodeRouter } from "./routers/vscode";
@@ -55,6 +57,7 @@ export const appRouter = createTRPCRouter({
   codingPlatforms: codingPlatformsRouter,
   courses: coursesRouter,
   dashboard: dashboardRouter,
+  menu: menuRouter,
   deviceTokens: deviceTokensRouter,
   doubts: doubtsRouter,
   drive: driveRouter,
@@ -80,6 +83,7 @@ export const appRouter = createTRPCRouter({
   statistics: statisticsRouter,
   submissions: submissionRouter,
   testRuns: testRunsRouter,
+  userImports: userImportsRouter,
   users: usersRouter,
   videos: videosRouter,
   vscode: vscodeRouter,

@@ -188,17 +188,18 @@ describe("table filters", () => {
       await caller(user(role), db).getTutorManageUsersData({
         filter: ["organizationId:equals:org-b", "mentorUsername:equals:OTHER"],
       });
-      const where = (role === "INSTRUCTOR" ? db.user : db.enrolledUsers).count
-        .mock.calls[0]?.[0] as { where: unknown };
-      expect(where.where).toEqual(
+      const where =
         role === "INSTRUCTOR"
           ? {
               role: { in: ["STUDENT", "MENTOR"] },
               organizationId: "org-a",
               AND: [],
             }
-          : { mentorUsername: "CALLER", user: { AND: [] } },
-      );
+          : { enrolledUsers: { some: { mentorUsername: "CALLER" } }, AND: [] };
+      for (const query of [db.user.count, db.user.findMany]) {
+        const input = query.mock.calls[0]?.[0] as { where: unknown };
+        expect(input.where).toEqual(where);
+      }
     },
   );
 });

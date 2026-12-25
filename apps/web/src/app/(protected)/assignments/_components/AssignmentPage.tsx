@@ -9,7 +9,6 @@ import { FaSearch } from "react-icons/fa";
 import { FaEye } from "react-icons/fa";
 import { FiEdit } from "react-icons/fi";
 import { MdOutlineDelete } from "react-icons/md";
-import { RiWhatsappLine } from "react-icons/ri";
 import { FiRefreshCw, FiPlus, FiTerminal } from "react-icons/fi";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
@@ -52,7 +51,7 @@ import {
   isValidCodeSandboxUrl,
 } from "@tutly/utils/codesandbox";
 import { useRouter, useSearchParams } from "next/navigation";
-import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
+import NewAttachmentPage from "@/app/(protected)/courses/class/_components/LazyNewAssignments";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { marksToSave, markText } from "@/lib/marks";
 import { api } from "@/trpc/react";
@@ -62,6 +61,7 @@ import { TestRunStatusBadge } from "./TestRunStatusBadge";
 import { TestReportModal } from "./TestReportModal";
 import { DeadlineLockedBanner } from "./DeadlineLockedBanner";
 import { MarkInput } from "./MarkInput";
+import { MissingStudents } from "./MissingStudents";
 import { ScoreFormulaHint } from "./ScoreFormulaHint";
 
 interface GitFsConfig {
@@ -94,7 +94,6 @@ interface Props {
   currentUser: any;
   assignment: any;
   assignments: any;
-  notSubmittedMentees: any;
   isCourseAdmin: boolean;
   username: string;
   mentors: string[];
@@ -110,7 +109,6 @@ export default function AssignmentPage({
   currentUser,
   assignment,
   assignments,
-  notSubmittedMentees,
   isCourseAdmin = false,
   username,
   mentors,
@@ -398,7 +396,6 @@ export default function AssignmentPage({
           <AdminAssignmentTable
             assignmentId={assignment.id}
             assignments={assignments}
-            notSubmittedMentees={notSubmittedMentees}
             currentUser={currentUser}
             username={username}
             assignment={assignment}
@@ -426,13 +423,15 @@ export default function AssignmentPage({
         )}
       </div>
 
-      <Pagination
-        currentPage={pagination.currentPage}
-        totalPages={pagination.totalPages}
-        pageSize={pagination.pageSize}
-        onPageChange={handlePageChange}
-        onPageSizeChange={handlePageSizeChange}
-      />
+      {!nonSubmissions && (
+        <Pagination
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+        />
+      )}
 
       {/* Video Demo Modal */}
       <Dialog open={isVideoModalOpen} onOpenChange={setIsVideoModalOpen}>
@@ -806,7 +805,6 @@ function FeedbackCell({ value }: { value?: string | null }) {
 type AdminTableProps = {
   assignmentId: string;
   assignments: any[];
-  notSubmittedMentees: any[];
   currentUser: any;
   username: string;
   assignment: any;
@@ -835,7 +833,6 @@ type AdminTableProps = {
 const AdminAssignmentTable = ({
   assignmentId,
   assignments,
-  notSubmittedMentees,
   currentUser,
   username,
   assignment,
@@ -966,49 +963,14 @@ const AdminAssignmentTable = ({
 
       <div className="bg-card overflow-x-auto rounded-xl border shadow-sm">
         {nonSubmissions ? (
-          <Table>
-            <TableHeader className="bg-muted">
-              <TableRow>
-                <TableHead className="text-foreground">Sl.no</TableHead>
-                <TableHead className="text-foreground">Username</TableHead>
-                <TableHead className="text-foreground">Mentor</TableHead>
-                <TableHead className="text-foreground">Notify</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {notSubmittedMentees?.map((user: any, index: any) => (
-                <TableRow key={index}>
-                  <TableCell className="text-foreground">{index + 1}</TableCell>
-                  <TableCell className="text-foreground">
-                    <UserLink username={user.username} className="text-primary">
-                      {user.username}
-                    </UserLink>
-                  </TableCell>
-                  <TableCell className="text-foreground">
-                    {user.mentorUsername ? (
-                      <UserLink
-                        username={user.mentorUsername}
-                        className="text-primary"
-                      >
-                        {user.mentorUsername}
-                      </UserLink>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onWhatsAppClick("9160804126")}
-                    >
-                      <RiWhatsappLine className="h-5 w-5" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <MissingStudents
+            assignmentId={assignmentId}
+            mentorUsername={
+              selectedMentor === "all" ? undefined : selectedMentor
+            }
+            search={searchQuery}
+            onNotify={() => onWhatsAppClick("9160804126")}
+          />
         ) : (
           <Table>
             <TableHeader className="bg-muted">

@@ -24,10 +24,12 @@ import { useDebounce } from "use-debounce";
 import { useRouter } from "next/navigation";
 
 import VideoPlayer from "./videoEmbeds/VideoPlayer";
-import HlsVideoPlayer from "./videoEmbeds/HlsVideoPlayer";
+import HlsVideoPlayer from "./videoEmbeds/LazyHlsVideoPlayer";
 import LiveClassBanner from "./LiveClassBanner";
+import RichTextEditor from "@/components/editor/LazyRichTextEditor";
+import { WhenVisible } from "@/components/WhenVisible";
+import { lazy } from "@/lib/lazy";
 import { useRefresh } from "@/hooks/use-refresh";
-import RichTextEditor from "@/components/editor/RichTextEditor";
 import { showsLiveBanner } from "@/lib/live-class";
 import {
   AlertDialog,
@@ -60,11 +62,12 @@ import { ScrollArea } from "@tutly/ui/scroll-area";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Skeleton } from "@tutly/ui/skeleton";
 
-import EditClassDialog from "./EditClassDialog";
-import NewAttachmentPage from "./NewAssignments";
+import NewAttachmentPage from "./LazyNewAssignments";
 import LinkAssignmentDialog from "./LinkAssignmentDialog";
 import AttendanceIndicator from "./AttendanceIndicator";
 import StudentAttendanceIndicator from "./StudentAttendanceIndicator";
+
+const EditClassDialog = lazy(() => import("./EditClassDialog"), null);
 
 type Attachment =
   RouterOutputs["classes"]["getClassDetails"]["attachments"][number];
@@ -921,19 +924,21 @@ export default function Class({
         </div>
 
         {notesData !== undefined ? (
-          <RichTextEditor
-            initialValue={notesJson ?? (notes || savedNote)}
-            onChange={(jsonValue: string) => {
-              setNotesJson(jsonValue ? JSON.parse(jsonValue) : null);
-            }}
-            height="min-h-[200px]"
-            allowUpload={true}
-            fileUploadOptions={{
-              fileType: FileType.NOTES,
-              associatingId: classId,
-              allowedExtensions: ["jpeg", "jpg", "png", "gif", "svg", "webp"],
-            }}
-          />
+          <WhenVisible placeholder={<Skeleton className="h-64 w-full" />}>
+            <RichTextEditor
+              initialValue={notesJson ?? (notes || savedNote)}
+              onChange={(jsonValue: string) => {
+                setNotesJson(jsonValue ? JSON.parse(jsonValue) : null);
+              }}
+              height="min-h-[200px]"
+              allowUpload={true}
+              fileUploadOptions={{
+                fileType: FileType.NOTES,
+                associatingId: classId,
+                allowedExtensions: ["jpeg", "jpg", "png", "gif", "svg", "webp"],
+              }}
+            />
+          </WhenVisible>
         ) : (
           <div className="bg-muted/50 flex min-h-[200px] items-center justify-center rounded-md border">
             <div className="text-muted-foreground">Loading notes...</div>
@@ -942,12 +947,14 @@ export default function Class({
       </div>
 
       {/* Edit class Dialog */}
-      <EditClassDialog
-        isOpen={isEditClassDialogOpen}
-        onOpenChange={setIsEditClassDialogOpen}
-        courseId={courseId}
-        classDetails={classDetails}
-      />
+      {haveAdminAccess && (
+        <EditClassDialog
+          isOpen={isEditClassDialogOpen}
+          onOpenChange={setIsEditClassDialogOpen}
+          courseId={courseId}
+          classDetails={classDetails}
+        />
+      )}
 
       {/* Edit Assignment Dialog */}
       <Dialog

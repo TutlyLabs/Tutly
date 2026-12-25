@@ -95,7 +95,7 @@ export function TestRunStatusBadge({
   initialRun?: Run | null;
 }) {
   const query = api.testRuns.getForSubmission.useQuery(
-    { submissionId },
+    { submissionId, limit: 1 },
     {
       refetchInterval: (q) => {
         const latest = q.state.data?.[0];

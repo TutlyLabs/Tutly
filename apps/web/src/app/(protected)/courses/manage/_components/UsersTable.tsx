@@ -2,9 +2,13 @@
 
 import { MessageCircle, Search, UserPlus, UserX, Users } from "lucide-react";
 import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useRefresh } from "@/hooks/use-refresh";
+import { ListSkeleton } from "@/components/loader/Skeletons";
+import { Pagination } from "@/components/table/Pagination";
 import { UserLink } from "@/components/UserLink";
+import { useDebounce } from "@tutly/hooks";
 import {
   FaSort,
   FaSortAlphaDown,
@@ -33,25 +37,42 @@ import {
   TableRow,
 } from "@tutly/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
-import { api, type RouterOutputs } from "@/trpc/react";
+import { api, type RouterInputs } from "@/trpc/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
-type User = RouterOutputs["courses"]["getCourseManagementUsers"][number];
+type ListInput = RouterInputs["courses"]["listCourseUsers"];
+type CourseUserTab = NonNullable<ListInput["tab"]>;
+type CourseUserSort = NonNullable<ListInput["sort"]>;
 
-type UserTableProps = {
-  users: User[];
-  courseId: string;
-};
-
-const UserTable = ({ users, courseId }: UserTableProps) => {
+const UserTable = ({ courseId }: { courseId: string }) => {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const refresh = useRefresh();
   const [searchBar, setSearchBar] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-  const [sortColumn, setSortColumn] = useState<string>("");
-  const [activeTab, setActiveTab] = useState("enrolled");
+  const [sortColumn, setSortColumn] = useState<CourseUserSort>();
+  const [activeTab, setActiveTab] = useState<CourseUserTab>("enrolled");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const search = useDebounce(searchBar.trim(), 300);
+
+  const summary = api.courses.getCourseUserSummary.useQuery({ courseId });
+  const { data, isLoading } = api.courses.listCourseUsers.useQuery(
+    {
+      courseId,
+      tab: activeTab,
+      search: search || undefined,
+      sort: sortColumn,
+      direction: sortOrder,
+      page,
+      limit: pageSize,
+    },
+    { placeholderData: keepPreviousData },
+  );
+  const users = data?.items ?? [];
+  const counts = summary.data?.counts;
+  const mentors = summary.data?.mentors ?? [];
 
   const courseGroupQuery = api.chat.getCourseGroup.useQuery({ courseId });
   const enrollStudent = api.courses.enrollStudentToCourse.useMutation();
@@ -66,40 +87,6 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
       router.push(`/community`);
     }
   };
-
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch =
-      user.username.toLowerCase().includes(searchBar.trim().toLowerCase()) ||
-      user.name?.toLowerCase().includes(searchBar.trim().toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchBar.trim().toLowerCase());
-
-    if (!matchesSearch) return false;
-
-    const isEnrolled = user.enrolledUsers.some(
-      (enrolled) => enrolled.courseId === courseId,
-    );
-
-    switch (activeTab) {
-      case "enrolled":
-        return isEnrolled;
-      case "not-enrolled":
-        return !isEnrolled;
-      case "mentors":
-        return user.role === "MENTOR";
-      case "students":
-        return user.role === "STUDENT";
-      default:
-        return true;
-    }
-  });
-
-  const displayedUsers = filteredUsers;
-
-  const mentors = users.filter(
-    (user) =>
-      user.role === "MENTOR" &&
-      user.enrolledUsers.some((enrolled) => enrolled.courseId === courseId),
-  );
 
   const handleEnroll = async (username: string) => {
     const toastId = toast.loading("Enrolling user...");
@@ -169,7 +156,8 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
     }
   };
 
-  const handleSort = (column: string) => {
+  const handleSort = (column: CourseUserSort) => {
+    setPage(1);
     if (sortColumn === column) {
       setSortOrder(sortOrder === "asc" ? "desc" : "asc");
     } else {
@@ -178,58 +166,8 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
     }
   };
 
-  const enrolledCount = users.filter((user) =>
-    user.enrolledUsers.some((enrolled) => enrolled.courseId === courseId),
-  ).length;
-
-  const notEnrolledCount = users.length - enrolledCount;
-
-  const mentorCount = users.filter((user) => user.role === "MENTOR").length;
-
-  const sortedUsers = [...displayedUsers].sort((a, b) => {
-    if (sortColumn) {
-      if (sortColumn === "username") {
-        return sortOrder === "asc"
-          ? a.username.localeCompare(b.username)
-          : b.username.localeCompare(a.username);
-      } else if (sortColumn === "name") {
-        return sortOrder === "asc"
-          ? (a.name || "").localeCompare(b.name || "")
-          : (b.name || "").localeCompare(a.name || "");
-      } else if (sortColumn === "role") {
-        return sortOrder === "asc"
-          ? a.role.localeCompare(b.role)
-          : b.role.localeCompare(a.role);
-      } else if (sortColumn === "email") {
-        return sortOrder === "asc"
-          ? (a.email || "").localeCompare(b.email || "")
-          : (b.email || "").localeCompare(a.email || "");
-      }
-    } else {
-      const aEnrolled = a.enrolledUsers.some(
-        (enrolled) => enrolled.courseId === courseId,
-      );
-      const bEnrolled = b.enrolledUsers.some(
-        (enrolled) => enrolled.courseId === courseId,
-      );
-
-      if (aEnrolled && !bEnrolled) return -1;
-      if (!aEnrolled && bEnrolled) return 1;
-
-      if (a.role !== b.role) {
-        if (a.role === "MENTOR") return -1;
-        if (b.role === "MENTOR") return 1;
-        if (a.role === "STUDENT") return -1;
-        if (b.role === "STUDENT") return 1;
-      }
-
-      return a.username.localeCompare(b.username);
-    }
-    return 0;
-  });
-
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 md:pb-14">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
@@ -253,7 +191,13 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
 
       <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
         <div className="flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <Tabs
+            value={activeTab}
+            onValueChange={(tab) => {
+              setActiveTab(tab as CourseUserTab);
+              setPage(1);
+            }}
+          >
             <TabsList className="bg-muted/40 inline-flex h-9 items-center gap-1 rounded-lg p-1">
               <TabsTrigger
                 value="enrolled"
@@ -262,7 +206,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                 <UserPlus className="h-3.5 w-3.5" />
                 Enrolled
                 <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                  {enrolledCount}
+                  {counts?.enrolled}
                 </Badge>
               </TabsTrigger>
               <TabsTrigger
@@ -272,7 +216,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                 <UserX className="h-3.5 w-3.5" />
                 Not enrolled
                 <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                  {notEnrolledCount}
+                  {counts?.["not-enrolled"]}
                 </Badge>
               </TabsTrigger>
               <TabsTrigger
@@ -281,7 +225,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
               >
                 Mentors
                 <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                  {mentorCount}
+                  {counts?.mentors}
                 </Badge>
               </TabsTrigger>
               <TabsTrigger
@@ -291,7 +235,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                 <Users className="h-3.5 w-3.5" />
                 All
                 <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                  {users.length}
+                  {counts?.all}
                 </Badge>
               </TabsTrigger>
             </TabsList>
@@ -303,7 +247,10 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
               type="text"
               placeholder="Search username, name, email"
               value={searchBar}
-              onChange={(e) => setSearchBar(e.target.value)}
+              onChange={(e) => {
+                setSearchBar(e.target.value);
+                setPage(1);
+              }}
               className="h-9 pl-9 text-sm"
             />
           </div>
@@ -376,7 +323,15 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedUsers.length === 0 && (
+              {isLoading && (
+                <TableRow>
+                  <TableCell colSpan={6}>
+                    <ListSkeleton rows={6} />
+                  </TableCell>
+                </TableRow>
+              )}
+
+              {data?.total === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="h-32 text-center">
                     <div className="flex flex-col items-center justify-center gap-2">
@@ -389,10 +344,10 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                 </TableRow>
               )}
 
-              {sortedUsers.map((user, index) => (
+              {users.map((user, index) => (
                 <TableRow key={user.id} className="hover:bg-muted/30">
                   <TableCell className="text-muted-foreground tabular-nums">
-                    {index + 1}
+                    {(page - 1) * pageSize + index + 1}
                   </TableCell>
                   <TableCell>
                     <UserLink
@@ -430,16 +385,9 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                     {user.email}
                   </TableCell>
                   <TableCell>
-                    {user.role === "STUDENT" &&
-                    user.enrolledUsers.some(
-                      (enrolled) => enrolled.courseId === courseId,
-                    ) ? (
+                    {user.role === "STUDENT" && user.enrolled ? (
                       <Select
-                        value={
-                          user.enrolledUsers.find(
-                            (enrolled) => enrolled.courseId === courseId,
-                          )?.mentorUsername || "none"
-                        }
+                        value={user.mentorUsername ?? "none"}
                         onValueChange={(v) =>
                           handleMentorChange(
                             user.username,
@@ -454,8 +402,8 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                         <SelectContent>
                           <SelectItem value="none">None</SelectItem>
                           {mentors.map((mentor) => (
-                            <SelectItem key={mentor.id} value={mentor.username}>
-                              {mentor.username}
+                            <SelectItem key={mentor} value={mentor}>
+                              {mentor}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -467,9 +415,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
                   <TableCell className="text-right">
                     {user.role === "INSTRUCTOR" ? (
                       <span className="text-muted-foreground text-xs">—</span>
-                    ) : !user.enrolledUsers.some(
-                        (enrolled) => enrolled.courseId === courseId,
-                      ) ? (
+                    ) : !user.enrolled ? (
                       <Button
                         size="sm"
                         className="h-8 gap-1.5"
@@ -498,6 +444,20 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
             </TableBody>
           </Table>
         </div>
+        {data && data.totalPages > 1 && (
+          <div className="border-t p-3">
+            <Pagination
+              currentPage={page}
+              totalPages={data.totalPages}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

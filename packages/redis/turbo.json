@@ -1,0 +1,8 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "env": ["TEST_REDIS_URL"]
+    }
+  }
+}

@@ -10,6 +10,7 @@ import Link from "next/link";
 
 import { useDebounce } from "@tutly/hooks";
 import { Pagination } from "@/components/table/Pagination";
+import { useOpenProfile } from "@/lib/profile-path";
 
 import { Card, CardContent } from "@tutly/ui/card";
 import { Input } from "@tutly/ui/input";
@@ -89,6 +90,7 @@ export default function TabView({
 
   // `mentorUsername` lives on the enrolment row, not the user; reading it off
   // the user meant this link never rendered.
+  const openProfile = useOpenProfile();
   const menteeMentor = (mentee: Mentee) =>
     mentee.enrolledUsers.find((e) => e.courseId === courseId)?.mentorUsername ??
     null;
@@ -173,10 +175,7 @@ export default function TabView({
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
-                                  window.open(
-                                    `/u/${mentor.username}`,
-                                    "_blank",
-                                  );
+                                  openProfile(mentor.username);
                                 }}
                                 title="View profile"
                               >
@@ -261,7 +260,7 @@ export default function TabView({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              window.open(`/u/${mentee.username}`, "_blank");
+                              openProfile(mentee.username);
                             }}
                             title="View profile"
                           >
@@ -298,10 +297,7 @@ export default function TabView({
                                   onClick={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    window.open(
-                                      `/u/${menteeMentor(mentee)}`,
-                                      "_blank",
-                                    );
+                                    openProfile(menteeMentor(mentee) ?? "");
                                   }}
                                 >
                                   @{menteeMentor(mentee)}
@@ -364,7 +360,7 @@ export default function TabView({
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              window.open(`/u/${mentee.username}`, "_blank");
+                              openProfile(mentee.username);
                             }}
                             title="View profile"
                           >

@@ -3,14 +3,23 @@ import { z } from "zod";
 
 import { db } from "@tutly/db";
 
+import type { TRPCContext } from "../trpc";
 import {
   organizationUserFilter,
   requireCourseCreateAccess,
   requireCourseDeleteAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
+  requireUser,
   requireUsernameInOrganization,
 } from "../lib/authorization";
+import {
+  courseUserSorts,
+  courseUserTabs,
+  getCourseUsers,
+  getCourseUserSummary,
+} from "../lib/course-users";
+import { courseIdSchema, paginationSchema } from "../schemas/common";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -33,6 +42,18 @@ export async function getEnrolledCourseIds(username: string) {
   return enrolledCourses
     .map((enrolled) => enrolled.courseId)
     .filter((id): id is string => id !== null);
+}
+
+async function requireCourseUserManagement(ctx: TRPCContext, courseId: string) {
+  const currentUser = requireUser(ctx);
+  if (currentUser.role !== "INSTRUCTOR") {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only instructors can manage courses",
+    });
+  }
+  await requireCourseManageAccess(ctx, courseId);
+  return currentUser;
 }
 
 export const coursesRouter = createTRPCRouter({
@@ -62,6 +83,7 @@ export const coursesRouter = createTRPCRouter({
           },
         },
       },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
   }),
 
@@ -89,6 +111,7 @@ export const coursesRouter = createTRPCRouter({
             },
           },
         },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       });
       return folders;
     }),
@@ -105,7 +128,6 @@ export const coursesRouter = createTRPCRouter({
         },
       },
       include: {
-        classes: true,
         createdBy: {
           select: {
             id: true,
@@ -136,12 +158,7 @@ export const coursesRouter = createTRPCRouter({
           },
         },
       },
-    });
-
-    courses.forEach((course) => {
-      course.classes.sort((a, b) => {
-        return Number(a.createdAt) - Number(b.createdAt);
-      });
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
 
     if (currentUser.role === "INSTRUCTOR") {
@@ -414,7 +431,11 @@ export const coursesRouter = createTRPCRouter({
 
       await requireCourseManageAccess(ctx, input.courseId);
       await requireUsernameInOrganization(ctx, input.username);
-      await requireUsernameInOrganization(ctx, input.mentorUsername);
+      // An empty name takes the mentor away.
+      const mentorUsername = input.mentorUsername || null;
+      if (mentorUsername) {
+        await requireUsernameInOrganization(ctx, mentorUsername);
+      }
 
       const enrolledUser = await ctx.db.enrolledUsers.findFirst({
         where: {
@@ -434,14 +455,13 @@ export const coursesRouter = createTRPCRouter({
         where: {
           id: enrolledUser.id,
         },
-        data: {
-          mentorUsername: input.mentorUsername,
-        },
+        data: { mentorUsername },
       });
+      if (!mentorUsername) return updatedUser;
 
       // Auto-join mentor to the course chat group
       const mentor = await ctx.db.user.findUnique({
-        where: { username: input.mentorUsername },
+        where: { username: mentorUsername },
         select: { id: true },
       });
       if (mentor) {
@@ -481,6 +501,29 @@ export const coursesRouter = createTRPCRouter({
       }
     }),
 
+  listCourseUsers: protectedProcedure
+    .input(
+      paginationSchema.extend({
+        courseId: courseIdSchema,
+        tab: z.enum(courseUserTabs).default("enrolled"),
+        search: z.string().trim().max(100).optional(),
+        sort: z.enum(courseUserSorts).optional(),
+        direction: z.enum(["asc", "desc"]).default("asc"),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const viewer = await requireCourseUserManagement(ctx, input.courseId);
+      return getCourseUsers(ctx.db, viewer, input);
+    }),
+
+  getCourseUserSummary: protectedProcedure
+    .input(z.object({ courseId: courseIdSchema }))
+    .query(async ({ ctx, input }) => {
+      const viewer = await requireCourseUserManagement(ctx, input.courseId);
+      return getCourseUserSummary(ctx.db, viewer, input.courseId);
+    }),
+
+  /** Kept for installed apps; new clients use `listCourseUsers`. */
   getCourseManagementUsers: protectedProcedure
     .input(z.object({ courseId: z.string() }))
     .query(async ({ ctx, input }) => {
