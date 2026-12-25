@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { cn } from "@tutly/utils";
 
+import { profilePath, profileTarget } from "@/lib/profile-path";
+
 export function UserLink({
   username,
   className,
@@ -16,9 +18,9 @@ export function UserLink({
 }) {
   return (
     <Link
-      href={`/u/${username}`}
+      href={profilePath(username)}
       className={cn("hover:underline", className)}
-      target={target}
+      target={target && profileTarget}
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
     >
       {children}

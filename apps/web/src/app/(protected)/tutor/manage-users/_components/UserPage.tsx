@@ -10,6 +10,7 @@ import {
   X,
   UserCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { MdLockReset } from "react-icons/md";
@@ -29,6 +30,7 @@ import {
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
 import { api } from "@/trpc/react";
+import { profilePath } from "@/lib/profile-path";
 import { authClient } from "@/server/auth/client";
 
 interface UserPageProps {
@@ -58,12 +60,13 @@ const columns: Column[] = [
             <AlertCircle className="text-destructive h-4 w-4" />
           </div>
         )}
-        <a
-          href={`/u/${row.username}`}
+        <Link
+          href={profilePath(row.username)}
+          prefetch={false}
           className={`hover:underline ${row.disabledAt ? "text-muted-foreground line-through" : ""}`}
         >
           {value}
-        </a>
+        </Link>
       </div>
     ),
   },

@@ -6,6 +6,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
 import { toast } from "sonner";
 import { loadWithRetry } from "@/lib/load-with-retry";
+import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 
@@ -490,7 +491,7 @@ const Report = ({
                               formatAttendance(row[key])
                             ) : column === "Username" ? (
                               <Link
-                                href={`/u/${row[key]}`}
+                                href={profilePath(row[key])}
                                 className="text-primary hover:underline"
                               >
                                 {row[key]}

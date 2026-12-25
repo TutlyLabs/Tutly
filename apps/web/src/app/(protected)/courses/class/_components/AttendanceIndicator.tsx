@@ -14,6 +14,7 @@ import { ArrowUpDown } from "lucide-react";
 import { ListSkeleton } from "@/components/loader/Skeletons";
 import { Pagination } from "@/components/table/Pagination";
 import { UserLink } from "@/components/UserLink";
+import { useOpenProfile } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";
@@ -129,6 +130,8 @@ function StudentCard({
     return "bg-red-500/5"; // Not attended students
   };
 
+  const openProfile = useOpenProfile();
+
   return (
     <UserLink
       username={student.username}
@@ -160,7 +163,7 @@ function StudentCard({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                window.open(`/u/${mentorUsername}`, "_blank");
+                openProfile(mentorUsername);
               }}
             >
               | Mentor: @{mentorUsername}

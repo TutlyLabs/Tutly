@@ -35,6 +35,7 @@ import {
 import { Badge } from "@tutly/ui/badge";
 import type { SessionUser } from "@/lib/auth";
 import { useLogout } from "@/hooks/use-logout";
+import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import { cn } from "@tutly/utils";
 
@@ -834,7 +835,7 @@ export function CommandPalette({
                     <CommandItem
                       key={u.id}
                       onSelect={() =>
-                        handleSelect(() => router.push(`/u/${u.username}`))
+                        handleSelect(() => router.push(profilePath(u.username)))
                       }
                     >
                       <UsersIcon className="text-primary mr-2 h-4 w-4" />
