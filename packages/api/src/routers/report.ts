@@ -4,6 +4,10 @@ import { z } from "zod";
 import { Role } from "@tutly/db/browser";
 import { createLogger } from "@tutly/logger";
 
+import {
+  organizationUserFilter,
+  requireCourseReadAccess,
+} from "../lib/authorization";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 const logger = createLogger("api:report");
@@ -36,6 +40,10 @@ export const reportRouter = createTRPCRouter({
         });
       }
 
+      if (input.courseId !== "all") {
+        await requireCourseReadAccess(ctx, input.courseId);
+      }
+
       // First, get the courses the current user is enrolled in
       const enrolledCourses = await ctx.db.enrolledUsers.findMany({
         where: {
@@ -57,9 +65,7 @@ export const reportRouter = createTRPCRouter({
       const whereClause = {
         user: {
           role: Role.STUDENT,
-          organization: {
-            id: currentUser.organization?.id,
-          },
+          ...organizationUserFilter(currentUser),
         },
         courseId: input.courseId === "all" ? { in: courseIds } : input.courseId,
         ...(currentUser.role === "MENTOR"
@@ -78,10 +84,8 @@ export const reportRouter = createTRPCRouter({
       const submissionsWhereClause = {
         enrolledUser: {
           user: {
-            organization: {
-              id: currentUser.organization?.id,
-            },
             role: Role.STUDENT,
+            ...organizationUserFilter(currentUser),
           },
           courseId:
             input.courseId === "all" ? { in: courseIds } : input.courseId,

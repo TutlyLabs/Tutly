@@ -42,6 +42,18 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const enrolled =
+      attachment.courseId !== null &&
+      (await db.enrolledUsers.count({
+        where: {
+          username: session.user.username,
+          courseId: attachment.courseId,
+        },
+      })) > 0;
+    if (!enrolled) {
+      return NextResponse.json({ exists: false });
+    }
+
     const token = session.session?.token;
     const expiresAt = session.session?.expiresAt;
 
@@ -151,9 +163,6 @@ export async function POST(req: NextRequest) {
     const courseSlug =
       attachment.course.slug || `course-${attachment.course.id.slice(0, 8)}`;
 
-    // Ensure the corresponding Organization exists in Gitea.
-    await giteaClient.ensureOrgExists(courseSlug);
-
     // INSTRUCTOR FLOW: Create a Template Repository.
     if (type === "TEMPLATE") {
       // Verify that the user is enrolled as an INSTRUCTOR in the course.
@@ -179,6 +188,8 @@ export async function POST(req: NextRequest) {
           { status: 403 },
         );
       }
+
+      await giteaClient.ensureOrgExists(courseSlug);
 
       const repoName = `template-${attachment.title.replace(/[^a-zA-Z0-9-_]/g, "-")}`;
       const owner = courseSlug; // Template goes to Org
@@ -323,6 +334,8 @@ readonly:
           submissionId: submission.id,
         });
       }
+
+      await giteaClient.ensureOrgExists(courseSlug);
 
       // Ensure the Student user exists in Gitea.
       const studentUsername = session.user.username;

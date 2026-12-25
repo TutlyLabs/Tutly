@@ -6,6 +6,8 @@ import {
   requireClassReadAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
+  requireFolderForCourse,
+  requireVideoLinkAccess,
 } from "../lib/authorization";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -48,6 +50,10 @@ export const classesRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       await requireCourseManageAccess(ctx, input.courseId);
+      if (input.videoId) await requireVideoLinkAccess(ctx, input.videoId);
+      if (input.folderId) {
+        await requireFolderForCourse(ctx, input.folderId, input.courseId);
+      }
 
       if (input.videoType === "HLS" && !input.videoId) {
         throw new TRPCError({
@@ -166,6 +172,12 @@ export const classesRouter = createTRPCRouter({
 
       if (!existingClass) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
+      }
+      if (input.videoId && input.videoId !== existingClass.videoId) {
+        await requireVideoLinkAccess(ctx, input.videoId);
+      }
+      if (input.folderId && input.folderId !== existingClass.folderId) {
+        await requireFolderForCourse(ctx, input.folderId, input.courseId);
       }
 
       const switchingToHls =
@@ -349,15 +361,25 @@ export const classesRouter = createTRPCRouter({
           id: input.id,
         },
         include: {
-          video: true,
+          video: {
+            omit: { rawObjectKey: true, uploadedById: true, errorMessage: true },
+          },
           Folder: true,
           attachments: {
-            include: {
-              submissions: {
-                where: {
-                  status: "SUBMITTED",
-                },
-              },
+            select: {
+              id: true,
+              title: true,
+              details: true,
+              detailsJson: true,
+              attachmentType: true,
+              link: true,
+              maxSubmissions: true,
+              classId: true,
+              courseId: true,
+              submissionMode: true,
+              dueDate: true,
+              createdAt: true,
+              updatedAt: true,
             },
           },
         },

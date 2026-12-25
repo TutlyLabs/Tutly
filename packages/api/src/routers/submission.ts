@@ -39,6 +39,7 @@ import {
   createSubmissionWithinLimit,
   queueTestRun,
 } from "../lib/submission-writes";
+import { submissionAccessInclude } from "../lib/workspace-access";
 import {
   assignmentIdSchema,
   courseIdSchema,
@@ -719,20 +720,7 @@ export const submissionRouter = createTRPCRouter({
             enrolledUserId: started.enrollment.id,
             status: "IN_PROGRESS",
           },
-          include: {
-            enrolledUser: true,
-            assignment: {
-              include: {
-                course: {
-                  include: {
-                    courseAdmins: {
-                      select: { id: true },
-                    },
-                  },
-                },
-              },
-            },
-          },
+          include: submissionAccessInclude,
         });
         workspaceSubmission =
           inProgress ??
@@ -742,20 +730,7 @@ export const submissionRouter = createTRPCRouter({
               enrolledUserId: started.enrollment.id,
               status: "IN_PROGRESS",
             },
-            include: {
-              enrolledUser: true,
-              assignment: {
-                include: {
-                  course: {
-                    include: {
-                      courseAdmins: {
-                        select: { id: true },
-                      },
-                    },
-                  },
-                },
-              },
-            },
+            include: submissionAccessInclude,
           }));
       }
 

@@ -2,7 +2,11 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import type { TRPCContext } from "../trpc";
-import { requireUser, requireUserInOrganization } from "../lib/authorization";
+import {
+  organizationUserFilter,
+  requireUser,
+  requireUserInOrganization,
+} from "../lib/authorization";
 import {
   idempotencyKeySchema,
   idempotentId,
@@ -658,7 +662,7 @@ export const chatRouter = createTRPCRouter({
 
       const users = await ctx.db.user.findMany({
         where: {
-          organizationId: user.organizationId ?? undefined,
+          AND: [organizationUserFilter(user)],
           id: { not: user.id },
           ...(hasQuery && {
             OR: [
@@ -674,7 +678,10 @@ export const chatRouter = createTRPCRouter({
 
       if (input.excludeGroupId) {
         const members = await ctx.db.groupMember.findMany({
-          where: { groupId: input.excludeGroupId },
+          where: {
+            groupId: input.excludeGroupId,
+            group: { members: { some: { userId: user.id } } },
+          },
           select: { userId: true },
         });
         const memberIds = new Set(members.map((m) => m.userId));
