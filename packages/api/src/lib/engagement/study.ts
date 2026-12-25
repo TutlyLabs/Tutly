@@ -134,8 +134,8 @@ interface UnmeasuredClass {
   videoId: string;
 }
 
-const unmeasuredClass = async (db: Db, classId: string) => {
-  const cls = await db.class.findUnique({
+const classWithVideo = (db: Db, classId: string) =>
+  db.class.findUnique({
     where: { id: classId },
     select: {
       id: true,
@@ -144,6 +144,9 @@ const unmeasuredClass = async (db: Db, classId: string) => {
       video: { select: { videoType: true } },
     },
   });
+
+const unmeasuredClass = async (db: Db, classId: string) => {
+  const cls = await classWithVideo(db, classId);
   return cls && !isMeasurable(cls.video.videoType) ? cls : null;
 };
 
@@ -169,8 +172,8 @@ export async function settleSavedWork(
 }
 
 /**
- * A class page that is open and in use. It is ignored where the player can be
- * measured, and earns nothing by itself.
+ * A class page that is open and in use. It counts for the day and earns nothing
+ * by itself. Where the player can be measured, the time is not kept per class.
  */
 export async function settleOpenClass(
   db: Db,
@@ -178,12 +181,13 @@ export async function settleOpenClass(
   now: Date,
 ): Promise<Earned[]> {
   const { userId, classId } = act;
-  const cls = await unmeasuredClass(db, classId);
+  const cls = await classWithVideo(db, classId);
   if (!cls?.courseId) return [];
   const student = await learnerIn(db, userId, cls.courseId);
   if (!student) return [];
+  const unmeasured = isMeasurable(cls.video.videoType) ? null : cls;
   const open = { evidence: "open" as const };
-  return study(db, student, cls.courseId, cls, open, act, now);
+  return study(db, student, cls.courseId, unmeasured, open, act, now);
 }
 
 const COLUMNS = { written: "writtenSec", open: "openSec" } as const;
