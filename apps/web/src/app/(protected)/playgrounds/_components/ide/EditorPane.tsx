@@ -29,6 +29,7 @@ import { cn } from "@tutly/utils";
 
 import { getDisplayName } from "./fileMeta";
 import { useIDE } from "./ideStore";
+import { useEditorText } from "./useEditorText";
 import { FileFlagsBar } from "../../sandbox/_components/FileFlagsBar";
 import { useInstructorMode } from "../../sandbox/_components/instructorMode";
 import type { DropEdge, Pane, Tab } from "./types";
@@ -435,13 +436,11 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
     }
   }, []);
 
-  const onChange = useCallback(
-    (v?: string) => {
-      if (readOnly) return;
-      sandpack.updateFile(tab.path, v ?? "");
-    },
-    [sandpack, tab.path, readOnly],
+  const send = useCallback(
+    (text: string) => sandpack.updateFile(tab.path, text),
+    [sandpack, tab.path],
   );
+  const text = useEditorText(value, readOnly, send);
 
   const prefs = useEditorPrefs();
   const options = useMemo(
@@ -605,11 +604,14 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
       defaultLanguage={language}
       language={language}
       theme={themeName}
-      value={value}
-      onChange={onChange}
+      defaultValue={value}
+      onChange={text.onChange}
       options={options}
       beforeMount={beforeMount}
-      onMount={handleMount}
+      onMount={(editor, monacoApi) => {
+        text.onMount(editor);
+        handleMount(editor, monacoApi);
+      }}
       loading={
         <div className="text-muted-foreground flex h-full items-center justify-center text-xs">
           Loading editor…
