@@ -4,7 +4,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
-import { expectDenied } from "./harness/expect";
+import { expectDenied, expectHandled } from "./harness/expect";
 import {
   createAssignment,
   createClass,
@@ -79,6 +79,13 @@ describe("assignments", () => {
 
     await instructor.attachments.deleteAttachment({ id });
     expect(await db.attachment.findUnique({ where: { id } })).toBeNull();
+  });
+
+  it.fails("handle being deleted after a student has submitted", async () => {
+    await submitLink(student);
+    await expectHandled(
+      instructor.attachments.deleteAttachment({ id: room.assignment.id }),
+    );
   });
 
   it("are listed for an enrolled student with only their own submissions", async () => {
