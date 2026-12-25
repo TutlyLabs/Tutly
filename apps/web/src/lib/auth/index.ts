@@ -10,17 +10,16 @@ export type { SessionUser, SessionWithUser };
 
 export const getServerSession = cache(
   async (): Promise<SessionWithUser | null> => {
-    try {
-      const session = await auth.api.getSession({
-        headers: await headers(),
-      });
-      if (!session?.user) {
-        return null;
-      }
-      return session as SessionWithUser;
-    } catch {
+    // An anonymous request resolves to null; a lookup error is left to throw so
+    // a brief database blip renders an error (and retries) rather than bouncing
+    // a signed-in person to the sign-in page.
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+    if (!session?.user) {
       return null;
     }
+    return session as SessionWithUser;
   },
 );
 

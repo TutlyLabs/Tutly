@@ -57,11 +57,15 @@ export async function resolveSession({
   headers,
   onError,
 }: ResolveSessionOptions): Promise<ResolvedSession> {
+  // better-auth returns null for an anonymous or invalid session and only
+  // throws on an internal error (a database blip). Re-throw it so the request
+  // becomes a 5xx the client retries, instead of silently dropping to anonymous
+  // and signing a cookie or bearer session out.
   const sessionResult = await auth.api
     .getSession({ headers })
     .catch((error: unknown) => {
       onError?.(error);
-      return null;
+      throw error;
     });
 
   if (sessionResult?.user) {
@@ -111,9 +115,6 @@ export async function resolveSession({
     session: syntheticSession,
     touchLastSeen: false,
     onError,
-  }).catch((error: unknown) => {
-    onError?.(error);
-    return ANONYMOUS;
   });
 
   if (!enriched.user) return ANONYMOUS;

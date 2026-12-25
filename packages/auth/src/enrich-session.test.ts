@@ -55,15 +55,14 @@ describe("enrichSession", () => {
     expect(result.session).toBe(SESSION);
   });
 
-  it("signs out a missing user and a DB error", async () => {
+  it("signs out a missing user", async () => {
     expect((await run(makeDb(null))).user).toBeNull();
+  });
 
+  it("lets a lookup error propagate rather than signing out", async () => {
     const db = makeDb(userRow());
     db.user.findUnique.mockRejectedValue(new Error("down"));
-    const onError = vi.fn();
-    const result = await run(db, { onError });
-    expect(result.user).toBeNull();
-    expect(onError).toHaveBeenCalledOnce();
+    await expect(run(db)).rejects.toThrow("down");
   });
 
   it("drops every session of a disabled account", async () => {

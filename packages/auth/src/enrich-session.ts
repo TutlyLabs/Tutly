@@ -50,22 +50,17 @@ export async function enrichSession({
   onError,
 }: EnrichSessionOptions): Promise<CustomSessionResult> {
   const now = new Date();
-  // Fail closed: a lookup error signs the request out rather than passing a
-  // half-built user that carries a role but none of the tenancy relations.
-  let prismaUser;
-  try {
-    prismaUser = await db.user.findUnique({
-      where: { id: user.id },
-      include: {
-        organization: true,
-        adminForCourses: true,
-        sessions: { where: { id: session.id }, select: { id: true } },
-      },
-    });
-  } catch (error) {
-    onError?.(error);
-    return SIGNED_OUT;
-  }
+  // A lookup error propagates: the caller turns it into a 5xx so clients keep
+  // their session and retry. Only the deliberate cases below sign a user out —
+  // a brief database blip must never look like "signed out".
+  const prismaUser = await db.user.findUnique({
+    where: { id: user.id },
+    include: {
+      organization: true,
+      adminForCourses: true,
+      sessions: { where: { id: session.id }, select: { id: true } },
+    },
+  });
   if (!prismaUser) return SIGNED_OUT;
 
   // Locked accounts lose every session, not just this request.
