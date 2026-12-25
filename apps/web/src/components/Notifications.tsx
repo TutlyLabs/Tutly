@@ -593,11 +593,14 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
     data: notifications = [],
     refetch: refetchNotifications,
     isFetching: isRefetchingNotifications,
-  } = api.notifications.getNotifications.useQuery();
+  } = api.notifications.getNotifications.useQuery(undefined, { enabled: open });
+  const { data: unread } = api.notifications.getUnreadCount.useQuery();
+  const unreadCount = unread?.count ?? 0;
+  const utils = api.useUtils();
   const { mutate: toggleReadStatus } =
     api.notifications.toggleNotificationAsReadStatus.useMutation({
       onSuccess: () => {
-        void refetchNotifications();
+        void utils.notifications.invalidate();
       },
       onError: () => {
         toast.error("Failed to update notification");
@@ -606,17 +609,12 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
   const { mutate: markAllAsRead } =
     api.notifications.markAllNotificationsAsRead.useMutation({
       onSuccess: () => {
-        void refetchNotifications();
+        void utils.notifications.invalidate();
       },
       onError: () => {
         toast.error("Failed to mark all as read");
       },
     });
-
-  const unreadCount = useMemo(
-    () => notifications.filter((n: Notification) => !n.readAt).length,
-    [notifications],
-  );
 
   const [selectedCategories, setSelectedCategories] = useState<
     NotificationEventTypes[]

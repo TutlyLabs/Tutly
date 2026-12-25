@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SessionUser } from "@tutly/auth/session";
 import type { Role } from "@tutly/db/browser";
+import { Prisma } from "@tutly/db/client";
 
 import type { SessionContext, TRPCContext } from "../trpc";
 import { appRouter } from "../root";
@@ -60,6 +61,14 @@ function whereOf(query: ReturnType<typeof vi.fn>) {
   return args?.where;
 }
 
+function filtersOf(query: ReturnType<typeof vi.fn>) {
+  const [strings, ...values] = (query.mock.lastCall ?? []) as [
+    TemplateStringsArray?,
+    ...Prisma.Sql[],
+  ];
+  return strings && Prisma.sql(strings, ...values).values;
+}
+
 const ROLES: Role[] = ["STUDENT", "MENTOR", "INSTRUCTOR"];
 
 describe("classes.getClassDetails", () => {
@@ -103,28 +112,22 @@ describe("classes.getClassDetails", () => {
 
 describe("leaderboard.getTutorLeaderboardData", () => {
   const load = async (role: Role) => {
-    const findMany = vi.fn().mockResolvedValue([]);
+    const $queryRaw = vi.fn().mockResolvedValue([]);
     const code = await codeOf(() =>
-      caller(role, {
-        submission: { findMany },
-      }).leaderboard.getTutorLeaderboardData({ course: "course-1" }),
+      caller(role, { $queryRaw }).leaderboard.getTutorLeaderboardData({
+        course: "course-1",
+      }),
     );
-    return { code, where: whereOf(findMany) };
+    return { code, filters: filtersOf($queryRaw) };
   };
 
   it("is for mentors and staff", async () => {
     expect(await load("STUDENT")).toEqual({
       code: "FORBIDDEN",
-      where: undefined,
+      filters: undefined,
     });
-    expect((await load("MENTOR")).where).toEqual({
-      status: "SUBMITTED",
-      enrolledUser: { courseId: "course-1", mentorUsername: "MENTOR" },
-    });
-    expect((await load("INSTRUCTOR")).where).toEqual({
-      status: "SUBMITTED",
-      enrolledUser: { courseId: "course-1" },
-    });
+    expect((await load("MENTOR")).filters).toEqual(["course-1", "MENTOR"]);
+    expect((await load("INSTRUCTOR")).filters).toEqual(["course-1"]);
   });
 });
 

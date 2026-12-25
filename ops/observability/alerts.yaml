@@ -74,3 +74,40 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} is using over 1.2 GB"
           description: "Resident memory is {{ $value | humanize1024 }}B."
+
+  - name: tutly-jobs
+    interval: 1m
+    rules:
+      - alert: JobsFailing
+        expr: |
+          sum by (queue) (increase(worker_job_duration_seconds_count{outcome!="ok"}[30m]))
+            / sum by (queue) (increase(worker_job_duration_seconds_count[30m])) > 0.3
+          and sum by (queue) (increase(worker_job_duration_seconds_count{outcome!="ok"}[30m])) > 3
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Jobs in {{ $labels.queue }} are failing"
+          description: "{{ $value | humanizePercentage }} of jobs failed in the last 30 minutes."
+
+      - alert: JobsNotStarting
+        expr: |
+          sum by (queue) (worker_queue_jobs{state="waiting"}) > 0
+          and sum by (queue) (worker_queue_jobs{state="active"}) == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nothing is working on {{ $labels.queue }}"
+          description: "{{ $value }} jobs are waiting and none is running."
+
+      - alert: WorkerStoppedReporting
+        expr: |
+          group by (queue) (worker_queue_jobs offset 1h)
+          unless group by (queue) (worker_queue_jobs)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The worker for {{ $labels.queue }} stopped reporting"
+          description: It reported an hour ago and does not now.

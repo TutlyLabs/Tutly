@@ -1,3 +1,5 @@
+import { flushTelemetry } from "./telemetry.js";
+
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
@@ -22,6 +24,7 @@ import {
   workDirHealthy,
 } from "./workdir.js";
 import { createHealth, pingDatabase } from "@tutly/db/health";
+import { withCallerTrace } from "@tutly/telemetry/job";
 
 function pullRunnerImage(): Promise<void> {
   return new Promise((resolve) => {
@@ -95,7 +98,9 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use((req, _res, next) => {
   const requestId = resolveRequestId(req.header(REQUEST_ID_HEADER));
-  runWithRequestContext({ requestId }, next);
+  withCallerTrace(req.headers, () =>
+    runWithRequestContext({ requestId }, next),
+  );
 });
 
 function checkSecret(
@@ -210,6 +215,7 @@ async function shutdown() {
   await drainQueue();
   await new Promise((resolve) => server.close(resolve));
   await db.$disconnect().catch(() => undefined);
+  await flushTelemetry();
   process.exit(0);
 }
 process.on("SIGTERM", shutdown);

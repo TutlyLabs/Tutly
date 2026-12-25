@@ -1,110 +1,53 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Trophy } from "lucide-react";
 import Image from "next/image";
-import type { User, Course } from "@tutly/db/browser";
+import { Pagination } from "@/components/table/Pagination";
 import { UserLink } from "@/components/UserLink";
+import { api } from "@/trpc/react";
+import type { RouterOutputs } from "@/trpc/react";
 
 import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
+import { ListSkeleton } from "@/components/loader/Skeletons";
 import NoDataFound from "@/components/NoDataFound";
 import { cn } from "@tutly/utils";
 
-type SubmissionWithRelations = {
-  id: string;
-  totalPoints: number;
-  submissionDate: Date;
-  enrolledUser: {
-    user: Pick<User, "id" | "name" | "username" | "image">;
-    mentor: {
-      username: string;
-    };
-  };
-  assignment: {
-    class: {
-      course: {
-        id: string;
-        title: string;
-        startDate: Date;
-      };
-    };
-  };
-};
-
-type CourseWithClasses = Course & {
-  classes: Array<{
-    createdAt: Date;
-  }>;
-};
-
-interface LeaderboardData {
-  userId: string;
-  totalPoints: number;
-  name: string;
-  username: string;
-  image: string | null;
-  rank: number;
-}
+type LeaderboardData =
+  RouterOutputs["leaderboard"]["getGroupRanking"]["items"][number];
 
 interface LeaderboardProps {
-  currentUser: Pick<User, "id" | "name" | "username" | "image" | "role">;
-  submissions: SubmissionWithRelations[];
-  courses: CourseWithClasses[];
+  currentUser: { username: string };
+  courses: RouterOutputs["leaderboard"]["getFilters"]["courses"];
 }
 
 export default function Leaderboard({
   currentUser,
-  submissions,
   courses,
 }: LeaderboardProps) {
   const [currentCourse, setCurrentCourse] = useState<string>(
     courses[0]?.id || "",
   );
-  const [leaderboardData, setLeaderboardData] = useState<LeaderboardData[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
 
-  const visibleCourses = useMemo(
-    () => courses.filter((c) => c.isPublished),
-    [courses],
+  const visibleCourses = courses.filter((c) => c.isPublished);
+
+  const { data, isLoading } = api.leaderboard.getGroupRanking.useQuery(
+    { courseId: currentCourse, page, limit },
+    {
+      enabled: !!currentCourse,
+      placeholderData: (prev) =>
+        prev?.courseId === currentCourse ? prev : undefined,
+    },
   );
+  const leaderboardData = data?.items ?? [];
 
-  useEffect(() => {
-    const filteredSubmissions = submissions.filter((submission) =>
-      currentUser.role === "INSTRUCTOR"
-        ? submission.enrolledUser.mentor.username === currentUser.username &&
-          submission.assignment.class.course.id === currentCourse
-        : submission.assignment.class.course.id === currentCourse,
-    );
-
-    const leaderboardMap = new Map<string, LeaderboardData>();
-    filteredSubmissions.forEach((submission) => {
-      const userId = submission.enrolledUser.user.id;
-      const totalPoints = submission.totalPoints;
-      if (leaderboardMap.has(userId)) {
-        const existing = leaderboardMap.get(userId)!;
-        existing.totalPoints += totalPoints;
-      } else {
-        leaderboardMap.set(userId, {
-          userId,
-          totalPoints,
-          name: submission.enrolledUser.user.name,
-          username: submission.enrolledUser.user.username,
-          image: submission.enrolledUser.user.image,
-          rank: 0,
-        });
-      }
-    });
-    const arr = Array.from(leaderboardMap.values())
-      .filter((d) => d.totalPoints > 0)
-      .sort((a, b) => b.totalPoints - a.totalPoints)
-      .map((d, i) => ({ ...d, rank: i + 1 }));
-    setLeaderboardData(arr);
-  }, [currentCourse, submissions, currentUser.role, currentUser.username]);
-
-  const top3 = leaderboardData.slice(0, 3);
-  const rest = leaderboardData.slice(3);
+  const top3 = leaderboardData.filter((entry) => entry.rank <= 3);
+  const rest = leaderboardData.filter((entry) => entry.rank > 3);
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
+    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5 md:pb-14">
       {/* Header */}
       <div className="flex items-end justify-between gap-3">
         <div>
@@ -126,7 +69,10 @@ export default function Leaderboard({
             return (
               <button
                 key={course.id}
-                onClick={() => setCurrentCourse(course.id)}
+                onClick={() => {
+                  setCurrentCourse(course.id);
+                  setPage(1);
+                }}
                 className={cn(
                   "inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors",
                   active
@@ -142,9 +88,17 @@ export default function Leaderboard({
         <ScrollBar orientation="horizontal" className="hidden" />
       </ScrollArea>
 
-      {leaderboardData.length === 0 ? (
+      {isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : leaderboardData.length === 0 ? (
         <div className="bg-card rounded-xl border p-8 shadow-sm">
-          <NoDataFound message="No data found yet — submit assignments to climb the board." />
+          <NoDataFound
+            message={
+              data && !data.mentorUsername
+                ? "You don't have a mentor in this course yet, so there is no group to rank."
+                : "No data found yet — submit assignments to climb the board."
+            }
+          />
         </div>
       ) : (
         <>
@@ -209,6 +163,19 @@ export default function Leaderboard({
                 </li>
               ))}
             </ul>
+          )}
+
+          {(data?.totalPages ?? 1) > 1 && (
+            <Pagination
+              currentPage={page}
+              totalPages={data?.totalPages ?? 1}
+              pageSize={limit}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setLimit(size);
+                setPage(1);
+              }}
+            />
           )}
         </>
       )}

@@ -9,6 +9,7 @@ import {
   requireClassManageAccess,
   requireCourseManageAccess,
 } from "../lib/authorization";
+import { requireDeletableAssignment } from "../lib/deletions";
 import { sandpackTemplateSchema } from "../lib/sandpack-template-schema";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import {
@@ -104,6 +105,7 @@ export const attachmentsRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       await requireAssignmentManageAccess(ctx, input.id);
+      await requireDeletableAssignment(ctx.db, input.id);
 
       return ctx.db.attachment.delete({
         where: {

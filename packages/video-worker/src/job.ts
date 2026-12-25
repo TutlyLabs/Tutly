@@ -27,6 +27,7 @@ export interface VideoJobData {
   videoId: string;
   rawObjectKey: string;
   requestId?: string;
+  trace?: Record<string, string>;
 }
 
 const HLS_BASE_PREFIX = "videos/hls";

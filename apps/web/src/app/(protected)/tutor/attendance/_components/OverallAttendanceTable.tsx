@@ -3,8 +3,12 @@
 import { ArrowUpDown, Search } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useDebounce } from "@tutly/hooks";
+import { Pagination } from "@/components/table/Pagination";
 import { UserLink } from "@/components/UserLink";
-import type { RouterOutputs } from "@/trpc/react";
+import { api } from "@/trpc/react";
+import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 
 import { Button } from "@tutly/ui/button";
 import { Input } from "@tutly/ui/input";
@@ -19,54 +23,41 @@ import {
 import { cn } from "@tutly/utils";
 
 type StudentAttendance =
-  RouterOutputs["attendances"]["getAttendanceOfAllStudents"][number];
+  RouterOutputs["attendances"]["listOverallAttendance"]["items"][number];
 
-type SortKey = keyof StudentAttendance;
+type SortKey = NonNullable<
+  RouterInputs["attendances"]["listOverallAttendance"]["sort"]
+>;
 
-interface OverallAttendanceTableProps {
-  studentsAttendance: StudentAttendance[];
-}
-
-const OverallAttendanceTable = ({
-  studentsAttendance,
-}: OverallAttendanceTableProps) => {
+const OverallAttendanceTable = () => {
   const [sortConfig, setSortConfig] = useState<{
     key: SortKey;
     direction: "asc" | "desc";
   } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const filteredData = studentsAttendance.filter((item) =>
-    Object.values(item).some((value) =>
-      String(value).toLowerCase().includes(searchQuery.toLowerCase()),
-    ),
+  const search = useDebounce(searchQuery.trim(), 300) || undefined;
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+  const { data } = api.attendances.listOverallAttendance.useQuery(
+    {
+      search,
+      sort: sortConfig?.key,
+      direction: sortConfig?.direction,
+      page,
+      limit,
+    },
+    { placeholderData: keepPreviousData },
   );
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    if (sortConfig === null) return 0;
-    const aValue = a[sortConfig.key];
-    const bValue = b[sortConfig.key];
-    if (
-      aValue === null ||
-      bValue === null ||
-      aValue === undefined ||
-      bValue === undefined
-    )
-      return 0;
-    if (aValue < bValue) {
-      return sortConfig.direction === "asc" ? -1 : 1;
-    }
-    if (aValue > bValue) {
-      return sortConfig.direction === "asc" ? 1 : -1;
-    }
-    return 0;
-  });
+  const sortedData = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   const handleSort = (key: SortKey) => {
     setSortConfig((prev) => ({
       key,
       direction: prev?.key === key && prev.direction === "asc" ? "desc" : "asc",
     }));
+    setPage(1);
   };
 
   return (
@@ -84,7 +75,10 @@ const OverallAttendanceTable = ({
                 <Input
                   placeholder="Search students..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
                   className="h-8 w-full pl-8 text-xs sm:h-9 sm:text-sm md:h-10"
                 />
               </div>
@@ -196,7 +190,7 @@ const OverallAttendanceTable = ({
                   sortedData.map((item: StudentAttendance, index: number) => (
                     <TableRow key={item.username} className="hover:bg-muted/50">
                       <TableCell className="py-2 text-xs font-medium sm:py-2.5 sm:text-sm md:py-3">
-                        {index + 1}
+                        {(page - 1) * limit + index + 1}
                       </TableCell>
                       <TableCell className="py-2 sm:py-2.5 md:py-3">
                         <UserLink
@@ -270,13 +264,26 @@ const OverallAttendanceTable = ({
       {sortedData.length > 0 && (
         <div className="text-muted-foreground mt-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:mt-4 sm:text-sm md:mt-5">
           <span>
-            Showing {sortedData.length}{" "}
-            {sortedData.length === 1 ? "student" : "students"}
+            Showing {sortedData.length} of {total}{" "}
+            {total === 1 ? "student" : "students"}
           </span>
           <span className="text-xs">
-            {sortedData.filter((s) => s.percentage >= 75).length} students with
-            attendance ≥75%
+            {data?.above75 ?? 0} students with attendance ≥75%
           </span>
+        </div>
+      )}
+      {(data?.totalPages ?? 1) > 1 && (
+        <div className="mt-3">
+          <Pagination
+            currentPage={page}
+            totalPages={data?.totalPages ?? 1}
+            pageSize={limit}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setLimit(size);
+              setPage(1);
+            }}
+          />
         </div>
       )}
     </div>

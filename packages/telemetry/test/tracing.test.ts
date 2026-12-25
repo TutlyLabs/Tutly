@@ -77,6 +77,19 @@ describe("sampler", () => {
     expect(decide(0, id, "/", parent)).toBe(SamplingDecision.NOT_RECORD);
   });
 
+  it("follows the caller inside our own services", () => {
+    const parent = trace.setSpanContext(context.active(), {
+      traceId: id,
+      spanId: "1".repeat(16),
+      traceFlags: TraceFlags.SAMPLED,
+      isRemote: true,
+    });
+    const sampler = createSampler(0, { followCaller: true });
+    expect(sampler.shouldSample(parent, id, "POST", SpanKind.SERVER, {}, []).decision).toBe(
+      SamplingDecision.RECORD_AND_SAMPLED,
+    );
+  });
+
   it("skips health probes", () => {
     expect(decide(1, id, "/api/health/ready")).toBe(SamplingDecision.NOT_RECORD);
     expect(decide(1, id, "/health/live")).toBe(SamplingDecision.NOT_RECORD);

@@ -150,7 +150,7 @@ export const TOOLS: ToolDefinition[] = [
     name: "tutly_delete_class",
     title: "Delete a class",
     description:
-      "Delete a class. Attendance and attachments go with it. Call with dryRun true first — the response reports exactly what would be destroyed.",
+      "Delete a class and its attendance. Its assignments and their submissions stay in the course. Call with dryRun true first to see what is attached.",
     inputSchema: { classId: z.string(), dryRun },
     readOnly: false,
     procedure: "agent.classes.delete",
@@ -232,7 +232,7 @@ export const TOOLS: ToolDefinition[] = [
     name: "tutly_delete_assignment",
     title: "Delete an assignment",
     description:
-      "Delete an assignment and its test cases. Call with dryRun true first to see how many submissions are attached.",
+      "Delete an assignment and its test cases. Refused while it has submissions. Call with dryRun true first.",
     inputSchema: { assignmentId: z.string(), dryRun },
     readOnly: false,
     procedure: "agent.assignments.delete",
