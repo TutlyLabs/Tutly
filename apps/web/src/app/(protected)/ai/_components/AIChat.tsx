@@ -18,7 +18,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import MarkdownPreview from "@/components/MarkdownPreview";
+import { Skeleton } from "@tutly/ui/skeleton";
+import { lazy } from "@/lib/lazy";
 import { Button } from "@tutly/ui/button";
 import { ScrollArea } from "@tutly/ui/scroll-area";
 import {
@@ -41,6 +42,11 @@ interface Message {
   queryResults?: any;
   isThinking?: boolean;
 }
+
+const MarkdownPreview = lazy(
+  () => import("@/components/MarkdownPreview"),
+  <Skeleton className="h-16 w-full" />,
+);
 
 interface AIChatProps {
   user: SessionUser;

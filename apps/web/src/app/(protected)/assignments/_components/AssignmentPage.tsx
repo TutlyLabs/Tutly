@@ -52,7 +52,7 @@ import {
   isValidCodeSandboxUrl,
 } from "@tutly/utils/codesandbox";
 import { useRouter, useSearchParams } from "next/navigation";
-import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
+import NewAttachmentPage from "@/app/(protected)/courses/class/_components/LazyNewAssignments";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { marksToSave, markText } from "@/lib/marks";
 import { api } from "@/trpc/react";

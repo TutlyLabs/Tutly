@@ -1,9 +1,8 @@
 import { FileType } from "@tutly/db/browser";
-import axios from "axios";
-import imageCompression from "browser-image-compression";
 import { toast } from "sonner";
 import { useCallback } from "react";
 
+import { loadWithRetry } from "@/lib/load-with-retry";
 import { api } from "@/trpc/react";
 import { getExtension } from "@/utils/file";
 
@@ -72,6 +71,9 @@ export const useTiptapFileUpload = (fileUploadOptions?: FileUploadOptions) => {
             useWebWorker: true,
             initialQuality: 0.8,
           };
+          const { default: imageCompression } = await loadWithRetry(
+            () => import("browser-image-compression"),
+          );
           fileToUpload = await imageCompression(file, compressionOptions);
         }
 
@@ -92,6 +94,7 @@ export const useTiptapFileUpload = (fileUploadOptions?: FileUploadOptions) => {
         }
 
         // Upload file to storage
+        const { default: axios } = await loadWithRetry(() => import("axios"));
         await axios.put(signedUrl, fileToUpload, {
           headers: { "Content-Type": fileToUpload.type },
           onUploadProgress: (progressEvent: {
