@@ -1,10 +1,9 @@
 import type { Browser, Page } from "playwright-core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { User } from "@tutly/db";
 import { db } from "@tutly/db";
 
-import type { Classroom } from "../harness/factories";
+import type { Classroom, TestUser } from "../harness/factories";
 import {
   createClassroom,
   createSubmission,
@@ -33,7 +32,7 @@ beforeEach(async () => {
   await setPassword(room.instructor, PASSWORD);
 });
 
-async function signIn(page: Page, user: User) {
+async function signIn(page: Page, user: TestUser) {
   // Until its requests settle, the form is server-rendered HTML without handlers.
   await page.goto("/sign-in", { waitUntil: "networkidle" });
   await page.getByLabel("Email or Username").fill(user.username);
