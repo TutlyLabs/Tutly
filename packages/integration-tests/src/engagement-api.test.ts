@@ -6,9 +6,12 @@ import { addDays } from "@tutly/utils/engagement";
 
 import type { Person, World } from "./harness/engagement";
 import { callAs, createWorld, ist } from "./harness/engagement";
+import { useFeatureSwitches } from "./harness/feature-switches";
 
 const MONDAY = "2026-12-14";
 const WEDNESDAY = "2026-12-16";
+
+useFeatureSwitches("shared");
 
 describe("engagement API against a real database", () => {
   let world: World;
