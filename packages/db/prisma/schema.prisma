@@ -528,6 +528,7 @@ model Class {
   course      Course?      @relation(fields: [courseId], references: [id])
   videoId     String
   Attendence  Attendance[]
+  doubts      Doubt[]
 
   folderId String?
   Folder   Folder? @relation(fields: [folderId], references: [id])
@@ -638,10 +639,17 @@ model Doubt {
   userId      String
   courseId    String?
   course      Course?    @relation(fields: [courseId], references: [id])
+  // The class it was asked in. The question stays when the class goes.
+  classId     String?
+  class       Class?     @relation(fields: [classId], references: [id], onDelete: SetNull)
+  // The second of the video it is about. Null for the whole class.
+  atSec       Int?
   response    Response[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([classId, createdAt])
 }
 
 model Response {
