@@ -24,7 +24,6 @@ import type { SandpackTemplate } from "../lib/template-policy";
 import {
   canManageAssignment,
   getStudentEnrollmentForAssignment,
-  requireAssignmentReadAccess,
   requireSubmissionReadAccess,
   requireSubmissionReviewAccess,
 } from "../lib/authorization";
@@ -35,6 +34,10 @@ import {
 } from "../lib/idempotency";
 import { enqueueTestRun } from "../lib/runner-client";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
+import {
+  requireArtifactReadAccess,
+  requireArtifactUploadAccess,
+} from "../lib/submission-rules";
 import {
   createSubmissionWithinLimit,
   queueTestRun,
@@ -190,36 +193,27 @@ export const submissionRouter = createTRPCRouter({
       });
       if (repeated) return repeated;
 
-      const submissions = await ctx.db.submission.findMany({
+      // The course is read from the assignment, not from client input, so a
+      // student cannot submit against a course they are not enrolled in.
+      const { assignment, enrollment: enrolledUser } =
+        await getStudentEnrollmentForAssignment(
+          ctx,
+          input.assignmentDetails.id,
+        );
+
+      // Fail fast on the server-side limit before writing files; the
+      // authoritative, race-safe check lives in createSubmissionWithinLimit.
+      const submitted = await ctx.db.submission.count({
         where: {
-          attachmentId: input.assignmentDetails.id,
-          enrolledUser: {
-            username: user.username,
-          },
+          attachmentId: assignment.id,
+          enrolledUserId: enrolledUser.id,
           status: "SUBMITTED",
         },
       });
-
-      if (submissions.length >= input.assignmentDetails.maxSubmissions) {
+      if (submitted >= (assignment.maxSubmissions ?? 1)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Maximum submission limit reached",
-        });
-      }
-
-      const enrolledUser = await ctx.db.enrolledUsers.findUnique({
-        where: {
-          username_courseId_mentorUsername: {
-            username: user.username,
-            courseId: input.assignmentDetails.class.courseId,
-            mentorUsername: input.mentorDetails.mentor.username,
-          },
-        },
-      });
-      if (!enrolledUser) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Not enrolled in this course",
         });
       }
 
@@ -371,6 +365,7 @@ export const submissionRouter = createTRPCRouter({
           .string()
           .url()
           .max(2048)
+          .regex(/^https?:\/\//i, "Enter an http or https link")
           .refine(
             (link) => {
               try {
@@ -388,45 +383,10 @@ export const submissionRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const { user } = ctx.session;
 
-      const mentorDetails = await ctx.db.enrolledUsers.findFirst({
-        where: {
-          username: user.username,
-          courseId: input.courseId,
-        },
-        select: {
-          mentor: {
-            select: {
-              username: true,
-            },
-          },
-        },
-      });
-
-      if (!mentorDetails) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Mentor not found",
-        });
-      }
-
-      const mentorUsername = mentorDetails.mentor?.username ?? "";
-
-      const enrolledUser = await ctx.db.enrolledUsers.findUnique({
-        where: {
-          username_courseId_mentorUsername: {
-            username: user.username,
-            courseId: input.courseId,
-            mentorUsername: mentorUsername,
-          },
-        },
-      });
-
-      if (!enrolledUser) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Not enrolled in this course",
-        });
-      }
+      // Enrolment is derived from the assignment, not from the client-supplied
+      // course id, so a student cannot post a link against another course.
+      const { enrollment: enrolledUser } =
+        await getStudentEnrollmentForAssignment(ctx, input.assignmentId);
 
       const { submission } = await createSubmissionWithinLimit(ctx.db, {
         username: user.username,
@@ -936,11 +896,7 @@ export const submissionRouter = createTRPCRouter({
           message: "Artifact not found",
         });
       }
-      if (artifact.submissionId) {
-        await requireSubmissionReadAccess(ctx, artifact.submissionId);
-      } else if (artifact.assignmentId) {
-        await requireAssignmentReadAccess(ctx, artifact.assignmentId);
-      }
+      await requireArtifactUploadAccess(ctx, artifact);
 
       const updated = await ctx.db.assignmentArtifact.update({
         where: { id: artifact.id },
@@ -966,11 +922,7 @@ export const submissionRouter = createTRPCRouter({
           message: "Artifact not found",
         });
       }
-      if (artifact.submissionId) {
-        await requireSubmissionReadAccess(ctx, artifact.submissionId);
-      } else if (artifact.assignmentId) {
-        await requireAssignmentReadAccess(ctx, artifact.assignmentId);
-      }
+      await requireArtifactReadAccess(ctx, artifact);
 
       const signedUrl = await getArtifactDownloadUrl({
         objectKey: artifact.objectKey,

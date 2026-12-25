@@ -11,6 +11,7 @@ import {
 } from "../lib/authorization";
 import { sandpackTemplateSchema } from "../lib/sandpack-template-schema";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
+import { templateColumns } from "../lib/submission-rules";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -186,6 +187,7 @@ export const attachmentsRouter = createTRPCRouter({
         where: enrolledUser
           ? { courseId: input.courseId, attachmentType: "ASSIGNMENT" }
           : { id: { in: [] } },
+        omit: templateColumns,
         include: {
           submissions: {
             where: {
