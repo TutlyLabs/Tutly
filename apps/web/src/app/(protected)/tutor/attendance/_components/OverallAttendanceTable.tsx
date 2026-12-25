@@ -7,6 +7,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useDebounce } from "@tutly/hooks";
 import { Pagination } from "@/components/table/Pagination";
 import { UserLink } from "@/components/UserLink";
+import { touchArea } from "@/lib/touch-area";
 import { api } from "@/trpc/react";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 
@@ -79,14 +80,14 @@ const OverallAttendanceTable = () => {
                     setSearchQuery(e.target.value);
                     setPage(1);
                   }}
-                  className="h-8 w-full pl-8 text-xs sm:h-9 sm:text-sm md:h-10"
+                  className="h-10 w-full pl-8 text-xs sm:h-9 sm:text-sm md:h-10"
                 />
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setSortConfig(null)}
-                className="h-8 px-2 text-xs whitespace-nowrap sm:h-9 sm:px-3 sm:text-sm md:h-10 md:px-4"
+                className="h-10 px-3 text-xs whitespace-nowrap sm:h-9 sm:text-sm md:h-10 md:px-4"
               >
                 Reset
               </Button>
@@ -123,7 +124,10 @@ const OverallAttendanceTable = () => {
                     <Button
                       variant="ghost"
                       onClick={() => handleSort("name")}
-                      className="flex h-auto items-center gap-1 py-1 text-xs sm:gap-2 sm:text-sm"
+                      className={cn(
+                        "flex h-auto items-center gap-1 py-2 text-xs sm:gap-2 sm:py-1 sm:text-sm",
+                        touchArea,
+                      )}
                     >
                       Name
                       <ArrowUpDown className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4" />
@@ -133,7 +137,10 @@ const OverallAttendanceTable = () => {
                     <Button
                       variant="ghost"
                       onClick={() => handleSort("username")}
-                      className="flex h-auto items-center gap-1 py-1 text-xs sm:gap-2 sm:text-sm"
+                      className={cn(
+                        "flex h-auto items-center gap-1 py-2 text-xs sm:gap-2 sm:py-1 sm:text-sm",
+                        touchArea,
+                      )}
                     >
                       Roll Number
                       <ArrowUpDown className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4" />
@@ -143,7 +150,10 @@ const OverallAttendanceTable = () => {
                     <Button
                       variant="ghost"
                       onClick={() => handleSort("percentage")}
-                      className="flex h-auto items-center gap-1 py-1 text-xs sm:gap-2 sm:text-sm"
+                      className={cn(
+                        "flex h-auto items-center gap-1 py-2 text-xs sm:gap-2 sm:py-1 sm:text-sm",
+                        touchArea,
+                      )}
                     >
                       <span className="whitespace-nowrap">Attendance %</span>
                       <ArrowUpDown className="h-3 w-3 sm:h-3.5 sm:w-3.5 md:h-4 md:w-4" />

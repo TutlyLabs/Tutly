@@ -31,6 +31,8 @@ import { WhenVisible } from "@/components/WhenVisible";
 import { lazy } from "@/lib/lazy";
 import { useRefresh } from "@/hooks/use-refresh";
 import { showsLiveBanner } from "@/lib/live-class";
+import { touchArea } from "@/lib/touch-area";
+import { cn } from "@tutly/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -258,8 +260,8 @@ export default function Class({
         {/* Class Header */}
         <div className="flex flex-wrap gap-6">
           <div className="flex-1">
-            <div className="h-full w-full rounded-xl p-2">
-              <div className="space-y-4">
+            <div className="h-full w-full rounded-xl md:p-2">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Skeleton className="h-8 w-64" />
                   <Skeleton className="h-6 w-24" />
@@ -402,7 +404,10 @@ export default function Class({
           href={`/assignments/detail?id=${attachment.id}`}
           aria-label="Open assignment"
           title="Open assignment"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors"
+          className={cn(
+            "text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+            touchArea,
+          )}
         >
           <ExternalLink className="h-4 w-4" />
         </Link>
@@ -417,7 +422,10 @@ export default function Class({
           rel="noopener noreferrer"
           aria-label="Open link"
           title="Open link"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors"
+          className={cn(
+            "text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+            touchArea,
+          )}
         >
           <ExternalLink className="h-4 w-4" />
         </Link>
@@ -528,7 +536,10 @@ export default function Class({
                       variant="ghost"
                       size="icon"
                       onClick={onOpenClassMenu}
-                      className="hover:bg-accent -ml-1 h-8 w-8 shrink-0"
+                      className={cn(
+                        "hover:bg-accent -ml-1 h-8 w-8 shrink-0",
+                        touchArea,
+                      )}
                       aria-label="Open class list"
                       title="Classes"
                     >
@@ -576,7 +587,7 @@ export default function Class({
                       variant="ghost"
                       size="icon"
                       onClick={openVideoInNewTab}
-                      className="hover:bg-accent h-8 w-8"
+                      className={cn("hover:bg-accent h-8 w-8", touchArea)}
                       aria-label="Open video"
                       title="Open video"
                     >
@@ -588,7 +599,7 @@ export default function Class({
                     variant="ghost"
                     size="icon"
                     onClick={toggleBookMark}
-                    className="hover:bg-accent h-8 w-8"
+                    className={cn("hover:bg-accent h-8 w-8", touchArea)}
                     aria-label={
                       isBookmarked ? "Remove bookmark" : "Add bookmark"
                     }
@@ -606,7 +617,7 @@ export default function Class({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="hover:bg-accent h-8 w-8"
+                        className={cn("hover:bg-accent h-8 w-8", touchArea)}
                         aria-label="Course chat"
                         title="Course chat"
                       >
@@ -623,7 +634,7 @@ export default function Class({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="hover:bg-accent h-8 w-8"
+                        className={cn("hover:bg-accent h-8 w-8", touchArea)}
                         aria-label="Upload attendance"
                         title="Upload attendance"
                       >
@@ -638,7 +649,7 @@ export default function Class({
                         variant="ghost"
                         size="icon"
                         onClick={() => setIsEditClassDialogOpen(true)}
-                        className="hover:bg-accent h-8 w-8"
+                        className={cn("hover:bg-accent h-8 w-8", touchArea)}
                         aria-label="Edit class"
                         title="Edit class"
                       >
@@ -654,7 +665,10 @@ export default function Class({
                           }
                           setIsDeleteClassDialogOpen(true);
                         }}
-                        className="text-destructive hover:bg-destructive/10 h-8 w-8"
+                        className={cn(
+                          "text-destructive hover:bg-destructive/10 h-8 w-8",
+                          touchArea,
+                        )}
                         aria-label="Delete class"
                       >
                         <FaTrash className="h-4 w-4" />
@@ -697,7 +711,7 @@ export default function Class({
               <div className="mb-3 flex w-full justify-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button className="flex items-center gap-2 text-white">
+                    <Button className="flex items-center gap-2 text-white max-sm:h-10">
                       Add an assignment
                       <FaPlus />
                     </Button>
@@ -789,7 +803,10 @@ export default function Class({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="hover:bg-accent h-7 w-7 cursor-pointer"
+                                className={cn(
+                                  "hover:bg-accent h-7 w-7 cursor-pointer",
+                                  touchArea,
+                                )}
                                 aria-label="Attachment options"
                               >
                                 <BsThreeDotsVertical className="h-4 w-4" />
@@ -884,7 +901,7 @@ export default function Class({
                     variant="outline"
                     size="sm"
                     onClick={addTag}
-                    className="h-7 px-2 text-xs"
+                    className={cn("h-7 px-2 text-xs", touchArea)}
                   >
                     Save
                   </Button>
@@ -894,7 +911,10 @@ export default function Class({
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsAddingTag(true)}
-                  className="text-muted-foreground hover:text-foreground h-7 gap-1 px-2 text-[11px]"
+                  className={cn(
+                    "text-muted-foreground hover:text-foreground h-7 gap-1 px-2 text-[11px]",
+                    touchArea,
+                  )}
                 >
                   <FaTags className="h-3 w-3" />
                   Add tag
@@ -914,7 +934,10 @@ export default function Class({
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsClearNotesDialogOpen(true)}
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive h-7 gap-1 px-2 text-xs"
+                className={cn(
+                  "text-destructive hover:bg-destructive/10 hover:text-destructive h-7 gap-1 px-2 text-xs",
+                  touchArea,
+                )}
               >
                 <FaTrash className="h-3 w-3" />
                 Clear

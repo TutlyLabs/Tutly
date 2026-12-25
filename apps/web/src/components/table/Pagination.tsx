@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@tutly/ui/button";
+import { cn } from "@tutly/utils";
 import {
   Select,
   SelectContent,
@@ -7,6 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
+
+import { touchArea } from "@/lib/touch-area";
 
 interface PaginationProps {
   currentPage: number;
@@ -35,7 +38,7 @@ export function Pagination({
           value={pageSize.toString()}
           onValueChange={(value) => onPageSizeChange(Number(value))}
         >
-          <SelectTrigger className="h-8 w-[70px]">
+          <SelectTrigger className={cn("h-8 w-[70px]", touchArea)}>
             <SelectValue placeholder={pageSize} />
           </SelectTrigger>
           <SelectContent>
@@ -50,13 +53,13 @@ export function Pagination({
 
       <div className="flex items-center gap-2">
         <p className="text-muted-foreground text-sm max-sm:text-xs">
-          Page {currentPage} of {totalPages}
+          Page {currentPage} of {Math.max(totalPages, 1)}
         </p>
         <div className="flex items-center gap-1">
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className={cn("h-8 w-8", touchArea)}
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage <= 1}
           >
@@ -65,7 +68,7 @@ export function Pagination({
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className={cn("h-8 w-8", touchArea)}
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage >= totalPages}
           >

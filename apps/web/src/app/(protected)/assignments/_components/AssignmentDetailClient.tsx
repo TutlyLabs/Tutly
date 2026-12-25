@@ -46,8 +46,8 @@ export default function AssignmentDetailClient({
       <div className="mx-auto w-full max-w-7xl space-y-6">
         {/* Assignment Header */}
         <div className="space-y-4">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-4 w-96" />
+          <Skeleton className="h-7 w-64 max-w-full" />
+          <Skeleton className="h-6 w-96 max-w-full" />
         </div>
 
         {/* Assignment Content */}

@@ -39,7 +39,7 @@ export default function ClassPage() {
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex-1 overflow-y-auto">
-            <div className="w-full p-4 sm:p-6 lg:px-8 xl:px-10">
+            <div className="w-full p-4 pb-[calc(env(safe-area-inset-bottom)+88px)] sm:p-6 lg:px-8 xl:px-10">
               <Class
                 key={classId}
                 courseId={id}
