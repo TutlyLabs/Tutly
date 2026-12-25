@@ -9,10 +9,12 @@ import type { JobContext } from "./define";
 
 vi.mock("server-only", () => ({}));
 
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 const url = process.env.TEST_DATABASE_URL;
 const tag = randomUUID().slice(0, 8);
 
-describe.skipIf(!url)("jobs against a real database", () => {
+describe.skipIf(!url && !process.env.CI)("jobs against a real database", () => {
   let db: Db;
   let context: JobContext;
   let organizationId: string;
