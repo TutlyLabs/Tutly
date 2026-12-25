@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionUser } from "@tutly/auth/session";
 import type { Role } from "@tutly/db/browser";
@@ -9,6 +9,12 @@ import type { SessionContext, TRPCContext } from "../trpc";
 import { appRouter, createCaller } from "../root";
 
 vi.mock("@tutly/db", () => ({ db: {} }));
+const { recordAct } = vi.hoisted(() => ({ recordAct: vi.fn() }));
+vi.mock("../lib/engagement/record-act", () => ({ recordAct }));
+
+beforeEach(() => {
+  recordAct.mockReset();
+});
 
 const ROUTERS = [
   "achievements",
@@ -229,6 +235,30 @@ describe("features", () => {
     expect(db.featureFlagScope.upsert.mock.calls[0]?.[0]).toMatchObject({
       create: { organizationId: "org-1", enabled: false },
     });
+  });
+
+  it("tell the act handler whenever they may have come on", async () => {
+    const { call } = setup({ role: "SUPER_ADMIN" });
+    const act = { type: "feature.switchedOn", feature };
+    const set = (state: string, courseId?: string) =>
+      call("features.set", { feature, state, courseId });
+
+    await set("off", "course-1");
+    await call("features.release", { feature, enabled: false });
+    expect(recordAct).not.toHaveBeenCalled();
+
+    await set("on", "course-1");
+    await set("default", "course-1");
+    await set("on");
+    await call("features.release", { feature, enabled: true });
+    expect(
+      recordAct.mock.calls.map(([, recorded]) => recorded as unknown),
+    ).toEqual([
+      { ...act, courseId: "course-1", organizationId: null },
+      { ...act, courseId: "course-1", organizationId: null },
+      { ...act, courseId: null, organizationId: "org-1" },
+      { ...act, courseId: null, organizationId: null },
+    ]);
   });
 
   it("are released by a super admin only", async () => {

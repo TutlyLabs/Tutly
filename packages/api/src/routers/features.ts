@@ -11,6 +11,7 @@ import {
   featuresForCourse,
   featuresOfMyCourses,
 } from "../lib/engagement/features";
+import { recordAct } from "../lib/engagement/record-act";
 import { courseIdSchema } from "../schemas/common";
 import { okSchema } from "../schemas/engagement";
 import {
@@ -71,15 +72,12 @@ export const featuresRouter = createTRPCRouter({
 
       const flagId = flag.id;
       const { courseId } = input;
+      const enabled = input.state === "on";
       if (input.state === "default") {
         await ctx.db.featureFlagScope.deleteMany({
           where: courseId ? { flagId, courseId } : { flagId, organizationId },
         });
-        return { ok: true as const };
-      }
-
-      const enabled = input.state === "on";
-      if (courseId) {
+      } else if (courseId) {
         await ctx.db.featureFlagScope.upsert({
           where: { flagId_courseId: { flagId, courseId } },
           create: { flagId, courseId, enabled },
@@ -90,6 +88,15 @@ export const featuresRouter = createTRPCRouter({
           where: { flagId_organizationId: { flagId, organizationId } },
           create: { flagId, organizationId, enabled },
           update: { enabled },
+        });
+      }
+      // Clearing an "off" can switch a feature on as well.
+      if (input.state !== "off") {
+        recordAct(ctx.db, {
+          type: "feature.switchedOn",
+          feature: input.feature,
+          courseId: courseId ?? null,
+          organizationId: courseId ? null : organizationId,
         });
       }
       return { ok: true as const };
@@ -108,6 +115,14 @@ export const featuresRouter = createTRPCRouter({
         create: { key, enabled },
         update: { enabled },
       });
+      if (enabled) {
+        recordAct(ctx.db, {
+          type: "feature.switchedOn",
+          feature: key,
+          courseId: null,
+          organizationId: null,
+        });
+      }
       return { ok: true as const };
     }),
 });

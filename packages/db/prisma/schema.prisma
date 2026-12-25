@@ -1669,6 +1669,8 @@ model PointEvent {
   refId    String
   revision Int            @default(0)
   points   Int
+  // What the value rests on, e.g. "LATE" or "7/10"; only a new basis corrects it.
+  basis    String?
   day      String         @db.VarChar(10)
   weekKey  String         @db.VarChar(10)
 
@@ -1679,9 +1681,11 @@ model PointEvent {
   createdAt DateTime @default(now())
 
   @@unique([userId, kind, refId, revision])
+  @@index([kind, refId])
   @@index([userId, weekKey])
   @@index([organizationId, weekKey])
   @@index([courseId, weekKey])
+  @@index([courseId, userId, points])
 }
 
 model ActivityDay {
@@ -1715,6 +1719,10 @@ model LeagueGroup {
   weekKey  String @db.VarChar(10)
   tier     Int    @default(1)
   number   Int    @default(1)
+
+  // Fixed when the week is planned.
+  tierCount  Int @default(1)
+  fromPoints Int @default(0)
 
   capacity    Int       @default(30)
   memberCount Int       @default(0)

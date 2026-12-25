@@ -1,4 +1,5 @@
 import type { Db } from "@tutly/db";
+import type { EngagementFeature } from "@tutly/utils/engagement";
 import { createLogger } from "@tutly/logger";
 
 import { handleAct } from "./handle-act";
@@ -26,7 +27,17 @@ export type Act =
   | { type: "question.answered"; attemptId: string }
   | { type: "question.withdrawn"; questionId: string }
   | { type: "doubt.accepted"; doubtId: string }
-  | { type: "contest.finished"; entryId: string };
+  | { type: "contest.finished"; entryId: string }
+  /**
+   * May have come on, so check with `isFeatureOn`. Without a course or an
+   * organisation, look wherever it is switched on.
+   */
+  | {
+      type: "feature.switchedOn";
+      feature: EngagementFeature;
+      courseId: string | null;
+      organizationId: string | null;
+    };
 
 /** `at` is when it happened, which decides the day even if handling is late. */
 export type RecordedAct = Act & { at: Date };

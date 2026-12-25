@@ -46,6 +46,9 @@ An act names a record, never a reward. The handler reads the record again and
 works out what the student should have, so an act may arrive twice, late or out
 of order. `at` is when the act happened and decides which day it counts for.
 
+`feature.switchedOn` means a feature may have come on. The handler can then add
+what students earned before, dated on the days it happened.
+
 ## Awards
 
 One award is one student, one kind and one item (`refId`):
@@ -64,14 +67,31 @@ Rows are never changed. To correct an award, add the next `revision` with the
 difference, dated today. A finished week therefore keeps its result, and two
 requests correcting the same award at once cannot both succeed.
 
-An award that still holds keeps its stored value, even if the value in `POINTS`
-has changed since.
+`basis` says what the value rests on, such as `LATE` or `7/10`. While the basis
+is the same the stored value stays, even if the value in `POINTS` has changed
+since. A new basis adds a correction.
 
 ## Days and weeks
 
 Days are India days, stored as `YYYY-MM-DD`. A week is named after its Monday.
 Use `dayKeyOf` and `weekKeyOf` rather than `Date` methods, which follow the
 server's or the browser's time zone.
+
+## Watched time
+
+Two figures, each with one writer:
+
+- `ActivityDay.watchedSec` is time spent playing on a day, at any speed. The act
+  handler adds `playedSec` from `video.watched`, but never more than the server
+  time since `lastWatchedAt`. Two tabs therefore count once.
+- `VideoProgress.watchedSec`, `watchedRanges` and `completedAt` say how much of
+  a video was seen, counting each part once. The class page code writes them. In
+  one report `watchedSec` may grow by at most twice the server time since the
+  last one, which allows double speed.
+
+Catching up compares `VideoProgress.watchedSec` with `Video.duration`, or with
+the length of the live class. Never use `durationSec`, which the browser sends.
+Without either length there is no award.
 
 ## Deleting
 

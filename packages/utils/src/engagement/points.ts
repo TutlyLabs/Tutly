@@ -15,12 +15,16 @@ export const POINTS = {
   practice: 5,
   answerAccepted: 5,
   comeback: 10,
+  contestEntered: 10,
+  contestMax: 10,
 } as const;
 
 export const POINT_LIMITS = {
   catchUpShare: 0.8,
   catchUpDays: 7,
   acceptedAnswersPerWeek: 2,
+  /** Same asker and same answerer. */
+  acceptedAnswersPerPairPerWeek: 1,
   comebackAfterDays: 7,
   comebackEveryDays: 30,
 } as const;
