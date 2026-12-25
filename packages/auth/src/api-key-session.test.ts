@@ -236,7 +236,7 @@ describe("resolveSession", () => {
     expect(result.user).toBeNull();
   });
 
-  it("does not throw when getSession rejects", async () => {
+  it("propagates a session lookup error instead of dropping to anonymous", async () => {
     const onError = vi.fn();
     const auth = {
       api: {
@@ -245,15 +245,16 @@ describe("resolveSession", () => {
       },
     } as unknown as ServerAuth;
 
-    const result = await resolveSession({
-      auth,
-      db: mockDb(),
-      headers: headers({ "x-api-key": KEY }),
-      onError,
-    });
-
+    // A database blip is a retryable error, not "signed out": the caller turns
+    // it into a 5xx so a cookie or bearer session survives it.
+    await expect(
+      resolveSession({
+        auth,
+        db: mockDb(),
+        headers: headers({ "x-api-key": KEY }),
+        onError,
+      }),
+    ).rejects.toThrow("boom");
     expect(onError).toHaveBeenCalled();
-    // A failed cookie lookup must not block the key path.
-    expect(result.authMethod).toBe("api-key");
   });
 });
