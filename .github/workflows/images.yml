@@ -58,9 +58,9 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
         run: |
-          script="tooling/images/smoke-$SERVICE.sh"
-          if [ ! -f "$script" ]; then
-            echo "No smoke test for $SERVICE"
-            exit 0
-          fi
-          bash "$script" "tutly-$SERVICE:ci"
+          for script in "tooling/images/smoke-$SERVICE"*.sh; do
+            [ -f "$script" ] || continue
+            echo "::group::$script"
+            bash "$script" "tutly-$SERVICE:ci"
+            echo "::endgroup::"
+          done
