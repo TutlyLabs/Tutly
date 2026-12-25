@@ -49,6 +49,10 @@ describe("engagement API against a real database", () => {
     expect(await api.points()).toMatchObject({ thisWeek: 0, lifetime: 0 });
     expect(await api.history({})).toEqual({ items: [], nextCursor: null });
     expect(await api.comeback()).toBeNull();
+    expect(await api.settings()).toEqual({
+      hiddenFromRankings: false,
+      nickname: null,
+    });
     expect(await api.streak()).toMatchObject({
       run: 0,
       bestRun: 0,
@@ -286,6 +290,46 @@ describe("engagement API against a real database", () => {
       const student = await world.addStudent();
       const cls = await world.addClass(ist(MONDAY), { videoType: "HLS" });
       expect(await as(student).classStudy({ classId: cls.id })).toBeNull();
+    });
+  });
+
+  describe("settings", () => {
+    it("change one at a time", async () => {
+      const api = as(await world.addStudent());
+      await api.updateSettings({ nickname: "  Night   Owl " });
+      expect(await api.updateSettings({ hiddenFromRankings: true })).toEqual({
+        hiddenFromRankings: true,
+        nickname: "Night Owl",
+      });
+      expect(await api.updateSettings({ nickname: null })).toMatchObject({
+        hiddenFromRankings: true,
+        nickname: null,
+      });
+    });
+
+    it("refuse a name that belongs to someone else in the college", async () => {
+      const rival = await world.addStudent({ name: "Asha Rao" });
+      const api = as(await world.addStudent());
+      const elsewhere = await world.addOrganization();
+      const stranger = await world.addPerson("STUDENT", elsewhere.id);
+      await as(rival).updateSettings({ nickname: "Comet" });
+      for (const nickname of [
+        "asha rao",
+        "Asha\u200b Rao",
+        "ASHA  RAO",
+        rival.username,
+        "comet",
+      ]) {
+        await expect(api.updateSettings({ nickname })).rejects.toMatchObject({
+          code: "CONFLICT",
+        });
+      }
+      await expect(
+        as(stranger).updateSettings({ nickname: "Comet" }),
+      ).resolves.toMatchObject({ nickname: "Comet" });
+      await expect(
+        api.updateSettings({ nickname: "a\u200b\u200b" }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
   });
 
