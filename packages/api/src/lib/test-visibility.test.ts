@@ -18,7 +18,11 @@ const template: SandpackTemplate = {
 
 describe("the results of a run", () => {
   const seenByStudents = (
-    results: { title: string; file?: string; visibility?: "HIDDEN" }[],
+    results: {
+      title: string;
+      file?: string;
+      visibility?: "HIDDEN" | "VISIBLE";
+    }[],
     from = template,
   ) =>
     separateHiddenTests({ results }, from)
