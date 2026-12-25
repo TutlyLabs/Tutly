@@ -11,6 +11,7 @@ import {
   requireClassReadAccess,
   requireUsernameInOrganization,
 } from "../lib/authorization";
+import { createAttendanceOnce } from "../lib/attendance-writes";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -96,11 +97,7 @@ export const attendanceRouter = createTRPCRouter({
           return baseData;
         });
 
-      const postAttendance = await ctx.db.attendance.createMany({
-        data: attendanceData,
-      });
-
-      return postAttendance;
+      return createAttendanceOnce(ctx.db, input.classId, attendanceData);
     }),
 
   getStudentAttendanceByClassId: protectedProcedure
