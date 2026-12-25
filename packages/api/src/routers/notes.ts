@@ -7,6 +7,7 @@ import {
   requireRecordOwner,
   requireUserInOrganization,
 } from "../lib/authorization";
+import { recordClassNote } from "../lib/engagement/writing";
 import { paginationSchema, toPage } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -42,13 +43,13 @@ export const notesRouter = createTRPCRouter({
         return null;
       }
 
-      return ctx.db.notes.upsert({
-        where: {
-          userId_objectId: {
-            userId: currentUserId,
-            objectId,
-          },
-        },
+      const where = { userId_objectId: { userId: currentUserId, objectId } };
+      const before = await ctx.db.notes.findUnique({
+        where,
+        select: { description: true, descriptionJson: true, updatedAt: true },
+      });
+      const note = await ctx.db.notes.upsert({
+        where,
         create: {
           category,
           description,
@@ -65,6 +66,10 @@ export const notesRouter = createTRPCRouter({
           causedObjects,
         },
       });
+
+      if (category === "CLASS")
+        recordClassNote(ctx.db, ctx.session.user, objectId, before, note);
+      return note;
     }),
 
   getNote: permissionProcedure("note", "read")

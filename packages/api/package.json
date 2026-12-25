@@ -44,9 +44,9 @@
       "types": "./src/lib/template-policy.ts",
       "default": "./src/lib/template-policy.ts"
     },
-    "./lib/engagement/record-act": {
-      "types": "./src/lib/engagement/record-act.ts",
-      "default": "./src/lib/engagement/record-act.ts"
+    "./lib/engagement/*": {
+      "types": "./src/lib/engagement/*.ts",
+      "default": "./src/lib/engagement/*.ts"
     },
     "./schemas": {
       "types": "./src/schemas/common.ts",

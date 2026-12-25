@@ -157,6 +157,9 @@ model User {
 
   apikeys Apikey[]
 
+  pointEvents PointEvent[]
+  studyDays   StudyDay[]
+
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
   oauthconsents     OauthConsent[]
@@ -212,6 +215,10 @@ model Profile {
 
   // Additional Metadata for Future Extensions
   metadata Json? @default("{}")
+
+  // Weekly pace, [{ fromWeek, pace }], so that past weeks keep the pace they
+  // were judged by. Written only by `choosePace`.
+  paces Json @default("[]")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -442,7 +449,8 @@ model Course {
   isPublished  Boolean @default(false)
   courseAdmins User[]  @relation("CourseAdmins")
 
-  holidays Holidays[]
+  holidays    Holidays[]
+  pointEvents PointEvent[]
 
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -660,13 +668,19 @@ model Video {
 }
 
 model VideoProgress {
-  id          String   @id @default(uuid())
+  id          String @id @default(uuid())
   userId      String
   videoId     String
   positionSec Int
   durationSec Int?
-  updatedAt   DateTime @updatedAt
-  createdAt   DateTime @default(now())
+
+  // Only for videos that cannot be measured: time with the class open and in
+  // use, and time spent on its notes. Such a row may have no position yet.
+  openSec    Int @default(0)
+  writtenSec Int @default(0)
+
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
 
   video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
@@ -1475,4 +1489,64 @@ model OauthClientAssertion {
   expiresAt DateTime
 
   @@map("oauthClientAssertion")
+}
+
+// ─── Engagement ───────────────────────────────────────────────────────────────
+// `day` and `weekKey` hold an India calendar day as "YYYY-MM-DD"; a week is
+// named after its Monday. Use `@tutly/utils/engagement` to produce them.
+
+enum PointEventKind {
+  CLASS_ATTENDED
+  ASSIGNMENT_SUBMITTED
+  ASSIGNMENT_QUALITY
+  STUDY
+  COMEBACK
+  STAFF_ADJUSTMENT
+}
+
+/// Engagement points. Never read by grading; marks live in `Point`.
+/// Rows are only added: a correction is a new `revision` with the difference.
+model PointEvent {
+  id       String  @id @default(uuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId String?
+  course   Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  kind     PointEventKind
+  refId    String
+  revision Int            @default(0)
+  points   Int
+  // What the value rests on; while it is the same, the stored value stays.
+  basis    String?
+  day      String         @db.VarChar(10)
+
+  // Shown to the student when points are taken back.
+  reason  String?
+  // The member of staff who took them back.
+  actorId String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind, refId, revision])
+  @@index([kind, refId])
+  @@index([userId, day])
+}
+
+/// Study time of one student on one day. Everything else that makes a day active
+/// is read from attendance and submissions.
+model StudyDay {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String @db.VarChar(10)
+
+  // By evidence: typed text the server has compared, or a class page that was
+  // open and in use.
+  writtenSec    Int       @default(0)
+  openSec       Int       @default(0)
+  // Each addition is capped at the time passed since these.
+  lastStudiedAt DateTime?
+  lastOpenAt    DateTime?
+
+  @@id([userId, day])
 }

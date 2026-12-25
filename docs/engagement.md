@@ -17,6 +17,19 @@ Switching a course off does not take it out of an organisation that is on.
 The UI asks `features.mine`, the server `isFeatureOn`. Do not use
 `featureFlags.isEnabled` for these keys: it does not know about courses.
 
+## Writing a procedure
+
+Start from `lib/engagement/procedures.ts`:
+
+| Builder           | Takes      | Checks                                     |
+| ----------------- | ---------- | ------------------------------------------ |
+| `courseProcedure` | `courseId` | role, course access, feature               |
+| `classProcedure`  | `classId`  | the same for the class's course            |
+| `memberProcedure` | nothing    | role, and the feature in any of my courses |
+
+`memberProcedure` adds `ctx.courseIds`. When a handler loads a record by id, it
+must check that the record's course is in that list.
+
 ## Acts
 
 `recordAct(db, act)` says that something changed. Call it after the write is
@@ -26,8 +39,83 @@ An act names a record, never a reward. The handler reads the record again and
 works out what follows, so an act may arrive twice, late or out of order. `at`
 is when it happened and decides which day it counts for.
 
+When `engagement.points` comes on, a background job adds what students earned
+before, dated on the days it happened. It works in short steps with pauses, so it
+can start at any time of day. Everything else here builds on points, so switch
+them on first.
+
+## Awards
+
+`PointEvent` holds engagement points, `Point` holds marks. Nothing that grades,
+reports or issues certificates may read `PointEvent`.
+
+One award is one student, one kind and one item (`refId`):
+
+| Kind                                         | `refId`       |
+| -------------------------------------------- | ------------- |
+| `CLASS_ATTENDED`                             | class id      |
+| `ASSIGNMENT_SUBMITTED`, `ASSIGNMENT_QUALITY` | assignment id |
+| `STUDY`, `COMEBACK`                          | day           |
+| `STAFF_ADJUSTMENT`                           | a new id      |
+
+Rows are never changed. To correct an award, `settle` adds the next `revision`
+with the difference.
+
+An award counts for the day the thing happened, however late it was recorded:
+the day of the class, or the day the work was handed in. A mark counts for the
+day it was given, or for the day of the hand-in when it took more than two weeks.
+Points that are taken back go off the day that had them. So a pile of old
+attendance changes totals and streaks, but no current week.
+
+`basis` says what the value rests on, such as `LATE` or `0.700`. While the basis
+is the same the stored value stays, even if the value in `POINTS` has changed
+since. A new basis adds a correction.
+
+Handing in counts in full without a due date and before it is marked. A due date
+that is set or moved later never takes points away.
+
+Write awards only through `settle`, inside `withStudents`. That lock is what
+makes limits such as "five days a week" hold when several acts arrive at once.
+
+What a student has earned is the sum of their rows.
+
+## Study
+
+`StudyDay` keeps the seconds of a day by the evidence behind them:
+
+| Column       | Evidence                                                       |
+| ------------ | -------------------------------------------------------------- |
+| `writtenSec` | notes and code that the server compared with what it had       |
+| `openSec`    | a class page that was open and in use; never call this watched |
+
+- No column grows faster than the server's own clock, so two tabs count once.
+- Ten minutes make the day active. Typed text counts for ten minutes a day and
+  then earns `POINTS.studyDayWritten`, on at most five days a week.
+- `openSec` only counts together with `studyProofSec` of typed text, and not at
+  all for a class whose player can be measured.
+- An open class can earn `POINTS.studyDayClassOpen`, once per class for good,
+  when `VideoProgress` has enough open time and enough own notes. The basis is
+  then `CLASS_OPEN:<class id>`. `engagement.classOpenPoints` switches this off.
+- Copied text is not writing. `ownCharacters` drops large and sudden inserts and
+  everything that also stands in the assignments or in earlier notes.
+
+## Active days and streaks
+
+`activeDaysOf` reads a student's active days from attendance, submissions and
+study time. They are not stored, so a record that arrives late repairs its day
+and the streak.
+
+A streak ends when a week closes below the pace. Holidays, days outside a course
+and finished weeks without a class in any of the student's courses do not count
+against it.
+
 ## Days and weeks
 
 Days are India days, written as `YYYY-MM-DD`. A week is named after its Monday.
 Use `dayKeyOf` and `weekKeyOf` rather than `Date` methods, which follow the time
 zone of the server or the browser.
+
+## Deleting
+
+- Deleting a course or a class keeps the points earned there.
+- Deleting a student removes their engagement data.
