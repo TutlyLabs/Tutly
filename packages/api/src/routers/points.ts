@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { pointCategory } from "@tutly/db/browser";
 
 import { requireSubmissionReviewAccess } from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const pointsRouter = createTRPCRouter({
@@ -22,7 +23,7 @@ export const pointsRouter = createTRPCRouter({
       const currentUser = ctx.session.user;
       await requireSubmissionReviewAccess(ctx, input.submissionId);
 
-      return await Promise.all(
+      const points = await Promise.all(
         input.marks.map(async (mark) => {
           const existingPoint = await ctx.db.point.findFirst({
             where: {
@@ -59,5 +60,10 @@ export const pointsRouter = createTRPCRouter({
           }
         }),
       );
+      recordAct(ctx.db, {
+        type: "submission.marked",
+        submissionId: input.submissionId,
+      });
+      return points;
     }),
 });

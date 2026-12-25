@@ -28,6 +28,7 @@ import {
   requireSubmissionReadAccess,
   requireSubmissionReviewAccess,
 } from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
 import { enqueueTestRun } from "../lib/runner-client";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import {
@@ -301,6 +302,10 @@ export const submissionRouter = createTRPCRouter({
         void enqueueTestRun(run.id);
       }
 
+      recordAct(ctx.db, {
+        type: "submission.submitted",
+        submissionId: submission.id,
+      });
       return submission;
     }),
 
@@ -350,7 +355,8 @@ export const submissionRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireSubmissionReviewAccess(ctx, input.submissionId);
+      const { attachmentId: assignmentId, enrolledUser } =
+        await requireSubmissionReviewAccess(ctx, input.submissionId);
 
       await ctx.db.submission.delete({
         where: {
@@ -359,6 +365,11 @@ export const submissionRouter = createTRPCRouter({
         },
       });
 
+      recordAct(ctx.db, {
+        type: "submission.removed",
+        assignmentId,
+        username: enrolledUser.username,
+      });
       return { id: input.submissionId };
     }),
 
@@ -445,7 +456,7 @@ export const submissionRouter = createTRPCRouter({
         });
       }
 
-      return await ctx.db.submission.create({
+      const submission = await ctx.db.submission.create({
         data: {
           enrolledUserId: enrolledUser.id,
           attachmentId: input.assignmentId,
@@ -453,6 +464,11 @@ export const submissionRouter = createTRPCRouter({
           status: "SUBMITTED",
         },
       });
+      recordAct(ctx.db, {
+        type: "submission.submitted",
+        submissionId: submission.id,
+      });
+      return submission;
     }),
 
   getSubmissionForPlayground: protectedProcedure
@@ -910,6 +926,10 @@ export const submissionRouter = createTRPCRouter({
         },
       });
 
+      recordAct(ctx.db, {
+        type: "submission.submitted",
+        submissionId: submitted.id,
+      });
       return {
         submission: submitted,
         upload,

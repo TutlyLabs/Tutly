@@ -1,5 +1,7 @@
 import type { Db } from "@tutly/db";
 
+import { recordAct } from "./engagement/record-act";
+
 export const DEFAULT_TEST_MAX_SCORE = 10;
 
 export const reportedTestVisibility = ["VISIBLE", "HIDDEN"] as const;
@@ -239,6 +241,7 @@ export async function recordTestRunOutcome(
     },
   });
 
+  recordAct(db, { type: "submission.marked", submissionId: run.submissionId });
   return {
     ok: true,
     idempotent: false,

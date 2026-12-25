@@ -11,6 +11,7 @@ import {
   requireClassReadAccess,
   requireUsernameInOrganization,
 } from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -100,6 +101,7 @@ export const attendanceRouter = createTRPCRouter({
         data: attendanceData,
       });
 
+      recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return postAttendance;
     }),
 
@@ -177,6 +179,7 @@ export const attendanceRouter = createTRPCRouter({
         },
       });
 
+      recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return attendance;
     }),
 
@@ -215,11 +218,17 @@ export const attendanceRouter = createTRPCRouter({
         });
       }
 
-      return ctx.db.attendance.update({
+      const updated = await ctx.db.attendance.update({
         where: { id: record.id },
         data: { username: input.username },
         select: { id: true, classId: true, username: true },
       });
+      recordAct(ctx.db, {
+        type: "attendance.changed",
+        classId: record.classId,
+        usernames: [record.username, input.username],
+      });
+      return updated;
     }),
 
   deleteAttendanceRecord: permissionProcedure("attendance", "delete")
@@ -227,6 +236,11 @@ export const attendanceRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const { record } = await requireAttendanceManageAccess(ctx, input.id);
       await ctx.db.attendance.delete({ where: { id: record.id } });
+      recordAct(ctx.db, {
+        type: "attendance.changed",
+        classId: record.classId,
+        usernames: [record.username],
+      });
       return { id: record.id };
     }),
 

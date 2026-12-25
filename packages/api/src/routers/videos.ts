@@ -15,6 +15,7 @@ import { createLogger } from "@tutly/logger";
 
 import type { TRPCContext } from "../trpc";
 import { requireCourseManageAccess } from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
 import { AWS_BUCKET_NAME, AWS_S3_URL, s3Client } from "../lib/s3";
 import {
   createTRPCRouter,
@@ -507,6 +508,11 @@ export const videosRouter = createTRPCRouter({
             ? { durationSec: input.durationSec }
             : {}),
         },
+      });
+      recordAct(ctx.db, {
+        type: "video.watched",
+        userId,
+        videoId: input.videoId,
       });
       return { success: true };
     }),
