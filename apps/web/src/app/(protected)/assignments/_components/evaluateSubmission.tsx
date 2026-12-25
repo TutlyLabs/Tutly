@@ -7,11 +7,12 @@ import { UserLink } from "@/components/UserLink";
 import { useRouter } from "next/navigation";
 
 import day from "@tutly/utils/dayjs";
+import { marksToSave, markText } from "@/lib/marks";
 import { api } from "@/trpc/react";
 
-import { Input } from "@tutly/ui/input";
 import { Textarea } from "@tutly/ui/textarea";
 
+import { MarkInput } from "./MarkInput";
 import { ScoreFormulaHint } from "./ScoreFormulaHint";
 
 const EvaluateSubmission = ({
@@ -22,9 +23,7 @@ const EvaluateSubmission = ({
   showActions: boolean;
 }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [editedScores, setEditedScores] = useState({
-    other: 0,
-  });
+  const [mark, setMark] = useState("");
   const [feedback, setFeedback] = useState<string | null>(
     submission.overallFeedback || null,
   );
@@ -96,27 +95,18 @@ const EvaluateSubmission = ({
 
   const handleEdit = () => {
     setIsEditing(true);
-    const oValue = submission?.points.find(
-      (point: any) => point.category === "OTHER",
-    );
-    setEditedScores({
-      other: oValue ? oValue.score : 0,
-    });
+    setMark(markText(submission?.points));
   };
 
   const handleSave = async () => {
     try {
-      const marks = Object.entries(editedScores)
-        .filter(([_, score]) => score > 0)
-        .map(([category, score]) => ({
-          category: category.toUpperCase(),
-          score,
-        }));
-
-      await addPointsMutation.mutateAsync({
-        submissionId: submission.id,
-        marks,
-      });
+      const marks = marksToSave(mark, submission.points);
+      if (marks.length > 0) {
+        await addPointsMutation.mutateAsync({
+          submissionId: submission.id,
+          marks,
+        });
+      }
 
       if (feedback) {
         await handleFeedback(submission.id);
@@ -229,24 +219,13 @@ const EvaluateSubmission = ({
               </td>
               <td className="px-2 py-1 whitespace-nowrap">
                 {isEditing ? (
-                  <Input
-                    type="number"
-                    value={editedScores.other}
-                    onChange={(e) => {
-                      const newScore = parseInt(e.target.value);
-                      if (!isNaN(newScore) && newScore >= 0 && newScore <= 10) {
-                        setEditedScores((prevScores) => ({
-                          ...prevScores,
-                          other: newScore,
-                        }));
-                      }
-                    }}
-                    min={0}
-                    max={10}
+                  <MarkInput
+                    value={mark}
+                    onChange={setMark}
                     className="mx-auto h-8 w-20 text-center"
                   />
                 ) : (
-                  oValue?.score || "NA"
+                  (oValue?.score ?? "NA")
                 )}
               </td>
               <td className="text-muted-foreground px-2 py-1 whitespace-nowrap">
@@ -255,7 +234,7 @@ const EvaluateSubmission = ({
                   : (submission.testRuns?.[0]?.status ?? "NA")}
               </td>
               <td className="px-2 py-1 whitespace-nowrap">
-                {oValue?.score || testValue?.score ? totalScore : "NA"}
+                {oValue || testValue ? totalScore : "NA"}
               </td>
               <td className="px-2 py-1">
                 {isEditing ? (

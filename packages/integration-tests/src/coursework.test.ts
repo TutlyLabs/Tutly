@@ -238,6 +238,31 @@ describe("grading", () => {
     ).toEqual({ RESPOSIVENESS: 7, STYLING: 9 });
   });
 
+  it("keeps a mark of zero, and removes a mark that was cleared", async () => {
+    const { id } = await submitLink(student);
+    const mark = (score: number | null) =>
+      mentor.points.addPoints({
+        submissionId: id,
+        marks: [{ category: "OTHER", score }],
+      });
+    const stored = () =>
+      db.point.findMany({
+        where: { submissionId: id },
+        select: { category: true, score: true },
+      });
+
+    await mark(null);
+    expect(await stored()).toEqual([]);
+    await mark(0);
+    expect(await stored()).toEqual([{ category: "OTHER", score: 0 }]);
+    await mark(7);
+    await mark(0);
+    expect(await stored()).toEqual([{ category: "OTHER", score: 0 }]);
+    await mark(null);
+    expect(await stored()).toEqual([]);
+    await expect(mark(-1)).rejects.toThrow();
+  });
+
   it("stores written feedback", async () => {
     const { id } = await submitLink(student);
     await mentor.submissions.addOverallFeedback({
