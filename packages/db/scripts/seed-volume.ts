@@ -31,8 +31,8 @@ const MENTORS = size("MENTORS", 30);
 
 // Everything is derived from hashes of the row keys, so reruns are identical.
 const pct = (key: string) => `(abs(hashtext(${key})::bigint) % 100)`;
-const ago = (days: string) =>
-  `(timestamp '2026-12-01 09:00:00' - (${days}) * interval '1 day')`;
+const NOW = "timestamp '2026-12-01 09:00:00'";
+const ago = (days: string) => `(${NOW} - (${days}) * interval '1 day')`;
 
 /** The last two courses and the last 5% of students and mentors are in org 2. */
 const org = (n: string, total: number) =>
@@ -74,20 +74,20 @@ const statements: Array<[string, string]> = [
   [
     "organizations",
     `insert into "Organization" (id, "orgCode", name, status, "updatedAt")
-     select 'org-' || n, 'VOL' || n, 'Volume Org ' || n, 'ACTIVE', now()
+     select 'org-' || n, 'VOL' || n, 'Volume Org ' || n, 'ACTIVE', ${NOW}
      from generate_series(1, 2) n`,
   ],
   [
     "staff",
     `insert into "User" (id, name, username, email, role, "organizationId", "lastSeen", "updatedAt")
      select 'instructor-' || n, 'Instructor ' || n, 'instructor-' || n, 'instructor-' || n || '@example.com',
-       'INSTRUCTOR'::"Role", case when n = 8 then 'org-2' else 'org-1' end, ${ago("0")}, now()
+       'INSTRUCTOR'::"Role", case when n = 8 then 'org-2' else 'org-1' end, ${ago("0")}, ${NOW}
      from generate_series(1, 8) n
-     union all select 'admin-1', 'Admin 1', 'admin-1', 'admin-1@example.com', 'ADMIN', 'org-1', ${ago("1")}, now()
-     union all select 'super-1', 'Super 1', 'super-1', 'super-1@example.com', 'SUPER_ADMIN', 'org-1', ${ago("1")}, now()
+     union all select 'admin-1', 'Admin 1', 'admin-1', 'admin-1@example.com', 'ADMIN', 'org-1', ${ago("1")}, ${NOW}
+     union all select 'super-1', 'Super 1', 'super-1', 'super-1@example.com', 'SUPER_ADMIN', 'org-1', ${ago("1")}, ${NOW}
      union all
      select 'mentor-' || n, 'Mentor ' || n, 'mentor-' || n, 'mentor-' || n || '@example.com',
-       'MENTOR', 'org-' || ${org("n", MENTORS)}, ${ago("n % 20")}, now()
+       'MENTOR', 'org-' || ${org("n", MENTORS)}, ${ago("n % 20")}, ${NOW}
      from generate_series(1, ${MENTORS}) n`,
   ],
   [
@@ -99,7 +99,7 @@ const statements: Array<[string, string]> = [
        'student-' || n, 'student-' || n || '@example.com', '90000' || lpad(n::text, 5, '0'),
        'https://example.com/avatars/' || n || '.png', 'STUDENT', 'org-' || ${org("n", STUDENTS)},
        case when n % 12 = 0 then null else ${ago("n % 30")} - n * interval '1 second' end,
-       ${ago("200 + n % 100")}, now()
+       ${ago("200 + n % 100")}, ${NOW}
      from generate_series(1, ${STUDENTS}) n`,
   ],
   [
@@ -108,7 +108,7 @@ const statements: Array<[string, string]> = [
      select id, '{}', '{}', '{}',
        case when ${pct("id")} < 40
          then jsonb_build_object('leetcode', username, 'codeforces', case when ${pct("id || 'cf'")} < 50 then username else '' end)
-         else '{}'::jsonb end, now()
+         else '{}'::jsonb end, ${NOW}
      from "User" where role = 'STUDENT'`,
   ],
   [
@@ -116,7 +116,7 @@ const statements: Array<[string, string]> = [
     `insert into "Course" (id, "createdById", title, "isPublished", "startDate", "createdAt", "updatedAt")
      select 'course-' || c,
        case when ${courseOrg("c")} = 2 then 'instructor-8' when c <= ${Math.ceil(ORG1_COURSES / 2)} then 'instructor-1' else 'instructor-' || (2 + c % 6) end,
-       'Course ' || lpad(c::text, 3, '0'), c % 9 <> 0, ${ago("250")}, ${ago("250 - c")}, now()
+       'Course ' || lpad(c::text, 3, '0'), c % 9 <> 0, ${ago("250")}, ${ago("250 - c")}, ${NOW}
      from generate_series(1, ${COURSES}) c`,
   ],
   [
@@ -128,36 +128,36 @@ const statements: Array<[string, string]> = [
          else 'mentor-' || (1 + (s.n + k) % ${ORG1_MENTORS}) end,
        'course-' || case when s.org = 'org-2' then ${ORG1_COURSES} + 1 + k
          when k = 0 then 1 else 2 + (s.n * 7 + k * 11) % ${Math.max(1, ORG1_COURSES - 1)} end,
-       ${ago("190 - k")}, now()
+       ${ago("190 - k")}, ${NOW}
      from (select username, "organizationId" org, substring(username from 9)::int n from "User" where role = 'STUDENT') s
      cross join generate_series(0, 3) k
      where s.org = 'org-1' or k < ${Math.min(2, COURSES)}
      union all
-     select 'enr2-student-' || n, 'student-' || n, 'mentor-' || (1 + (n + 9) % ${ORG1_MENTORS}), 'course-1', ${ago("180")}, now()
+     select 'enr2-student-' || n, 'student-' || n, 'mentor-' || (1 + (n + 9) % ${ORG1_MENTORS}), 'course-1', ${ago("180")}, ${NOW}
      from generate_series(50, ${Math.floor(STUDENTS * 0.9)}, 50) n
      union all
-     select 'enr-loose-' || n, 'student-' || n, null, null, ${ago("170")}, now()
+     select 'enr-loose-' || n, 'student-' || n, null, null, ${ago("170")}, ${NOW}
      from generate_series(20, ${Math.floor(STUDENTS * 0.9)}, 200) n
      union all
      select 'enr-mentor-' || n || '-' || k, 'mentor-' || n, null,
        'course-' || case when ${org("n", MENTORS)} = 2 then ${ORG1_COURSES} + 1 + k % 2 when k = 0 then 1
-         else 2 + (n * 7 + k * 5) % ${Math.max(1, ORG1_COURSES - 1)} end, ${ago("200")}, now()
+         else 2 + (n * 7 + k * 5) % ${Math.max(1, ORG1_COURSES - 1)} end, ${ago("200")}, ${NOW}
      from generate_series(1, ${MENTORS}) n cross join generate_series(0, 3) k
      where ${org("n", MENTORS)} = 1 or k < 2
      union all
-     select 'enr-owner-' || c.id, u.username, null, c.id, c."createdAt", now()
+     select 'enr-owner-' || c.id, u.username, null, c.id, c."createdAt", ${NOW}
      from "Course" c join "User" u on u.id = c."createdById"`,
   ],
   [
     "folders",
     `insert into "Folder" (id, title, "createdAt", "updatedAt")
-     select 'folder-' || c || '-' || f, 'Module ' || f, ${ago("240 - f * 20")}, now()
+     select 'folder-' || c || '-' || f, 'Module ' || f, ${ago("240 - f * 20")}, ${NOW}
      from generate_series(1, ${COURSES}) c cross join generate_series(0, ${Math.ceil(CLASSES / 20)}) f`,
   ],
   [
     "videos",
     `insert into "Video" (id, "videoLink", "videoType", "updatedAt")
-     select 'video-' || c || '-' || k, 'https://example.com/v/' || c || '/' || k, 'YOUTUBE', now()
+     select 'video-' || c || '-' || k, 'https://example.com/v/' || c || '/' || k, 'YOUTUBE', ${NOW}
      from generate_series(1, ${COURSES}) c cross join generate_series(1, ${CLASSES}) k`,
   ],
   [
@@ -183,7 +183,7 @@ const statements: Array<[string, string]> = [
      from generate_series(1, ${COURSES}) c cross join generate_series(1, ${ASSIGNMENTS}) a
      union all
      select 'link-' || c || '-' || a, 'Reference ' || a, null, null, 'OTHERS', 1, 'class-' || c || '-' || a, 'course-' || c,
-       'HTML_CSS_JS', null, null, ${ago("150")}, now()
+       'HTML_CSS_JS', null, null, ${ago("150")}, ${NOW}
      from generate_series(1, ${COURSES}) c cross join generate_series(1, ${Math.min(5, CLASSES)}) a`,
   ],
   [
@@ -195,7 +195,7 @@ const statements: Array<[string, string]> = [
        a."createdAt" + (abs(hashtext(e.id || a.id || t)::bigint) % 1000000) * interval '1 second',
        case when a."submissionMode" = 'EXTERNAL_LINK' then 'https://example.com/work' end,
        case when ${pct("e.id || a.id || 'f'")} < 15 then 'Good work overall.' end,
-       a."createdAt" + interval '1 day', now()
+       a."createdAt" + interval '1 day', ${NOW}
      from "EnrolledUsers" e
      join "User" u on u.username = e.username and u.role = 'STUDENT'
      join "Attachment" a on a."attachmentType" = 'ASSIGNMENT'
@@ -207,7 +207,7 @@ const statements: Array<[string, string]> = [
     "points",
     `insert into "Point" (id, category, score, "submissionId", "createdAt", "updatedAt")
      select 'pt-' || s.id || '-' || c.category, c.category::"pointCategory",
-       abs(hashtext(s.id || c.category)::bigint) % 11, s.id, s."submissionDate" + interval '3 days', now()
+       abs(hashtext(s.id || c.category)::bigint) % 11, s.id, s."submissionDate" + interval '3 days', ${NOW}
      from submission s
      cross join (values ('RESPOSIVENESS', 0), ('STYLING', 1), ('OTHER', 2)) c(category, i)
      where ${pct("s.id || 'e'")} < 70 and ${pct("s.id || c.category || 'x'")} < 60`,
@@ -217,7 +217,7 @@ const statements: Array<[string, string]> = [
     `insert into "SubmissionTestRun" (id, "submissionId", "assignmentId", status, "jestReport", "createdAt", "updatedAt")
      select 'run-' || s.id || '-' || t, s.id, s."attachmentId",
        (array['PASSED','FAILED','ERROR','QUEUED']::"SubmissionTestRunStatus"[])[1 + abs(hashtext(s.id || t)::bigint) % 4],
-       jsonb_build_object('output', repeat('ok test ', 150)), s."submissionDate" + t * interval '1 hour', now()
+       jsonb_build_object('output', repeat('ok test ', 150)), s."submissionDate" + t * interval '1 hour', ${NOW}
      from submission s join "Attachment" a on a.id = s."attachmentId" and a."submissionMode" = 'SANDBOX'
      cross join generate_series(1, 2) t
      where ${pct("s.id || t || 'r'")} < 40`,
@@ -227,7 +227,7 @@ const statements: Array<[string, string]> = [
     `insert into "Attendance" (id, username, "classId", "attendedDuration", attended, data, "createdAt", "updatedAt")
      select 'att-' || e.username || '-' || c.id, e.username, c.id, abs(hashtext(e.username || c.id)::bigint) % 120,
        ${pct("e.username || c.id || 'a'")} < 80,
-       array[jsonb_build_object('JoinTime', '09:00', 'LeaveTime', '10:30')], c."createdAt" + interval '3 hours', now()
+       array[jsonb_build_object('JoinTime', '09:00', 'LeaveTime', '10:30')], c."createdAt" + interval '3 hours', ${NOW}
      from (select distinct e.username, e."courseId" from "EnrolledUsers" e
        join "User" u on u.username = e.username and u.role = 'STUDENT') e
      join "Class" c on c."courseId" = e."courseId"
@@ -257,8 +257,8 @@ const statements: Array<[string, string]> = [
     "messages",
     `insert into "Message" (id, "groupId", "senderId", content, "isPinned", "deletedAt", "createdAt", "updatedAt")
      select 'msg-' || g.id || '-' || lpad(k::text, 6, '0'), g.id, coalesce(m."userId", g."createdById"),
-       'Message ' || k || ' ' || repeat('some chat text ', 5), k % 250 = 0, case when k % 40 = 0 then now() end,
-       ${ago("60")} + k * (interval '60 days' / g.n), now()
+       'Message ' || k || ' ' || repeat('some chat text ', 5), k % 250 = 0, case when k % 40 = 0 then ${NOW} end,
+       ${ago("60")} + k * (interval '60 days' / g.n), ${NOW}
      from (select *, case when id = 'group-course-1' then 5000 when type = 'COURSE' then 500 else 50 end n from "ChatGroup") g
      cross join lateral generate_series(1, g.n) k
      left join lateral (select 'student-' || (1 + abs(hashtext(g.id || k)::bigint) % ${Math.floor(STUDENTS * 0.9)}) "userId" where g.type = 'COURSE') m on true`,
@@ -267,7 +267,7 @@ const statements: Array<[string, string]> = [
     "notifications",
     `insert into "Notification" (id, "intendedForId", "causedById", "eventType", message, "readAt", "createdAt", "updatedAt")
      select 'ntf-' || u.id || '-' || k, u.id, 'instructor-1', 'CLASS_CREATED', 'New class ' || k,
-       case when k % 3 = 0 then null else now() end, ${ago("k")} + k * interval '1 second', now()
+       case when k % 3 = 0 then null else ${NOW} end, ${ago("k")} + k * interval '1 second', ${NOW}
      from "User" u cross join generate_series(1, case when u.id in ('student-1', 'mentor-1', 'instructor-1') then 1000 else 40 end) k`,
   ],
   [
