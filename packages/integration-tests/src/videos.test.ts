@@ -1,0 +1,194 @@
+import { processVideoJob } from "@video-worker/job";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { db } from "@tutly/db";
+
+import type { Classroom, TestUser } from "./harness/factories";
+import type { Api } from "./harness/session";
+import { expectDenied, expectError } from "./harness/expect";
+import { createClassroom } from "./harness/factories";
+import { storedObjects, uploadTo } from "./harness/object-store";
+import { fakeService, SERVICE_SECRET, VIDEO_WORKER } from "./harness/services";
+import { as } from "./harness/session";
+
+let room: Classroom;
+let instructor: Api;
+
+beforeEach(async () => {
+  room = await createClassroom();
+  instructor = await as(room.instructor);
+});
+
+const findVideo = (id: string) =>
+  db.video.findUniqueOrThrow({ where: { id }, include: { class: true } });
+
+const upload = async (source: object = { duration: 90, height: 720 }) => {
+  const request = await instructor.videos.requestUpload({
+    fileName: "Class 1.MP4",
+    fileSize: 1024,
+    mimeType: "video/mp4",
+  });
+  expect(await uploadTo(request.uploadUrl, JSON.stringify(source))).toBe(200);
+  return request;
+};
+
+const addToCourse = (videoId: string) =>
+  instructor.classes.createClass({
+    courseId: room.course.id,
+    classTitle: "Recorded class",
+    videoLink: null,
+    videoType: "HLS",
+    videoId,
+  });
+
+const notificationsFor = (user: TestUser) =>
+  db.notification.findMany({ where: { intendedForId: user.id } });
+
+describe("uploading a class video", () => {
+  it("stores the file and hands it to the video worker", async () => {
+    const calls = fakeService(VIDEO_WORKER);
+    const { videoId, rawObjectKey } = await upload();
+    expect(await findVideo(videoId)).toMatchObject({
+      status: "UPLOADING",
+      videoType: "HLS",
+      rawObjectKey,
+      uploadedById: room.instructor.id,
+    });
+    expect(storedObjects.has(rawObjectKey)).toBe(true);
+
+    await instructor.videos.uploadComplete({ videoId });
+    expect(await findVideo(videoId)).toMatchObject({ status: "PROCESSING" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers.get("x-worker-secret")).toBe(SERVICE_SECRET);
+    expect(await calls[0]?.json()).toEqual({ videoId, rawObjectKey });
+  });
+
+  it("is refused before a file has arrived", async () => {
+    const calls = fakeService(VIDEO_WORKER);
+    const { videoId, uploadUrl } = await instructor.videos.requestUpload({
+      fileName: "class.mp4",
+      fileSize: 1024,
+      mimeType: "video/mp4",
+    });
+    const complete = () => instructor.videos.uploadComplete({ videoId });
+    await expectError(complete(), "BAD_REQUEST");
+    await uploadTo(uploadUrl, "");
+    await expectError(complete(), "BAD_REQUEST");
+    expect(await findVideo(videoId)).toMatchObject({ status: "UPLOADING" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("is refused for files that are not videos", async () => {
+    await expectError(
+      instructor.videos.requestUpload({
+        fileName: "notes.pdf",
+        fileSize: 1024,
+        mimeType: "application/pdf",
+      }),
+      "BAD_REQUEST",
+    );
+  });
+
+  it("can be retried after the worker was unavailable", async () => {
+    fakeService(VIDEO_WORKER, () => new Response("down", { status: 503 }));
+    const { videoId } = await upload();
+    await expect(
+      instructor.videos.uploadComplete({ videoId }),
+    ).rejects.toThrow();
+    const failed = await findVideo(videoId);
+    expect(failed.status).toBe("FAILED");
+    expect(failed.errorMessage).toBeTruthy();
+
+    const calls = fakeService(VIDEO_WORKER);
+    await instructor.videos.retry({ videoId });
+    expect(await findVideo(videoId)).toMatchObject({
+      status: "PROCESSING",
+      errorMessage: null,
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("can be abandoned until the video is used in a class", async () => {
+    const abandoned = await upload();
+    await expectDenied(
+      (await as(room.mentor)).videos.abandon({ videoId: abandoned.videoId }),
+    );
+    await instructor.videos.abandon({ videoId: abandoned.videoId });
+    expect(await db.video.count({ where: { id: abandoned.videoId } })).toBe(0);
+    expect(storedObjects.has(abandoned.rawObjectKey)).toBe(false);
+
+    const used = await upload();
+    await addToCourse(used.videoId);
+    await expectError(
+      instructor.videos.abandon({ videoId: used.videoId }),
+      "PRECONDITION_FAILED",
+    );
+  });
+});
+
+describe("processing a class video", () => {
+  it("publishes it, tells the uploader and removes the original", async () => {
+    const job = await upload({ duration: 90, height: 720 });
+    const { videoId, rawObjectKey } = job;
+    await addToCourse(videoId);
+    await processVideoJob({ videoId, rawObjectKey });
+
+    const video = await findVideo(videoId);
+    expect(video).toMatchObject({
+      status: "READY",
+      progress: 100,
+      duration: 90,
+      errorMessage: null,
+      hlsPlaylistUrl: `https://media.example.test/videos/hls/${videoId}/master.m3u8`,
+      videoLink: video.hlsPlaylistUrl,
+    });
+    const published = [...storedObjects.keys()]
+      .filter((key) => key.startsWith(`videos/hls/${videoId}/`))
+      .map((key) => key.replace(`videos/hls/${videoId}/`, ""))
+      .sort();
+    expect(published).toEqual([
+      "480p/index.m3u8",
+      "480p/segment_000.ts",
+      "720p/index.m3u8",
+      "720p/segment_000.ts",
+      "master.m3u8",
+      "thumbnail.jpg",
+    ]);
+    expect(storedObjects.has(rawObjectKey)).toBe(false);
+
+    const [notification] = await notificationsFor(room.instructor);
+    expect(notification?.message).toContain("Recorded class");
+    expect(notification?.causedObjects).toMatchObject({
+      videoId,
+      outcome: "READY",
+    });
+  });
+
+  it("reports a file that cannot be read", async () => {
+    const { videoId, rawObjectKey, uploadUrl } = await upload();
+    await uploadTo(uploadUrl, "not a video");
+    await expect(processVideoJob({ videoId, rawObjectKey })).rejects.toThrow();
+
+    const video = await findVideo(videoId);
+    expect(video.status).toBe("FAILED");
+    expect(video.errorMessage).toBeTruthy();
+    expect(video.hlsPlaylistUrl).toBeNull();
+    expect(await notificationsFor(room.instructor)).toMatchObject([
+      { causedObjects: { videoId, outcome: "FAILED" } },
+    ]);
+  });
+
+  it("is visible to the people of the course", async () => {
+    const { videoId, rawObjectKey } = await upload();
+    const status = async (user: TestUser) =>
+      (await as(user)).videos.getStatus({ videoId });
+    await expectDenied(status(room.student));
+
+    await addToCourse(videoId);
+    await processVideoJob({ videoId, rawObjectKey });
+    expect(await status(room.student)).toMatchObject({ status: "READY" });
+    expect(await status(room.student)).not.toHaveProperty("uploadedById");
+    await expectDenied(status(room.outsider));
+    await expectDenied((await as(room.student)).videos.listRuns());
+  });
+});

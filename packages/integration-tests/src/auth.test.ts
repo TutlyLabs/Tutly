@@ -5,7 +5,7 @@ import { db } from "@tutly/db";
 
 import type { TestUser } from "./harness/factories";
 import { expectError } from "./harness/expect";
-import { createOrganization, createUser } from "./harness/factories";
+import { createOrganization, createUser, uid } from "./harness/factories";
 import { as, Browser } from "./harness/session";
 import { outbox } from "./harness/stubs/resend";
 
@@ -42,6 +42,18 @@ describe("sign-in", () => {
     const profile = await visitor.api.users.getUserProfile.query();
     expect(profile?.id).toBe(user.id);
   });
+
+  // Sign-in lower-cases the address, so one stored in mixed case never matches.
+  it.fails(
+    "accepts an email address that was entered in mixed case",
+    async () => {
+      const mixed = await createUser(organization, {
+        email: `Asha.${uid()}@Example.test`,
+        password: PASSWORD,
+      });
+      expect(await canSignIn(mixed.email!, PASSWORD)).toBe(true);
+    },
+  );
 
   it("loads the role and organisation into the session", async () => {
     await browser.signIn(user.username, PASSWORD);
