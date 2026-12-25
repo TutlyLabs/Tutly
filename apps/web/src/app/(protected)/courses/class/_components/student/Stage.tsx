@@ -11,6 +11,7 @@ import type { EmbeddedVideo } from "@/lib/video-link";
 import { capital, dayName, timeOfDay } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
 import { Panel } from "@tutly/ui/panel";
+import { cn } from "@tutly/utils";
 import { classTitle } from "@tutly/utils/titles";
 
 import type { ClassDetails } from "./StudentClass";
@@ -19,7 +20,10 @@ const HlsVideoPlayer = dynamic(() => import("../videoEmbeds/HlsVideoPlayer"));
 const VideoPlayer = dynamic(() => import("../videoEmbeds/VideoPlayer"));
 
 const FRAME =
-  "relative isolate w-full overflow-hidden bg-[#1a1a1a] text-white md:rounded-panel dark:shadow-[0_0_0_1px_#ffffff14]";
+  "relative isolate w-full overflow-hidden aspect-video md:rounded-panel";
+const DARK = "bg-[#1a1a1a] text-white dark:shadow-[0_0_0_1px_#ffffff14]";
+/** Drive shows its own pages on white. */
+const LIGHT = "bg-panel shadow-[0_0_0_1px_var(--line)]";
 
 export function Stage({
   user,
@@ -58,7 +62,7 @@ export function Stage({
     );
   }
   return (
-    <div className={`${FRAME} aspect-video`}>
+    <div className={cn(FRAME, video?.type === "DRIVE" ? LIGHT : DARK)}>
       {video ? (
         <VideoPlayer
           key={`${details.video.id}:${video.id}`}

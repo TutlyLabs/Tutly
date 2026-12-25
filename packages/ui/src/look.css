@@ -452,6 +452,10 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+[data-look="new"][data-pointer]
+  :is([role="tab"], [aria-haspopup="menu"]):focus-visible {
+  outline: none;
+}
 [data-look="new"] :is(input, textarea, [role="combobox"]):focus-visible {
   outline-offset: -1px;
 }
@@ -495,6 +499,7 @@
 
   [data-look="new"] [data-slot="tabs-list"] {
     margin: -0.3125rem;
+    max-width: calc(100% + 0.625rem);
   }
   [data-look="new"] [data-slot="tabs-trigger"] {
     position: relative;
