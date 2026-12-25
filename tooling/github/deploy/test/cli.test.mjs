@@ -172,6 +172,15 @@ describe("deploy command", () => {
     assert.ok(!output.includes("/hook") && !output.includes("Bearer") && !output.includes("let-me-in"));
   });
 
+  it("moves no tag when the service has no webhook", async () => {
+    for (const mode of ["deploy", "rollback"]) {
+      const { error } = await run({ MODE: mode, DEPLOY_WEBHOOKS: " " });
+      assert.match(error.message, /no deploy webhook/);
+      assert.equal((await tags()).latest, A);
+      assert.equal(app.deploys, 0);
+    }
+  });
+
   it("rejects an unknown image tag before doing anything", async () => {
     const { error } = await run({ IMAGE_TAG: "9.9.9" });
     assert.match(error.message, /does not exist/);

@@ -21,9 +21,14 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Check the token
+    - name: Check the token and project
       shell: bash
       run: |
+        # Without these the CLI would create a new project instead of failing.
+        if [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+          echo "::error::VERCEL_ORG_ID and the project id for this app must both be set as repository secrets."
+          exit 1
+        fi
         status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
           -H "Authorization: Bearer $VERCEL_TOKEN" https://api.vercel.com/v2/user || true)"
         if [ "$status" = 401 ] || [ "$status" = 403 ]; then

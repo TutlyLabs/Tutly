@@ -46,10 +46,9 @@ jobs:
           mode: rollback
           image: ghcr.io/${{ github.repository_owner }}/tutly-${{ inputs.service }}
           image-tag: ${{ inputs.version }}
-          webhooks: >-
-            ${{ inputs.service == 'web' && secrets.COOLIFY_WEBHOOK_WEB
-            || inputs.service == 'video-worker' && secrets.COOLIFY_WEBHOOK_VIDEO_WORKER
-            || secrets.COOLIFY_WEBHOOK_RUNNER_ORCHESTRATOR }}
+          # A lookup, not "a && x || b && y": that form falls through to the
+          # next service when a secret is empty.
+          webhooks: ${{ secrets[fromJSON('{"web":"COOLIFY_WEBHOOK_WEB","video-worker":"COOLIFY_WEBHOOK_VIDEO_WORKER","runner-orchestrator":"COOLIFY_WEBHOOK_RUNNER_ORCHESTRATOR"}')[inputs.service]] }}
           token: ${{ secrets.COOLIFY_TOKEN }}
           verify-url: ${{ inputs.service == 'web' && vars.DEPLOY_VERIFY_URL || '' }}
           probe-token: ${{ secrets.DEPLOY_PROBE_TOKEN }}

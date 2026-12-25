@@ -8,9 +8,9 @@ import { clock, createProbe, createRegistry, createSmoke, createTrigger } from "
 const LIVE_TAG = "latest";
 const GOOD_TAG = "known-good";
 
-function required(env, name) {
+function required(env, name, missing = `${name} is not set`) {
   const value = env[name]?.trim();
-  if (!value) throw new DeployError(`${name} is not set`);
+  if (!value) throw new DeployError(`Nothing was deployed: ${missing}`);
   return value;
 }
 
@@ -41,7 +41,11 @@ async function checkSchema({ mode, next, previous, allowBreaking, compare, log }
 export async function main(env, { compare = compareReleases, log = console.log, options } = {}) {
   const mode = env.MODE === "rollback" ? "rollback" : "deploy";
   const token = required(env, "DEPLOY_TOKEN");
-  const triggers = required(env, "DEPLOY_WEBHOOKS")
+  const triggers = required(
+    env,
+    "DEPLOY_WEBHOOKS",
+    "this service has no deploy webhook. Add its secret to the repository first.",
+  )
     .split(/\s+/)
     .filter(Boolean)
     .map((webhook) => createTrigger(webhook, token));
