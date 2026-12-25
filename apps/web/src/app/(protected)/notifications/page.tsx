@@ -125,21 +125,26 @@ function getNotificationLink(n: {
 
 export default function NotificationsPage() {
   const utils = api.useUtils();
-  const { data: notifications = [], isLoading } =
-    api.notifications.getNotifications.useQuery();
+  const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    api.notifications.list.useInfiniteQuery(
+      { limit: 50 },
+      { getNextPageParam: (page) => page.nextCursor },
+    );
+  const notifications = data?.pages.flatMap((page) => page.items) ?? [];
+  const { data: unread } = api.notifications.getUnreadCount.useQuery();
 
   const toggle = api.notifications.toggleNotificationAsReadStatus.useMutation({
-    onSuccess: () => void utils.notifications.getNotifications.invalidate(),
+    onSuccess: () => void utils.notifications.invalidate(),
   });
 
   const markAll = api.notifications.markAllNotificationsAsRead.useMutation({
     onSuccess: () => {
-      void utils.notifications.getNotifications.invalidate();
+      void utils.notifications.invalidate();
       toast.success("All notifications marked as read");
     },
   });
 
-  const unreadCount = notifications.filter((n) => !n.readAt).length;
+  const unreadCount = unread?.count ?? 0;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
@@ -156,7 +161,8 @@ export default function NotificationsPage() {
             )}
           </div>
           <p className="text-muted-foreground text-sm">
-            {notifications.length} notification
+            {notifications.length}
+            {hasNextPage ? "+" : ""} notification
             {notifications.length !== 1 ? "s" : ""}
           </p>
         </div>
@@ -307,6 +313,17 @@ export default function NotificationsPage() {
               </div>
             );
           })}
+          {hasNextPage && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? "Loading…" : "Load more"}
+            </Button>
+          )}
         </div>
       )}
     </div>

@@ -20,7 +20,7 @@ export function CommunityPage() {
     data: groups = [],
     isLoading,
     refetch,
-  } = api.chat.getMyGroups.useQuery();
+  } = api.chat.getMyGroups.useQuery({ compact: true });
 
   // React to URL changes (e.g., "Message" button from profile page while already on community)
   useEffect(() => {

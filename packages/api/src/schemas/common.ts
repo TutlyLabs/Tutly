@@ -27,6 +27,35 @@ export const paginationSchema = z.object({
   limit: z.number().int().min(1).max(100).default(10),
 });
 
+export type PaginationInput = z.infer<typeof paginationSchema>;
+
+export function toPage<T>(
+  items: Array<T>,
+  total: number,
+  { page, limit }: PaginationInput,
+) {
+  return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+}
+
+/** Feeds and chat: send the previous `nextCursor` back to continue. */
+export const cursorSchema = z.object({
+  cursor: idSchema.nullish(),
+  limit: z.number().int().min(1).max(100).default(40),
+});
+
+/** Expects `limit + 1` rows, so a further page is known without counting. */
+export function toCursorPage<T extends { id: string }>(
+  rows: Array<T>,
+  limit: number,
+) {
+  const items = rows.slice(0, limit);
+  const last = items[items.length - 1];
+  return {
+    items,
+    nextCursor: rows.length > limit && last ? last.id : null,
+  };
+}
+
 /**
  * Sandpack's file map, as `sandpackFilesToFilesMap` in the submission router
  * actually consumes it: a path maps either to file contents directly or to an

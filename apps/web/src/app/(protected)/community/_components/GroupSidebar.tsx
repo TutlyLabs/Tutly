@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useDebounce } from "@tutly/hooks";
 import {
   Search,
   Plus,
@@ -44,6 +46,7 @@ interface Group {
     sender: { id: string; name: string };
   }>;
   members: Array<GroupMember>;
+  memberCount: number;
   memberRole: string;
   lastReadAt: Date | null;
   unreadCount: number;
@@ -462,9 +465,14 @@ function NewDMDialog({
   const [query, setQuery] = useState("");
   const utils = api.useUtils();
 
-  const { data: results = [] } = api.chat.searchUsers.useQuery(
-    { query },
-    { enabled: query.length >= 2 },
+  const debouncedQuery = useDebounce(query, 300);
+  const { data: results = [], isFetching } = api.chat.searchUsers.useQuery(
+    { query: debouncedQuery },
+    {
+      enabled: debouncedQuery.length >= 2,
+      placeholderData:
+        debouncedQuery.length >= 2 ? keepPreviousData : undefined,
+    },
   );
 
   const createDM = api.chat.createOrGetDM.useMutation({
@@ -507,11 +515,14 @@ function NewDMDialog({
               Type a name or username to search
             </p>
           )}
-          {query.length >= 2 && results.length === 0 && (
-            <p className="text-muted-foreground px-1 py-6 text-center text-sm">
-              No users found
-            </p>
-          )}
+          {query.length >= 2 &&
+            query === debouncedQuery &&
+            !isFetching &&
+            results.length === 0 && (
+              <p className="text-muted-foreground px-1 py-6 text-center text-sm">
+                No users found
+              </p>
+            )}
           {results.map((user: any) => (
             <button
               key={user.id}
@@ -553,9 +564,10 @@ function PeopleList({
   currentUserId: string;
 }) {
   const utils = api.useUtils();
+  const debouncedQuery = useDebounce(query, 300);
   const { data: users = [], isLoading } = api.chat.searchUsers.useQuery(
-    { query },
-    { staleTime: 60000 },
+    { query: debouncedQuery },
+    { staleTime: 60000, placeholderData: keepPreviousData },
   );
 
   const createDM = api.chat.createOrGetDM.useMutation({

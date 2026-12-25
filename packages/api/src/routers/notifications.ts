@@ -1,15 +1,35 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { cursorSchema, toCursorPage } from "../schemas/common";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const notificationsRouter = createTRPCRouter({
+  getUnreadCount: protectedProcedure.query(async ({ ctx }) => ({
+    count: await ctx.db.notification.count({
+      where: { intendedForId: ctx.session.user.id, readAt: null },
+    }),
+  })),
+
+  list: protectedProcedure.input(cursorSchema).query(async ({ ctx, input }) => {
+    const notifications = await ctx.db.notification.findMany({
+      where: { intendedForId: ctx.session.user.id },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      include: {
+        causedBy: { select: { id: true, name: true, username: true, image: true } },
+      },
+      take: input.limit + 1,
+      ...(input.cursor && { cursor: { id: input.cursor }, skip: 1 }),
+    });
+    return toCursorPage(notifications, input.limit);
+  }),
+
   getNotifications: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
     const notifications = await ctx.db.notification.findMany({
       where: { intendedForId: userId },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: {
         causedBy: { select: { id: true, name: true, username: true, image: true } },
       },
