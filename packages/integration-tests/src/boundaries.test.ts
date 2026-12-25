@@ -142,6 +142,7 @@ describe("the work of a classmate", () => {
     const theirs = await createSubmission(
       room.classmateEnrollment,
       room.assignment,
+      { STYLING: 5 },
     );
     const ranking = (api: Api) =>
       answer(
