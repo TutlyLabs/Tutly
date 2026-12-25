@@ -3,12 +3,10 @@ import type { Db } from "@tutly/db";
 import type { People, Questions } from "../../schemas/home";
 import { IS_EVALUATED } from "../assignment-lists";
 import { MISSED_IN_A_ROW, studentNeeds } from "./needs";
+import { PERSON } from "./own-course";
 
 const SHOWN = 3;
-const RECENT_MS = 30 * 24 * 60 * 60_000;
 const MAX_TEXT = 280;
-
-const PERSON = { id: true, username: true, name: true, image: true } as const;
 
 interface Pile {
   mentorUsername: string;
@@ -17,9 +15,13 @@ interface Pile {
   older: number;
 }
 
+/** Work from before this moment belongs to the old pile. */
+export const oldPileUntil = (now: Date) =>
+  new Date(now.getTime() - 30 * 24 * 60 * 60_000);
+
 /** Work without a mark, with the same rule as the evaluation pages. */
-function unmarkedByMentor(db: Db, courseIds: string[], now: Date) {
-  const recently = new Date(now.getTime() - RECENT_MS);
+export function unmarkedByMentor(db: Db, courseIds: string[], now: Date) {
+  const recently = oldPileUntil(now);
   return db.$queryRaw<Pile[]>`
     select e."mentorUsername",
       (count(*) filter (where s."submissionDate" >= ${recently}))::int
