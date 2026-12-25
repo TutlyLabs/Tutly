@@ -36,6 +36,7 @@ import { Textarea } from "@tutly/ui/textarea";
 import { useRefresh } from "@/hooks/use-refresh";
 import { useFileUpload } from "@/components/useFileUpload";
 import { copyLink, profileUrl } from "@/lib/profile-link";
+import { profilePath, profileTarget } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 import Link from "next/link";
@@ -214,7 +215,6 @@ export default function ProfilePage({
   const profileAddress = String(
     userProfile?.profile?.handle ?? userProfile?.username,
   );
-  const profilePath = `/u/${profileAddress}`;
   const copyProfileLink = async () => {
     try {
       if ((await copyLink(profileUrl(profileAddress))) !== "copied") return;
@@ -405,7 +405,7 @@ export default function ProfilePage({
               {copied ? "Copied!" : "Share"}
             </Button>
             <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link href={profilePath} target="_blank">
+              <Link href={profilePath(profileAddress)} target={profileTarget}>
                 <ExternalLink className="h-3.5 w-3.5" />
                 View Profile
               </Link>
@@ -551,7 +551,11 @@ export default function ProfilePage({
                 {isSavingExtended ? "Saving…" : "Save"}
               </Button>
               <Button asChild variant="outline">
-                <Link href={profilePath} target="_blank" className="gap-1.5">
+                <Link
+                  href={profilePath(profileAddress)}
+                  target={profileTarget}
+                  className="gap-1.5"
+                >
                   <ExternalLink className="h-3.5 w-3.5" />
                   Preview
                 </Link>
