@@ -12,6 +12,15 @@ export default defineConfig({
         find: /^server-only$/,
         replacement: local("src/harness/stubs/server-only.ts"),
       },
+      {
+        find: /^@video-worker\//,
+        replacement: `${local("../video-worker/src")}/`,
+      },
+      // Encoding a real video would take longer than every other test together.
+      {
+        find: /^\.\/ffmpeg\.js$/,
+        replacement: local("src/harness/stubs/ffmpeg.ts"),
+      },
       { find: /^resend$/, replacement: local("src/harness/stubs/resend.ts") },
       {
         find: /^flydrive\/drivers\/s3$/,
