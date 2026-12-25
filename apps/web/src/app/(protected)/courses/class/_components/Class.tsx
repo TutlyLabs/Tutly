@@ -174,6 +174,11 @@ export default function Class({
 
   const updateNote = api.notes.updateNote.useMutation();
   const toggleBookmark = api.bookmarks.toggleBookmark.useMutation();
+  const utils = api.useUtils();
+  const refreshCourse = () => {
+    void utils.classes.getClassesByCourseId.invalidate({ courseId });
+    void utils.attachments.getCourseAssignments.invalidate({ courseId });
+  };
   const deleteAttachment = api.attachments.deleteAttachment.useMutation();
   const deleteClass = api.classes.deleteClass.useMutation();
   const { refetch: fetchClassDeletionInfo } =
@@ -424,9 +429,12 @@ export default function Class({
         id: selectedAttachment.id,
       });
       toast.success("Assignment deleted successfully");
-      router.refresh();
+      void utils.classes.getClassDetails.invalidate({ id: classId });
+      refreshCourse();
     } catch (error) {
-      toast.error("Failed to delete assignment");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to delete assignment",
+      );
     }
   };
 
@@ -437,6 +445,7 @@ export default function Class({
       });
       toast.success("Class deleted successfully");
       setIsDeleteClassDialogOpen(false);
+      refreshCourse();
       router.push(`/courses/detail?id=${courseId}`);
     } catch (error) {
       toast.error(

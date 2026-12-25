@@ -9,6 +9,7 @@ import {
   requireFolderForCourse,
   requireVideoLinkAccess,
 } from "../../lib/authorization";
+import { deleteClassWithAttendance } from "../../lib/deletions";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import {
   classTypeSchema,
@@ -315,7 +316,7 @@ export const agentClassesRouter = createTRPCRouter({
       };
     }),
 
-  /** Attendance and attachments cascade, and submissions hang off attachments. */
+  /** Attendance goes with the class; its assignments stay in the course. */
   delete: protectedProcedure
     .input(z.object({ classId: z.string(), dryRun: dryRunSchema }))
     .mutation(async ({ ctx, input }) => {
@@ -355,7 +356,7 @@ export const agentClassesRouter = createTRPCRouter({
 
       if (input.dryRun) return { dryRun: true as const, impact };
 
-      await ctx.db.class.delete({ where: { id: input.classId } });
+      await deleteClassWithAttendance(ctx.db, input.classId);
       return { dryRun: false as const, deleted: true as const, impact };
     }),
 });

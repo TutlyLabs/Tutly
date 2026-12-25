@@ -4,7 +4,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
-import { expectDenied, expectHandled } from "./harness/expect";
+import { expectDenied } from "./harness/expect";
 import {
   createAssignment,
   createClass,
@@ -81,11 +81,30 @@ describe("assignments", () => {
     expect(await db.attachment.findUnique({ where: { id } })).toBeNull();
   });
 
-  it.fails("handle being deleted after a student has submitted", async () => {
+  it("are kept, with a clear message, once a student has work in them", async () => {
+    const workspace = await createAssignment(room.cls, {
+      submissionMode: "WORKSPACE",
+    });
+    await student.submissions.startWorkspace({ assignmentId: workspace.id });
     await submitLink(student);
-    await expectHandled(
-      instructor.attachments.deleteAttachment({ id: room.assignment.id }),
-    );
+    await submitLink(await as(room.classmate));
+
+    for (const [{ id }, attached] of [
+      [room.assignment, "2 submissions"],
+      [workspace, "1 unfinished draft"],
+    ] as const) {
+      const refusal = {
+        code: "CONFLICT",
+        message: expect.stringContaining(attached) as string,
+      };
+      await expect(
+        instructor.attachments.deleteAttachment({ id }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        instructor.agent.assignments.delete({ assignmentId: id }),
+      ).rejects.toMatchObject(refusal);
+      expect(await submissionsOf(id)).not.toHaveLength(0);
+    }
   });
 
   it("are listed for an enrolled student with only their own submissions", async () => {

@@ -9,6 +9,7 @@ import {
   requireCourseManageAccess,
   requireCourseReadAccess,
 } from "../../lib/authorization";
+import { requireDeletableAssignment } from "../../lib/deletions";
 import { defaultWorkspaceConfig } from "../../lib/workspace-config";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import {
@@ -362,6 +363,7 @@ export const agentAssignmentsRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       requireGrant(ctx.session, "assignment", "delete");
       await requireAssignmentManageAccess(ctx, input.assignmentId);
+      await requireDeletableAssignment(ctx.db, input.assignmentId);
 
       const assignment = await ctx.db.attachment.findUnique({
         where: { id: input.assignmentId },
