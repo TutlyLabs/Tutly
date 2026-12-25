@@ -39,7 +39,9 @@ const nextConfig: NextConfig = {
               headers: documentSecurityHeaders(),
             },
             {
-              // Back the metadata `robots` up with a header on the profile pages.
+              // The profile pages carry noindex in the metadata and this header;
+              // there is no robots.txt disallow, so a crawler still fetches the
+              // page and sees the noindex instead of being blocked from it.
               source: "/u/:path*",
               headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
             },
