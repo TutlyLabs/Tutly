@@ -7,6 +7,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
+import { mapDriverOutcome } from "../../../apps/runner-orchestrator/src/result-mapper";
 import { createAssignment, createClassroom } from "./harness/factories";
 import { fakeService, SERVICE_SECRET, TEST_RUNNER } from "./harness/services";
 import { as } from "./harness/session";
@@ -279,5 +280,154 @@ describe("a student's own test run", () => {
       courseId: room.course.id,
     });
     expect(stats[room.student.username]?.testsPassed ?? 0).toBe(0);
+  });
+});
+
+describe("a test file hidden by its flag", () => {
+  const saveTemplate = (sandboxTemplate: object) =>
+    instructor.attachments.updateAttachmentSandboxTemplate({
+      id: assignmentId,
+      sandboxTemplate,
+    });
+  const files = {
+    "/App.js": "starter",
+    "/App.test.js": "real test",
+    "/final.test.js": { code: "secret test", hidden: true },
+    "/src/__hidden__/old.test.js": "secret test",
+  };
+
+  /** What the runner reports when every test file has one passing test. */
+  const runAllTests = async (testRunId: string) => {
+    const { body } = await post(claimRoute, { testRunId });
+    const { run } = body as {
+      run: { submission: { data: Record<string, unknown> } };
+    };
+    const report = mapDriverOutcome({
+      ok: true,
+      testsByPath: Object.fromEntries(
+        Object.keys(run.submission.data)
+          .filter((path) => path.includes(".test."))
+          .map((path) => [path, [{ name: "passes", status: "pass" as const }]]),
+      ),
+    });
+    return { testRunId, ...report, jestReport: report.raw };
+  };
+
+  const seenByStudent = async (submissionId: string) => {
+    const [run] = await student.testRuns.getForSubmission({ submissionId });
+    return run;
+  };
+  const onlyTheVisibleTest = {
+    visiblePassed: 1,
+    visibleTotal: 1,
+    hiddenTotal: 0,
+    outputSummary: { results: [{ title: "/App.test.js > passes" }] },
+  };
+
+  it("never shows its name to the student, but still counts", async () => {
+    await saveTemplate({ template: "react", files });
+    const { submissionId, testRunId } = await submit();
+    const report = await runAllTests(testRunId);
+    expect(report.results).toHaveLength(3);
+    await post(callbackRoute, report);
+
+    expect(await findRun(testRunId)).toMatchObject({
+      status: "PASSED",
+      visibleTotal: 1,
+      hiddenPassed: 2,
+      hiddenTotal: 2,
+      score: 10,
+    });
+    const seen = await seenByStudent(submissionId);
+    expect(seen).toMatchObject(onlyTheVisibleTest);
+    expect(JSON.stringify(seen)).not.toMatch(/final|old\.test/);
+    const [forStaff] = await instructor.testRuns.getForSubmission({
+      submissionId,
+    });
+    expect(JSON.stringify(forStaff)).toContain("/final.test.js");
+  });
+
+  it("is not named in runs from before this rule", async () => {
+    await saveTemplate({ template: "react", files });
+    const { submissionId, testRunId } = await submit();
+    await db.submissionTestRun.update({
+      where: { id: testRunId },
+      data: {
+        status: "PASSED",
+        visiblePassed: 2,
+        visibleTotal: 2,
+        outputSummary: {
+          source: "runner-orchestrator",
+          results: ["/App.test.js", "/final.test.js"].map((path) => ({
+            title: `${path} > passes`,
+            visibility: "VISIBLE",
+            passed: true,
+          })),
+        },
+      },
+    });
+    const seen = await seenByStudent(submissionId);
+    expect(seen).toMatchObject(onlyTheVisibleTest);
+    expect(JSON.stringify(seen)).not.toContain("final");
+  });
+
+  it("is not named by the error of a run", async () => {
+    await saveTemplate({ template: "react", files });
+    const { submissionId, testRunId } = await submit();
+    await post(callbackRoute, {
+      testRunId,
+      status: "ERROR",
+      errorMessage: "sandbox boot failed: /final.test.js: Unexpected token",
+    });
+    expect((await findRun(testRunId)).errorMessage).toContain("final.test.js");
+    expect((await seenByStudent(submissionId))?.errorMessage).toBe(
+      "The tests could not be run.",
+    );
+  });
+
+  it("stays closed when the editor hides a second file", async () => {
+    await saveTemplate({
+      template: "react",
+      files: { ...files, "/second.test.js": { code: "second secret" } },
+      fileMeta: {
+        "/final.test.js": { hidden: true },
+        "/second.test.js": { hidden: true },
+      },
+    });
+    const { assignment } =
+      await student.assignments.getAssignmentDetailsForSubmission({
+        id: assignmentId,
+      });
+    const template = Buffer.from(
+      assignment.sandboxTemplate ?? "",
+      "base64",
+    ).toString();
+    expect(template).toContain("real test");
+    expect(template).not.toContain("secret");
+  });
+});
+
+describe("the number of hidden tests", () => {
+  it("is not told to students", async () => {
+    await db.assignmentTestCase.createMany({
+      data: (["VISIBLE", "HIDDEN", "HIDDEN"] as const).map((visibility) => ({
+        assignmentId,
+        visibility,
+        title: "case",
+        command: "npm test",
+      })),
+    });
+    const { submissionId } = await submit();
+    const run = await student.testRuns.runVisible({ submissionId });
+    expect(run).toMatchObject({ hiddenTotal: 0 });
+
+    const count = async (api: Api) => {
+      const list = await api.agent.assignments.list({
+        courseId: room.course.id,
+      });
+      return list.find(({ id }) => id === assignmentId)?.testCaseCount;
+    };
+    expect(await count(student)).toBe(1);
+    expect(await count(instructor)).toBe(3);
   });
 });

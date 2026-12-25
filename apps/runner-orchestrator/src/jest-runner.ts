@@ -145,7 +145,10 @@ export async function runJest(cwd: string): Promise<RunOutcome> {
       let report: MappedReport;
       try {
         const raw = await readFile(reportPathLocal, "utf-8");
-        report = mapJestReport(JSON.parse(raw) as JestJsonReport);
+        report = mapJestReport(
+          JSON.parse(raw) as JestJsonReport,
+          useDocker ? "/work" : resolvedCwd,
+        );
       } catch (err) {
         logger.warn({ err, stderr: stderrBuf }, "could not read report.json");
         report = {

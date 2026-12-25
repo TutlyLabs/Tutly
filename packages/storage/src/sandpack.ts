@@ -1,6 +1,6 @@
 import { getDisk } from "./disk";
-import { META_FILE } from "./keys";
 import { readFilesMap, writeFilesMap, type FilesMap } from "./files-map";
+import { META_FILE } from "./keys";
 
 // File content → separate blobs; everything else → tutly.json sidecar.
 
@@ -17,23 +17,29 @@ function splitFromSandpack(template: SandpackTemplateShape): {
 } {
   const files: FilesMap = {};
   const fileMeta: Record<string, Record<string, unknown>> = {};
+  const { files: _f, fileMeta: declared, ...rest } = template;
+  void _f;
+  const declaredMeta = (declared ?? {}) as Record<
+    string,
+    Record<string, unknown> | undefined
+  >;
   const rawFiles = (template.files ?? {}) as Record<string, unknown>;
   for (const [path, entry] of Object.entries(rawFiles)) {
+    let own: Record<string, unknown> = {};
     if (typeof entry === "string") {
       files[path] = entry;
     } else if (entry && typeof entry === "object") {
-      const e = entry as { code?: unknown; [k: string]: unknown };
-      files[path] = typeof e.code === "string" ? e.code : "";
-      const m: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(e)) {
-        if (k === "code") continue;
-        m[k] = v;
-      }
-      if (Object.keys(m).length > 0) fileMeta[path] = m;
+      const { code, ...flags } = entry as Record<string, unknown>;
+      files[path] = typeof code === "string" ? code : "";
+      own = flags;
+    } else {
+      continue;
     }
+    // Flags arrive on the file, in `fileMeta`, or both. Hidden in either wins.
+    const flags = { ...own, ...declaredMeta[path] };
+    if (own.hidden === true) flags.hidden = true;
+    if (Object.keys(flags).length > 0) fileMeta[path] = flags;
   }
-  const { files: _f, ...rest } = template;
-  void _f;
   const meta = {
     ...rest,
     ...(Object.keys(fileMeta).length > 0 ? { fileMeta } : {}),

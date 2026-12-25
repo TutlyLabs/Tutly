@@ -13,7 +13,7 @@ type Props = {
   filePath: string | null;
 };
 
-const HIDDEN_PATH_RE = /^\/__hidden__(\/|$)/i;
+const HIDDEN_PATH_RE = /(^|\/)__hidden__(\/|$)/i;
 // Mirrors isSolutionPath in template-policy.ts — keep in sync.
 const SOLUTION_PATH_RE = /^\/solution(\/|\.|$)|\.solution\./i;
 const TEST_PATH_RE = /\.(test|spec)\.[tj]sx?$/i;

@@ -27,7 +27,11 @@ import SubmitAssignment from "@/app/(protected)/playgrounds/_components/SubmitAs
 import { templates } from "@/app/(protected)/playgrounds/templetes";
 import { api } from "@/trpc/react";
 
-import { TUTLY_CONFIG_PATH, parseTutlyConfig } from "./tutlyConfigFile";
+import {
+  TUTLY_CONFIG_PATH,
+  parseTutlyConfig,
+  applyFileMeta,
+} from "./tutlyConfigFile";
 
 interface SandboxHeaderProps {
   template: string;
@@ -84,10 +88,11 @@ function SandboxActions({
       configOverrides = parsed.config;
     }
 
+    const { fileMeta, ...config } = configOverrides;
     const templateToSave = {
       ...savedTemplate,
-      ...configOverrides,
-      files: allFiles,
+      ...config,
+      files: tutlyRaw == null ? allFiles : applyFileMeta(allFiles, fileMeta),
     } as SandpackProps;
 
     try {

@@ -64,7 +64,10 @@ export const agentAssignmentsRouter = createTRPCRouter({
           class: { select: { id: true, title: true } },
           _count: {
             select: {
-              testCases: true,
+              testCases:
+                ctx.session.user.role === "STUDENT"
+                  ? { where: { visibility: "VISIBLE" } }
+                  : true,
               submissions: { where: { status: "SUBMITTED" } },
             },
           },
