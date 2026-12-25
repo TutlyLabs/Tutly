@@ -12,10 +12,15 @@ export async function generateMetadata({
     .getPublicProfile({ username })
     .catch(() => null);
 
+  // Search engines are kept off profile pages until a student opts in to being
+  // found; `robots` is the single place that choice will flip.
+  const robots = { index: false, follow: false } as const;
+
   if (!profile || "isPrivate" in profile) {
     return {
-      title: `@${username} · Tutly`,
+      title: "Profile · Tutly",
       description: "This profile is private.",
+      robots,
     };
   }
 
@@ -28,6 +33,7 @@ export async function generateMetadata({
   return {
     title: `${p.name} (@${username}) · Tutly`,
     description,
+    robots,
     openGraph: {
       title: `${p.name} · Tutly`,
       description,

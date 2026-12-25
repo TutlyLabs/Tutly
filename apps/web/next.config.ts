@@ -39,6 +39,11 @@ const nextConfig: NextConfig = {
               headers: documentSecurityHeaders(),
             },
             {
+              // Back the metadata `robots` up with a header on the profile pages.
+              source: "/u/:path*",
+              headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+            },
+            {
               source: "/.well-known/apple-app-site-association",
               headers: [
                 { key: "Content-Type", value: "application/json" },
