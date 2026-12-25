@@ -9,6 +9,7 @@ type CallbackBody = {
   results?: Array<{
     testCaseId?: string;
     title: string;
+    file: string;
     visibility: "VISIBLE" | "HIDDEN";
     passed: boolean;
     points?: number;

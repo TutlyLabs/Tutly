@@ -116,12 +116,91 @@ create one file with `defineJob(...)`, add it to `registry.ts`, and start it wit
 Two things already have their own queue and stay there: video processing and test
 runs. Reports are not queued, because they take well under a second.
 
+## Notifications
+
+Students are told about a **new class**, a **new assignment** and a **published
+score**, in the app and on their phone. `announce(db, event)` records what
+happened and returns at once; everything else happens in jobs.
+
+- **Who.** Students with an active enrolment in the course and in the course's
+  organisation. A score goes only to the student it belongs to. Courses that are
+  not published stay silent.
+- **Only new things.** Events are recorded when something is created, so existing
+  records never notify. A class dated more than a day in the past does not
+  either. Each class, assignment and submission is announced once, whatever
+  happens to it later. Automatic test results do not count as a published score.
+- **Grouped.** Events of one kind in one course are collected until none has
+  arrived for two minutes, for at most twenty. An import of forty classes is one
+  message, and so is a batch of scores for one student.
+- **Videos** are announced when they can be watched.
+- **Night.** Phones stay silent from 22:00 to 08:00 India time
+  (`PUSH_QUIET_HOURS`, `PUSH_TIMEZONE`). In the morning each person gets one
+  summary, spread over fifteen minutes. Messages already read in the app are
+  left out.
+- **Personal switches** for every event are under Notifications, Settings. An
+  event that is off in the app is off on the phone as well.
+- **No tables of its own.** `Events.announceToCourseId` marks what still has to be
+  announced, `Notification.pushAfter` when a phone may be told, and
+  `User.notificationsOff` and `User.phoneOff` hold the personal switches.
+
+### Telling other people
+
+`notifyUsers(db, event, key, messages)` tells a list of people, each with their
+own text, once per event and key. Call it from a job. To use a new event, add it
+to `SENDABLE_EVENTS` and to `NOTIFICATION_EVENT_LABELS`; it stays off until the
+owner turns it on.
+
+### Starting with test people
+
+After the first deploy nobody is told anything. On the super admin page, under
+Student notifications:
+
+1. Add the username of a test student who has signed in with the phone app.
+2. "Send test" rings that phone at once, also at night, and says what went wrong
+   if it did not.
+3. For the whole path, enrol the test student in a published test course and add
+   a class to it during the day. The message arrives about two minutes later.
+4. Turn on "Send to everyone". Whatever was waiting is dropped, so nobody
+   receives old messages.
+
+In-app chat notifications do not depend on this.
+
+### Turning notifications off
+
+Super admins have a switch for everything, and one per event, on the super admin
+page. Changes apply at once on every server. Waiting messages are dropped, so
+turning it on again does not release a backlog. The same switch is the
+`FeatureFlag` row with the key `notifications`, or `notifications.<EVENT>`:
+
+```sql
+insert into "FeatureFlag" (id, key, enabled, "updatedAt")
+values (gen_random_uuid(), 'notifications', false, now())
+on conflict (key) do update set enabled = false, "updatedAt" = now();
+```
+
+Built but off until someone turns them on: a missed class, and phone messages for
+direct messages and mentions.
+
+### Phones
+
+Without credentials nothing is sent to phones and nothing is stored up. The app
+works the same.
+
+| Platform | Needs                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| Android  | `FIREBASE_SERVICE_ACCOUNT_JSON`, and an app built with `google-services.json` of the same project           |
+| iOS      | `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`; `APNS_ENVIRONMENT=development` for test builds |
+
+Tokens of phones that no longer accept messages are deleted, and signing out
+removes the phone's token.
+
 ## Running several servers
 
 | State                                     | With several servers                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
 | Rate limits, jobs                         | Shared through Redis. Without Redis each server has its own.                   |
 | Sessions, sign-in state                   | In the database and in signed cookies                                          |
+| Grouped notifications and pushes          | Claimed in the database, so each is sent once                                  |
 | Circuit breakers, loads in progress       | Per server on purpose. The worst case is one extra attempt per server.         |
 | Database, storage, Redis and push clients | One set per server. Count database connections before adding servers.          |
 | Temporary folders for repository uploads  | Used and removed within one request                                            |

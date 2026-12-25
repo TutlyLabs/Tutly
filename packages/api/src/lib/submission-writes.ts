@@ -3,9 +3,8 @@ import { TRPCError } from "@trpc/server";
 import type { Db } from "@tutly/db";
 import type { Prisma } from "@tutly/db/browser";
 
+import type { Transaction } from "./idempotency";
 import { withLock } from "./idempotency";
-
-type Transaction = Parameters<Parameters<typeof withLock>[2]>[0];
 
 /**
  * Creates a submitted submission unless the student has used up the allowed

@@ -29,6 +29,7 @@ import { leagueRouter } from "./routers/league";
 import { menuRouter } from "./routers/menu";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
+import { notificationSettingsRouter } from "./routers/notificationSettings";
 import { oauthRouter } from "./routers/oauth";
 import { pointsRouter } from "./routers/points";
 import { profileRouter } from "./routers/profile";
@@ -83,6 +84,7 @@ export const appRouter = createTRPCRouter({
   home: homeRouter,
   notes: notesRouter,
   notifications: notificationsRouter,
+  notificationSettings: notificationSettingsRouter,
   oauth: oauthRouter,
   points: pointsRouter,
   profile: profileRouter,

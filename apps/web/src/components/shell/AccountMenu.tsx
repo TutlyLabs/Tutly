@@ -17,6 +17,7 @@ import { openCrispChat } from "@/components/Crisp";
 import BiometricToggle from "@/components/native/BiometricToggle";
 import { useLogout } from "@/hooks/use-logout";
 import type { SessionUser } from "@/lib/auth";
+import { profilePath, profileTarget } from "@/lib/profile-path";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -99,7 +100,7 @@ export function AccountMenu({
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={`/u/${user.username}`} target="_blank">
+          <Link href={profilePath(user.username)} target={profileTarget}>
             <ExternalLink />
             Public profile
           </Link>

@@ -3,7 +3,19 @@ import { z } from "zod";
 import type { Db } from "@tutly/db";
 
 import { notificationPreview } from "../lib/chat-notifications";
+import { toMessage } from "../lib/notifications/message";
+import {
+  pushTimeFor,
+  recipientSelect,
+  wantsEvent,
+} from "../lib/notifications/recipients";
+import {
+  getSendingSettings,
+  isInAudience,
+} from "../lib/notifications/settings";
 import { defineJob } from "./define";
+import { enqueueAndForget } from "./enqueue";
+import { sendPushes } from "./send-pushes";
 
 async function findRecipients(
   db: Db,
@@ -59,30 +71,46 @@ export const notifyChatMessage = defineJob({
     const aboutThisMessage = {
       causedObjects: { path: ["messageId"], equals: messageId },
     };
-    const recipients = await findRecipients(db, message);
-    if (recipients.length === 0) return;
+    const isDirect = message.group.type === "DIRECT";
+    const eventType = isDirect ? "DIRECT_MESSAGE" : "CHAT_MENTION";
+    const [found, settings] = await Promise.all([
+      findRecipients(db, message),
+      getSendingSettings(db),
+    ]);
+    if (found.length === 0 || !settings.enabled) return;
     const notified = await db.notification.findMany({
-      where: { intendedForId: { in: recipients }, ...aboutThisMessage },
+      where: { intendedForId: { in: found }, ...aboutThisMessage },
       select: { intendedForId: true },
     });
     const done = new Set(notified.map((n) => n.intendedForId));
 
-    const isDirect = message.group.type === "DIRECT";
+    const users = await db.user.findMany({
+      where: { id: { in: found.filter((userId) => !done.has(userId)) } },
+      select: recipientSelect,
+    });
+    const recipients = users.filter((user) => wantsEvent(user, eventType));
+
+    const now = new Date();
     const preview = notificationPreview(message.type, message.content);
+    const text = toMessage(
+      isDirect ? message.sender.name : `${message.sender.name} mentioned you`,
+      preview,
+    );
+    const pushTime = (user: (typeof recipients)[number]) =>
+      settings.events[eventType] && isInAudience(settings.audience, user.id)
+        ? pushTimeFor(user, eventType, now)
+        : null;
     await db.notification.createMany({
-      data: recipients
-        .filter((userId) => !done.has(userId))
-        .map((userId) => ({
-          message: isDirect
-            ? `${message.sender.name}: ${preview}`
-            : `${message.sender.name} mentioned you: ${preview}`,
-          eventType: isDirect ? "DIRECT_MESSAGE" : "CHAT_MENTION",
-          causedObjects: { groupId: message.groupId, messageId },
-          causedById: message.senderId,
-          intendedForId: userId,
-          mediumSent: "NOTIFICATION",
-          customLink: `/community?g=${message.groupId}`,
-        })),
+      data: recipients.map((user) => ({
+        message: text,
+        eventType,
+        causedObjects: { groupId: message.groupId, messageId },
+        causedById: message.senderId,
+        intendedForId: user.id,
+        mediumSent: "NOTIFICATION",
+        customLink: `/community?g=${message.groupId}`,
+        pushAfter: pushTime(user),
+      })),
     });
 
     // It may have been deleted in the meantime.
@@ -92,6 +120,8 @@ export const notifyChatMessage = defineJob({
     });
     if (!current || current.deletedAt) {
       await db.notification.deleteMany({ where: aboutThisMessage });
+      return;
     }
+    if (settings.events[eventType]) await enqueueAndForget(sendPushes, {});
   },
 });

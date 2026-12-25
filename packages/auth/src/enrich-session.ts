@@ -22,7 +22,7 @@ const LAST_SEEN_THRESHOLD_MS = 60 * 1000;
 
 const SIGNED_OUT = { session: null, user: null } as const;
 
-function isLockedOut(
+export function isLockedOut(
   user: {
     disabledAt: Date | null;
     banned?: boolean | null;

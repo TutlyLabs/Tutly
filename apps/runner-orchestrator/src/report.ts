@@ -3,6 +3,8 @@
 export type MappedTest = {
   testCaseId?: string;
   title: string;
+  /** The server decides from this whether students may see the result. */
+  file: string;
   visibility: "VISIBLE" | "HIDDEN";
   passed: boolean;
   durationMs?: number;

@@ -9,13 +9,18 @@ import {
 } from "../lib/authorization";
 import { withLock } from "../lib/idempotency";
 import { enqueueTestRun, enqueueTestRunBatch } from "../lib/runner-client";
+import { readTemplateOf } from "../lib/storage-locator";
 import {
   SELF_REPORTED_TEST_TRIGGER,
   trustedTestResults,
 } from "../lib/submission-rules";
 import { queueTestRun } from "../lib/submission-writes";
 import { scoreReportedResults } from "../lib/test-run-scoring";
-import { projectTestRunForViewer } from "../lib/test-visibility";
+import {
+  isCheckedForStudents,
+  isStudentView,
+  projectTestRunForViewer,
+} from "../lib/test-visibility";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 const reportedTestSchema = z.object({
@@ -148,7 +153,11 @@ export const testRunsRouter = createTRPCRouter({
 
       // A self-reported run is feedback for the student only: it never writes a
       // Point or changes the review. Test points come from the runner and staff.
-      return run;
+      return projectTestRunForViewer(
+        run,
+        { dueDate: submission.assignment.dueDate ?? null },
+        { role: ctx.session.user.role, isOwnerOfSubmission: true },
+      );
     }),
 
   enqueueOfficial: protectedProcedure
@@ -260,14 +269,18 @@ export const testRunsRouter = createTRPCRouter({
         take: input.limit,
       });
 
-      const projected = runs.map((run) =>
+      const viewer = { role: user.role, isOwnerOfSubmission: isOwner };
+      const template =
+        isStudentView(viewer) && !runs.every(isCheckedForStudents)
+          ? await readTemplateOf(ctx.db, submission.attachmentId)
+          : null;
+      return runs.map((run) =>
         projectTestRunForViewer(
           run,
           { dueDate: submission.assignment.dueDate ?? null },
-          { role: user.role, isOwnerOfSubmission: isOwner },
+          viewer,
+          template,
         ),
       );
-
-      return projected;
     }),
 });

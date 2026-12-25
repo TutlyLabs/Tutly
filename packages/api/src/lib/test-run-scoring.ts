@@ -1,6 +1,11 @@
 import type { Db } from "@tutly/db";
+import { createLogger } from "@tutly/logger";
 
 import { recordAct } from "./engagement/record-act";
+import { readTemplateOf } from "./storage-locator";
+import { separateHiddenTests } from "./test-visibility";
+
+const logger = createLogger("api:test-run-scoring");
 
 export const DEFAULT_TEST_MAX_SCORE = 10;
 
@@ -9,6 +14,8 @@ export const reportedTestVisibility = ["VISIBLE", "HIDDEN"] as const;
 export type ReportedTest = {
   testCaseId?: string;
   title: string;
+  /** The test file, so its results can be hidden with it. */
+  file?: string;
   visibility?: (typeof reportedTestVisibility)[number];
   passed: boolean;
   points?: number;
@@ -136,6 +143,19 @@ export async function recordTestRunOutcome(
     return { ok: true, idempotent: true, runId: run.id };
   }
 
+  // Without the template, the check happens when a student opens the run.
+  const template = await readTemplateOf(db, run.assignmentId).catch(
+    (err: unknown) => {
+      logger.warn({ err, testRunId: run.id }, "could not read the template");
+      return undefined;
+    },
+  );
+  const outcome = separateHiddenTests(input, template ?? null);
+  const forStudents = template !== undefined && {
+    checkedForStudents: true,
+    studentMessage: outcome.studentMessage,
+  };
+
   if (input.status === "ERROR") {
     await db.submissionTestRun.update({
       where: { id: run.id },
@@ -143,7 +163,11 @@ export async function recordTestRunOutcome(
         status: "ERROR",
         errorMessage: input.errorMessage ?? "runner error",
         jestReport: (input.jestReport ?? null) as never,
-        outputSummary: { results: [], source: "runner-error" } as never,
+        outputSummary: {
+          results: [],
+          source: "runner-error",
+          ...forStudents,
+        } as never,
         logsArtifactId: input.logsArtifactId ?? run.logsArtifactId,
         reportArtifactId: input.reportArtifactId ?? run.reportArtifactId,
         completedAt: new Date(),
@@ -162,7 +186,7 @@ export async function recordTestRunOutcome(
     where: { assignmentId: run.assignmentId },
     select: { id: true, points: true, visibility: true },
   });
-  const score = scoreReportedResults(input.results ?? [], cases);
+  const score = scoreReportedResults(outcome.results, cases);
   const visibleResults = score.normalized.filter(
     (r) => r.visibility !== "HIDDEN",
   );
@@ -186,6 +210,7 @@ export async function recordTestRunOutcome(
       outputSummary: {
         results: score.normalized,
         source: "runner-orchestrator",
+        ...forStudents,
       } as never,
       logsArtifactId: input.logsArtifactId ?? run.logsArtifactId,
       reportArtifactId: input.reportArtifactId ?? run.reportArtifactId,

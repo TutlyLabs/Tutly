@@ -38,6 +38,23 @@ export function buildTutlyConfigContent(template: SandpackProps): string {
   return JSON.stringify(config, null, 2);
 }
 
+/** The reverse of `buildTutlyConfigContent`: puts the flags back on the files. */
+export function applyFileMeta(
+  files: Record<string, { code: string } | string>,
+  fileMeta: unknown,
+) {
+  const flags = (fileMeta ?? {}) as FileMeta;
+  return Object.fromEntries(
+    Object.entries(files).map(([path, file]) => [
+      path,
+      {
+        code: typeof file === "string" ? file : file.code,
+        ...flags[path],
+      },
+    ]),
+  );
+}
+
 export type ParsedTutlyConfig =
   | { ok: true; config: Record<string, unknown> }
   | { ok: false; error: string };

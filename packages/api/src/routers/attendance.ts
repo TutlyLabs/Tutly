@@ -42,6 +42,7 @@ import {
   requireUsernameInOrganization,
 } from "../lib/authorization";
 import { recordAct } from "../lib/engagement/record-act";
+import { announce } from "../lib/notifications/announce";
 import {
   attendanceClassSchema,
   attendanceOverviewSchema,
@@ -153,6 +154,12 @@ export const attendanceRouter = createTRPCRouter({
         input.classId,
         attendanceData,
       );
+      announce(ctx.db, {
+        type: "ATTENDANCE_MISSED",
+        objectId: input.classId,
+        courseId: cls.courseId,
+        causedById: ctx.session.user.id,
+      });
       recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return uploaded;
     }),

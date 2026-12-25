@@ -35,6 +35,7 @@ export type DriverOutcome = {
 export type MappedTest = {
   testCaseId?: string;
   title: string;
+  file: string;
   visibility: "VISIBLE" | "HIDDEN";
   passed: boolean;
   durationMs?: number;
@@ -109,6 +110,7 @@ export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
     for (const t of tests) {
       results.push({
         title: formatTitle(path, t.blocks, t.name),
+        file: path,
         visibility: visibilityFor(path),
         passed: t.status === "pass",
         durationMs:
@@ -121,6 +123,7 @@ export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
   for (const fe of outcome.fileErrors ?? []) {
     results.push({
       title: `${fe.path} > <compile error>`,
+      file: fe.path,
       visibility: visibilityFor(fe.path),
       passed: false,
       error: fe.error.message ?? fe.error.name ?? "file failed to compile",

@@ -1,0 +1,62 @@
+import type { Db } from "@tutly/db";
+import { createLogger } from "@tutly/logger";
+
+import type { GroupedEvent } from "./settings";
+import { announceGroup } from "../../jobs/announce-group";
+import { enqueueAndForget } from "../../jobs/enqueue";
+import { idempotentId } from "../idempotency";
+import { SETTLE_MS } from "./group";
+import { CATEGORY_OF, getAudience } from "./settings";
+
+const logger = createLogger("api:notifications");
+
+const BACKDATED_MS = 24 * 60 * 60 * 1_000;
+
+export interface AnnouncedEvent {
+  type: GroupedEvent;
+  /** The class, assignment or submission. Announced once, ever. */
+  objectId: string;
+  courseId: string | null;
+  causedById: string;
+  /** The date shown for the item. Old material that is added now stays quiet. */
+  datedAt?: Date;
+}
+
+async function record(db: Db, event: AnnouncedEvent): Promise<void> {
+  const { type, objectId, courseId, causedById, datedAt } = event;
+  if (!courseId) return;
+  if (datedAt && Date.now() - datedAt.getTime() > BACKDATED_MS) return;
+  if (!(await getAudience(db, type))) return;
+
+  const { count } = await db.events.createMany({
+    data: [
+      {
+        id: idempotentId(objectId, "announce", type),
+        eventCategory: CATEGORY_OF[type],
+        eventCategoryDataId: objectId,
+        announceToCourseId: courseId,
+        causedById,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  if (count === 0) return;
+  await enqueueAndForget(
+    announceGroup,
+    { eventType: type, courseId },
+    {
+      delayMs: SETTLE_MS,
+      key: JSON.stringify([courseId, type, Math.floor(Date.now() / SETTLE_MS)]),
+    },
+  );
+}
+
+/**
+ * Tells the people concerned, a little later and grouped with similar events.
+ * Returns at once and never throws, so it cannot slow down or fail the action.
+ */
+export function announce(db: Db, event: AnnouncedEvent): void {
+  void record(db, event).catch((err: unknown) =>
+    logger.error({ err, type: event.type }, "could not record notification"),
+  );
+}
