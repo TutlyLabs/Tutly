@@ -10,9 +10,15 @@ import {
 import { ac, ROLES } from "@tutly/auth/client";
 
 import type { auth } from "@/server/auth";
+import {
+  clearBearerToken,
+  dropBrowserBearerToken,
+  getBearerToken,
+  setBearerToken,
+} from "@/lib/bearer-token";
 import { getPreviewUrl } from "@/lib/constants";
 
-const BEARER_TOKEN_KEY = "bearer_token";
+dropBrowserBearerToken();
 
 export const authClient = createAuthClient({
   baseURL: getPreviewUrl(),
@@ -25,7 +31,7 @@ export const authClient = createAuthClient({
       if (typeof window === "undefined") return;
       const t = ctx.response.headers.get("set-auth-token");
       if (t) {
-        window.localStorage.setItem(BEARER_TOKEN_KEY, t);
+        setBearerToken(t);
         return;
       }
       // A dead bearer token overrides a valid session cookie, so drop it.
@@ -33,18 +39,15 @@ export const authClient = createAuthClient({
       if (
         noSession &&
         String(ctx.request.url).includes("/get-session") &&
-        window.localStorage.getItem(BEARER_TOKEN_KEY)
+        getBearerToken()
       ) {
-        window.localStorage.removeItem(BEARER_TOKEN_KEY);
+        clearBearerToken();
         authClient.$store.notify("$sessionSignal");
       }
     },
     auth: {
       type: "Bearer" as const,
-      token: () =>
-        typeof window === "undefined"
-          ? ""
-          : (window.localStorage.getItem(BEARER_TOKEN_KEY) ?? ""),
+      token: getBearerToken,
     },
   },
   plugins: [

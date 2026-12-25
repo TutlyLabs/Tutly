@@ -87,6 +87,7 @@ export const certificatesRouter = createTRPCRouter({
       currentUser: {
         name: currentUser.name,
         username: currentUser.username,
+        organizationName: currentUser.organization?.name ?? null,
       },
     };
   }),

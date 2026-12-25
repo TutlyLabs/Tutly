@@ -12,6 +12,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@tutly/ui/button";
 
+import { getLiveStatus, type LiveStatus } from "@/lib/live-class";
+
 interface LiveClassBannerProps {
   title: string;
   liveProvider: string | null;
@@ -22,8 +24,6 @@ interface LiveClassBannerProps {
   meetingPasscode: string | null;
   isAdmin?: boolean;
 }
-
-type LiveStatus = "upcoming" | "live" | "ended";
 
 const getTimeRemaining = (targetDate: Date) => {
   const now = new Date().getTime();
@@ -38,19 +38,6 @@ const getTimeRemaining = (targetDate: Date) => {
     minutes: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
     seconds: Math.floor((diff % (1000 * 60)) / 1000),
   };
-};
-
-const getLiveStatus = (
-  startTime: Date | null,
-  endTime: Date | null,
-): LiveStatus => {
-  if (!startTime || !endTime) return "upcoming";
-  const now = new Date();
-  const start = new Date(startTime);
-  const end = new Date(endTime);
-  if (now < start) return "upcoming";
-  if (now >= start && now <= end) return "live";
-  return "ended";
 };
 
 const formatDateTime = (date: Date | null) => {

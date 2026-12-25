@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { setBearerToken } from "@/lib/bearer-token";
 import { isNative } from "@/lib/native";
-
-const BEARER_TOKEN_KEY = "bearer_token";
 
 export default function AppLifecycle() {
   const router = useRouter();
@@ -37,7 +36,7 @@ export default function AppLifecycle() {
         return;
       }
 
-      window.localStorage.setItem(BEARER_TOKEN_KEY, token);
+      setBearerToken(token);
       await queryClient.invalidateQueries();
       router.push(next);
     };

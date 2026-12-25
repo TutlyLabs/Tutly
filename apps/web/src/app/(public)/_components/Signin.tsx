@@ -21,6 +21,7 @@ import {
 } from "@tutly/ui/form";
 import { Input } from "@tutly/ui/input";
 import { useRouter } from "next/navigation";
+import { setBearerToken } from "@/lib/bearer-token";
 import { authClient } from "@/server/auth/client";
 import { SocialSignin } from "./SocialSignin";
 import { useFeatureFlags } from "./FeatureFlagsProvider";
@@ -77,7 +78,7 @@ export function SignIn() {
               onSuccess: (ctx) => {
                 const authToken = ctx.response.headers.get("set-auth-token");
                 if (authToken) {
-                  localStorage.setItem("bearer_token", authToken);
+                  setBearerToken(authToken);
                 }
               },
             },
@@ -92,7 +93,7 @@ export function SignIn() {
               onSuccess: (ctx) => {
                 const authToken = ctx.response.headers.get("set-auth-token");
                 if (authToken) {
-                  localStorage.setItem("bearer_token", authToken);
+                  setBearerToken(authToken);
                 }
               },
             },

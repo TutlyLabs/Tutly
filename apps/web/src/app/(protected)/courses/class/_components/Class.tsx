@@ -27,6 +27,7 @@ import VideoPlayer from "./videoEmbeds/VideoPlayer";
 import HlsVideoPlayer from "./videoEmbeds/HlsVideoPlayer";
 import LiveClassBanner from "./LiveClassBanner";
 import RichTextEditor from "@/components/editor/RichTextEditor";
+import { showsLiveBanner } from "@/lib/live-class";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -130,10 +131,12 @@ export default function Class({
   const { data: classDetails } = api.classes.getClassDetails.useQuery({
     id: classId,
   });
-  const { data: notesData } = api.notes.getNote.useQuery({
-    userId: currentUser.id,
-    objectId: classId,
-  });
+  // The editor reads its text once, when it opens. An old copy would hide the
+  // saved note and the next edit would overwrite it, so none is kept.
+  const { data: notesData } = api.notes.getNote.useQuery(
+    { userId: currentUser.id, objectId: classId },
+    { gcTime: 0 },
+  );
   const { data: bookmarkData } = api.bookmarks.getBookmark.useQuery({
     userId: currentUser.id,
     objectId: classId,
@@ -301,7 +304,7 @@ export default function Class({
   } = classDetails;
   const { videoLink, videoType } = video ?? {};
   const isBookmarked = !!bookmarkData;
-  const isLiveClass = classType === "LIVE";
+  const savedNote = notesData?.descriptionJson ?? notesData?.description ?? "";
 
   const isCourseAdmin = currentUser?.adminForCourses?.some(
     (course: { id: string }) => course.id === courseId,
@@ -325,9 +328,18 @@ export default function Class({
   };
 
   const videoId = getVideoId();
+  // An upload counts from the moment it starts, so its progress shows here.
+  const hasRecording =
+    videoType === "HLS"
+      ? !!video?.hlsPlaylistUrl || video?.status !== "READY"
+      : !!videoId;
+  const isLiveBannerShown = showsLiveBanner(
+    { classType, startTime, endTime },
+    hasRecording,
+  );
 
   const openVideoInNewTab = () => {
-    if (isLiveClass && meetingUrl) {
+    if (isLiveBannerShown && meetingUrl) {
       window.open(meetingUrl, "_blank", "noopener,noreferrer");
       return;
     }
@@ -546,7 +558,7 @@ export default function Class({
                       </Badge>
                     )}
 
-                  {!isLiveClass && (
+                  {!isLiveBannerShown && (
                     <Button
                       variant="ghost"
                       size="icon"
@@ -657,7 +669,7 @@ export default function Class({
                 </div>
               )}
               <div className="bg-muted/40 aspect-video w-full flex-1 overflow-hidden rounded-xl object-cover">
-                {isLiveClass ? (
+                {isLiveBannerShown ? (
                   <LiveClassBanner
                     title={title}
                     liveProvider={liveProvider ?? null}
@@ -908,9 +920,9 @@ export default function Class({
           </div>
         </div>
 
-        {notesData ? (
+        {notesData !== undefined ? (
           <RichTextEditor
-            initialValue={notesJson ?? notes ?? ""}
+            initialValue={notesJson ?? (notes || savedNote)}
             onChange={(jsonValue: string) => {
               setNotesJson(jsonValue ? JSON.parse(jsonValue) : null);
             }}

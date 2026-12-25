@@ -108,6 +108,7 @@
   "globalPassThroughEnv": [
     "NODE_ENV",
     "CI",
+    "OTEL_*",
     "npm_lifecycle_event",
     "PORT",
     "PORT_WORKER",

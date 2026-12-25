@@ -13,7 +13,6 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { MdLockReset } from "react-icons/md";
-import { useRouter } from "next/navigation";
 
 import DisplayTable, { type Column } from "@/components/table/DisplayTable";
 import { Button } from "@tutly/ui/button";
@@ -172,7 +171,8 @@ const UserPage = ({
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showPasswordStrength, setShowPasswordStrength] = useState(false);
-  const router = useRouter();
+  const utils = api.useUtils();
+  const refreshUsers = () => utils.users.getTutorManageUsersData.invalidate();
 
   const resetPasswordMutation = api.users.instructor_resetPassword.useMutation({
     onSuccess: () => {
@@ -190,6 +190,7 @@ const UserPage = ({
   const createUserMutation = api.users.createUser.useMutation({
     onSuccess: () => {
       toast.success("User created successfully");
+      return refreshUsers();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to create user");
@@ -199,6 +200,7 @@ const UserPage = ({
   const updateUserMutation = api.users.updateUser.useMutation({
     onSuccess: () => {
       toast.success("User updated successfully");
+      return refreshUsers();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to update user");
@@ -208,6 +210,7 @@ const UserPage = ({
   const deleteUserMutation = api.users.deleteUser.useMutation({
     onSuccess: () => {
       toast.success("User deleted successfully");
+      return refreshUsers();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to delete user");
@@ -217,6 +220,7 @@ const UserPage = ({
   const bulkUpsertMutation = api.users.bulkUpsert.useMutation({
     onSuccess: () => {
       toast.success("Users imported successfully");
+      return refreshUsers();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to import users");
@@ -348,7 +352,7 @@ const UserPage = ({
                         id: user.id,
                       });
                       toast.success(result.message);
-                      router.refresh();
+                      await refreshUsers();
                     } catch (error) {
                       toast.error(
                         error instanceof Error
