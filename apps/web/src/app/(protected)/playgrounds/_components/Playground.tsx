@@ -79,7 +79,6 @@ const Playground = ({
 
   return (
     <SandpackProvider
-      key={sandpackTheme}
       files={startingFiles}
       template={template}
       theme={sandpackTheme}
