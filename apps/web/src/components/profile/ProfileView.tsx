@@ -968,7 +968,7 @@ function CourseRow({
   return (
     <Link
       href={`/courses/detail?id=${id}`}
-      className="hover:bg-accent/40 hover:border-foreground/20 group flex items-center gap-3 rounded-lg border p-2.5 transition-colors"
+      className="hover:bg-accent/40 hover:border-foreground/20 group flex min-w-0 items-center gap-3 rounded-lg border p-2.5 transition-colors"
     >
       {image && !error ? (
         <img
