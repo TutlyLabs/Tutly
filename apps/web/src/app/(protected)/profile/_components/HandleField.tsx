@@ -50,7 +50,12 @@ export function HandleField({
 
   const answer = check.data?.handle === wanted ? check.data : undefined;
   const isUnchanged = wanted === (current ?? "");
-  const problem = save.error?.message ?? answer?.message;
+  const refusal =
+    save.error &&
+    ((save.error.data?.httpStatus ?? 500) < 500
+      ? save.error.message
+      : "Could not save this link. Try again");
+  const problem = refusal ?? answer?.message;
   const isFree = !isUnchanged && !!answer && !answer.problem && !save.error;
   const status = isUnchanged
     ? ""

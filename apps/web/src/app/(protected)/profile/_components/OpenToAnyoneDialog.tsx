@@ -22,7 +22,7 @@ import { HandleField } from "./HandleField";
 const loading = <Skeleton className="h-72 w-full" />;
 const ProfileView = dynamic(
   () =>
-    import("@/app/u/[username]/_components/ProfileView").then(
+    import("@/components/profile/ProfileView").then(
       (module) => module.ProfileView,
     ),
   { ssr: false, loading: () => loading },
@@ -55,7 +55,12 @@ function Confirmation({ prefix, handle, onClose }: OpenToAnyoneProps) {
   });
   const page = preview.data;
   const open = api.profile.setAudience.useMutation({
-    onSuccess: () => {
+    networkMode: "always",
+    onSuccess: ({ audience }) => {
+      utils.profile.settings.setData(
+        undefined,
+        (now) => now && { ...now, audience },
+      );
       toast.success("Anyone with your link can see your profile now");
       void utils.profile.invalidate();
       void utils.users.getPublicProfile.invalidate();

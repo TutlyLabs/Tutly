@@ -35,7 +35,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { Textarea } from "@tutly/ui/textarea";
 import { useRefresh } from "@/hooks/use-refresh";
 import { useFileUpload } from "@/components/useFileUpload";
-import { getPreviewUrl } from "@/lib/constants";
+import { copyLink, profileUrl } from "@/lib/profile-link";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 import Link from "next/link";
@@ -211,14 +211,19 @@ export default function ProfilePage({
   );
   const [isSavingProjects, setIsSavingProjects] = useState(false);
 
-  const profilePath = `/u/${userProfile?.profile?.handle ?? userProfile?.username}`;
-  const copyProfileLink = () => {
-    const url = `${getPreviewUrl()}${profilePath}`;
-    void navigator.clipboard.writeText(url).then(() => {
+  const profileAddress = String(
+    userProfile?.profile?.handle ?? userProfile?.username,
+  );
+  const profilePath = `/u/${profileAddress}`;
+  const copyProfileLink = async () => {
+    try {
+      if ((await copyLink(profileUrl(profileAddress))) !== "copied") return;
       setCopied(true);
       toast.success("Profile link copied!");
       setTimeout(() => setCopied(false), 2000);
-    });
+    } catch {
+      toast.error("The link could not be copied");
+    }
   };
 
   const { mutate: updateExtended, isPending: isSavingExtended } =
@@ -390,7 +395,7 @@ export default function ProfilePage({
               variant="ghost"
               size="sm"
               className="gap-1.5"
-              onClick={copyProfileLink}
+              onClick={() => void copyProfileLink()}
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-green-500" />
@@ -553,7 +558,7 @@ export default function ProfilePage({
               </Button>
               <Button
                 variant="outline"
-                onClick={copyProfileLink}
+                onClick={() => void copyProfileLink()}
                 className="gap-1.5"
               >
                 {copied ? (

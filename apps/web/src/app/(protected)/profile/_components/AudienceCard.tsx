@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Copy, ExternalLink } from "lucide-react";
-import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,7 +11,9 @@ import { Skeleton } from "@tutly/ui/skeleton";
 import { Switch } from "@tutly/ui/switch";
 import { cn } from "@tutly/utils";
 
-import { getPreviewUrl } from "@/lib/constants";
+import { isNative } from "@/lib/native";
+import { openExternalUrl } from "@/lib/native-files";
+import { copyLink, profileUrl } from "@/lib/profile-link";
 import { api, type RouterOutputs } from "@/trpc/react";
 
 import { HandleField } from "./HandleField";
@@ -74,8 +75,16 @@ function Choices({ settings }: { settings: Settings }) {
     void utils.users.getPublicProfile.invalidate();
   };
 
+  // A failed change is reported for every mutation without its own onError.
   const setAudience = api.profile.setAudience.useMutation({
-    onSuccess: () => toast.success("Saved"),
+    networkMode: "always",
+    onSuccess: ({ audience }) => {
+      utils.profile.settings.setData(
+        undefined,
+        (now) => now && { ...now, audience },
+      );
+      toast.success("Saved");
+    },
     onSettled: refresh,
   });
   const audience =
@@ -84,6 +93,7 @@ function Choices({ settings }: { settings: Settings }) {
 
   const setHidden = api.profile.setHiddenSections.useMutation({
     scope: { id: "profile-sections" },
+    networkMode: "always",
     onMutate: async ({ sections }) => {
       await utils.profile.settings.cancel();
       const before = utils.profile.settings.getData();
@@ -93,11 +103,10 @@ function Choices({ settings }: { settings: Settings }) {
       );
       return { before };
     },
-    onError: (error, _input, context) => {
-      utils.profile.settings.setData(undefined, context?.before);
-      toast.error(error.message);
+    onSettled: (_data, error, _input, context) => {
+      if (error) utils.profile.settings.setData(undefined, context?.before);
+      refresh();
     },
-    onSettled: refresh,
   });
 
   const options: { value: Audience; label: string; text: string }[] = [
@@ -170,7 +179,7 @@ function Choices({ settings }: { settings: Settings }) {
       </RadioGroup>
 
       <div className="space-y-5">
-        <ProfileLink handle={settings.handle} />
+        <ProfileLink handle={settings.handle} audience={settings.audience} />
         <fieldset className="space-y-2">
           <legend className="text-foreground mb-2 text-sm font-medium">
             What others can see
@@ -221,10 +230,15 @@ function Choices({ settings }: { settings: Settings }) {
   );
 }
 
-const siteUrl = () => getPreviewUrl().replace(/\/$/, "");
-const linkPrefix = () => `${siteUrl().replace(/^https?:\/\//, "")}/u/`;
+const linkPrefix = () => profileUrl("").replace(/^https?:\/\//, "");
 
-function ProfileLink({ handle }: { handle: string | null }) {
+function ProfileLink({
+  handle,
+  audience,
+}: {
+  handle: string | null;
+  audience: Audience;
+}) {
   const [isChanging, setIsChanging] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
 
@@ -241,13 +255,16 @@ function ProfileLink({ handle }: { handle: string | null }) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${siteUrl()}/u/${handle}`);
+      if ((await copyLink(profileUrl(handle))) !== "copied") return;
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
     } catch {
       toast.error("The link could not be copied");
     }
   };
+
+  // The phone app shows it in a browser where nobody is signed in.
+  const canOpen = audience === "ANYONE" || !isNative();
 
   return (
     <div className="space-y-2">
@@ -265,12 +282,23 @@ function ProfileLink({ handle }: { handle: string | null }) {
           )}
           {isCopied ? "Copied" : "Copy link"}
         </Button>
-        <Button size="sm" variant="outline" asChild className="gap-1.5">
-          <Link href={`/u/${handle}`} target="_blank">
-            <ExternalLink className="size-3.5" />
-            Open page
-          </Link>
-        </Button>
+        {canOpen && (
+          <Button size="sm" variant="outline" asChild className="gap-1.5">
+            <a
+              href={profileUrl(handle)}
+              target="_blank"
+              rel="noopener"
+              onClick={(event) => {
+                if (!isNative()) return;
+                event.preventDefault();
+                void openExternalUrl(profileUrl(handle));
+              }}
+            >
+              <ExternalLink className="size-3.5" />
+              Open page
+            </a>
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={() => setIsChanging(true)}>
           Change
         </Button>

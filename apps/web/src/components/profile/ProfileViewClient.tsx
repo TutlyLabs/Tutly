@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/trpc/react";
-import { ProfileView } from "./ProfileView";
+import { ProfileView } from "@/components/profile/ProfileView";
 import { Lock } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@tutly/ui/button";
