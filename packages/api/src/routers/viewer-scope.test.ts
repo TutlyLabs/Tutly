@@ -55,6 +55,11 @@ async function codeOf(run: () => Promise<unknown>) {
   return "OK";
 }
 
+function whereOf(query: ReturnType<typeof vi.fn>) {
+  const args = query.mock.lastCall?.[0] as { where?: object } | undefined;
+  return args?.where;
+}
+
 const ROLES: Role[] = ["STUDENT", "MENTOR", "INSTRUCTOR"];
 
 describe("classes.getClassDetails", () => {
@@ -104,7 +109,7 @@ describe("leaderboard.getTutorLeaderboardData", () => {
         submission: { findMany },
       }).leaderboard.getTutorLeaderboardData({ course: "course-1" }),
     );
-    return { code, where: (findMany.mock.lastCall?.[0] as any)?.where };
+    return { code, where: whereOf(findMany) };
   };
 
   it("is for mentors and staff", async () => {
@@ -136,7 +141,7 @@ describe("agent.attendance.summary", () => {
         attendance: { findMany },
       }).agent.attendance.summary({ classId: "class-1" }),
     );
-    return { code, where: (findMany.mock.lastCall?.[0] as any)?.where };
+    return { code, where: whereOf(findMany) };
   };
 
   it("follows the attendance list permission", async () => {
