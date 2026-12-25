@@ -27,6 +27,7 @@ import {
 import { useLogout } from "@/hooks/use-logout";
 import BiometricToggle from "@/components/native/BiometricToggle";
 import { openCrispChat } from "@/components/Crisp";
+import { profilePath, profileTarget } from "@/lib/profile-path";
 import { useIsMobile } from "@tutly/hooks";
 
 interface UserMenuProps {
@@ -104,7 +105,7 @@ export function UserMenu({ user }: UserMenuProps) {
                 Edit Profile
               </DropdownMenuItem>
             </Link>
-            <Link href={`/u/${user.username}`} target="_blank">
+            <Link href={profilePath(user.username)} target={profileTarget}>
               <DropdownMenuItem className="flex cursor-pointer items-center gap-2">
                 <ExternalLink className="h-5 w-5" />
                 View Public Profile

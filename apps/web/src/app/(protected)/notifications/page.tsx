@@ -15,6 +15,7 @@ import {
   Check,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
@@ -257,7 +258,7 @@ export default function NotificationsPage() {
                             </div>
                           )}
                           <Link
-                            href={`/u/${sender.username}`}
+                            href={profilePath(sender.username)}
                             className="text-foreground/70 text-xs font-medium hover:underline"
                             onClick={(e) => e.stopPropagation()}
                           >

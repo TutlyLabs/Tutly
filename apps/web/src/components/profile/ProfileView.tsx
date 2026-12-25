@@ -62,6 +62,8 @@ import { useRouter } from "next/navigation";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 import { UserAvatar } from "@/components/UserAvatar";
+import { copyLink } from "@/lib/profile-link";
+import { shownProfileUrl } from "@/lib/profile-path";
 
 interface SocialLinks {
   facebook?: string;
@@ -219,9 +221,13 @@ export function ProfileView({ profile }: { profile: Profile }) {
   const roleBadgeColor =
     ROLE_BADGE_COLORS[profile.role] ?? ROLE_BADGE_COLORS.STUDENT!;
 
-  const handleShare = () => {
-    void navigator.clipboard.writeText(window.location.href);
-    toast.success("Profile link copied!");
+  const handleShare = async () => {
+    try {
+      if ((await copyLink(shownProfileUrl())) === "copied")
+        toast.success("Profile link copied!");
+    } catch {
+      toast.error("The link could not be copied");
+    }
   };
 
   const taughtCourses = profile.taughtCourses ?? [];
@@ -269,7 +275,11 @@ export function ProfileView({ profile }: { profile: Profile }) {
             </Link>
           )}
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={handleShare}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void handleShare()}
+            >
               <Share2 className="mr-1.5 h-3.5 w-3.5" />
               Share
             </Button>
@@ -958,7 +968,7 @@ function CourseRow({
   return (
     <Link
       href={`/courses/detail?id=${id}`}
-      className="hover:bg-accent/40 hover:border-foreground/20 group flex items-center gap-3 rounded-lg border p-2.5 transition-colors"
+      className="hover:bg-accent/40 hover:border-foreground/20 group flex min-w-0 items-center gap-3 rounded-lg border p-2.5 transition-colors"
     >
       {image && !error ? (
         <img

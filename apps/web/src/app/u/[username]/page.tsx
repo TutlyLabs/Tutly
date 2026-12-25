@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { api } from "@/trpc/server";
-import { ProfileViewClient } from "./_components/ProfileViewClient";
+import { ProfileViewClient } from "@/components/profile/ProfileViewClient";
 
 export async function generateMetadata({
   params,
