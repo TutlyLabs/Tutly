@@ -1176,11 +1176,16 @@ export const usersRouter = createTRPCRouter({
         Boolean(user.organizationId) &&
         viewer?.organizationId === user.organizationId;
       const canViewPrivate = isSelf || isOwnStaff;
-      const { organizationId: _organizationId, ...publicUser } = user;
 
       return {
-        ...publicUser,
         id: viewer ? user.id : "",
+        name: user.name,
+        username: user.username,
+        image: user.image,
+        role: user.role,
+        isProfilePublic: user.isProfilePublic,
+        createdAt: user.createdAt,
+        enrolledUsers: user.enrolledUsers,
         profile:
           user.profile && !isSelf
             ? publicProfileDetails(user.profile, {

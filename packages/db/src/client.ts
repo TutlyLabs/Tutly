@@ -6,10 +6,7 @@ const createPrismaClient = () => {
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
   return new PrismaClient({
     adapter,
-    omit: {
-      user: { oneTimePassword: true },
-      attachment: { hiddenTestFiles: true },
-    },
+    omit: { user: { oneTimePassword: true } },
   });
 };
 
