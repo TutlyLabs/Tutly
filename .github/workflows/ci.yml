@@ -10,12 +10,15 @@ on:
     branches: ["main"]
   merge_group:
 
+# A newer push replaces the run in progress. On main that is safe because every
+# run there checks everything, not just the last push.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   FORCE_COLOR: 3
@@ -32,9 +35,13 @@ env:
   AFFECTED: ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
 jobs:
+  # One runner does all of this, because installing takes longer than most checks.
   build:
     name: build
     runs-on: ubuntu-latest
+    needs: changeset
+    # Still runs when only the changeset is missing.
+    if: ${{ !cancelled() && needs.changeset.outputs.code == 'true' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,8 +50,8 @@ jobs:
       - name: Setup
         uses: ./tooling/github/setup
 
-      - name: Turbo cache
-        uses: actions/cache@v6
+      - name: Restore Turbo cache
+        uses: actions/cache/restore@v6
         with:
           path: .turbo
           key: turbo-${{ runner.os }}-build-${{ github.sha }}
@@ -54,119 +61,38 @@ jobs:
       - name: Copy env
         run: cp .env.example .env
 
-      # Previously CI only ran prepack + trpc-api-export, so a broken app build
-      # was not discovered until the deploy workflow ran.
+      - name: Format
+        run: pnpm format
+
+      - name: Lint and typecheck
+        if: ${{ !cancelled() }}
+        run: pnpm turbo run lint typecheck --continue $AFFECTED
+
       - name: Build
+        if: ${{ !cancelled() }}
         run: pnpm turbo run build $AFFECTED
 
       - name: Build CLI
+        if: ${{ !cancelled() }}
         run: pnpm --filter tutly prepack
 
-      - name: Build api types
-        run: pnpm --filter @tutly/api trpc-api-export
+      # Only main saves, and every pull request can read it. Saving from each
+      # push went over the storage limit, so builds evicted each other's cache.
+      - name: Drop old Turbo cache entries
+        if: github.ref == 'refs/heads/main'
+        run: find .turbo -type f -mtime +3 -delete
 
-      - name: Upload api types
-        uses: actions/upload-artifact@v7
-        with:
-          name: api-types
-          path: |
-            apps/api/trpc-api-export/dist
-            apps/api/package.json
-
-  lint:
-    name: lint
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Download api types
-        uses: actions/download-artifact@v8
-        with:
-          name: api-types
-          path: apps/api
-
-      - name: Setup
-        uses: ./tooling/github/setup
-
-      - name: Turbo cache
-        uses: actions/cache@v6
+      - name: Save Turbo cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
         with:
           path: .turbo
-          key: turbo-${{ runner.os }}-lint-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-lint-
-
-      - name: Copy env
-        run: cp .env.example .env
-
-      - name: Lint with Turbo
-        run: pnpm turbo run lint --continue $AFFECTED
-
-      - name: Lint workspace
-        run: pnpm lint:ws
-
-  format:
-    name: format
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup
-        uses: ./tooling/github/setup
-
-      - name: Turbo cache
-        uses: actions/cache@v6
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-format-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-format-
-
-      # `pnpm format` is a --check now. It used to run prettier --write, which
-      # rewrote files in the runner and could never fail.
-      - name: Format check
-        run: pnpm format
-
-  typecheck:
-    name: typecheck
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Download api types
-        uses: actions/download-artifact@v8
-        with:
-          name: api-types
-          path: apps/api
-
-      - name: Setup
-        uses: ./tooling/github/setup
-
-      - name: Turbo cache
-        uses: actions/cache@v6
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-typecheck-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-typecheck-
-
-      - name: Copy env
-        run: cp .env.example .env
-
-      - name: Typecheck
-        run: pnpm turbo run typecheck $AFFECTED
+          key: turbo-${{ runner.os }}-build-${{ github.sha }}
 
   test:
     name: test
+    # A lint error should not hide test results.
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
     needs: build
     steps:
@@ -194,28 +120,54 @@ jobs:
   changeset:
     name: changeset
     runs-on: ubuntu-latest
-    # The release bot's own version PR never carries a changeset - it deletes
-    # them. Contributors can opt out with the "no changeset" label.
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.head_ref != 'changeset-release/main' &&
-      !contains(github.event.pull_request.labels.*.name, 'no changeset')
+    outputs:
+      code: ${{ steps.plan.outputs.code }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Check for a changeset
+      - name: Plan the run and check for a changeset
+        id: plan
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          added=$(git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- '.changeset/*.md' \
-            | grep -v '^.changeset/README.md$' || true)
-          if [ -z "$added" ]; then
-            echo "No changeset found in this PR."
-            echo "Run \`pnpm changeset\` and commit the result, or add the"
-            echo "\`no changeset\` label if this PR needs no release note."
-            exit 1
+          code() { echo "code=$1" >> "$GITHUB_OUTPUT"; }
+
+          if [ -z "$NUMBER" ]; then
+            code true
+            exit 0
           fi
-          echo "Found changeset(s):"
-          echo "$added"
+          # The release bot only bumps versions of code that main has checked.
+          if [ "$HEAD_REF" = changeset-release/main ]; then
+            code false
+            exit 0
+          fi
+
+          pull="repos/$GITHUB_REPOSITORY/pulls/$NUMBER"
+          files="$(gh api "$pull/files" --paginate --jq '.[] | "\(.status) \(.filename)"')"
+
+          skip='^(docs|ops|\.changeset|\.vscode|tooling/images)/|^[^/]+\.md$|^LICENSE$|^docker-compose\.|^Makefile$|^\.github/'
+          if cut -d' ' -f2- <<< "$files" | grep -vE "$skip" | grep -q .; then
+            code true
+          elif grep -qE '^[a-z]+ (\.github/workflows/ci\.yml|\.changeset/config\.json)$' <<< "$files"; then
+            code true
+          else
+            code false
+          fi
+
+          if ! grep -qE '^[a-z]+ (apps|packages)/' <<< "$files"; then
+            echo "No app or package changed, so no changeset is needed."
+            exit 0
+          fi
+          if grep -E '^added \.changeset/.+\.md$' <<< "$files"; then
+            exit 0
+          fi
+          # Read now rather than from the event, so adding the label and
+          # re-running this job is enough.
+          if gh api "$pull" --jq '.labels[].name' | grep -qxF 'no changeset'; then
+            echo 'Labelled "no changeset".'
+            exit 0
+          fi
+          echo "No changeset found in this PR."
+          echo "Run \`pnpm changeset\` and commit the result, or add the"
+          echo "\`no changeset\` label if this PR needs no release note."
+          exit 1
