@@ -240,3 +240,44 @@ describe("sandbox test runs", () => {
     expect((await post(callbackRoute, { testRunId })).status).toBe(400);
   });
 });
+
+describe("a student's own test run", () => {
+  it("is kept and shown to the student but awards no test points", async () => {
+    const { submissionId } = await submit();
+
+    const run = await student.testRuns.runVisible({
+      submissionId,
+      results: [
+        {
+          title: "it works",
+          visibility: "VISIBLE",
+          passed: true,
+          points: 1000,
+        },
+      ],
+    });
+
+    // The student (and the CLI) can still read their own run.
+    const own = await student.testRuns.getForSubmission({ submissionId });
+    expect(own.some((seen) => seen.id === run.id)).toBe(true);
+
+    // It writes no test points and leaves the review to the runner and staff.
+    expect(
+      await db.point.count({ where: { submissionId, category: "TESTS" } }),
+    ).toBe(0);
+    expect(
+      await db.submissionReview.findUnique({ where: { submissionId } }),
+    ).toMatchObject({ status: "NEEDS_REVIEW" });
+
+    // Staff see neither the run nor a passed test.
+    const seenByStaff = await instructor.testRuns.getForSubmission({
+      submissionId,
+    });
+    expect(seenByStaff.length).toBeGreaterThan(0);
+    expect(seenByStaff.some((seen) => seen.id === run.id)).toBe(false);
+    const { stats } = await instructor.assignments.getCourseStudentStats({
+      courseId: room.course.id,
+    });
+    expect(stats[room.student.username]?.testsPassed ?? 0).toBe(0);
+  });
+});
