@@ -74,17 +74,20 @@ type HolidayDraft = {
 
 interface CalendarProps {
   events: Event[];
+  selectedDate: Date;
+  onSelectDate: (date: Date) => void;
   holidays?: Holiday[];
   isAuthorized?: boolean;
 }
 
 export const Calendar = ({
   events,
+  selectedDate,
+  onSelectDate: setSelectedDate,
   holidays,
   isAuthorized = false,
 }: CalendarProps) => {
   const refresh = useRefresh();
-  const [selectedDate, setSelectedDate] = useState(new Date());
   const [view, setView] = useState<ViewType>("month");
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [selectedView, setSelectedView] = useState<"calendar" | "holidays">(

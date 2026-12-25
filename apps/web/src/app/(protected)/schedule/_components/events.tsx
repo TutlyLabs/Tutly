@@ -8,6 +8,7 @@ import { CiStreamOn } from "react-icons/ci";
 import { MdEventRepeat } from "react-icons/md";
 import { PiTagChevronBold } from "react-icons/pi";
 
+import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
 import {
   Collapsible,
@@ -26,9 +27,11 @@ const eventKey = (event: Event) =>
 
 export const EventsSidebar = ({
   events,
+  onShowEarlier,
   fullWidth = false,
 }: {
   events: Event[];
+  onShowEarlier: () => void;
   fullWidth?: boolean;
 }) => {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
@@ -203,6 +206,15 @@ export const EventsSidebar = ({
               "No completed events",
               false,
             )}
+
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full"
+              onClick={onShowEarlier}
+            >
+              Show earlier events
+            </Button>
 
             {!hasEvents && (
               <div className="text-muted-foreground flex flex-col items-center justify-center py-4">
