@@ -12,7 +12,7 @@ const IS_GRADED = Prisma.sql`exists (
 )`;
 
 /** A review can be closed without marks, and marks saved without a review. */
-const IS_EVALUATED = Prisma.sql`(${IS_GRADED} or exists (
+export const IS_EVALUATED = Prisma.sql`(${IS_GRADED} or exists (
   select 1 from "SubmissionReview" r
   where r."submissionId" = s.id and r.status in ('REVIEWED', 'AUTO_SCORED')
 ))`;
