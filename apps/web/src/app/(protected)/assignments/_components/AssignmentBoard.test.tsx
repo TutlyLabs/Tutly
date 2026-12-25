@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const page = vi.hoisted(() => ({ role: "STUDENT", search: "" }));
 
+vi.mock("@/hooks/use-refresh", () => ({ useRefresh: () => vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/assignments",

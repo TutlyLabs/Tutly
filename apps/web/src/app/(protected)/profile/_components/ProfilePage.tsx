@@ -2,7 +2,6 @@
 
 import { FileType } from "@tutly/db/browser";
 import { useRef, useState, type ChangeEvent } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   BookOpen,
@@ -35,6 +34,7 @@ import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
 import { Switch } from "@tutly/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { Textarea } from "@tutly/ui/textarea";
+import { useRefresh } from "@/hooks/use-refresh";
 import { useFileUpload } from "@/components/useFileUpload";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
@@ -183,7 +183,7 @@ export default function ProfilePage({
   );
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const router = useRouter();
+  const refresh = useRefresh();
 
   // Active tab for controlled navigation from completeness hints + ?tab= query
   const [activeTab, setActiveTab] = useState(() => {
@@ -288,7 +288,7 @@ export default function ProfilePage({
   const { mutate: updateAvatar } = api.users.updateUserAvatar.useMutation({
     onSuccess: () => {
       toast.success("Profile picture updated");
-      router.refresh();
+      refresh();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to update profile picture");

@@ -28,6 +28,7 @@ vi.mock("@/trpc/react", () => {
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("@/hooks/use-refresh", () => ({ useRefresh: () => vi.fn() }));
 vi.mock("@/components/editor/RichTextEditor", () => ({
   default: ({ initialValue }: { initialValue: unknown }) => (
     <div>notes editor {JSON.stringify(initialValue)}</div>

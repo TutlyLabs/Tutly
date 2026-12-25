@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tutly/ui/dialog";
+import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
 import NewAttachmentPage from "./NewAssignments";
 
@@ -22,6 +23,7 @@ interface NewAssignmentDialogProps {
 const NewAssignmentDialog = ({ courseId }: NewAssignmentDialogProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
+  const refresh = useRefresh();
   const searchParams = useSearchParams();
 
   const { data: classes } = api.classes.getClassesByCourseId.useQuery({
@@ -44,7 +46,7 @@ const NewAssignmentDialog = ({ courseId }: NewAssignmentDialogProps) => {
 
   const handleComplete = () => {
     setIsOpen(false);
-    router.refresh();
+    refresh();
   };
 
   const handleCancel = () => {

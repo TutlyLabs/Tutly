@@ -83,20 +83,12 @@ export async function requireArtifactReadAccess(
   }
 }
 
-/** Results a student reports never replace a runner's or a reviewer's score. */
-const SELF_REPORTED = "tests";
-
-export function canReplaceTestScore(
-  existing: { source: string | null } | null,
-) {
-  return existing === null || existing.source === SELF_REPORTED;
-}
-
-export function isReviewSettled(review: { status: string } | null) {
-  return (
-    review?.status === "REVIEWED" || review?.status === "CHANGES_REQUESTED"
-  );
-}
+/**
+ * Server-set trigger for a student's own run. Set here, never from the request,
+ * so a self-reported run cannot be stored as if an official one, and staff
+ * views can leave these out. Official runs use their own triggers.
+ */
+export const SELF_REPORTED_TEST_TRIGGER = "student-visible";
 
 /** Points come from the assignment's own test cases, never from the report. */
 export function trustedTestResults<

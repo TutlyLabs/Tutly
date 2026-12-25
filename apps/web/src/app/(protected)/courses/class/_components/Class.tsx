@@ -26,6 +26,7 @@ import { useRouter } from "next/navigation";
 import VideoPlayer from "./videoEmbeds/VideoPlayer";
 import HlsVideoPlayer from "./videoEmbeds/HlsVideoPlayer";
 import LiveClassBanner from "./LiveClassBanner";
+import { useRefresh } from "@/hooks/use-refresh";
 import RichTextEditor from "@/components/editor/RichTextEditor";
 import { showsLiveBanner } from "@/lib/live-class";
 import {
@@ -111,6 +112,7 @@ export default function Class({
   const [notesStatus, setNotesStatus] = useState("");
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const router = useRouter();
+  const refresh = useRefresh();
   const [tags, setTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState("");
   const [isAddingTag, setIsAddingTag] = useState(false);
@@ -463,7 +465,7 @@ export default function Class({
       });
 
       toast.success(bookmarked ? "Bookmark added" : "Bookmark removed");
-      router.refresh();
+      refresh();
     } catch (error) {
       toast.error("Failed to toggle bookmark");
     }
@@ -502,7 +504,7 @@ export default function Class({
       setNotesStatus("Cleared");
       setIsClearNotesDialogOpen(false);
       toast.success("Notes cleared successfully");
-      router.refresh();
+      refresh();
     } catch (error) {
       setNotesStatus("Failed to clear");
       toast.error("Failed to clear notes");
@@ -734,7 +736,7 @@ export default function Class({
                         }}
                         onComplete={() => {
                           setIsAddAssignmentDialogOpen(false);
-                          router.refresh();
+                          refresh();
                         }}
                       />
                     </ScrollArea>
@@ -971,7 +973,7 @@ export default function Class({
               }}
               onComplete={() => {
                 setIsEditAssignmentDialogOpen(false);
-                router.refresh();
+                refresh();
               }}
             />
           </ScrollArea>

@@ -6,6 +6,7 @@ import { Plus, Video, Phone, Radio } from "lucide-react";
 import { MdOndemandVideo } from "react-icons/md";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { useRefresh } from "@/hooks/use-refresh";
 import {
   canPlayLink,
   recordingInput,
@@ -94,6 +95,7 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
   const [endTime, setEndTime] = useState("");
 
   const router = useRouter();
+  const refresh = useRefresh();
   const searchParams = useSearchParams();
   const createClass = api.classes.createClass.useMutation();
   const getFolders = api.courses.foldersByCourseId.useQuery({ id: courseId });
@@ -230,7 +232,7 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
       toast.error("Failed to add new class");
     } finally {
       setTextValue("Create Class");
-      router.refresh();
+      refresh();
     }
   };
 

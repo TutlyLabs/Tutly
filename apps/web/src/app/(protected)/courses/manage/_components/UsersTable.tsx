@@ -3,6 +3,7 @@
 import { MessageCircle, Search, UserPlus, UserX, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useRefresh } from "@/hooks/use-refresh";
 import { UserLink } from "@/components/UserLink";
 import {
   FaSort,
@@ -46,6 +47,7 @@ type UserTableProps = {
 const UserTable = ({ users, courseId }: UserTableProps) => {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const refresh = useRefresh();
   const [searchBar, setSearchBar] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [sortColumn, setSortColumn] = useState<string>("");
@@ -111,10 +113,10 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
 
       toast.dismiss(toastId);
       toast.success(`${username} enrolled successfully`);
-      router.refresh();
+      refresh();
       setLoading(false);
     } catch (err: any) {
-      router.refresh();
+      refresh();
       setLoading(false);
       toast.dismiss(toastId);
       toast.error(err.message);
@@ -134,7 +136,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
       toast.dismiss(toastId);
       toast.success(`${username} unenrolled successfully`);
       setLoading(false);
-      router.refresh();
+      refresh();
     } catch (err: any) {
       setLoading(false);
       toast.dismiss(toastId);
@@ -159,7 +161,7 @@ const UserTable = ({ users, courseId }: UserTableProps) => {
       toast.dismiss(toastId);
       toast.success(`Mentor updated successfully`);
       setLoading(false);
-      router.refresh();
+      refresh();
     } catch (err: any) {
       setLoading(false);
       toast.dismiss(toastId);
