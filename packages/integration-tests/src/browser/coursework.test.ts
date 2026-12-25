@@ -101,4 +101,30 @@ describe("coursework in the browser", () => {
       await row.getByRole("cell", { name: "8", exact: true }).first().waitFor();
     });
   });
+
+  it("lets an instructor delete a class that has attendance", async () => {
+    await db.attendance.create({
+      data: { classId: room.cls.id, username: room.student.username },
+    });
+
+    await visit(browser, "instructor-deletes-class", async (page) => {
+      await signIn(page, room.instructor);
+      await page.goto(`/courses/detail?id=${room.course.id}`);
+      await page.getByText(room.cls.title).first().waitFor();
+
+      await page.goto(
+        `/courses/class?id=${room.course.id}&classId=${room.cls.id}`,
+      );
+      await page.getByRole("button", { name: "Delete class" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Delete Class" })
+        .click();
+
+      await page.waitForURL(`**/courses/detail?id=${room.course.id}`);
+      await page.getByRole("heading", { name: room.course.title }).waitFor();
+      await page.getByText(room.cls.title).first().waitFor({ state: "hidden" });
+      expect(await db.class.count({ where: { id: room.cls.id } })).toBe(0);
+    });
+  });
 });

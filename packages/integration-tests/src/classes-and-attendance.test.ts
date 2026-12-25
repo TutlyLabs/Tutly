@@ -9,6 +9,7 @@ import {
   createClass,
   createClassroom,
   createCourse,
+  createSubmission,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -109,13 +110,48 @@ describe("classes", () => {
     expect(await findClass(cls.id)).toBeNull();
   });
 
-  // Deleting is refused by the database once attendance exists.
-  it.fails("are deleted together with their attendance", async () => {
-    await db.attendance.create({
-      data: { classId: room.cls.id, username: room.student.username },
-    });
-    await instructor.classes.deleteClass({ classId: room.cls.id });
-  });
+  it.each([
+    [
+      "in the app",
+      (classId: string) => instructor.classes.deleteClass({ classId }),
+    ],
+    [
+      "by an agent",
+      (classId: string) => instructor.agent.classes.delete({ classId }),
+    ],
+  ])(
+    "are deleted %s with their attendance, keeping student work",
+    async (_label, remove) => {
+      const other = await createClass(room.course);
+      const submission = await createSubmission(
+        room.enrollment,
+        room.assignment,
+      );
+      await db.attendance.createMany({
+        data: [room.cls.id, other.id].map((classId) => ({
+          classId,
+          username: room.student.username,
+        })),
+      });
+
+      await remove(room.cls.id);
+
+      expect(await findClass(room.cls.id)).toBeNull();
+      expect(
+        await db.attendance.findMany({
+          where: { username: room.student.username },
+        }),
+      ).toMatchObject([{ classId: other.id }]);
+      expect(
+        await db.submission.findUnique({
+          where: { id: submission.id },
+          include: { assignment: true },
+        }),
+      ).toMatchObject({
+        assignment: { id: room.assignment.id, courseId: room.course.id },
+      });
+    },
+  );
 });
 
 describe("attendance", () => {
