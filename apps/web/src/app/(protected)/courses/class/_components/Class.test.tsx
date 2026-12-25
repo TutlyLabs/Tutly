@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -28,7 +28,7 @@ vi.mock("@/trpc/react", () => {
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
-vi.mock("@/components/editor/RichTextEditor", () => ({
+vi.mock("@/components/editor/LazyRichTextEditor", () => ({
   default: ({ initialValue }: { initialValue: unknown }) => (
     <div>notes editor {JSON.stringify(initialValue)}</div>
   ),
@@ -36,12 +36,15 @@ vi.mock("@/components/editor/RichTextEditor", () => ({
 vi.mock("./videoEmbeds/VideoPlayer", () => ({
   default: ({ videoId }: { videoId: string }) => <div>player {videoId}</div>,
 }));
-vi.mock("./videoEmbeds/HlsVideoPlayer", () => ({
+vi.mock("./videoEmbeds/LazyHlsVideoPlayer", () => ({
   default: () => <div>upload player</div>,
 }));
 vi.mock("./LiveClassBanner", () => ({ default: () => <div>live banner</div> }));
-vi.mock("./EditClassDialog", () => ({ default: () => null }));
-vi.mock("./NewAssignments", () => ({ default: () => null }));
+vi.mock("@/lib/lazy", () => ({ lazy: () => () => null }));
+vi.mock("@/components/WhenVisible", () => ({
+  WhenVisible: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("./LazyNewAssignments", () => ({ default: () => null }));
 vi.mock("./LinkAssignmentDialog", () => ({ default: () => null }));
 vi.mock("./AttendanceIndicator", () => ({ default: () => null }));
 vi.mock("./StudentAttendanceIndicator", () => ({ default: () => null }));

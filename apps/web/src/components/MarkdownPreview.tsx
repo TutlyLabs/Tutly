@@ -1,4 +1,4 @@
-import MDEditor from "@uiw/react-md-editor";
+import Markdown from "@uiw/react-markdown-preview";
 
 import { cn } from "@tutly/utils";
 
@@ -92,7 +92,7 @@ const MarkdownPreview = ({
         className,
       )}
     >
-      <MDEditor.Markdown
+      <Markdown
         source={processedContent}
         allowElement={isAllowedMarkdownElement}
         urlTransform={safeMarkdownUrl}

@@ -40,7 +40,7 @@ import {
   XCircle,
 } from "lucide-react";
 import NoDataFound from "@/components/NoDataFound";
-import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
+import NewAttachmentPage from "@/app/(protected)/courses/class/_components/LazyNewAssignments";
 import { evaluationLabel, isEvaluated } from "@/lib/evaluated";
 import { cn } from "@tutly/utils";
 import { useAuthSession } from "@/components/auth/ProtectedShell";

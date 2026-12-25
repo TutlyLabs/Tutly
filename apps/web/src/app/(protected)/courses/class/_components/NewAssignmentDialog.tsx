@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from "@tutly/ui/dialog";
 import { api } from "@/trpc/react";
-import NewAttachmentPage from "./NewAssignments";
+import NewAttachmentPage from "./LazyNewAssignments";
 
 interface NewAssignmentDialogProps {
   courseId: string;

@@ -109,7 +109,7 @@
     "@tutly/telemetry": "workspace:*",
     "@tutly/ui": "workspace:*",
     "@tutly/utils": "workspace:*",
-    "@uiw/react-md-editor": "^4.2.6",
+    "@uiw/react-markdown-preview": "^5.2.1",
     "@vidstack/react": "^1.15.7",
     "adm-zip": "^0.6.1",
     "axios": "^1.21.1",
