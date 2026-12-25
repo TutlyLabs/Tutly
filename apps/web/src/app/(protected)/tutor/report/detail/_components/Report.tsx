@@ -306,7 +306,7 @@ const Report = ({
   };
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="flex w-full flex-col gap-4 md:pb-14">
       {/* Course navigation pills */}
       <div className="-mx-1 overflow-x-auto px-1">
         <div className="bg-muted/40 inline-flex min-w-max items-center gap-1 rounded-full p-1">

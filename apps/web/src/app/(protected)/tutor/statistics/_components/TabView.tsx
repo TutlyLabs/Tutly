@@ -105,7 +105,7 @@ export default function TabView({
   };
 
   return (
-    <div className="mt-8 space-y-6">
+    <div className="mt-8 space-y-6 md:pb-14">
       <div className="flex items-center justify-between">
         {userRole === "INSTRUCTOR" ? (
           <Tabs
