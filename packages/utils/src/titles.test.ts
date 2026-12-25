@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { classTitle, folderTitle, numberInTitle } from "./titles";
+import {
+  classTitle,
+  folderTitle,
+  numberClasses,
+  numberInTitle,
+} from "./titles";
 
 describe("classTitle", () => {
   it.each([
@@ -30,5 +35,25 @@ describe("folderTitle", () => {
     ["Extras", "Extras"],
   ])("%s", (title, shown) => {
     expect(folderTitle(title)).toBe(shown);
+  });
+});
+
+describe("numberClasses", () => {
+  it.each([
+    ["counts when no title has one", ["Arrays", "10 tips"], [1, 2]],
+    ["reads them, also after a gap", ["session-1", "Day 3", "52"], [1, 3, 52]],
+    [
+      "keeps the number of a class that got a name",
+      ["The DOM", "session-2", "Closures", "Storage", "session-5", "Events"],
+      [1, 2, 3, 4, 5, 6],
+    ],
+    [
+      "gives none to a class in between",
+      ["session-1", "Doubts", "session-2"],
+      [1, null, 2],
+    ],
+    ["does not guess", ["session-1", "Doubts", "session-4"], [1, null, 4]],
+  ])("%s", (_, titles, numbers) => {
+    expect(numberClasses(titles)).toEqual(numbers);
   });
 });

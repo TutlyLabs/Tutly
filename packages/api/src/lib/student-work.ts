@@ -1,4 +1,4 @@
-import { numberInTitle } from "@tutly/utils/titles";
+import { classNumbers } from "./class-numbers";
 
 /** Rules shared by the pages a student sees: class order, numbers and marks. */
 
@@ -30,10 +30,7 @@ export const CLASS_FIELDS = {
   video: { select: { videoLink: true, hlsPlaylistUrl: true, status: true } },
 } as const;
 
-/**
- * Past classes, newest first, a running one on top. The numbers are the ones in
- * the titles. In a course without any, they count the classes by date.
- */
+/** Past classes, newest first, a running one on top, with their numbers. */
 export function orderClasses<T extends ClassRow>(rows: T[], now: Date) {
   const dated = rows
     .map(
@@ -68,22 +65,10 @@ export function orderClasses<T extends ClassRow>(rows: T[], now: Date) {
     )
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const numbered = new Set(
-    dated
-      .filter(({ title }) => numberInTitle(title) !== null)
-      .map(({ courseId }) => courseId),
-  );
-  const counts = new Map<string | null, number>();
+  const numbers = classNumbers(dated);
   const past = dated
     .filter((item) => item.date <= now)
-    .map((item) => {
-      const place = (counts.get(item.courseId) ?? 0) + 1;
-      counts.set(item.courseId, place);
-      const number = numbered.has(item.courseId)
-        ? numberInTitle(item.title)
-        : place;
-      return { ...item, number };
-    })
+    .map((item) => ({ ...item, number: numbers.get(item.id) ?? null }))
     .reverse()
     .sort((a, b) => Number(b.live) - Number(a.live));
   const coming = dated.filter((item) => item.date > now);

@@ -8,7 +8,7 @@ import type { Outline } from "@/components/learn/ClassRow";
 import type { SessionUser } from "@/lib/auth";
 import { getLiveStatus } from "@/lib/live-class";
 import type { EmbeddedVideo } from "@/lib/video-link";
-import { dayName, timeOfDay } from "@/lib/when";
+import { capital, dayName, timeOfDay } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
 import { Panel } from "@tutly/ui/panel";
 import { classTitle } from "@tutly/utils/titles";
@@ -160,8 +160,6 @@ function StagePanel({
     </Panel>
   );
 }
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function CopyLine({ name, value }: { name: string; value: string | null }) {
   if (!value) return null;

@@ -1,0 +1,115 @@
+import type { Db } from "@tutly/db";
+
+import type { People, Questions } from "../../schemas/home";
+import { IS_EVALUATED } from "../assignment-lists";
+import { MISSED_IN_A_ROW, studentNeeds } from "./needs";
+
+const SHOWN = 3;
+const RECENT_MS = 30 * 24 * 60 * 60_000;
+const MAX_TEXT = 280;
+
+const PERSON = { id: true, username: true, name: true, image: true } as const;
+
+interface Pile {
+  mentorUsername: string;
+  toMark: number;
+  since: Date | null;
+  older: number;
+}
+
+/** Work without a mark, with the same rule as the evaluation pages. */
+function unmarkedByMentor(db: Db, courseIds: string[], now: Date) {
+  const recently = new Date(now.getTime() - RECENT_MS);
+  return db.$queryRaw<Pile[]>`
+    select e."mentorUsername",
+      (count(*) filter (where s."submissionDate" >= ${recently}))::int
+        as "toMark",
+      min(s."submissionDate") filter (where s."submissionDate" >= ${recently})
+        as since,
+      (count(*) filter (where s."submissionDate" < ${recently}))::int as older
+    from "EnrolledUsers" e
+    join submission s on s."enrolledUserId" = e.id and s.status = 'SUBMITTED'
+    where e."courseId" = any(${courseIds}::text[])
+      and e."mentorUsername" is not null and not ${IS_EVALUATED}
+    group by e."mentorUsername"`;
+}
+
+export async function peopleOf(
+  db: Db,
+  courseIds: string[],
+  now = new Date(),
+): Promise<People> {
+  if (courseIds.length === 0) return { mentors: [], lookAt: [] };
+  const [piles, enrolments, { histories, needs }] = await Promise.all([
+    unmarkedByMentor(db, courseIds, now),
+    db.enrolledUsers.findMany({
+      where: { courseId: { in: courseIds }, mentorUsername: { not: null } },
+      select: { username: true, courseId: true, mentorUsername: true },
+    }),
+    studentNeeds(db, { courseIds }, now),
+  ]);
+
+  const missing = new Set(
+    histories
+      .filter(({ missedInARow }) => missedInARow >= MISSED_IN_A_ROW)
+      .map(({ courseId, username }) => `${courseId} ${username}`),
+  );
+  const missingOf = new Map<string, number>();
+  for (const { courseId, username, mentorUsername } of enrolments) {
+    if (!mentorUsername || !missing.has(`${courseId} ${username}`)) continue;
+    missingOf.set(mentorUsername, (missingOf.get(mentorUsername) ?? 0) + 1);
+  }
+  const pileOf = new Map(piles.map((pile) => [pile.mentorUsername, pile]));
+  const people = await db.user.findMany({
+    where: { username: { in: [...pileOf.keys(), ...missingOf.keys()] } },
+    select: PERSON,
+    orderBy: { username: "asc" },
+  });
+
+  const mentors = people.map((person) => {
+    const pile = pileOf.get(person.username);
+    return {
+      person,
+      toMark: pile?.toMark ?? 0,
+      since: pile?.since ?? null,
+      older: pile?.older ?? 0,
+      missing: missingOf.get(person.username) ?? 0,
+    };
+  });
+  return {
+    mentors: mentors.sort(
+      (a, b) =>
+        b.toMark - a.toMark || b.missing - a.missing || b.older - a.older,
+    ),
+    lookAt: needs.slice(0, SHOWN),
+  };
+}
+
+/** The latest questions that nobody has answered. */
+export async function openQuestions(
+  db: Db,
+  courseIds: string[],
+): Promise<Questions> {
+  const doubts = await db.doubt.findMany({
+    where: { courseId: { in: courseIds }, response: { none: {} } },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      courseId: true,
+      createdAt: true,
+      user: { select: PERSON },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: SHOWN,
+  });
+  return doubts.map(({ user, title, description, ...doubt }) => ({
+    id: doubt.id,
+    text: (title?.trim() ? title : (description ?? ""))
+      .trim()
+      .slice(0, MAX_TEXT),
+    person: user,
+    courseId: doubt.courseId!,
+    askedAt: doubt.createdAt,
+  }));
+}

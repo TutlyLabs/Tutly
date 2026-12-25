@@ -35,9 +35,9 @@ export function Facts({
 }) {
   return (
     <dl>
-      {items.map(({ name, value }) => (
+      {items.map(({ name, value }, index) => (
         <div
-          key={name}
+          key={index}
           className="flex justify-between gap-3 py-1.5 text-[0.90625rem]"
         >
           <dt className="text-muted-foreground">{name}</dt>
