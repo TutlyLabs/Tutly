@@ -6,9 +6,12 @@ import { createBullBoard } from "@bull-board/api";
 import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
 import { ExpressAdapter } from "@bull-board/express";
 
+import { createHealth, pingDatabase } from "@tutly/db/health";
+
+import { db } from "./db.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
-import { enqueueVideoJob, startWorker, videoQueue } from "./queue.js";
+import { connection, enqueueVideoJob, startWorker, videoQueue } from "./queue.js";
 import { startWatchdog, stopWatchdog } from "./watchdog.js";
 
 function safeEqual(a: string, b: string): boolean {
@@ -65,6 +68,26 @@ createBullBoard({
 });
 app.use("/admin/queues", basicAuth, bullAdapter.getRouter());
 
+let draining = false;
+
+const health = createHealth({
+  checks: {
+    database: () => pingDatabase(db),
+    redis: () => connection.ping(),
+  },
+  isDraining: () => draining,
+  onFailure: (check, err) => logger.error({ check, err }, "readiness check failed"),
+});
+
+app.get("/health/live", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.get("/health/ready", async (_req, res) => {
+  const { ok, status, checks } = await health.ready();
+  res.status(ok ? 200 : 503).json({ status, checks });
+});
+
 app.get("/health", async (_req, res) => {
   const counts = await videoQueue.getJobCounts(
     "waiting",
@@ -100,10 +123,14 @@ const server = app.listen(env.PORT, () => {
 });
 
 async function shutdown() {
+  if (draining) return;
+  draining = true;
   logger.info("shutting down…");
   stopWatchdog();
+  // Enqueue stays open meanwhile: accepted jobs are already safe in Redis.
   await worker.close();
-  server.close();
+  await new Promise((resolve) => server.close(resolve));
+  await Promise.allSettled([db.$disconnect(), connection.quit()]);
   process.exit(0);
 }
 process.on("SIGTERM", shutdown);

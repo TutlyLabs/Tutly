@@ -43,7 +43,9 @@ ENV BROWSER_IMAGE=ghcr.io/tutlylabs/tutly-browser-runner:latest
 ENV JEST_IMAGE=ghcr.io/tutlylabs/tutly-jest-runner:latest
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost:3010/health || exit 1
+  CMD wget -qO- http://127.0.0.1:3010/health/ready >/dev/null || exit 1
+
+ENV NODE_ENV=production
 
 WORKDIR /app/apps/runner-orchestrator
 CMD ["node", "--import", "tsx", "src/index.ts"]

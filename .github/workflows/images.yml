@@ -1,0 +1,66 @@
+name: Images
+
+on:
+  pull_request:
+    paths:
+      - "**/Dockerfile*"
+      - "**/.dockerignore"
+      - "tooling/images/**"
+      - ".github/workflows/images.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  image:
+    name: image (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: web
+            dockerfile: apps/web/Dockerfile
+          - service: video-worker
+            dockerfile: packages/video-worker/Dockerfile
+          - service: runner-orchestrator
+            dockerfile: apps/runner-orchestrator/Dockerfile
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          load: true
+          tags: tutly-${{ matrix.service }}:ci
+
+      - name: Smoke test
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          script="tooling/images/smoke-$SERVICE.sh"
+          if [ ! -f "$script" ]; then
+            echo "No smoke test for $SERVICE"
+            exit 0
+          fi
+          bash "$script" "tutly-$SERVICE:ci"

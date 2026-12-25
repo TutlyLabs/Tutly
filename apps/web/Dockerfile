@@ -64,5 +64,18 @@ USER nextjs
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
+COPY --from=installer --chown=nextjs:nodejs /app/apps/web/scripts/start-server.mjs /app/apps/web/scripts/graceful-shutdown.mjs ./apps/web/scripts/
 
-CMD node apps/web/server.js
+ENV NODE_ENV=production
+# Docker sets HOSTNAME to the container id, which the server would bind to.
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+EXPOSE 3000
+
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
+HEALTHCHECK --interval=5s --timeout=4s --start-period=60s --retries=2 \
+  CMD wget -qO- "http://127.0.0.1:$PORT/api/health/startup" >/dev/null || exit 1
+
+CMD ["node", "apps/web/scripts/start-server.mjs"]

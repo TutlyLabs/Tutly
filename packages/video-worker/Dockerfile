@@ -54,7 +54,9 @@ USER worker
 EXPOSE 4400
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost:4400/health || exit 1
+  CMD wget -qO- http://127.0.0.1:4400/health/ready >/dev/null || exit 1
 
 WORKDIR /app/packages/video-worker
-CMD ["node", "dist/index.js"]
+ENV NODE_ENV=production
+# tsx resolves the generated database client, which is TypeScript.
+CMD ["node", "--import", "tsx", "dist/index.js"]
