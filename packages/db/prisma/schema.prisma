@@ -187,8 +187,6 @@ model Profile {
   // Who may see the page while User.isProfilePublic is on; off means only me.
   audience        ProfileAudience @default(COLLEGE)
   hiddenSections  String[]        @default([])
-  // Set by staff: the page stays inside the college.
-  restrictedAt    DateTime?
 
   // Headline & skills for public profile
   headline String?

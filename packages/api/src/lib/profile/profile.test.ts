@@ -74,7 +74,6 @@ describe("who sees what", () => {
     profile: {
       audience: "COLLEGE",
       hiddenSections: [],
-      restrictedAt: null,
       dateOfBirth: null,
       ...profile,
     },
@@ -94,11 +93,6 @@ describe("who sees what", () => {
   it.each([
     ["anyone", anyone, "ANYONE"],
     ["switched off", { ...anyone, isProfilePublic: false }, "ONLY_ME"],
-    [
-      "restricted by staff",
-      person({ audience: "ANYONE", restrictedAt: now }),
-      "COLLEGE",
-    ],
     [
       "under 18 by birth date",
       person({ audience: "ANYONE", dateOfBirth: born("2010-01-01") }),
@@ -127,20 +121,18 @@ describe("who sees what", () => {
     const order: Viewer[] = ["ANYONE", "COLLEGE", "STAFF", "SELF"];
     for (const audience of ["COLLEGE", "ANYONE"] as const)
       for (const isPublic of [true, false])
-        for (const restrictedAt of [null, now])
-          for (const dateOfBirth of [null, born("2010-01-01")])
-            for (const hiddenSections of [[], [...PROFILE_SECTIONS]]) {
-              const of = person(
-                { audience, restrictedAt, dateOfBirth, hiddenSections },
-                isPublic,
+        for (const dateOfBirth of [null, born("2010-01-01")])
+          for (const hiddenSections of [[], [...PROFILE_SECTIONS]]) {
+            const of = person(
+              { audience, dateOfBirth, hiddenSections },
+              isPublic,
+            );
+            const seen = order.map((viewer) => [...(sees(viewer, of) ?? [])]);
+            for (let i = 1; i < seen.length; i++)
+              expect(seen[i]).toEqual(
+                expect.arrayContaining(seen[i - 1] ?? []),
               );
-              const seen = order.map((viewer) => [...(sees(viewer, of) ?? [])]);
-              for (let i = 1; i < seen.length; i++)
-                expect(seen[i]).toEqual(
-                  expect.arrayContaining(seen[i - 1] ?? []),
-                );
-              if (!isPublic || restrictedAt || dateOfBirth)
-                expect(sees("ANYONE", of)).toBeNull();
-            }
+            if (!isPublic || dateOfBirth) expect(sees("ANYONE", of)).toBeNull();
+          }
   });
 });

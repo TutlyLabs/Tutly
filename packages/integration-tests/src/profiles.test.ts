@@ -312,31 +312,6 @@ describe("opening a page to anyone", () => {
     });
   });
 
-  it("can be taken back by staff, who give a reason", async () => {
-    const { user, api } = await newStudent();
-    const handle = await publish(api);
-    const restrict = { userId: user.id, restricted: true, reason: "Bad link" };
-
-    for (const denied of [api, classmate, await as(elsewhere.instructor)])
-      await expectDenied(denied.profile.restrict(restrict as never));
-    const instructor = await as(room.instructor);
-    await instructor.profile.restrict(restrict as never);
-
-    expect(await visitor.users.getPublicProfile({ username: handle })).toEqual(
-      HIDDEN,
-    );
-    expect((await pageFor(classmate, handle)).name).toBe(user.name);
-    await expectError(open(api), "BAD_REQUEST");
-    expect(
-      await db.notification.findMany({ where: { intendedForId: user.id } }),
-    ).toMatchObject([
-      { message: expect.stringContaining("Bad link") as string },
-    ]);
-
-    await instructor.profile.restrict({ userId: user.id, restricted: false });
-    expect((await pageFor(visitor, handle)).name).toBe(user.name);
-  });
-
   it("follows the older on and off switch", async () => {
     const { user, api } = await newStudent();
     await api.users.setProfilePublic({ isPublic: false });

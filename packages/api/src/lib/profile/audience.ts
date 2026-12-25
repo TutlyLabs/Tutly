@@ -23,7 +23,6 @@ export interface Visibility {
   profile: {
     audience: ProfileAudience;
     hiddenSections: string[];
-    restrictedAt: Date | null;
     dateOfBirth: Date | null;
   } | null;
 }
@@ -45,9 +44,7 @@ export function audienceOf(
 ): Audience {
   if (!isProfilePublic) return "ONLY_ME";
   if (profile?.audience !== "ANYONE") return "COLLEGE";
-  return profile.restrictedAt || isUnder18(profile.dateOfBirth, now)
-    ? "COLLEGE"
-    : "ANYONE";
+  return isUnder18(profile.dateOfBirth, now) ? "COLLEGE" : "ANYONE";
 }
 
 /** What an open page shows, whoever may open it. */

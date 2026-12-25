@@ -17,8 +17,7 @@ import {
   suggestHandles,
 } from "../lib/profile/handle";
 import { getProfilePreview } from "../lib/profile/page";
-import { requireManageableUser } from "../lib/user-management";
-import { createTRPCRouter, protectedProcedure, staffProcedure } from "../trpc";
+import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 type Reader = Pick<TRPCContext["db"], "user" | "profile">;
 
@@ -55,7 +54,7 @@ function refuse(message: string): never {
 }
 
 export const profileRouter = createTRPCRouter({
-  /** What is in force now, after age and a restriction by staff. */
+  /** What is in force now. A birth date under 18 beats the choice. */
   settings: protectedProcedure.query(async ({ ctx }) => {
     const user = await ctx.db.user.findUniqueOrThrow({
       where: { id: ctx.session.user.id },
@@ -66,7 +65,6 @@ export const profileRouter = createTRPCRouter({
             handle: true,
             audience: true,
             hiddenSections: true,
-            restrictedAt: true,
             dateOfBirth: true,
           },
         },
@@ -79,7 +77,6 @@ export const profileRouter = createTRPCRouter({
       hiddenSections: PROFILE_SECTIONS.filter((section) =>
         user.profile?.hiddenSections.includes(section),
       ),
-      restricted: Boolean(user.profile?.restrictedAt),
       under18: isUnder18(user.profile?.dateOfBirth ?? null, now),
     };
   }),
@@ -158,11 +155,9 @@ export const profileRouter = createTRPCRouter({
       if (audience === "ANYONE") {
         const profile = await ctx.db.profile.findUnique({
           where: { userId },
-          select: { handle: true, restrictedAt: true, dateOfBirth: true },
+          select: { handle: true, dateOfBirth: true },
         });
         if (!profile?.handle) refuse("Choose your link first");
-        if (profile.restrictedAt)
-          refuse("Your college keeps this profile inside the college");
         if (isUnder18(profile.dateOfBirth, new Date()))
           refuse("You can open your profile to anyone from the age of 18");
       }
@@ -196,41 +191,5 @@ export const profileRouter = createTRPCRouter({
         update: { hiddenSections },
       });
       return { hiddenSections };
-    }),
-
-  /** Staff take a page back into the college, or lift that again. */
-  restrict: staffProcedure
-    .input(
-      z.discriminatedUnion("restricted", [
-        z.object({
-          userId: z.string(),
-          restricted: z.literal(true),
-          reason: z.string().trim().min(1).max(300),
-        }),
-        z.object({ userId: z.string(), restricted: z.literal(false) }),
-      ]),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const { userId, restricted } = input;
-      await requireManageableUser(ctx, userId);
-      const restrictedAt = restricted ? new Date() : null;
-      await ctx.db.profile.upsert({
-        where: { userId },
-        create: { userId, restrictedAt },
-        update: { restrictedAt },
-      });
-      if (restricted) {
-        await ctx.db.notification.create({
-          data: {
-            intendedForId: userId,
-            causedById: ctx.session.user.id,
-            eventType: "CUSTOM_MESSAGE",
-            message: `Your profile is now visible inside your college only: ${input.reason}`,
-            customLink: "/profile",
-            mediumSent: "NOTIFICATION",
-          },
-        });
-      }
-      return { restricted };
     }),
 });
