@@ -1,10 +1,21 @@
 import { env } from "process";
 
+import { createLogger } from "@tutly/logger";
+
+const logger = createLogger("web:gitea");
+
+const upstreamFailure = (
+  message: string,
+  status: number,
+  detail: string,
+  fields: Record<string, unknown>,
+) => logger.error({ ...fields, status, detail: detail.slice(0, 300) }, message);
+
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 
 if (!GITEA_API_URL || !GITEA_ADMIN_TOKEN) {
-  console.warn("GITEA_API_URL or GITEA_ADMIN_TOKEN is not set");
+  logger.warn("gitea is not configured");
 }
 
 export const giteaClient = {
@@ -38,9 +49,10 @@ export const giteaClient = {
     if (!response.ok) {
       const error = await response.text();
       if (response.status === 409) return; // Repository already exists.
-      console.error(
-        `Failed to create repo ${owner}/${name}: ${response.status} ${error}`,
-      );
+      upstreamFailure("failed to create repo", response.status, error, {
+        owner,
+        repo: name,
+      });
       throw new Error(`Failed to create repository`);
     }
 
@@ -78,8 +90,11 @@ export const giteaClient = {
     if (!response.ok) {
       const error = await response.text();
       if (response.status === 409) return; // Repository already exists.
-      console.error(
-        `Failed to generate repo from template ${templateOwner}/${templateRepo} -> ${owner}/${name}: ${response.status} ${error}`,
+      upstreamFailure(
+        "failed to generate repo from template",
+        response.status,
+        error,
+        { templateOwner, templateRepo, owner, repo: name },
       );
       throw new Error(`Failed to generate repository from template`);
     }
@@ -128,7 +143,7 @@ export const giteaClient = {
 
     if (!response.ok) {
       const error = await response.text();
-      console.error(`Failed to create org ${org}: ${response.status} ${error}`);
+      upstreamFailure("failed to create org", response.status, error, { org });
       throw new Error(`Failed to create organization`);
     }
   },
@@ -185,8 +200,11 @@ export const giteaClient = {
         teamId = team.id;
       } else {
         const errorText = await createTeamResponse.text();
-        console.error(
-          `Failed to create team for org ${org}: ${createTeamResponse.status} ${errorText}`,
+        upstreamFailure(
+          "failed to create team",
+          createTeamResponse.status,
+          errorText,
+          { org },
         );
         throw new Error(`Failed to create team`);
       }
@@ -205,8 +223,11 @@ export const giteaClient = {
 
     if (!addMemberResponse.ok) {
       const errorText = await addMemberResponse.text();
-      console.error(
-        `Failed to add user ${username} to team ${teamId} in org ${org}: ${addMemberResponse.status} ${errorText}`,
+      upstreamFailure(
+        "failed to add user to team",
+        addMemberResponse.status,
+        errorText,
+        { org, teamId },
       );
       throw new Error(`Failed to add user to organization`);
     }
@@ -245,9 +266,7 @@ export const giteaClient = {
 
     if (!create.ok) {
       const err = await create.text();
-      console.error(
-        `Failed to create gitea user ${username}: ${create.status} ${err}`,
-      );
+      upstreamFailure("failed to create gitea user", create.status, err, {});
       throw new Error(`Failed to create user`);
     }
   },
@@ -274,9 +293,11 @@ export const giteaClient = {
         return null;
       }
       const error = await response.text();
-      console.error(
-        `Failed to get contents for ${owner}/${repo}/${filepath}: ${response.status} ${error}`,
-      );
+      upstreamFailure("failed to get contents", response.status, error, {
+        owner,
+        repo,
+        filepath,
+      });
       throw new Error(`Failed to get contents`);
     }
 
@@ -294,9 +315,10 @@ export const giteaClient = {
 
     if (!response.ok) {
       const error = await response.text();
-      console.error(
-        `Failed to get archive for ${owner}/${repo}: ${response.status} ${error}`,
-      );
+      upstreamFailure("failed to get archive", response.status, error, {
+        owner,
+        repo,
+      });
       throw new Error(`Failed to get archive`);
     }
 
@@ -443,7 +465,16 @@ export const giteaClient = {
             if (!response.ok) {
               const error = await response.text();
               const action = sha ? "update" : "create";
-              console.error("Failed to %s %s:", action, file.path, error);
+              upstreamFailure(
+                `failed to ${action} file`,
+                response.status,
+                error,
+                {
+                  owner,
+                  repo,
+                  filePath: file.path,
+                },
+              );
               throw new Error(
                 `Failed to ${action} ${JSON.stringify(file.path)}: ${error}`,
               );
@@ -452,7 +483,10 @@ export const giteaClient = {
 
           results.push({ path: file.path, success: true });
         } catch (error) {
-          console.error("Error committing %s:", file.path, error);
+          logger.error(
+            { err: error, owner, repo, filePath: file.path },
+            "commit failed",
+          );
           throw error; // Fail fast - if any file fails, abort
         }
       }
@@ -540,7 +574,10 @@ export const giteaClient = {
       try {
         await this.deleteBranch(owner, repo, tempBranchName);
       } catch (cleanupError) {
-        console.error("Failed to cleanup temp branch:", cleanupError);
+        logger.error(
+          { err: cleanupError, owner, repo },
+          "failed to clean up temp branch",
+        );
       }
       throw error;
     }

@@ -3,6 +3,7 @@ import { db } from "@tutly/db";
 import { SignJWT } from "jose";
 import { createLogger } from "@tutly/logger";
 import { auth } from "@/server/auth";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:config");
 
@@ -28,7 +29,7 @@ interface TutlyConfig {
   readonly?: string[];
 }
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     const isInstructor =
@@ -105,3 +106,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestContext(handleGet);

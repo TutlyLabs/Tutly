@@ -3,6 +3,12 @@ import { timingSafeEqual } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import express from "express";
 
+import {
+  REQUEST_ID_HEADER,
+  resolveRequestId,
+  runWithRequestContext,
+} from "@tutly/logger";
+
 import { dashboardHtml, getDashboardState } from "./dashboard.js";
 import { db } from "./db.js";
 import { env, runnerImage, runnerMode } from "./env.js";
@@ -86,6 +92,10 @@ const sweeper = setInterval(() => {
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+app.use((req, _res, next) => {
+  const requestId = resolveRequestId(req.header(REQUEST_ID_HEADER));
+  runWithRequestContext({ requestId }, next);
+});
 
 function checkSecret(
   req: express.Request,

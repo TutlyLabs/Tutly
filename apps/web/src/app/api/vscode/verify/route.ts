@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
 import { createLogger } from "@tutly/logger";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:vscode");
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const token = searchParams.get("token");
@@ -36,3 +37,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestContext(handleGet);

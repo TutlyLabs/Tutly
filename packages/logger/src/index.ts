@@ -1,9 +1,15 @@
-import { pino, stdSerializers } from "pino";
+import { hostname } from "node:os";
+
+import { pino } from "pino";
 import type { DestinationStream, Level, Logger, LoggerOptions } from "pino";
 
-import { REDACT_CENSOR, REDACT_PATHS } from "./redact";
+import { getRequestContext } from "./context";
+import { sanitize, scrubText, serializeError } from "./redact";
 
-export { REDACT_CENSOR, REDACT_PATHS, SENSITIVE_KEYS } from "./redact";
+export { getRequestContext, runWithRequestContext } from "./context";
+export type { RequestContext } from "./context";
+export { REDACT_CENSOR, isSensitiveKey, sanitize, scrubText, serializeError } from "./redact";
+export { REQUEST_ID_HEADER, isValidRequestId, resolveRequestId } from "./request-id";
 export type { Level, Logger } from "pino";
 
 export type Bindings = Record<string, unknown>;
@@ -22,17 +28,31 @@ export function resolveLevel(env: NodeJS.ProcessEnv = process.env): Level | "sil
   return "info";
 }
 
+// pino falls back to the raw error message when no message is given.
+const logMethod: NonNullable<LoggerOptions["hooks"]>["logMethod"] = function (args, method) {
+  const [first, second] = args as [unknown, unknown];
+  const err = first instanceof Error ? first : (first as { err?: unknown } | null)?.err;
+  if (second === undefined && err instanceof Error) {
+    const bindings = first instanceof Error ? { err } : (first as Bindings);
+    method.apply(this, [bindings, String(serializeError(err).message)] as never);
+    return;
+  }
+  method.apply(this, args);
+};
+
 export function buildLoggerOptions(overrides: LoggerOptions = {}): LoggerOptions {
   return {
     level: resolveLevel(),
-    redact: {
-      paths: [...REDACT_PATHS],
-      censor: REDACT_CENSOR,
+    timestamp: pino.stdTimeFunctions.isoTime,
+    base: { instance: hostname() },
+    mixin: () => ({ ...getRequestContext() }),
+    formatters: {
+      level: (label) => ({ level: label }),
+      log: sanitize,
     },
-    serializers: {
-      err: stdSerializers.err,
-      error: stdSerializers.err,
-    },
+    // The default would re-serialize what sanitize already reduced.
+    serializers: { err: (value: unknown) => value },
+    hooks: { logMethod, streamWrite: scrubText },
     ...overrides,
   };
 }
@@ -45,13 +65,26 @@ export function createRootLogger(
   destination?: DestinationStream,
 ): Logger {
   const options = buildLoggerOptions(overrides);
-  return destination ? pino(options, destination) : pino(options);
+  const root: Logger = destination ? pino(options, destination) : pino(options);
+
+  // pino skips formatters.bindings for children; they inherit this override.
+  const child = root.child;
+  root.child = function (this: Logger, bindings: Bindings, childOptions?: object) {
+    return child.call(this, sanitize(bindings), childOptions as never);
+  } as typeof root.child;
+  return root;
 }
 
 export const logger: Logger = createRootLogger();
 
 export function createLogger(name: string, bindings: Bindings = {}): Logger {
   return logger.child({ name, ...bindings });
+}
+
+/** Forwards the current request id on calls to our own services. */
+export function requestIdHeaders(): Record<string, string> {
+  const { requestId } = getRequestContext();
+  return requestId ? { "x-request-id": requestId } : {};
 }
 
 /**

@@ -3,6 +3,7 @@ import { env } from "process";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { auth } from "@/server/auth";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:git");
 
@@ -263,4 +264,6 @@ async function handleGitRequest(
   }
 }
 
-export { handleGitRequest as GET, handleGitRequest as POST };
+const handler = withRequestContext(handleGitRequest);
+
+export { handler as GET, handler as POST };

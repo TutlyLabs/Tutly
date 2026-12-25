@@ -1,10 +1,16 @@
+import {
+  getRequestContext,
+  resolveRequestId,
+  runWithRequestContext,
+} from "@tutly/logger";
+
 import { env } from "./env.js";
 import { processJob } from "./job.js";
 import { logger } from "./logger.js";
 import { requeueOrFail } from "./recovery.js";
 import { ensureRunnerImage, exitForRestart } from "./workdir.js";
 
-type Job = { testRunId: string; enqueuedAt: number };
+type Job = { testRunId: string; enqueuedAt: number; requestId: string };
 
 const pending: Job[] = [];
 const active = new Set<string>();
@@ -32,7 +38,11 @@ export function enqueue(testRunId: string) {
     logger.debug({ testRunId }, "already queued or running, ignoring");
     return;
   }
-  pending.push({ testRunId, enqueuedAt: Date.now() });
+  pending.push({
+    testRunId,
+    enqueuedAt: Date.now(),
+    requestId: resolveRequestId(getRequestContext().requestId),
+  });
   logger.info({ testRunId, depth: pending.length }, "enqueued");
   void tick();
 }
@@ -46,7 +56,9 @@ async function tick() {
       const job = pending.shift();
       if (!job) break;
       active.add(job.testRunId);
-      runJob(job.testRunId).finally(() => {
+      runWithRequestContext({ requestId: job.requestId }, () =>
+        runJob(job.testRunId),
+      ).finally(() => {
         active.delete(job.testRunId);
         void tick();
       });

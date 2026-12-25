@@ -6,10 +6,11 @@ import { resolveSession } from "@tutly/auth/api-key-session";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { auth } from "@/server/auth";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:trpc");
 
-const handler = async (req: NextRequest) => {
+const handler = withRequestContext(async (req: NextRequest) => {
   // Cookie, session bearer token or API key; all yield the same session shape.
   const { user, session, authMethod } = await resolveSession({
     auth,
@@ -38,6 +39,6 @@ const handler = async (req: NextRequest) => {
           }
         : undefined,
   });
-};
+});
 
 export { handler as GET, handler as POST };

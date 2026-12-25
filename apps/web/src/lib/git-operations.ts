@@ -7,12 +7,16 @@ import path from "path";
 import yaml from "js-yaml";
 import { minimatch } from "minimatch";
 
+import { createLogger } from "@tutly/logger";
+
+const logger = createLogger("web:git");
+
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 const GITEA_ADMIN_USER = env.GITEA_ADMIN_USER || "admin";
 
 if (!GITEA_API_URL || !GITEA_ADMIN_TOKEN) {
-  console.warn("GITEA_API_URL or GITEA_ADMIN_TOKEN is not set");
+  logger.warn("gitea is not configured");
 }
 
 /**
@@ -103,9 +107,9 @@ export async function commitAndPushZip(
           }
         }
       } catch (e) {
-        console.warn(
-          "Failed to read .tutly/config.yaml for readonly check:",
-          e,
+        logger.warn(
+          { err: e, owner, repo },
+          "failed to read config for readonly check",
         );
       }
     }
@@ -162,7 +166,7 @@ export async function commitAndPushZip(
       filesProcessed: status.files.length,
     };
   } catch (error) {
-    console.error("Git operation failed:", error);
+    logger.error({ err: error, owner, repo }, "git operation failed");
     throw new Error(
       `Failed to commit and push: ${error instanceof Error ? error.message : "Unknown error"}`,
     );
@@ -170,7 +174,10 @@ export async function commitAndPushZip(
     try {
       tmpDir.removeCallback();
     } catch (cleanupError) {
-      console.warn("Failed to cleanup temporary directory:", cleanupError);
+      logger.warn(
+        { err: cleanupError },
+        "failed to remove temporary directory",
+      );
     }
   }
 }
