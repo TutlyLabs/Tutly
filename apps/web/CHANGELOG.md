@@ -1,5 +1,41 @@
 # web
 
+## 4.13.0
+
+### Minor Changes
+
+- [#295](https://github.com/TutlyLabs/Tutly/pull/295) [`f9cc958`](https://github.com/TutlyLabs/Tutly/commit/f9cc9582600ce7c80e9722f743aecaf4a50385c6) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Show the names in an attendance report that match no student, and let staff place them.
+
+- [#268](https://github.com/TutlyLabs/Tutly/pull/268) [`d269ae5`](https://github.com/TutlyLabs/Tutly/commit/d269ae528c594645753a152567a46dfe80b85df1) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Profiles are visible to people in the same college only. Without signing in, nobody can look one up by its username.
+
+- [#279](https://github.com/TutlyLabs/Tutly/pull/279) [`0a67a0c`](https://github.com/TutlyLabs/Tutly/commit/0a67a0cc39be87107435adeabe9f02aa01bd348b) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tell students about new classes, new assignments and published scores, in the app and on their phone. Messages are grouped, phones stay silent at night, and everyone can choose what they receive.
+
+- [#269](https://github.com/TutlyLabs/Tutly/pull/269) [`9bc5c66`](https://github.com/TutlyLabs/Tutly/commit/9bc5c66d6e22d1a8f63c8a008c9485e45f62ba3a) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - YouTube videos continue where you left off, and uploads no longer lose your place when you close the page.
+
+### Patch Changes
+
+- [#299](https://github.com/TutlyLabs/Tutly/pull/299) [`90b4af7`](https://github.com/TutlyLabs/Tutly/commit/90b4af776fef876afe65ffc79b39ddd2dc6dfbb2) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Open profiles in the phone app: links to a profile from the menu, search, notifications, statistics and reports used to lead nowhere there. A shared profile link that opens the app now shows the profile too.
+
+- [#301](https://github.com/TutlyLabs/Tutly/pull/301) [`4a7378e`](https://github.com/TutlyLabs/Tutly/commit/4a7378eaab536ede7e56b8a3689cc4cdf54f90f3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Pulled two transitive dependencies up to their patched versions to clear known security advisories.
+
+- [#303](https://github.com/TutlyLabs/Tutly/pull/303) [`7f3754f`](https://github.com/TutlyLabs/Tutly/commit/7f3754f865bb65e20fad4be39918fffdef100504) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Easier to use on phones: the end of the class notes is no longer hidden behind the menu, assignment titles are readable in the list, small buttons are easier to tap, and pages move less while they load.
+
+- [#316](https://github.com/TutlyLabs/Tutly/pull/316) [`1d5e333`](https://github.com/TutlyLabs/Tutly/commit/1d5e333f55f760c8597cb2cec033534cdef32f6b) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tests an instructor hides with the "Hidden" switch stay hidden: their names, messages and number no longer reach students, and hiding a second file is saved.
+
+- [#262](https://github.com/TutlyLabs/Tutly/pull/262) [`6620c4e`](https://github.com/TutlyLabs/Tutly/commit/6620c4e59b73ce2d8505fe68cb2d15ff3a7c6bc8) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Prepare the sidebar, top bar and phone tabs of the new look. They only show when the new look is on.
+
+- [#304](https://github.com/TutlyLabs/Tutly/pull/304) [`e16e7b7`](https://github.com/TutlyLabs/Tutly/commit/e16e7b7d873c5a5e788ed8e96f9ade62fd809fd0) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add the rows, headings and panels that the pages of the new look share. They only show when the new look is on.
+
+- [#260](https://github.com/TutlyLabs/Tutly/pull/260) [`14c1dae`](https://github.com/TutlyLabs/Tutly/commit/14c1dae58b521e077cba5da1425be576cba16de6) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Prepare the colours, type and components of the new look behind a switch. Nothing changes for anyone until it is turned on.
+
+- [#320](https://github.com/TutlyLabs/Tutly/pull/320) [`b92b057`](https://github.com/TutlyLabs/Tutly/commit/b92b057db9bae9d30b837a5d6c67e60a186c3d9f) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Open your own profile inside the installed app from "View Profile", "Preview" and the account menu. These links led nowhere there.
+
+- [#313](https://github.com/TutlyLabs/Tutly/pull/313) [`8fe25db`](https://github.com/TutlyLabs/Tutly/commit/8fe25dbe5a42a095889c850e078807649988c059) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The playground editor no longer drops letters when you type fast or your computer is busy.
+
+- [#219](https://github.com/TutlyLabs/Tutly/pull/219) [`200d6fb`](https://github.com/TutlyLabs/Tutly/commit/200d6fbceaad4f560cbc10993a663650eb33f834) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Passwords now go through one shared module that can verify both the current and a stronger hash format. Existing passwords keep working, and this release does not change how new passwords are stored.
+
+- [#278](https://github.com/TutlyLabs/Tutly/pull/278) [`fba63b1`](https://github.com/TutlyLabs/Tutly/commit/fba63b1653228bc84523d90172790cad0abf95b5) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Choose who can see your profile: only you, your college, or anyone with your link. Pick a link that is easy to share, hide parts of the page, and see what others will see before you open it.
+
 ## 4.12.0
 
 ### Minor Changes
