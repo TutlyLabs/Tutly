@@ -17,20 +17,34 @@ permissions:
   packages: read
 
 jobs:
+  services:
+    name: list images
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # One file per service, holding the path of its Dockerfile.
+      - name: List services
+        id: list
+        run: |
+          list="$(cd tooling/images/services && for service in *; do
+            jq -n --arg service "$service" --rawfile path "$service" \
+              '{service: $service, dockerfile: ($path | rtrimstr("\n"))}'
+          done | jq -sc .)"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
   image:
     name: image (${{ matrix.service }})
+    needs: services
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - service: web
-            dockerfile: apps/web/Dockerfile
-          - service: video-worker
-            dockerfile: packages/video-worker/Dockerfile
-          - service: runner-orchestrator
-            dockerfile: apps/runner-orchestrator/Dockerfile
+        include: ${{ fromJSON(needs.services.outputs.list) }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
