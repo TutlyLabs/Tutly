@@ -7,6 +7,8 @@ import path from "path";
 import yaml from "js-yaml";
 import { minimatch } from "minimatch";
 
+import { isGitMetadataPath } from "./git-paths";
+
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 const GITEA_ADMIN_USER = env.GITEA_ADMIN_USER || "admin";
@@ -42,12 +44,32 @@ async function clearWorkingDirectory(workDir: string): Promise<void> {
   }
 }
 
+const MAX_ENTRIES = 10_000;
+const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
+
 /**
  * Extracts a zip buffer to the target directory
  */
-async function extractZip(zipBuffer: Buffer, targetDir: string): Promise<void> {
+export async function extractZip(
+  zipBuffer: Buffer,
+  targetDir: string,
+): Promise<void> {
   const zip = new AdmZip(zipBuffer);
+  const entries = zip.getEntries();
+  const unpacked = entries.reduce((sum, entry) => sum + entry.header.size, 0);
+  if (entries.length > MAX_ENTRIES || unpacked > MAX_UNPACKED_BYTES) {
+    throw new Error("Archive is too large");
+  }
+  for (const entry of entries) {
+    if (isGitMetadataPath(entry.entryName)) zip.deleteEntry(entry);
+  }
   zip.extractAllTo(targetDir, true);
+}
+
+function withoutToken(message: string): string {
+  return GITEA_ADMIN_TOKEN
+    ? message.replaceAll(GITEA_ADMIN_TOKEN, "[redacted]")
+    : message;
 }
 
 /**
@@ -165,10 +187,11 @@ export async function commitAndPushZip(
       filesProcessed: status.files.length,
     };
   } catch (error) {
-    console.error("Git operation failed:", error);
-    throw new Error(
-      `Failed to commit and push: ${error instanceof Error ? error.message : "Unknown error"}`,
+    const message = withoutToken(
+      error instanceof Error ? error.message : "Unknown error",
     );
+    console.error("Git operation failed:", message);
+    throw new Error(`Failed to commit and push: ${message}`);
   } finally {
     try {
       tmpDir.removeCallback();

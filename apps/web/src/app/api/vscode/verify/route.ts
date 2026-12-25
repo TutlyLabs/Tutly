@@ -16,6 +16,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Missing token" }, { status: 400 });
     }
 
+    if (!process.env.TUTLY_VSCODE_SECRET) {
+      throw new Error("TUTLY_VSCODE_SECRET is not set");
+    }
     const secret = new TextEncoder().encode(process.env.TUTLY_VSCODE_SECRET);
 
     try {

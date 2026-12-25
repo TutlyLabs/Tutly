@@ -1,6 +1,5 @@
 "use client";
 
-import type { Attachment } from "@tutly/db/browser";
 import { FileType } from "@tutly/db/browser";
 import dayjs from "dayjs";
 import { useEffect, useState, useRef } from "react";
@@ -56,7 +55,7 @@ import {
 } from "@tutly/ui/dropdown-menu";
 import { Input } from "@tutly/ui/input";
 import { ScrollArea } from "@tutly/ui/scroll-area";
-import { api } from "@/trpc/react";
+import { api, type RouterOutputs } from "@/trpc/react";
 import { Skeleton } from "@tutly/ui/skeleton";
 
 import EditClassDialog from "./EditClassDialog";
@@ -64,6 +63,9 @@ import NewAttachmentPage from "./NewAssignments";
 import LinkAssignmentDialog from "./LinkAssignmentDialog";
 import AttendanceIndicator from "./AttendanceIndicator";
 import StudentAttendanceIndicator from "./StudentAttendanceIndicator";
+
+type Attachment =
+  RouterOutputs["classes"]["getClassDetails"]["attachments"][number];
 
 interface ClassProps {
   courseId: string;

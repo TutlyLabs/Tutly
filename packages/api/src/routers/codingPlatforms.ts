@@ -5,6 +5,7 @@ import {
   getPlatformScores,
   validatePlatformHandles,
 } from "../lib/coding-platforms";
+import { organizationUserFilter } from "../lib/authorization";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const codingPlatformsRouter = createTRPCRouter({
@@ -15,7 +16,6 @@ export const codingPlatformsRouter = createTRPCRouter({
   // Non-privileged viewers also respect the target user's `isProfilePublic` flag.
   getOrgCodingProfiles: protectedProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
-    const orgId = currentUser.organizationId;
     const isPrivileged =
       currentUser.role === "INSTRUCTOR" || currentUser.role === "ADMIN";
 
@@ -60,7 +60,7 @@ export const codingPlatformsRouter = createTRPCRouter({
     const profiles = await ctx.db.profile.findMany({
       where: {
         user: {
-          organizationId: orgId ?? undefined,
+          AND: [organizationUserFilter(currentUser)],
           ...(allowedUsernames
             ? { username: { in: Array.from(allowedUsernames) } }
             : {}),
