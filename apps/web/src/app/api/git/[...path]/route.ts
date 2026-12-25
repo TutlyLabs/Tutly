@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "process";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
+import { assignmentRepoAccess, submissionRepoAccess } from "@/lib/git-access";
 import { auth } from "@/server/auth";
 
 const logger = createLogger("web:api:git");
@@ -90,9 +91,7 @@ async function handleGitRequest(
 
   // pathParts: ["assignment", "123", "info", "refs"] OR ["submission", "456", "git-upload-pack"]
   const type = pathParts[0]; // "assignment" | "submission"
-  const id = pathParts[1];
-
-  let cleanId = id;
+  let cleanId = pathParts[1] ?? "";
   let gitPathParts = pathParts.slice(2);
 
   // Append extra path parts extracted from token
@@ -104,39 +103,18 @@ async function handleGitRequest(
     cleanId = cleanId.replace(/\.git$/, "");
   }
 
-  // Resolve the target Gitea repository path and associated Course ID based on the request type.
-  let targetRepoPath: string | null = null;
-  let courseId: string | null = null;
+  const access =
+    type === "assignment"
+      ? await assignmentRepoAccess(db, session.user, cleanId)
+      : await submissionRepoAccess(db, session.user, cleanId);
 
-  if (type === "assignment") {
-    const attachment = await db.attachment.findUnique({
-      where: { id: cleanId },
-      select: {
-        gitTemplateRepo: true,
-        courseId: true,
-      },
-    });
-    targetRepoPath = attachment?.gitTemplateRepo || null;
-    courseId = attachment?.courseId || null;
-  } else if (type === "submission") {
-    const submission = await db.submission.findUnique({
-      where: { id: cleanId },
-      select: {
-        gitRepoPath: true,
-        assignment: {
-          select: {
-            courseId: true,
-          },
-        },
-      },
-    });
-    targetRepoPath = submission?.gitRepoPath || null;
-    courseId = submission?.assignment?.courseId || null;
-  }
-
-  if (!targetRepoPath) {
+  if (!access) {
     return new NextResponse("Repo not found", { status: 404 });
   }
+  if (!(req.method === "POST" ? access.canWrite : access.canRead)) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
+  const targetRepoPath = access.repoPath;
 
   if (!REPO_PATH_RE.test(targetRepoPath)) {
     return new NextResponse("Bad request", { status: 400 });
@@ -172,53 +150,10 @@ async function handleGitRequest(
     return new NextResponse("Bad request", { status: 400 });
   }
 
-  // Verify that the user is enrolled in the course and has the necessary permissions.
-  if (courseId) {
-    const enrollment = await db.enrolledUsers.findFirst({
-      where: {
-        username: session.user.username,
-        courseId: courseId,
-      },
-      include: {
-        user: true,
-      },
-    });
-
-    if (!enrollment) {
-      return new NextResponse("Forbidden: Not enrolled in this course", {
-        status: 403,
-      });
-    }
-
-    // For template repositories (Assignments), only Instructors and Admins are permitted to push changes.
-    if (type === "assignment" && req.method === "POST") {
-      if (
-        enrollment.user.role !== "INSTRUCTOR" &&
-        enrollment.user.role !== "ADMIN"
-      ) {
-        return new NextResponse(
-          "Forbidden: Only instructors can modify template repositories",
-          { status: 403 },
-        );
-      }
-    }
-
-    // For submission repositories, only the Student (owner) or Mentors are permitted to push changes.
-    if (type === "submission" && req.method === "POST") {
-      if (
-        enrollment.user.role !== "STUDENT" &&
-        enrollment.user.role !== "MENTOR"
-      ) {
-        return new NextResponse(
-          "Forbidden: Only students can modify submission repositories",
-          { status: 403 },
-        );
-      }
-    }
-  }
-
   // Proxy to Gitea
   headers.set("Authorization", `token ${GITEA_ADMIN_TOKEN}`); // Overwrite with Gitea admin token for proxy
+  headers.delete("cookie");
+  headers.delete("x-api-key");
   headers.delete("host");
   headers.delete("connection");
 

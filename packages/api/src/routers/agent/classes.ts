@@ -6,6 +6,8 @@ import {
   requireClassReadAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
+  requireFolderForCourse,
+  requireVideoLinkAccess,
 } from "../../lib/authorization";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import {
@@ -165,6 +167,12 @@ export const agentClassesRouter = createTRPCRouter({
           code: "BAD_REQUEST",
           message: "Pass folderId or folderName, not both",
         });
+      }
+      if (input.folderId) {
+        await requireFolderForCourse(ctx, input.folderId, input.courseId);
+      }
+      if (input.video?.videoId) {
+        await requireVideoLinkAccess(ctx, input.video.videoId);
       }
 
       const videoType = input.video?.type ?? "YOUTUBE";

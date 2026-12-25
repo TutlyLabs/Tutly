@@ -60,7 +60,10 @@ interface NewAttachmentPageProps {
   courseId?: string;
   classId?: string;
   isEditing?: boolean;
-  attachment?: Attachment;
+  attachment?: Omit<
+    Attachment,
+    "gitTemplateRepo" | "hiddenTestFiles" | "sandboxTemplate"
+  >;
   onCancel?: () => void;
   onComplete?: () => void;
 }

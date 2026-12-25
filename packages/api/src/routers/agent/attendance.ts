@@ -100,11 +100,22 @@ export const agentAttendanceRouter = createTRPCRouter({
   summary: protectedProcedure
     .input(z.object({ classId: z.string() }))
     .query(async ({ ctx, input }) => {
+      requireGrant(ctx.session, "attendance", "list");
       const cls = await requireClassReadAccess(ctx, input.classId);
+      const { user } = ctx.session;
+      const enrolment = {
+        courseId: cls.courseId,
+        ...(user.role === "MENTOR" ? { mentorUsername: user.username } : {}),
+      };
 
       const [records, enrolledCount] = await Promise.all([
         ctx.db.attendance.findMany({
-          where: { classId: input.classId },
+          where: {
+            classId: input.classId,
+            ...(user.role === "MENTOR"
+              ? { user: { enrolledUsers: { some: enrolment } } }
+              : {}),
+          },
           select: {
             username: true,
             attended: true,
@@ -114,7 +125,7 @@ export const agentAttendanceRouter = createTRPCRouter({
           orderBy: { username: "asc" },
         }),
         ctx.db.enrolledUsers.count({
-          where: { courseId: cls.courseId, user: { role: "STUDENT" } },
+          where: { ...enrolment, user: { role: "STUDENT" } },
         }),
       ]);
 
