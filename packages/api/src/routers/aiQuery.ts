@@ -187,7 +187,7 @@ export const aiQueryRouter = createTRPCRouter({
                 deadline.aborted ||
                 error instanceof GeminiResponseError ||
                 (error instanceof ServiceUnavailableError &&
-                  !(error.cause instanceof TypeError));
+                  !(error.reason instanceof TypeError));
               if (isFinal) throw error;
               const waitTime = 500 + Math.pow(2, attempt) * 1000;
               logger.warn(

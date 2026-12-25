@@ -5,9 +5,10 @@ const logger = createLogger("api:outbound");
 export class ServiceUnavailableError extends Error {
   constructor(
     readonly service: string,
-    options?: ErrorOptions,
+    /** The network error; missing when the call was not sent. */
+    readonly reason?: unknown,
   ) {
-    super(`${service} is not responding. Please try again later.`, options);
+    super(`${service} is not responding. Please try again later.`);
     this.name = "ServiceUnavailableError";
   }
 }
@@ -82,7 +83,7 @@ export function createOutboundFetch({
       clearTimeout(timer);
       if (init?.signal?.aborted) throw err;
       recordFailure({ err });
-      throw new ServiceUnavailableError(service, { cause: err });
+      throw new ServiceUnavailableError(service, err);
     }
     if (untilHeaders) clearTimeout(timer);
 
