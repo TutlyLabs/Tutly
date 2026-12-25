@@ -297,7 +297,7 @@ export default function TabView({
                                   onClick={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    openProfile(menteeMentor(mentee));
+                                    openProfile(menteeMentor(mentee) ?? "");
                                   }}
                                 >
                                   @{menteeMentor(mentee)}

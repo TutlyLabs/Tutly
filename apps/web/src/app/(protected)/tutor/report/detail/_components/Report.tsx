@@ -491,7 +491,7 @@ const Report = ({
                               formatAttendance(row[key])
                             ) : column === "Username" ? (
                               <Link
-                                href={profilePath(row[key])}
+                                href={profilePath(String(row[key]))}
                                 className="text-primary hover:underline"
                               >
                                 {row[key]}
