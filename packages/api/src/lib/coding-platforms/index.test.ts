@@ -16,7 +16,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("validatePlatformHandles", () => {
-  it("checks every platform even when some are down", async () => {
+  it("tells a wrong handle from a platform that is down", async () => {
     respond.mockImplementation((url) => {
       if (url.includes("github")) return new Response("{}", { status: 404 });
       if (url.includes("codechef")) return new Response("", { status: 503 });
@@ -34,7 +34,18 @@ describe("validatePlatformHandles", () => {
       }),
     ).toEqual({
       valid: false,
-      invalidFields: ["github", "codechef", "codeforces"],
+      invalidFields: ["github"],
+      unavailableFields: ["codechef", "codeforces"],
+    });
+  });
+
+  it("accepts a profile when nothing could be checked", async () => {
+    respond.mockImplementation(() => new Response("", { status: 500 }));
+    const { validatePlatformHandles } = await load();
+    expect(await validatePlatformHandles({ leetcode: "someone" })).toEqual({
+      valid: true,
+      invalidFields: [],
+      unavailableFields: ["leetcode"],
     });
   });
 

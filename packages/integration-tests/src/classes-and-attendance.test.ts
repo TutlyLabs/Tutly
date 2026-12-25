@@ -299,7 +299,7 @@ describe("attendance", () => {
     });
   });
 
-  it.fails("handles a second upload for the same class", async () => {
+  it("handles a second upload for the same class", async () => {
     const rows = [{ username: room.student.username, Duration: 60 }];
     await upload(rows);
     await expectHandled(upload(rows));
