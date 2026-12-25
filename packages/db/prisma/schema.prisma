@@ -695,6 +695,8 @@ model VideoProgress {
   videoId     String
   positionSec Int
   durationSec Int?
+  // Marked as done, so possibly only the student's own word.
+  completedAt DateTime?
 
   // Only for videos that cannot be measured: time with the class open and in
   // use, and time spent on its notes. Such a row may have no position yet.

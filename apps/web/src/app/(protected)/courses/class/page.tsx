@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { Navigate } from "@/components/auth/Navigate";
@@ -9,6 +9,7 @@ import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@tutly/ui/sheet";
 import { useIsMobile } from "@tutly/hooks";
 import { PageLayout } from "@/components/PageLayout";
+import { api } from "@/trpc/react";
 
 import ClassSidebar from "./_components/classSidebar";
 import Class from "./_components/Class";
@@ -20,6 +21,12 @@ export default function ClassPage() {
   const classId = sp.get("classId");
   const isMobile = useIsMobile();
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  const { mutate: openClass } = api.classPage.open.useMutation();
+  const isSignedIn = Boolean(user);
+  useEffect(() => {
+    if (isSignedIn && classId) openClass({ classId });
+  }, [isSignedIn, classId, openClass]);
 
   if (!user) return <FullPageSpinnerSkeleton />;
   if (!id || !classId) return <Navigate to="/courses" />;

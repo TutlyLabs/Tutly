@@ -138,6 +138,19 @@ Days are India days, written as `YYYY-MM-DD`. A week is named after its Monday.
 Use `dayKeyOf` and `weekKeyOf` rather than `Date` methods, which follow the time
 zone of the server or the browser.
 
+## Classes
+
+`classPage` works without a feature flag.
+
+- A `VideoProgress` row means that the student opened the class page, even with
+  `positionSec: 0`. Never create one for a student who has not.
+- `completedAt` can be the student's own word, because most videos are embeds
+  that report nothing. Points, badges and certificates must not read it, and
+  screens say "marked as done", not "watched".
+- The next class for a student is the first one that can be watched after the
+  last one they attended, opened or handed in work for. `classesCtes` in
+  `lib/classroom/classes.ts` is the only place that decides it.
+
 ## Deleting
 
 - Deleting a course or a class keeps the points earned there.
