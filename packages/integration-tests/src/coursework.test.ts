@@ -324,6 +324,66 @@ describe("grading", () => {
   });
 });
 
+describe("a student sees a mark", () => {
+  let submissionId: string;
+
+  beforeEach(async () => {
+    ({ id: submissionId } = await submitLink(student));
+  });
+
+  const mark = (score: number | null) =>
+    mentor.points.addPoints({
+      submissionId,
+      marks: [{ category: "OTHER", score }],
+    });
+
+  const expectSeen = async (score: number | null) => {
+    const graded = score !== null;
+    const work = { submissions: [{ points: graded ? [{ score }] : [] }] };
+    expect(await student.assignments.getAssignmentsPageData()).toMatchObject({
+      assignments: [{ classes: [{ attachments: [work] }] }],
+    });
+    expect(
+      await student.assignments.getAssignmentDetailData({
+        assignmentId: room.assignment.id,
+      }),
+    ).toMatchObject({ assignment: work });
+    expect(await student.dashboard.getStudentDashboardData()).toMatchObject({
+      courses: [{ assignmentsSubmitted: 1, totalPoints: score ?? 0 }],
+    });
+    expect(
+      await student.statistics.studentBarchartData({
+        courseId: room.course.id,
+      }),
+    ).toMatchObject({
+      evaluated: graded ? 1 : 0,
+      unreviewed: graded ? 0 : 1,
+      totalPoints: score ?? 0,
+    });
+  };
+
+  it("as it is after each change, and as ungraded once it is removed", async () => {
+    await expectSeen(null);
+    for (const score of [8, 5, 0, null, 6]) {
+      await mark(score);
+      await expectSeen(score);
+    }
+  });
+
+  it("no longer when the submission is deleted", async () => {
+    await mark(8);
+    await mentor.submissions.deleteSubmission({ submissionId });
+    expect(await student.dashboard.getStudentDashboardData()).toMatchObject({
+      courses: [{ assignmentsSubmitted: 0, totalPoints: 0 }],
+    });
+    expect(
+      await student.statistics.studentBarchartData({
+        courseId: room.course.id,
+      }),
+    ).toMatchObject({ evaluated: 0, unsubmitted: 1, totalPoints: 0 });
+  });
+});
+
 describe("totals", () => {
   /**
    * Two assignments in one course. `student` has both graded (12 and 5) and
