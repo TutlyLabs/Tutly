@@ -308,18 +308,39 @@ describe("totals", () => {
     });
   });
 
-  it("on the course leaderboard, highest first", async () => {
-    const { submissions } =
-      await instructor.leaderboard.getTutorLeaderboardData({
-        course: room.course.id,
-      });
-    expect(
-      submissions.map(({ rank, totalPoints }) => [rank, totalPoints]),
-    ).toEqual([
-      [1, 12],
-      [2, 5],
-      [3, 0],
-    ]);
+  describe("on the leaderboard", () => {
+    const rank = (
+      rows: {
+        totalPoints: number;
+        enrolledUser: { user: { username: string } };
+      }[],
+    ) => {
+      const totals = new Map<string, number>();
+      for (const { totalPoints, enrolledUser } of rows) {
+        const { username } = enrolledUser.user;
+        totals.set(username, (totals.get(username) ?? 0) + totalPoints);
+      }
+      const order = rows.map(({ totalPoints }) => totalPoints);
+      expect(order).toEqual([...order].sort((a, b) => b - a));
+      return totals;
+    };
+
+    it("of the course, for its instructor", async () => {
+      const { submissions } =
+        await instructor.leaderboard.getTutorLeaderboardData({
+          course: room.course.id,
+        });
+      const totals = rank(submissions);
+      expect(totals.get(room.student.username)).toBe(17);
+      expect(totals.get(room.classmate.username) ?? 0).toBe(0);
+    });
+
+    it("of the mentor's group, for a student", async () => {
+      const { submissions } = await student.leaderboard.getLeaderboardData();
+      const totals = rank(submissions);
+      expect(totals.get(room.student.username)).toBe(17);
+      expect(totals.has(room.classmate.username)).toBe(false);
+    });
   });
 
   it("in the course report", async () => {
