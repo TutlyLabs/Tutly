@@ -231,6 +231,35 @@ describe("getPublicProfile", () => {
     return result;
   };
 
+  it("hides unknown, private and disabled behind one answer", async () => {
+    const hidden = { isPrivate: true } as const;
+    const base = {
+      id: "owner",
+      username: "OWNER",
+      role: "STUDENT",
+      organizationId: "org-a",
+      isProfilePublic: true,
+      disabledAt: null,
+      profile,
+      enrolledUsers: [],
+    };
+    const cases = [
+      null,
+      { ...base, isProfilePublic: false },
+      { ...base, disabledAt: new Date() },
+    ];
+    for (const row of cases) {
+      const scoped = {
+        ...db,
+        user: { findUnique: vi.fn().mockResolvedValue(row) },
+      };
+      const result = await caller(null, scoped).getPublicProfile({
+        username: "OWNER",
+      });
+      expect(result).toEqual(hidden);
+    }
+  });
+
   it("shows visitors only what the page displays", async () => {
     const result = await load(null);
     expect(result).not.toHaveProperty("organizationId");
