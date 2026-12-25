@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+import { documentSecurityHeaders } from "./src/lib/security-headers";
+
 const isCapacitor = process.env.NEXT_PUBLIC_BUILD_TARGET === "capacitor";
 
 const nextConfig: NextConfig = {
@@ -8,6 +10,9 @@ const nextConfig: NextConfig = {
   ...(isCapacitor
     ? {}
     : { outputFileTracingRoot: path.join(__dirname, "../..") }),
+
+  // Do not advertise the framework.
+  poweredByHeader: false,
 
   typescript: { ignoreBuildErrors: true },
 
@@ -27,6 +32,12 @@ const nextConfig: NextConfig = {
         },
         async headers() {
           return [
+            {
+              // Every document and asset carries the base protections; the CSP
+              // rides along and is report-only until CSP_ENFORCE is set.
+              source: "/:path*",
+              headers: documentSecurityHeaders(),
+            },
             {
               source: "/.well-known/apple-app-site-association",
               headers: [

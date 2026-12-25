@@ -1,0 +1,108 @@
+/**
+ * Security response headers for the web app.
+ *
+ * The CSP ships in report-only mode: it never blocks a request, it only reports
+ * what an enforced policy would have blocked. Set `CSP_ENFORCE=true` once the
+ * reports are quiet to switch the same policy to enforcing. `CSP_REPORT_URI`,
+ * if set, is where violation reports are sent.
+ */
+
+function origin(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url.startsWith("http") ? url : `https://${url}`).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The playground runs the self-hosted bundler and renders submissions. When the
+ * bundler or preview origin is configured away from the app, it is added here so
+ * the frame and its network calls are allowed; empty means same-origin.
+ */
+function previewOrigins(): string[] {
+  return [
+    origin(process.env.NEXT_PUBLIC_SANDPACK_BUNDLER_URL),
+    origin(process.env.NEXT_PUBLIC_PREVIEW_ORIGIN),
+  ].filter((value): value is string => Boolean(value));
+}
+
+// Hosts the app embeds today: class videos and CodeSandbox submissions.
+const FRAME_HOSTS = [
+  "https://www.youtube.com",
+  "https://youtube.com",
+  "https://drive.google.com",
+  "https://player.vimeo.com",
+  "https://codesandbox.io",
+  "https://*.codesandbox.io",
+];
+
+const CONNECT_HOSTS = ["https://*.crisp.chat", "wss://*.crisp.chat"];
+
+export function buildContentSecurityPolicy(): string {
+  const preview = previewOrigins();
+  const directives: Record<string, string[]> = {
+    "default-src": ["'self'"],
+    // 'unsafe-inline' and 'unsafe-eval': Next injects inline bootstrap scripts
+    // and the self-hosted bundler compiles with eval. Tighten with nonces when
+    // the app no longer needs inline scripts.
+    "script-src": [
+      "'self'",
+      "'unsafe-inline'",
+      "'unsafe-eval'",
+      "blob:",
+      ...preview,
+    ],
+    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    "img-src": ["'self'", "data:", "blob:", "https:", "http:"],
+    "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+    "connect-src": ["'self'", "https:", "wss:", ...CONNECT_HOSTS, ...preview],
+    "frame-src": ["'self'", "blob:", ...FRAME_HOSTS, ...preview],
+    "worker-src": ["'self'", "blob:"],
+    "child-src": ["'self'", "blob:"],
+    "media-src": ["'self'", "https:", "blob:", "data:"],
+    "object-src": ["'none'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'"],
+    "frame-ancestors": ["'self'"],
+  };
+  const policy = Object.entries(directives)
+    .map(([name, values]) => `${name} ${values.join(" ")}`)
+    .join("; ");
+  const report = process.env.CSP_REPORT_URI;
+  return report ? `${policy}; report-uri ${report}` : policy;
+}
+
+export function cspEnforced(): boolean {
+  return process.env.CSP_ENFORCE === "true";
+}
+
+/** Headers safe on every route, assets included. */
+export const BASE_SECURITY_HEADERS: { key: string; value: string }[] = [
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+  },
+];
+
+/** The document headers: the base set plus the CSP. */
+export function documentSecurityHeaders(): { key: string; value: string }[] {
+  return [
+    ...BASE_SECURITY_HEADERS,
+    {
+      key: cspEnforced()
+        ? "Content-Security-Policy"
+        : "Content-Security-Policy-Report-Only",
+      value: buildContentSecurityPolicy(),
+    },
+  ];
+}
