@@ -558,6 +558,9 @@ model Class {
   meetingId       String?
   meetingPasscode String?
 
+  // "After this class you can …", written by staff and shown to students.
+  outcome String?
+
   liveSession        ClassLiveSession?
   presence           ClassPresence[]
   study              ClassStudy[]

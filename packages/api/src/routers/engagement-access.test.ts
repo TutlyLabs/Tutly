@@ -41,12 +41,15 @@ const UNGATED = [
   "engagement.settings",
   "engagement.updateSettings",
 ];
+/** Belong to a course, and work with every feature off. */
+const ALWAYS_ON: string[] = [];
 /** What the checks in front of a handler answer; a handler may say anything. */
 const REFUSED =
   /^UNAUTHORIZED|not switched on|do not have permission|(Course|Class) not found/;
-const gated = procedures.filter(
+const inCourse = procedures.filter(
   (path) => !path.startsWith("features.") && !UNGATED.includes(path),
 );
+const gated = inCourse.filter((path) => !ALWAYS_ON.includes(path));
 
 interface World {
   role?: Role;
@@ -141,7 +144,8 @@ describe("every engagement procedure", () => {
     expect(new Set(procedures.map((path) => path.split(".")[0]))).toEqual(
       new Set(ROUTERS),
     );
-    for (const path of UNGATED) expect(procedures).toContain(path);
+    for (const path of [...UNGATED, ...ALWAYS_ON])
+      expect(procedures).toContain(path);
   });
 
   it.each(procedures)("%s needs an account", async (path) => {
@@ -157,12 +161,17 @@ describe("every engagement procedure", () => {
     }
   });
 
+  it.each(ALWAYS_ON)("%s works with every feature off", async (path) => {
+    const { attempt } = setup({ role: "SUPER_ADMIN", released: false });
+    expect((await attempt(path)).text).not.toMatch(REFUSED);
+  });
+
   it.each(gated)("%s is reachable once on", async (path) => {
     const { attempt } = setup({ role: "SUPER_ADMIN", on: true });
     expect((await attempt(path)).text).not.toMatch(REFUSED);
   });
 
-  it.each(gated)("%s is closed to people outside the course", async (path) => {
+  it.each(inCourse)("%s is closed to outsiders", async (path) => {
     const { attempt } = setup({ enrolled: false, on: true });
     expect((await attempt(path)).text).toMatch(REFUSED);
   });
