@@ -9,6 +9,7 @@ import type {
 import { hasPermission } from "@tutly/auth/access-control";
 
 import type { AuthedSessionContext } from "../../trpc";
+import { parseIndiaTime } from "../../lib/india-time";
 
 /**
  * Branch-aware grant check. An upsert needs `create` on one path and `update` on
@@ -61,7 +62,7 @@ export const isoDateSchema = z
   .refine((value) => !Number.isNaN(Date.parse(value)), {
     message: "Expected an ISO 8601 date or date-time",
   })
-  .transform((value) => new Date(value));
+  .transform(parseIndiaTime);
 
 export const testCaseSchema = z.object({
   title: titleSchema,
