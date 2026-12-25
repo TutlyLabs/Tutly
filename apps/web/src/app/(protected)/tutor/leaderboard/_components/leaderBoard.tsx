@@ -77,7 +77,7 @@ const LeaderBoard = ({
     .sort((a, b) => a.title.localeCompare(b.title));
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4 md:pb-14">
       <div className="flex items-end justify-between gap-3">
         <div>
           <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">

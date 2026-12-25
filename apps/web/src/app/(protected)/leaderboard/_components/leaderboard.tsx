@@ -47,7 +47,7 @@ export default function Leaderboard({
   const rest = leaderboardData.filter((entry) => entry.rank > 3);
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
+    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5 md:pb-14">
       {/* Header */}
       <div className="flex items-end justify-between gap-3">
         <div>
