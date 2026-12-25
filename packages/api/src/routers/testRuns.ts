@@ -10,8 +10,7 @@ import {
 import { withLock } from "../lib/idempotency";
 import { enqueueTestRun, enqueueTestRunBatch } from "../lib/runner-client";
 import {
-  canReplaceTestScore,
-  isReviewSettled,
+  SELF_REPORTED_TEST_TRIGGER,
   trustedTestResults,
 } from "../lib/submission-rules";
 import { queueTestRun } from "../lib/submission-writes";
@@ -119,21 +118,6 @@ export const testRunsRouter = createTRPCRouter({
         ...reported,
         score: Math.min(reported.score, reported.maxScore),
       };
-      const [existingPoint, existingReview] = await Promise.all([
-        ctx.db.point.findUnique({
-          where: {
-            submissionId_category: {
-              submissionId: submission.id,
-              category: "TESTS",
-            },
-          },
-          select: { source: true },
-        }),
-        ctx.db.submissionReview.findUnique({
-          where: { submissionId: submission.id },
-          select: { status: true },
-        }),
-      ]);
       const status = score.score >= score.maxScore ? "PASSED" : "FAILED";
       const completedAt = new Date();
 
@@ -143,7 +127,7 @@ export const testRunsRouter = createTRPCRouter({
           assignmentId: submission.attachmentId,
           serviceConnectionId: input.serviceConnectionId ?? null,
           provider: input.provider,
-          trigger: input.trigger,
+          trigger: SELF_REPORTED_TEST_TRIGGER,
           status,
           visiblePassed: score.passed,
           visibleTotal: score.total,
@@ -162,74 +146,8 @@ export const testRunsRouter = createTRPCRouter({
         },
       });
 
-      if (!canReplaceTestScore(existingPoint) || isReviewSettled(existingReview)) {
-        return run;
-      }
-
-      await ctx.db.point.upsert({
-        where: {
-          submissionId_category: {
-            submissionId: submission.id,
-            category: "TESTS",
-          },
-        },
-        create: {
-          submissionId: submission.id,
-          category: "TESTS",
-          score: score.score,
-          maxScore: score.maxScore,
-          source: "tests",
-          testRunId: run.id,
-          feedback:
-            status === "PASSED"
-              ? "Visible tests passed."
-              : "Visible tests need attention.",
-          metadata: {
-            trigger: input.trigger,
-            provider: input.provider,
-          } as never,
-        },
-        update: {
-          score: score.score,
-          maxScore: score.maxScore,
-          source: "tests",
-          testRunId: run.id,
-          feedback:
-            status === "PASSED"
-              ? "Visible tests passed."
-              : "Visible tests need attention.",
-          metadata: {
-            trigger: input.trigger,
-            provider: input.provider,
-          } as never,
-        },
-      });
-
-      const reviewStatus =
-        hiddenCount > 0
-          ? "NEEDS_REVIEW"
-          : status === "PASSED"
-            ? "AUTO_SCORED"
-            : "NEEDS_REVIEW";
-
-      await ctx.db.submissionReview.upsert({
-        where: { submissionId: submission.id },
-        create: {
-          submissionId: submission.id,
-          assignmentId: submission.attachmentId,
-          status: reviewStatus,
-          autoScore: score.score,
-          maxScore: score.maxScore,
-          testRunId: run.id,
-        },
-        update: {
-          status: reviewStatus,
-          autoScore: score.score,
-          maxScore: score.maxScore,
-          testRunId: run.id,
-        },
-      });
-
+      // A self-reported run is feedback for the student only: it never writes a
+      // Point or changes the review. Test points come from the runner and staff.
       return run;
     }),
 

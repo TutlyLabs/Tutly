@@ -86,6 +86,13 @@ export async function requireArtifactReadAccess(
 /** Results a student reports never replace a runner's or a reviewer's score. */
 const SELF_REPORTED = "tests";
 
+/**
+ * Server-set trigger for a student's own run. Set here, never from the request,
+ * so a self-reported run cannot be stored as if an official one, and staff
+ * views can leave these out. Official runs use their own triggers.
+ */
+export const SELF_REPORTED_TEST_TRIGGER = "student-visible";
+
 export function canReplaceTestScore(
   existing: { source: string | null } | null,
 ) {
