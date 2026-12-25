@@ -26,6 +26,7 @@ import "@vidstack/react/player/styles/plyr/theme.css";
 
 import { cn, formatDurationSeconds } from "@tutly/utils";
 
+import { useWatchProgress } from "@/hooks/use-watch-progress";
 import { api } from "@/trpc/react";
 import { isNative } from "@/lib/native";
 import { getOfflineVideo, type OfflineVideoMeta } from "@/lib/offline-video";
@@ -64,16 +65,12 @@ export default function HlsVideoPlayer({
   const [isOnline, setIsOnline] = useState(true);
   const router = useRouter();
   const utils = api.useUtils();
-  const playerRef = useRef<MediaPlayerInstance | null>(null);
-  const lastSavedPositionRef = useRef(0);
-  const lastSaveAtRef = useRef(0);
-  const restoredRef = useRef(false);
-
-  const savedProgressQuery = api.videos.getProgress.useQuery(
-    { videoId },
-    { staleTime: 60_000 },
+  const [player, setPlayer] = useState<MediaPlayerInstance | null>(null);
+  const hasResumed = useRef(false);
+  const { startAtSec, update, flush } = useWatchProgress(
+    videoId,
+    initialPlaylistUrl ?? "",
   );
-  const saveProgress = api.videos.saveProgress.useMutation();
 
   useEffect(() => {
     let mounted = true;
@@ -135,41 +132,23 @@ export default function HlsVideoPlayer({
     }
   }, [current?.status, classId, router, utils]);
 
-  const savedProgressData = savedProgressQuery.data;
   useEffect(() => {
-    const player = playerRef.current;
     if (!player) return;
-    const unsub = player.subscribe(({ currentTime, duration }) => {
-      if (!restoredRef.current && duration > 0) {
-        const saved = savedProgressData?.positionSec ?? 0;
-        if (saved > 3 && saved < duration - 3) {
-          player.currentTime = saved;
-        }
-        restoredRef.current = true;
+    return player.subscribe(({ currentTime, duration, paused }) => {
+      if (!hasResumed.current && duration > 0 && startAtSec !== undefined) {
+        hasResumed.current = true;
+        // Whoever has pressed play already stays where they are.
+        if (startAtSec && startAtSec < duration && currentTime < 3)
+          player.currentTime = startAtSec;
+        return;
       }
-
-      const pos = Math.floor(currentTime);
-      const now = Date.now();
-      if (
-        pos > 0 &&
-        Math.abs(pos - lastSavedPositionRef.current) >= 5 &&
-        now - lastSaveAtRef.current >= 10_000
-      ) {
-        lastSavedPositionRef.current = pos;
-        lastSaveAtRef.current = now;
-        const dur =
-          duration && Number.isFinite(duration)
-            ? Math.floor(duration)
-            : undefined;
-        saveProgress.mutate({
-          videoId,
-          positionSec: pos,
-          ...(dur !== undefined ? { durationSec: dur } : {}),
-        });
-      }
+      update({
+        positionSec: currentTime,
+        durationSec: duration,
+        isPlaying: !paused,
+      });
     });
-    return () => unsub();
-  }, [savedProgressData, saveProgress, videoId]);
+  }, [player, startAtSec, update]);
 
   if (liveStatus === "UPLOADING") {
     return (
@@ -300,7 +279,7 @@ export default function HlsVideoPlayer({
       }
     >
       <MediaPlayer
-        ref={playerRef}
+        ref={setPlayer}
         src={{ src: sourceSrc, type: "application/x-mpegurl" }}
         title={classTitle}
         poster={thumbnailUrl ?? ""}
@@ -311,6 +290,8 @@ export default function HlsVideoPlayer({
         viewType="video"
         storage="tutly-player"
         className="h-full w-full"
+        onPause={flush}
+        onEnded={flush}
       >
         <MediaProvider />
         <PlyrLayout icons={plyrLayoutIcons} />

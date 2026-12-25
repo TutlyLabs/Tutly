@@ -20,6 +20,10 @@
       "types": "./src/jobs/enqueue.ts",
       "default": "./src/jobs/enqueue.ts"
     },
+    "./jobs/read-test-names": {
+      "types": "./src/jobs/read-test-names.ts",
+      "default": "./src/jobs/read-test-names.ts"
+    },
     "./jobs/send-email": {
       "types": "./src/jobs/send-email.ts",
       "default": "./src/jobs/send-email.ts"
@@ -43,6 +47,10 @@
     "./lib/template-policy": {
       "types": "./src/lib/template-policy.ts",
       "default": "./src/lib/template-policy.ts"
+    },
+    "./lib/drafts": {
+      "types": "./src/lib/drafts.ts",
+      "default": "./src/lib/drafts.ts"
     },
     "./lib/engagement/*": {
       "types": "./src/lib/engagement/*.ts",

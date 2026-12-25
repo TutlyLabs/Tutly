@@ -111,9 +111,9 @@ interface ActivityDay {
   count: number;
 }
 
-type Profile = Extract<
+type Profile = Exclude<
   RouterOutputs["users"]["getPublicProfile"],
-  { username: string }
+  { isPrivate: true }
 >;
 
 const ROLE_BADGE_COLORS: Record<string, string> = {
@@ -163,15 +163,21 @@ const PLATFORM_ICONS: Record<
   },
 };
 
-export function ProfileView({ profile }: { profile: Profile }) {
+export function ProfileView({
+  profile,
+  asVisitor = false,
+}: {
+  profile: Profile;
+  /** Shows the page the way somebody without an account gets it. */
+  asVisitor?: boolean;
+}) {
   const { data: session } = useClientSession();
   const router = useRouter();
   const utils = api.useUtils();
-  const isOwnProfile = session?.user?.username === profile.username;
-  const isAdmin =
-    session?.user?.role === "INSTRUCTOR" || session?.user?.isAdmin;
-  const isLoggedIn = !!session?.user;
-  const canViewPrivate = isOwnProfile || isAdmin;
+  const isOwnProfile = profile.isSelf;
+  const isLoggedIn = !asVisitor && !!session?.user;
+  const personId = profile.id;
+  const address = profile.handle ?? profile.username;
 
   const createDM = api.chat.createOrGetDM.useMutation({
     onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
@@ -181,9 +187,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
   const updateProfileMutation = api.users.updateUserProfile.useMutation({
     onSuccess: () => {
       toast.success("Saved");
-      void utils.users.getPublicProfile.invalidate({
-        username: profile.username,
-      });
+      void utils.users.getPublicProfile.invalidate();
     },
     onError: () => toast.error("Failed to save"),
   });
@@ -191,9 +195,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
   const updateExtended = api.users.updateProfileExtended.useMutation({
     onSuccess: () => {
       toast.success("Saved");
-      void utils.users.getPublicProfile.invalidate({
-        username: profile.username,
-      });
+      void utils.users.getPublicProfile.invalidate();
     },
     onError: () => toast.error("Failed to save"),
   });
@@ -209,12 +211,11 @@ export function ProfileView({ profile }: { profile: Profile }) {
   const experiences = (p?.experiences ?? []) as Experience[];
   const skills = p?.skills ?? [];
   const projects = ((p?.metadata as any)?.projects ?? []) as Project[];
-  const address = (p?.address ?? {}) as {
+  const { city, state } = (p?.address ?? {}) as {
     city?: string;
     state?: string;
-    country?: string;
   };
-  const location = [address.city, address.state].filter(Boolean).join(", ");
+  const location = [city, state].filter(Boolean).join(", ");
 
   const roleLabel =
     profile.role.charAt(0) + profile.role.slice(1).toLowerCase();
@@ -357,9 +358,11 @@ export function ProfileView({ profile }: { profile: Profile }) {
                       {roleLabel}
                     </span>
                   </div>
-                  <p className="text-muted-foreground text-xs sm:text-sm">
-                    @{profile.username}
-                  </p>
+                  {address && (
+                    <p className="text-muted-foreground text-xs sm:text-sm">
+                      @{address}
+                    </p>
+                  )}
                   {p?.headline && (
                     <p className="text-foreground/80 mt-1.5 text-sm leading-snug sm:mt-2 sm:text-[15px]">
                       {p.headline}
@@ -384,12 +387,12 @@ export function ProfileView({ profile }: { profile: Profile }) {
                       <Link href="/profile">Edit profile</Link>
                     </Button>
                   )}
-                  {!isOwnProfile && isLoggedIn && (
+                  {!isOwnProfile && personId && (
                     <Button
                       size="sm"
                       className="w-full sm:w-auto"
                       onClick={() =>
-                        createDM.mutate({ targetUserId: profile.id })
+                        createDM.mutate({ targetUserId: personId })
                       }
                       disabled={createDM.isPending}
                     >
@@ -403,10 +406,8 @@ export function ProfileView({ profile }: { profile: Profile }) {
           </div>
         </header>
 
-        {canViewPrivate && profile.stats && (
-          <PrivateStatsBanner stats={profile.stats} />
-        )}
-        {canViewPrivate && profile.instructorStats && (
+        {profile.stats && <PrivateStatsBanner stats={profile.stats} />}
+        {profile.instructorStats && (
           <PrivateInstructorStatsBanner stats={profile.instructorStats} />
         )}
 
@@ -507,12 +508,12 @@ export function ProfileView({ profile }: { profile: Profile }) {
                         Year {academic.academicYear}
                       </span>
                     )}
-                    {canViewPrivate && academic.cgpa && (
+                    {academic.cgpa && (
                       <span className="text-muted-foreground">
                         · CGPA {academic.cgpa}
                       </span>
                     )}
-                    {canViewPrivate && academic.section && (
+                    {academic.section && (
                       <span className="text-muted-foreground">
                         · Section {academic.section}
                       </span>

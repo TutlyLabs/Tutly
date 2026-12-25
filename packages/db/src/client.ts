@@ -6,7 +6,10 @@ const createPrismaClient = () => {
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
   return new PrismaClient({
     adapter,
-    omit: { user: { oneTimePassword: true } },
+    omit: {
+      user: { oneTimePassword: true },
+      class: { attendanceReport: true },
+    },
   });
 };
 

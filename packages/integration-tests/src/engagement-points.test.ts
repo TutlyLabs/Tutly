@@ -11,12 +11,15 @@ import { daysOfWeek, weekTarget } from "@tutly/utils/engagement";
 
 import type { Person, World } from "./harness/engagement";
 import { createWorld, ist } from "./harness/engagement";
+import { useFeatureSwitches } from "./harness/feature-switches";
 
 const MONDAY = "2026-12-14";
 const TUESDAY = "2026-12-15";
 const WEDNESDAY = "2026-12-16";
 const SUNDAY = "2026-12-20";
 const NEXT_MONDAY = "2026-12-21";
+
+useFeatureSwitches("shared");
 
 describe("points against a real database", () => {
   let world: World;

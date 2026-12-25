@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/trpc/react";
-import { ProfileView } from "./ProfileView";
+import { ProfileView } from "@/components/profile/ProfileView";
 import { Lock } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@tutly/ui/button";
@@ -15,7 +15,7 @@ export function ProfileViewClient({ username }: { username: string }) {
 
   // Unknown, private and disabled profiles share one page, so the view does
   // not reveal which it is.
-  if (!profile || ("isPrivate" in profile && profile.isPrivate)) {
+  if (!profile || "isPrivate" in profile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
         <div className="bg-muted flex h-20 w-20 items-center justify-center rounded-full">
@@ -24,7 +24,9 @@ export function ProfileViewClient({ username }: { username: string }) {
         <h1 className="text-foreground text-2xl font-bold">
           This profile is private
         </h1>
-        <p className="text-muted-foreground">It is not available to view.</p>
+        <p className="text-muted-foreground">
+          If this person is at your college, sign in to see it.
+        </p>
         <Button asChild variant="outline">
           <Link href="/">Go home</Link>
         </Button>

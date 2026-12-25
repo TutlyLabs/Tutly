@@ -322,6 +322,49 @@ export async function requireVideoLinkAccess(
   }
 }
 
+/** Anyone who can read a course that the video is used in. */
+export async function requireVideoViewAccess(
+  ctx: TRPCContext,
+  videoId: string,
+) {
+  const user = requireUser(ctx);
+  const { id, username, organizationId } = user;
+  const readable = {
+    OR: [
+      { createdById: id },
+      { courseAdmins: { some: { id } } },
+      {
+        enrolledUsers: {
+          some: { OR: [{ username }, { mentorUsername: username }] },
+        },
+      },
+      ...(isStaff(user) && organizationId
+        ? [{ createdBy: { organizationId } }]
+        : []),
+    ],
+  };
+  const video = await ctx.db.video.findFirst({
+    where: {
+      id: videoId,
+      class: {
+        some: user.role === "SUPER_ADMIN" ? {} : { course: readable },
+      },
+    },
+    select: {
+      id: true,
+      videoType: true,
+      videoLink: true,
+      status: true,
+      hlsPlaylistUrl: true,
+      duration: true,
+    },
+  });
+  if (!video) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
+  }
+  return video;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Mentor / student scope                                                     */
 /* -------------------------------------------------------------------------- */

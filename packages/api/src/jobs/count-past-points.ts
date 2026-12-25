@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { JobDefinition } from "./define";
+import { afterEarning } from "../lib/engagement/after-earning";
 import { runBackfill } from "../lib/engagement/backfill";
 import { defineJob } from "./define";
 import { enqueueAndForget } from "./enqueue";
@@ -32,7 +33,12 @@ export const countPastPoints: JobDefinition<Input, void> = defineJob({
   input: inputSchema,
 
   async run({ startedAt, scope, after }, { db }) {
-    const next = await runBackfill(db, { scope, after, budgetMs: STEP_MS });
+    const next = await runBackfill(db, {
+      scope,
+      after,
+      budgetMs: STEP_MS,
+      onEarned: (earned, now) => afterEarning(db, earned, now),
+    });
     if (next) await startCountingPast({ startedAt, scope, after: next });
   },
 });

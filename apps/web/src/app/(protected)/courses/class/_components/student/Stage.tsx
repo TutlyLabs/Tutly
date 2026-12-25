@@ -60,9 +60,15 @@ export function Stage({
   return (
     <div className={`${FRAME} aspect-video`}>
       {video ? (
-        <VideoPlayer videoId={video.id} videoType={video.type} />
+        <VideoPlayer
+          key={`${details.video.id}:${video.id}`}
+          progressId={details.video.id}
+          videoId={video.id}
+          videoType={video.type}
+        />
       ) : (
         <HlsVideoPlayer
+          key={details.video.id}
           videoId={details.video.id}
           initialStatus={details.video.status}
           initialPlaylistUrl={details.video.hlsPlaylistUrl}

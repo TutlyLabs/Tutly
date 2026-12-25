@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import type { Act } from "@tutly/api/lib/engagement/record-act";
 import type { SessionUser } from "@tutly/auth/session";
-import type { pointCategory, Prisma, Role, VideoType } from "@tutly/db";
+import type { pointCategory, Role, VideoType } from "@tutly/db";
 import type { DayKey, EngagementFeature } from "@tutly/utils/engagement";
 import { createCaller } from "@tutly/api";
 import { activeDaysOf } from "@tutly/api/lib/engagement/activity";
 import { handleAct } from "@tutly/api/lib/engagement/handle-act";
 import { db } from "@tutly/db";
+import { Prisma } from "@tutly/db/client";
 import { addDays } from "@tutly/utils/engagement";
 
 export interface Person {
@@ -71,21 +72,22 @@ export async function createWorld() {
     place: { courseId: string } | { organizationId: string },
     on = true,
   ) => {
-    const [column, id] =
-      "courseId" in place
-        ? (["courseIds", place.courseId] as const)
-        : (["organizationIds", place.organizationId] as const);
     for (const key of keys) {
-      const flag = await db.featureFlag.upsert({
+      await db.featureFlag.upsert({
         where: { key },
         create: { key, enabled: true },
-        update: {},
+        update: { enabled: true },
       });
-      const others = flag[column].filter((one) => one !== id);
-      await db.featureFlag.update({
-        where: { key },
-        data: { [column]: on ? [...others, id] : others },
-      });
+      // One statement, because other files switch their own courses meanwhile.
+      const [column, id] =
+        "courseId" in place
+          ? ([Prisma.sql`"courseIds"`, place.courseId] as const)
+          : ([Prisma.sql`"organizationIds"`, place.organizationId] as const);
+      const others = Prisma.sql`array_remove(${column}, ${id})`;
+      await db.$executeRaw`
+        update "FeatureFlag" set ${column} =
+          ${on ? Prisma.sql`array_append(${others}, ${id})` : others}
+        where key = ${key}`;
     }
   };
 

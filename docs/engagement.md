@@ -77,7 +77,8 @@ that is set or moved later never takes points away.
 Write awards only through `settle`, inside `withStudents`. That lock is what
 makes limits such as "five days a week" hold when several acts arrive at once.
 
-What a student has earned is the sum of their rows.
+What a student has earned is the sum of their rows. Anything that follows from
+points belongs in `afterEarning`, which runs after every act that changed some.
 
 ## Study
 
@@ -109,11 +110,49 @@ A streak ends when a week closes below the pace. Holidays, days outside a course
 and finished weeks without a class in any of the student's courses do not count
 against it.
 
+## Playground drafts
+
+`drafts.save` keeps code that has not been handed in, whether or not engagement
+is switched on. Each save names the version it was edited from, so an old tab
+cannot overwrite newer work. Later saves with real changes count as study; the
+first does not, because it is mostly starter code.
+
+## Leagues
+
+- One league per college and week. A student joins with the first points of the
+  week. A group that outgrows 30 people splits into a stronger and a weaker half.
+- Points are read live. Only `closeWeeks` stores a result, and it counts only what
+  was recorded within 15 minutes after the week, however late it runs. Running it
+  again is safe.
+- Until the finished week can be closed, it is still the one shown.
+- Fewer than five players see their own points only. From ten, the top places move
+  up. Nobody moves down. Tiers start again in January and July.
+- `WAYS_TO_EARN` says what counts at once. Do not promise attendance: it is often
+  uploaded after the week is over.
+- A nickname hides the account. Never return a user id beside one.
+- Mentor groups and the course board count the points of that course only.
+
 ## Days and weeks
 
 Days are India days, written as `YYYY-MM-DD`. A week is named after its Monday.
 Use `dayKeyOf` and `weekKeyOf` rather than `Date` methods, which follow the time
 zone of the server or the browser.
+
+## Classes
+
+`classPage` works without a feature flag.
+
+- A `VideoProgress` row means that the student opened the class page, even with
+  `positionSec: 0`. Never create one for a student who has not.
+- `completedAt` can be the student's own word, because most videos are embeds
+  that report nothing. Points, badges and certificates must not read it, and
+  screens say "marked as done", not "watched".
+- The next class for a student is the first one that can be watched after the
+  last one they attended, opened or handed in work for. `classesCtes` in
+  `lib/classroom/classes.ts` is the only place that decides it.
+- `watchedRanges` is what the player proved: the parts that were played, no
+  faster than double speed by the server's own clock. It stays `null` for embeds
+  and for a video that was only opened. Read it with `parseRanges`.
 
 ## Deleting
 

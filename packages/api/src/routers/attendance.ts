@@ -1,13 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import type { Prisma } from "@tutly/db/browser";
+import { Prisma } from "@tutly/db/client";
 
 import type { RosterRow, RosterScope } from "../lib/attendance";
 import type { TRPCContext } from "../trpc";
 import {
   getOverallAttendancePage,
-  getRosterPage,
   getRosterSummary,
   OVERALL_SORTS,
   readOverallAttendance,
@@ -15,14 +14,45 @@ import {
   ROSTER_FILTERS,
   ROSTER_SORTS,
 } from "../lib/attendance";
+import {
+  attendanceClass,
+  classAttendancePage,
+  sendRecording,
+} from "../lib/attendance-class";
+import {
+  attendanceOverview,
+  attendanceStudents,
+} from "../lib/attendance-overview";
+import {
+  openNames,
+  placeName,
+  requireStudentOf,
+  saveReport,
+  setAttended,
+  setPresentFrom,
+  uploadContext,
+} from "../lib/attendance-report";
 import { createAttendanceOnce } from "../lib/attendance-writes";
 import {
   requireClassManageAccess,
   requireClassReadAccess,
+  requireCourseManageAccess,
+  requireCourseReadAccess,
   requireUser,
   requireUsernameInOrganization,
 } from "../lib/authorization";
 import { recordAct } from "../lib/engagement/record-act";
+import {
+  attendanceClassSchema,
+  attendanceOverviewSchema,
+  attendanceStudentsSchema,
+  placeNameSchema,
+  saveReportSchema,
+  setAttendedSchema,
+  setPresentFromSchema,
+  studentsInputSchema,
+  uploadContextSchema,
+} from "../schemas/attendance";
 import { classIdSchema, paginationSchema } from "../schemas/common";
 import {
   createTRPCRouter,
@@ -169,6 +199,87 @@ export const attendanceRouter = createTRPCRouter({
       return { attendance, attendanceUploaded };
     }),
 
+  /** For reading reports in the browser: people, settled names, classes. */
+  uploadContext: permissionProcedure("attendance", "create")
+    .input(uploadContextSchema)
+    .query(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      return uploadContext(ctx.db, input.courseId);
+    }),
+
+  /** One class at a time, so that one bad file never holds up the others. */
+  saveReport: permissionProcedure("attendance", "create")
+    .input(saveReportSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { id, courseId } = await requireClassManageAccess(
+        ctx,
+        input.classId,
+      );
+      const { username } = ctx.session.user;
+      const saved = await saveReport(
+        ctx.db,
+        { id, courseId: courseId! },
+        input,
+        username,
+      );
+      recordAct(ctx.db, { type: "attendance.changed", classId: id });
+      return saved;
+    }),
+
+  /** Names of all reports of a course that nobody has placed yet. */
+  openNames: permissionProcedure("attendance", "create")
+    .input(uploadContextSchema)
+    .query(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      return openNames(ctx.db, input.courseId);
+    }),
+
+  placeName: permissionProcedure("attendance", "create")
+    .input(placeNameSchema)
+    .mutation(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      const placed = await placeName(ctx.db, input);
+      if (input.username !== null) {
+        const usernames = [input.username];
+        for (const classId of placed.classIds)
+          recordAct(ctx.db, { type: "attendance.changed", classId, usernames });
+      }
+      return placed;
+    }),
+
+  setPresentFrom: permissionProcedure("attendance", "create")
+    .input(setPresentFromSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { classId, presentFrom } = input;
+      await requireClassManageAccess(ctx, classId);
+      const { username } = ctx.session.user;
+      const saved = await setPresentFrom(
+        ctx.db,
+        classId,
+        presentFrom,
+        username,
+      );
+      recordAct(ctx.db, { type: "attendance.changed", classId });
+      return saved;
+    }),
+
+  /** "Was there after all", or was not. No later report changes it. */
+  setAttended: permissionProcedure("attendance", "create")
+    .input(setAttendedSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { classId, username, attended } = input;
+      const { courseId } = await requireClassManageAccess(ctx, classId);
+      await requireStudentOf(ctx.db, courseId!, username);
+      const by = ctx.session.user.username;
+      const saved = await setAttended(ctx.db, classId, username, attended, by);
+      recordAct(ctx.db, {
+        type: "attendance.changed",
+        classId,
+        usernames: [username],
+      });
+      return saved;
+    }),
+
   getMyCourseAttendance: protectedProcedure
     .input(z.object({ courseId: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -186,6 +297,41 @@ export const attendanceRouter = createTRPCRouter({
       return records;
     }),
 
+  /** Every class of the viewer's courses, with what is still missing. */
+  overview: permissionProcedure("attendance", "list")
+    .output(attendanceOverviewSchema)
+    .query(({ ctx }) => attendanceOverview(ctx.db, ctx.session.user)),
+
+  /** One class: who uploaded, the numbers, and whether there is a recording. */
+  classHead: permissionProcedure("attendance", "list")
+    .input(z.object({ classId: classIdSchema }))
+    .output(attendanceClassSchema)
+    .query(async ({ ctx, input }) =>
+      attendanceClass(ctx.db, await getRosterScope(ctx, input.classId)),
+    ),
+
+  /** A mentor tells the own students. Nobody is told twice. */
+  sendRecording: permissionProcedure("notification", "notifyBulk")
+    .input(z.object({ classId: classIdSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const scope = await getRosterScope(ctx, input.classId);
+      return sendRecording(ctx.db, scope, ctx.session.user);
+    }),
+
+  students: permissionProcedure("attendance", "list")
+    .input(studentsInputSchema)
+    .output(attendanceStudentsSchema)
+    .query(async ({ ctx, input }) => {
+      await requireCourseReadAccess(ctx, input.courseId);
+      const { role, username } = ctx.session.user;
+      const scope = {
+        courseId: input.courseId,
+        search: input.search,
+        mentorUsername: role === "MENTOR" ? username : undefined,
+      };
+      return attendanceStudents(ctx.db, scope, input);
+    }),
+
   deleteClassAttendance: permissionProcedure("attendance", "delete")
     .input(
       z.object({
@@ -195,11 +341,14 @@ export const attendanceRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await requireClassManageAccess(ctx, input.classId);
 
-      const attendance = await ctx.db.attendance.deleteMany({
-        where: {
-          classId: input.classId,
-        },
-      });
+      const [attendance] = await ctx.db.$transaction([
+        ctx.db.attendance.deleteMany({ where: { classId: input.classId } }),
+        ctx.db.class.update({
+          where: { id: input.classId },
+          data: { attendanceReport: Prisma.DbNull },
+          select: { id: true },
+        }),
+      ]);
 
       recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return attendance;
@@ -296,12 +445,12 @@ export const attendanceRouter = createTRPCRouter({
         classId: classIdSchema,
         search: searchSchema,
         filter: z.enum(keysOf(ROSTER_FILTERS)).default("all"),
-        sort: z.enum(keysOf(ROSTER_SORTS)).default("username"),
+        sort: z.enum([...keysOf(ROSTER_SORTS), "missed"]).default("username"),
       }),
     )
     .query(async ({ ctx, input }) => {
       const scope = await getRosterScope(ctx, input.classId);
-      return getRosterPage(ctx.db, scope, input);
+      return classAttendancePage(ctx.db, scope, input);
     }),
 
   /** Every student at once, for installed apps. */

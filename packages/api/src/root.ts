@@ -7,11 +7,13 @@ import { bookmarksRouter } from "./routers/bookmarks";
 import { certificatesRouter } from "./routers/certificates";
 import { chatRouter } from "./routers/chat";
 import { classesRouter } from "./routers/classes";
+import { classPageRouter } from "./routers/classPage";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
 import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
 import { doubtsRouter } from "./routers/doubts";
+import { draftsRouter } from "./routers/drafts";
 import { driveRouter } from "./routers/drive";
 import { engagementRouter } from "./routers/engagement";
 import { featureFlagsRouter } from "./routers/featureFlags";
@@ -22,11 +24,13 @@ import { geminiRouter } from "./routers/gemini";
 import { leaderboardRouter } from "./routers/getLeaderboard";
 import { glimpseRouter } from "./routers/glimpse";
 import { holidaysRouter } from "./routers/holidays";
+import { leagueRouter } from "./routers/league";
 import { menuRouter } from "./routers/menu";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
 import { oauthRouter } from "./routers/oauth";
 import { pointsRouter } from "./routers/points";
+import { profileRouter } from "./routers/profile";
 import { reportRouter } from "./routers/report";
 import { reviewsRouter } from "./routers/reviews";
 import { sandboxRouter } from "./routers/sandbox";
@@ -55,6 +59,7 @@ export const appRouter = createTRPCRouter({
   bookmarks: bookmarksRouter,
   certificates: certificatesRouter,
   classes: classesRouter,
+  classPage: classPageRouter,
   codingPlatforms: codingPlatformsRouter,
   courses: coursesRouter,
   dashboard: dashboardRouter,
@@ -62,6 +67,7 @@ export const appRouter = createTRPCRouter({
   studentCourse: studentCourseRouter,
   deviceTokens: deviceTokensRouter,
   doubts: doubtsRouter,
+  drafts: draftsRouter,
   drive: driveRouter,
   engagement: engagementRouter,
   featureFlags: featureFlagsRouter,
@@ -72,10 +78,12 @@ export const appRouter = createTRPCRouter({
   glimpse: glimpseRouter,
   leaderboard: leaderboardRouter,
   holidays: holidaysRouter,
+  league: leagueRouter,
   notes: notesRouter,
   notifications: notificationsRouter,
   oauth: oauthRouter,
   points: pointsRouter,
+  profile: profileRouter,
   report: reportRouter,
   reviews: reviewsRouter,
   sandbox: sandboxRouter,

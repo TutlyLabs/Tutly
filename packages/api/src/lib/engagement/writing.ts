@@ -134,6 +134,15 @@ interface Save {
   sources: () => Promise<string[]>;
 }
 
+/**
+ * Call after a text is saved. Returns at once and never throws; the comparison
+ * runs afterwards and only where points are on.
+ */
+export function recordWriting(db: Db, save: Save): void {
+  if (insertedCharacters(save.before, save.after) === 0) return;
+  afterwards(() => compare(db, save));
+}
+
 function afterwards(work: () => Promise<void>): void {
   setImmediate(() => {
     work().catch((err: unknown) => {
@@ -179,10 +188,7 @@ const taskText = (task: {
 
 const taskSelect = { title: true, details: true, detailsJson: true } as const;
 
-/**
- * Call after the notes of a class are saved. Returns at once and never throws;
- * the comparison runs afterwards and only where points are on.
- */
+/** `recordWriting` for the notes of a class. */
 export function recordClassNote(
   db: Db,
   student: Student,
@@ -220,4 +226,16 @@ export function recordClassNote(
       },
     });
   });
+}
+
+/** What an assignment says, which is not the student's own writing. */
+export async function assignmentTexts(
+  db: Db,
+  assignmentId: string,
+): Promise<string[]> {
+  const task = await db.attachment.findUnique({
+    where: { id: assignmentId },
+    select: taskSelect,
+  });
+  return task ? [taskText(task)] : [];
 }

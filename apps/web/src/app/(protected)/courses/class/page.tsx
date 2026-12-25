@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@tutly/ui/sheet";
 import { useIsMobile } from "@tutly/hooks";
 import { PageLayout } from "@/components/PageLayout";
 import { useLook } from "@/lib/use-look";
+import { api } from "@/trpc/react";
 
 import ClassSidebar from "./_components/classSidebar";
 import { ClassSkeleton } from "./_components/student/ClassSkeleton";
@@ -29,6 +30,12 @@ export default function ClassPage() {
   const isMobile = useIsMobile();
   const [sheetOpen, setSheetOpen] = useState(false);
   const look = useLook();
+
+  const { mutate: openClass } = api.classPage.open.useMutation();
+  const isSignedIn = Boolean(user);
+  useEffect(() => {
+    if (isSignedIn && classId) openClass({ classId });
+  }, [isSignedIn, classId, openClass]);
 
   if (!user) return <FullPageSpinnerSkeleton />;
   if (!id || !classId) return <Navigate to="/courses" />;

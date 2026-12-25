@@ -51,7 +51,8 @@ model Organization {
   users   User[]
   domains OrganizationDomain[]
 
-  holidays Holidays[]
+  holidays      Holidays[]
+  leagueMembers LeagueMember[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -157,8 +158,10 @@ model User {
 
   apikeys Apikey[]
 
-  pointEvents PointEvent[]
-  studyDays   StudyDay[]
+  pointEvents       PointEvent[]
+  studyDays         StudyDay[]
+  leagueMemberships LeagueMember[]
+  playgroundDrafts  PlaygroundDraft[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -174,10 +177,22 @@ model User {
   @@index([organizationId, role])
 }
 
+enum ProfileAudience {
+  COLLEGE
+  ANYONE
+}
+
 model Profile {
   id     Int    @id @default(autoincrement())
   user   User   @relation(fields: [userId], references: [id])
   userId String @unique
+
+  // The public address. Earlier ones forward to it and stay reserved.
+  handle          String?         @unique
+  previousHandles String[]        @default([])
+  // Who may see the page while User.isProfilePublic is on; off means only me.
+  audience        ProfileAudience @default(COLLEGE)
+  hiddenSections  String[]        @default([])
 
   // Headline & skills for public profile
   headline String?
@@ -216,9 +231,12 @@ model Profile {
   // Additional Metadata for Future Extensions
   metadata Json? @default("{}")
 
+  // Rankings. Never send the nickname beside the name to anyone but staff.
+  hiddenFromRankings Boolean @default(false)
+  nickname           String?
   // Weekly pace, [{ fromWeek, pace }], so that past weeks keep the pace they
   // were judged by. Written only by `choosePace`.
-  paces Json @default("[]")
+  paces              Json    @default("[]")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -515,6 +533,10 @@ model Class {
   meetingId       String?
   meetingPasscode String?
 
+  // Who added attendance, from how many minutes on people are present, and
+  // the names nobody has placed yet. For staff only: left out by default.
+  attendanceReport Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -673,6 +695,10 @@ model VideoProgress {
   videoId     String
   positionSec Int
   durationSec Int?
+  // Marked as done, so possibly only the student's own word.
+  completedAt DateTime?
+  // [[from, until], ...] in seconds. Null when the player reports nothing.
+  watchedRanges Json?
 
   // Only for videos that cannot be measured: time with the class open and in
   // use, and time spent on its notes. Such a row may have no position yet.
@@ -725,6 +751,8 @@ model Attachment {
   submissionMode  submissionMode @default(HTML_CSS_JS)
   sandboxTemplate String?        @db.Text
   hiddenTestFiles Json?
+  /// Names from the tests that students can see; never from hidden ones.
+  testNames       Json?
 
   gitTemplateRepo String?
   workspaceConfig AssignmentConfig?
@@ -1531,6 +1559,7 @@ model PointEvent {
   @@unique([userId, kind, refId, revision])
   @@index([kind, refId])
   @@index([userId, day])
+  @@index([courseId, userId, points])
 }
 
 /// Study time of one student on one day. Everything else that makes a day active
@@ -1549,4 +1578,40 @@ model StudyDay {
   lastOpenAt    DateTime?
 
   @@id([userId, day])
+}
+
+/// A student in one week of their college's league. Everyone with the same college,
+/// week and `group` competes; which tiers are open follows from the week before.
+model LeagueMember {
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekKey        String       @db.VarChar(10)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  group          Int
+  tier           Int          @default(1)
+
+  // Set when the week is closed.
+  finalPoints  Int?
+  finalPlace   Int?
+  movedUp      Boolean   @default(false)
+  resultSeenAt DateTime?
+
+  @@id([userId, weekKey])
+  @@index([organizationId, weekKey, group])
+}
+
+/// Playground code that has not been handed in, so that nobody loses work.
+model PlaygroundDraft {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // "assignment:<id>", or "free:<template>" for practice without a course.
+  key    String
+
+  files     Json
+  // Goes up with every change, so an old tab cannot overwrite newer work.
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
 }
