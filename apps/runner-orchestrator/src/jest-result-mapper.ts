@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import type { MappedReport, MappedTest } from "./report.js";
 
 // Jest reports absolute paths, so match a whole `__hidden__` segment anywhere.
@@ -34,18 +36,23 @@ export type JestJsonReport = {
   testResults?: JestTestFile[];
 };
 
-export function mapJestReport(parsed: JestJsonReport): MappedReport {
+export function mapJestReport(
+  parsed: JestJsonReport,
+  root: string,
+): MappedReport {
   const results: MappedTest[] = [];
 
   for (const file of parsed.testResults ?? []) {
     const filePath = file.testFilePath ?? file.name ?? "";
     const visibility = visibilityFor(filePath);
+    const testFile = `/${path.relative(root, filePath)}`;
 
     // A suite that failed to compile has no assertions — surface it as one
     // failing entry instead of silently reporting zero tests for the file.
     if ((file.assertionResults ?? []).length === 0 && file.message) {
       results.push({
-        title: `${filePath} > <compile error>`,
+        title: `${testFile} > <compile error>`,
+        file: testFile,
         visibility,
         passed: false,
         error: file.message,
@@ -59,6 +66,7 @@ export function mapJestReport(parsed: JestJsonReport): MappedReport {
         .join(" > ");
       results.push({
         title: trail || assertion.fullName || assertion.title || "(unnamed)",
+        file: testFile,
         visibility,
         passed: assertion.status === "passed",
         durationMs: Math.round(assertion.duration ?? 0),

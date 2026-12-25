@@ -34,10 +34,9 @@ export function isSolutionPath(p: string): boolean {
   return /^\/solution(\/|\.|$)/i.test(norm) || /\.solution\./i.test(norm);
 }
 
-// Path-based hide: anything under /__hidden__/ is server-only.
+// Path-based hide: anything inside a __hidden__ folder is server-only.
 export function isHiddenPath(p: string): boolean {
-  const norm = p.startsWith("/") ? p : `/${p}`;
-  return /^\/__hidden__(\/|$)/i.test(norm);
+  return /(^|\/)__hidden__(\/|$)/i.test(p);
 }
 
 // *.test.ts / *.spec.tsx / etc. — instructor-owned, template-only.
