@@ -343,11 +343,17 @@ export default function AttendanceClient({
             <>
               <OpenNames
                 names={context ? report.open : []}
+                placed={chosen}
                 students={(context?.people ?? []).filter(
                   ({ isStaff }) => !isStaff,
                 )}
                 onPlace={(name, username) =>
                   setChosen((names) => [...names, { name, username }])
+                }
+                onUndo={(name) =>
+                  setChosen((names) =>
+                    names.filter((placed) => placed.name !== name),
+                  )
                 }
               />
               <AttendanceTable
