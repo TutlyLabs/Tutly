@@ -39,14 +39,13 @@ const rows = {};
 for (const page of PAGES) {
   const file = path.join(build, "server/app", `${page}.html`);
   if (!existsSync(file)) continue;
-  // Every browser we support skips the noModule polyfills.
-  const html = readFileSync(file, "utf8").replace(
-    /<script[^>]*noModule[^>]*>/gi,
-    "",
-  );
+  const html = readFileSync(file, "utf8");
+  // Every browser we support skips the polyfills.
   const files = [
     ...new Set(html.match(/static\/(?:chunks|css|media)\/[^"'\\\s?]+/g)),
-  ].map(decodeURIComponent);
+  ]
+    .map(decodeURIComponent)
+    .filter((name) => !name.includes("/polyfills-"));
   const kilobytes = (extension) =>
     Math.round(
       files
