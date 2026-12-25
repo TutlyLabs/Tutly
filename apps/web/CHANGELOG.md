@@ -1,5 +1,41 @@
 # web
 
+## 4.12.0
+
+### Minor Changes
+
+- [#201](https://github.com/TutlyLabs/Tutly/pull/201) [`7fa44dd`](https://github.com/TutlyLabs/Tutly/commit/7fa44dddc78b6428d90f0ea8b1937017b4b0823d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Limit repeated sign-ins, password resets, uploads, AI requests, searches and code runs per account, and say how long to wait. A classroom on one network can now sign in at the same time.
+
+- [#283](https://github.com/TutlyLabs/Tutly/pull/283) [`128f3e7`](https://github.com/TutlyLabs/Tutly/commit/128f3e77da6b81c78be25e9d79b83e27a3821521) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Import users in the background with progress and a list of the rows that failed.
+
+### Patch Changes
+
+- [#226](https://github.com/TutlyLabs/Tutly/pull/226) [`ec11d84`](https://github.com/TutlyLabs/Tutly/commit/ec11d84277457202c1b7d76ec55f5e1572d4492e) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Try password reset emails again when the email service has a problem, and keep chat notifications when the server restarts.
+
+- [#282](https://github.com/TutlyLabs/Tutly/pull/282) [`f1036aa`](https://github.com/TutlyLabs/Tutly/commit/f1036aa5b3acdb3de63aae9919b3fdf58fa49a99) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Say what went wrong when an outside service is down, save coding profiles while a platform cannot be reached, and accept the same attendance sheet twice.
+
+- [#297](https://github.com/TutlyLabs/Tutly/pull/297) [`cdef430`](https://github.com/TutlyLabs/Tutly/commit/cdef43096c8f16e0640c169ff476b03c15a5b114) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The still report-only content security policy now allows the YouTube player script and the Crisp help-chat assets, so neither is flagged once it is enforced.
+
+- [#290](https://github.com/TutlyLabs/Tutly/pull/290) [`8eb1a88`](https://github.com/TutlyLabs/Tutly/commit/8eb1a889372e060e0b3f1a255b706fbe465dc47b) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The activity and user management lists count people correctly and accept several filters at once.
+
+- [#272](https://github.com/TutlyLabs/Tutly/pull/272) [`c0ef3d3`](https://github.com/TutlyLabs/Tutly/commit/c0ef3d3c798cfefcfc8d1dd56450672e4bb873e9) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The schedule shows assignments and holidays on one day only, live classes at their real time, and its links open the right page.
+
+- [#289](https://github.com/TutlyLabs/Tutly/pull/289) [`45e295b`](https://github.com/TutlyLabs/Tutly/commit/45e295bcafceaa3a6df592d905a538927eb02da3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The HSTS header now sends `includeSubDomains` and `preload` only on our own hosts. A college that points its own domain at us gets a plain `max-age`, so we never force https across the rest of its domain.
+
+- [#291](https://github.com/TutlyLabs/Tutly/pull/291) [`4e457fa`](https://github.com/TutlyLabs/Tutly/commit/4e457facf14365ca95de4b1bbc316294924b95d2) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Managing the people of a course stays fast in large organisations, and a student can be left without a mentor again.
+
+- [#298](https://github.com/TutlyLabs/Tutly/pull/298) [`f780b3c`](https://github.com/TutlyLabs/Tutly/commit/f780b3c2198f821cd5bff0b0adf40263409e3d59) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Course charts always show the current numbers.
+
+- [#257](https://github.com/TutlyLabs/Tutly/pull/257) [`c622fb6`](https://github.com/TutlyLabs/Tutly/commit/c622fb69122e445300ea9de6bd429b44a6f92b1f) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Open classes, assignments and playgrounds faster on slow connections: the text editor, the video player and the export tools are downloaded only when they are needed.
+
+- [#256](https://github.com/TutlyLabs/Tutly/pull/256) [`891f2dd`](https://github.com/TutlyLabs/Tutly/commit/891f2dd773258fa4fb4aa0c99c94957881693915) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Assignment lists, student progress and submissions to review load one page at a time, and "Not received from" lists every student who has not submitted.
+
+- [#294](https://github.com/TutlyLabs/Tutly/pull/294) [`189e920`](https://github.com/TutlyLabs/Tutly/commit/189e920697b7ccb80310e359faa6800928b57ee4) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Notes, bookmarks, files, coding profiles and domains load one page at a time, and search finds people and class assignments it used to miss.
+
+- [#273](https://github.com/TutlyLabs/Tutly/pull/273) [`4747540`](https://github.com/TutlyLabs/Tutly/commit/47475407d2f7cbb1303795ba503f2c09f1a3c6eb) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Switching between light and dark in a playground no longer throws away your code.
+
+- [#284](https://github.com/TutlyLabs/Tutly/pull/284) [`b838630`](https://github.com/TutlyLabs/Tutly/commit/b838630c119dd19ac8ba95a301edc8adfe0b8577) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Show coding scores at once instead of waiting for every platform. They are refreshed every six hours.
+
 ## 4.11.0
 
 ### Minor Changes
