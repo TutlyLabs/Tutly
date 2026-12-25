@@ -200,12 +200,7 @@ const EditClassDialog = ({
       );
       return;
     }
-    if (
-      classType === "RECORDED" &&
-      videoType === "HLS" &&
-      videoType !== classDetails.video?.videoType &&
-      !uploadedVideoId
-    ) {
+    if (videoType === "HLS" && !hasUpload && !uploadedVideoId) {
       toast.error("Please finish uploading the video before saving");
       return;
     }
