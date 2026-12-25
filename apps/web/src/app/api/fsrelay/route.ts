@@ -3,6 +3,7 @@ import { auth } from "@/server/auth";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { giteaClient } from "@/lib/gitea";
+import { withRequestContext } from "@/lib/request-context";
 
 /**
  * Tutly FS API - Provides file system operations for Git repositories
@@ -14,7 +15,7 @@ const logger = createLogger("web:api:fsrelay");
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   const session = await auth.api.getSession({
     headers: req.headers,
   });
@@ -162,7 +163,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   const session = await auth.api.getSession({
     headers: request.headers,
   });
@@ -310,3 +311,6 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestContext(handleGet);
+export const POST = withRequestContext(handlePost);

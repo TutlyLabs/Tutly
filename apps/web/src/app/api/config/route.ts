@@ -9,6 +9,7 @@ import {
 } from "@tutly/api/lib/authorization";
 import type { SessionWithUser } from "@tutly/auth/session";
 import { auth } from "@/server/auth";
+import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:config");
 
@@ -34,7 +35,7 @@ interface TutlyConfig {
   readonly?: string[];
 }
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     if (!session?.user) {
@@ -133,3 +134,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withRequestContext(handleGet);

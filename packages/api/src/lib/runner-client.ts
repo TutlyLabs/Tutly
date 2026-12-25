@@ -1,4 +1,4 @@
-import { createLogger } from "@tutly/logger";
+import { createLogger, requestIdHeaders } from "@tutly/logger";
 
 const logger = createLogger("api:runner-client");
 
@@ -22,6 +22,7 @@ async function postRunner(path: string, body: unknown): Promise<EnqueueResult> {
       headers: {
         "Content-Type": "application/json",
         "X-Worker-Secret": RUNNER_SECRET,
+        ...requestIdHeaders(),
       },
       body: JSON.stringify(body),
       signal: controller.signal,

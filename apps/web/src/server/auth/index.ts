@@ -18,7 +18,10 @@ import {
   MCP_RESOURCE_URL,
 } from "@/lib/constants";
 import { db } from "@tutly/db";
+import { createLogger } from "@tutly/logger";
 import ResetPasswordEmailTemplate from "@/components/email/ResetPasswordEmailTemplate";
+
+const logger = createLogger("web:auth");
 
 const resend = new Resend(RESEND_API_KEY);
 
@@ -45,12 +48,18 @@ export const auth: ServerAuth = createServerAuth({
         react: ResetPasswordEmailTemplate({ resetLink: url, name: userName }),
       });
       if (error) {
-        console.error("Error sending password reset email:", error);
+        logger.error(
+          { userId: user.id, code: error.name },
+          "password reset email rejected",
+        );
         throw new Error("Failed to send password reset email");
       }
-      console.log("Password reset email sent successfully:", data);
+      logger.info(
+        { userId: user.id, emailId: data?.id },
+        "password reset email sent",
+      );
     } catch (error) {
-      console.error("Error in sendResetPassword:", error);
+      logger.error({ err: error, userId: user.id }, "password reset failed");
       throw error;
     }
   },
@@ -66,7 +75,8 @@ export const auth: ServerAuth = createServerAuth({
       db,
       user,
       session,
-      onError: (error) => console.error("customSession error:", error),
+      onError: (error) =>
+        logger.error({ err: error }, "session enrichment failed"),
     }),
   google:
     GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET

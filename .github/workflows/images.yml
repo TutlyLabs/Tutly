@@ -1,0 +1,80 @@
+name: Images
+
+on:
+  pull_request:
+    paths:
+      - "**/Dockerfile*"
+      - "**/.dockerignore"
+      - "tooling/images/**"
+      - ".github/workflows/images.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  services:
+    name: list images
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # One file per service, holding the path of its Dockerfile.
+      - name: List services
+        id: list
+        run: |
+          list="$(cd tooling/images/services && for service in *; do
+            jq -n --arg service "$service" --rawfile path "$service" \
+              '{service: $service, dockerfile: ($path | rtrimstr("\n"))}'
+          done | jq -sc .)"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: image (${{ matrix.service }})
+    needs: services
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.services.outputs.list) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          load: true
+          tags: tutly-${{ matrix.service }}:ci
+
+      - name: Smoke test
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          for script in "tooling/images/smoke-$SERVICE"*.sh; do
+            [ -f "$script" ] || continue
+            echo "::group::$script"
+            bash "$script" "tutly-$SERVICE:ci"
+            echo "::endgroup::"
+          done

@@ -6,7 +6,7 @@
   "main": "src/index.ts",
   "scripts": {
     "build": "tsc --noEmit",
-    "dev": "tsx watch --env-file=.env src/index.ts",
+    "dev": "tsx watch --env-file=.env src/index.ts | pino-pretty",
     "start": "node --import tsx --env-file=.env src/index.ts",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
     "typecheck": "tsc --noEmit"
@@ -14,9 +14,8 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@tutly/db": "workspace:*",
+    "@tutly/logger": "workspace:*",
     "express": "^5.3.0",
-    "pino": "^9.14.0",
-    "pino-pretty": "^11.3.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
@@ -26,6 +25,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^25.9.12",
     "eslint": "^9.39.5",
+    "pino-pretty": "^11.3.0",
     "typescript": "5.9.3"
   }
 }

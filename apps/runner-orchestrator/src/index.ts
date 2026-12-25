@@ -3,11 +3,17 @@ import { timingSafeEqual } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import express from "express";
 
+import {
+  REQUEST_ID_HEADER,
+  resolveRequestId,
+  runWithRequestContext,
+} from "@tutly/logger";
+
 import { dashboardHtml, getDashboardState } from "./dashboard.js";
 import { db } from "./db.js";
 import { env, runnerImage, runnerMode } from "./env.js";
 import { logger } from "./logger.js";
-import { enqueue, getQueueSnapshot } from "./queue.js";
+import { drainQueue, enqueue, getQueueSnapshot, isDraining } from "./queue.js";
 import { requeueOrFail, sweepQueued } from "./recovery.js";
 import {
   ensureRunnerImage,
@@ -15,6 +21,7 @@ import {
   killOrphanRunners,
   workDirHealthy,
 } from "./workdir.js";
+import { createHealth, pingDatabase } from "@tutly/db/health";
 
 function pullRunnerImage(): Promise<void> {
   return new Promise((resolve) => {
@@ -86,6 +93,10 @@ const sweeper = setInterval(() => {
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+app.use((req, _res, next) => {
+  const requestId = resolveRequestId(req.header(REQUEST_ID_HEADER));
+  runWithRequestContext({ requestId }, next);
+});
 
 function checkSecret(
   req: express.Request,
@@ -99,6 +110,27 @@ function checkSecret(
   }
   next();
 }
+
+const health = createHealth({
+  checks: {
+    database: () => pingDatabase(db),
+    workDir: async () => {
+      if (!(await workDirHealthy())) throw new Error("work dir unusable");
+    },
+  },
+  isDraining,
+  onFailure: (check, err) =>
+    logger.error({ check, err }, "readiness check failed"),
+});
+
+app.get("/health/live", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.get("/health/ready", async (_req, res) => {
+  const { ok, status, checks } = await health.ready();
+  res.status(ok ? 200 : 503).json({ status, checks });
+});
 
 app.get("/health", async (_req, res) => {
   const ok = await workDirHealthy();
@@ -168,12 +200,15 @@ const reaperInterval = setInterval(
 );
 
 async function shutdown() {
+  if (isDraining()) return;
   logger.info("shutting down…");
   clearInterval(reaperInterval);
   clearInterval(sweeper);
   clearInterval(workDirWatchdog);
   clearInterval(imageWatchdog);
-  server.close();
+  // If the container is killed first, boot recovery requeues what was running.
+  await drainQueue();
+  await new Promise((resolve) => server.close(resolve));
   await db.$disconnect().catch(() => undefined);
   process.exit(0);
 }
