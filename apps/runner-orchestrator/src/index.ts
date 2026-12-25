@@ -3,8 +3,6 @@ import { timingSafeEqual } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import express from "express";
 
-import { createHealth, pingDatabase } from "@tutly/db/health";
-
 import { dashboardHtml, getDashboardState } from "./dashboard.js";
 import { db } from "./db.js";
 import { env, runnerImage, runnerMode } from "./env.js";
@@ -17,6 +15,7 @@ import {
   killOrphanRunners,
   workDirHealthy,
 } from "./workdir.js";
+import { createHealth, pingDatabase } from "@tutly/db/health";
 
 function pullRunnerImage(): Promise<void> {
   return new Promise((resolve) => {
