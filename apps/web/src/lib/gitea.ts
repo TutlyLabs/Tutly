@@ -1,6 +1,8 @@
+import { createLogger } from "@tutly/logger";
 import { env } from "process";
 
-import { createLogger } from "@tutly/logger";
+const GITEA_API_URL = env.GITEA_API_URL;
+const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 
 const logger = createLogger("web:gitea");
 
@@ -10,9 +12,6 @@ const upstreamFailure = (
   detail: string,
   fields: Record<string, unknown>,
 ) => logger.error({ ...fields, status, detail: detail.slice(0, 300) }, message);
-
-const GITEA_API_URL = env.GITEA_API_URL;
-const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 
 if (!GITEA_API_URL || !GITEA_ADMIN_TOKEN) {
   logger.warn("gitea is not configured");

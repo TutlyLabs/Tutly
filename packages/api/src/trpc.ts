@@ -9,11 +9,10 @@ import type {
 } from "@tutly/auth/permissions";
 import type { SessionUser, SessionWithUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
+import { withRequestLogging, withTiming } from "./lib/request-logging";
 import { hasPermission } from "@tutly/auth/access-control";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
-
-import { withProcedureLogging } from "./lib/request-logging";
 
 const logger = createLogger("api:trpc");
 
@@ -68,11 +67,17 @@ const t = initTRPC.context<TRPCContext>().create({
 export const createCallerFactory = t.createCallerFactory;
 export const createTRPCRouter = t.router;
 
-const loggingMiddleware = t.middleware((opts) =>
-  withProcedureLogging(opts, () => opts.next()),
+const timingMiddleware = t.middleware((opts) =>
+  withTiming(opts, () => opts.next()),
 );
 
-const baseProcedure = t.procedure.use(loggingMiddleware);
+const errorLoggingMiddleware = t.middleware((opts) =>
+  withRequestLogging(opts, () => opts.next()),
+);
+
+const baseProcedure = t.procedure
+  .use(errorLoggingMiddleware)
+  .use(timingMiddleware);
 
 export const publicProcedure = baseProcedure;
 
