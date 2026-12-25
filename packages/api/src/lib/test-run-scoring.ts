@@ -1,5 +1,7 @@
 import type { Db } from "@tutly/db";
 
+import { invalidateCoursesOf } from "./cache-invalidation";
+
 export const DEFAULT_TEST_MAX_SCORE = 10;
 
 export const reportedTestVisibility = ["VISIBLE", "HIDDEN"] as const;
@@ -238,6 +240,8 @@ export async function recordTestRunOutcome(
       testRunId: run.id,
     },
   });
+
+  await invalidateCoursesOf(db, { assignment: run.assignmentId });
 
   return {
     ok: true,

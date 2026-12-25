@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/fake-redis.ts",
+      "default": "./src/testing/fake-redis.ts"
     }
   },
   "scripts": {
@@ -17,7 +21,8 @@
   },
   "dependencies": {
     "@tutly/logger": "workspace:*",
-    "ioredis": "^5.11.1"
+    "ioredis": "^5.11.1",
+    "superjson": "2.2.7"
   },
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",
