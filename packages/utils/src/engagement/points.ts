@@ -8,20 +8,19 @@ export const POINTS = {
   submittedOnTime: 10,
   submittedLate: 6,
   qualityMax: 10,
-  dailyAnswered: 3,
-  dailyCorrect: 2,
-  classCheckFinished: 3,
-  classCheckAllCorrect: 2,
-  practice: 5,
+  studyDay: 5,
+  studyDayClassOpen: 3,
   answerAccepted: 5,
   comeback: 10,
-  contestEntered: 10,
-  contestMax: 10,
 } as const;
 
 export const POINT_LIMITS = {
   catchUpShare: 0.8,
   catchUpDays: 7,
+  studyActiveSec: 10 * 60,
+  studyPaidSec: 20 * 60,
+  studyProofSec: 100,
+  studyPaidDaysPerWeek: 5,
   acceptedAnswersPerWeek: 2,
   /** Same asker and same answerer. */
   acceptedAnswersPerPairPerWeek: 1,
@@ -62,22 +61,6 @@ export function qualityPoints(attempts: readonly Mark[][]): number | null {
   });
   if (shares.length === 0) return null;
   return Math.round(Math.max(...shares) * POINTS.qualityMax);
-}
-
-export function dailyQuestionPoints(correct: boolean): number {
-  return POINTS.dailyAnswered + (correct ? POINTS.dailyCorrect : 0);
-}
-
-export function classCheckPoints(check: {
-  answered: number;
-  correct: number;
-  total: number;
-}): number {
-  if (check.total === 0 || check.answered < check.total) return 0;
-  const allCorrect = check.correct === check.total;
-  return (
-    POINTS.classCheckFinished + (allCorrect ? POINTS.classCheckAllCorrect : 0)
-  );
 }
 
 /** Watched enough of a missed class soon enough after it. */

@@ -24,10 +24,19 @@ export type Act =
       videoId: string;
       playedSec?: number;
     }
-  | { type: "question.answered"; attemptId: string }
-  | { type: "question.withdrawn"; questionId: string }
+  /**
+   * `changed` is how many characters differ from what was stored, counted on
+   * the server.
+   */
+  | {
+      type: "work.saved";
+      userId: string;
+      courseId: string;
+      changed: number;
+    }
+  /** The class page is visible and in use; the server measures the time. */
+  | { type: "class.open"; userId: string; classId: string }
   | { type: "doubt.accepted"; doubtId: string }
-  | { type: "contest.finished"; entryId: string }
   /**
    * May have come on, so check with `isFeatureOn`. Without a course or an
    * organisation, look wherever it is switched on.

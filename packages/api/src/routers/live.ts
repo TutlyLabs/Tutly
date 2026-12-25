@@ -10,7 +10,6 @@ import {
   okSchema,
   personSchema,
 } from "../schemas/engagement";
-import { optionSchema } from "../schemas/questions";
 import { createTRPCRouter } from "../trpc";
 
 const LIVE = "engagement.liveClass";
@@ -34,6 +33,8 @@ const messageSchema = z.object({
   content: z.string(),
   createdAt: z.date(),
 });
+
+const optionSchema = z.object({ id: idSchema, text: z.string().min(1) });
 
 const pollSchema = z.object({
   id: z.string(),
@@ -104,7 +105,6 @@ export const liveRouter = createTRPCRouter({
   startPoll: classProcedure("liveClass", "host", POLLS, "manage")
     .input(
       z.object({
-        questionId: idSchema.optional(),
         prompt: z.string().trim().min(1).max(500),
         options: z.array(optionSchema).min(2).max(6),
         seconds: z.number().int().min(15).max(120).default(45),

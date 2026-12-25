@@ -3,9 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Mark } from "./index";
 import {
   addDays,
-  classCheckPoints,
   classDayOf,
-  dailyQuestionPoints,
   dayKeyOf,
   daysBetween,
   daysOfWeek,
@@ -13,6 +11,7 @@ import {
   hasCaughtUp,
   isActiveDay,
   isDayKey,
+  POINT_LIMITS,
   POINTS,
   qualityPoints,
   startOfDay,
@@ -100,15 +99,6 @@ describe("points", () => {
     expect(qualityPoints([[faked, real]])).toBe(4);
   });
 
-  it("reward answering more than being right", () => {
-    expect(dailyQuestionPoints(false)).toBe(3);
-    expect(dailyQuestionPoints(true)).toBe(5);
-    expect(classCheckPoints({ answered: 2, correct: 2, total: 3 })).toBe(0);
-    expect(classCheckPoints({ answered: 3, correct: 2, total: 3 })).toBe(3);
-    expect(classCheckPoints({ answered: 3, correct: 3, total: 3 })).toBe(5);
-    expect(classCheckPoints({ answered: 0, correct: 0, total: 0 })).toBe(0);
-  });
-
   it("allow seven days and 80% for catching up", () => {
     const watch = { watchedSec: 80, durationSec: 100, classDay: "2026-12-20" };
     expect(hasCaughtUp({ ...watch, day: "2026-12-27" })).toBe(true);
@@ -120,18 +110,13 @@ describe("points", () => {
   });
 
   it("give most of a full week for taking part", () => {
-    const week = { classes: 3, assignments: 2, practice: 3, days: 7 };
+    const week = { classes: 3, assignments: 2 };
     const takingPart =
-      week.classes * (POINTS.classAttended + POINTS.classCheckFinished) +
+      week.classes * POINTS.classAttended +
       week.assignments * POINTS.submittedOnTime +
-      week.practice * POINTS.practice +
-      week.days * POINTS.dailyAnswered;
-    const beingRight =
-      week.classes * POINTS.classCheckAllCorrect +
-      week.assignments * POINTS.qualityMax +
-      week.days * POINTS.dailyCorrect;
-    expect(takingPart).toBe(95);
-    expect(takingPart + beingRight).toBe(135);
+      POINT_LIMITS.studyPaidDaysPerWeek * POINTS.studyDay;
+    expect(takingPart).toBe(75);
+    expect(takingPart + week.assignments * POINTS.qualityMax).toBe(95);
   });
 });
 
@@ -144,9 +129,8 @@ describe("pace", () => {
     expect(weekTarget(4, 0)).toBe(0);
   });
 
-  it("makes a day active by one act or ten minutes of watching", () => {
-    expect(isActiveDay({ kinds: [], watchedSec: 599 })).toBe(false);
-    expect(isActiveDay({ kinds: [], watchedSec: 600 })).toBe(true);
-    expect(isActiveDay({ kinds: ["PRACTICE"], watchedSec: 0 })).toBe(true);
+  it("makes a day active by any act", () => {
+    expect(isActiveDay({ kinds: [] })).toBe(false);
+    expect(isActiveDay({ kinds: ["STUDY"] })).toBe(true);
   });
 });

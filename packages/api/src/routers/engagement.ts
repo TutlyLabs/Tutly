@@ -99,7 +99,7 @@ export const engagementRouter = createTRPCRouter({
           bonusPoints: z.number().int(),
           steps: z.array(
             z.object({
-              kind: z.enum(["QUESTION", "RECORDING", "ASSIGNMENT"]),
+              kind: z.enum(["RECORDING", "ASSIGNMENT"]),
               courseId: z.string(),
               refId: z.string(),
               title: z.string(),

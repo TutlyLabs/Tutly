@@ -23,10 +23,8 @@ export const todayRouter = createTRPCRouter({
               kind: z.enum([
                 "CLASS_LIVE",
                 "ASSIGNMENT_DUE",
-                "DAILY_QUESTION",
                 "MISSED_CLASS",
                 "NEW_SCORE",
-                "REVISION",
                 "NEXT_CLASS",
               ]),
               refId: z.string(),

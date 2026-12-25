@@ -152,21 +152,6 @@ const EXPECTED: {
     allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
   },
   {
-    name: "question:suggest",
-    request: { question: ["suggest"] },
-    allowed: HIERARCHY,
-  },
-  {
-    name: "question:review",
-    request: { question: ["review"] },
-    allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
-  },
-  {
-    name: "question:publish",
-    request: { question: ["publish"] },
-    allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
-  },
-  {
     name: "mentorDesk:read",
     request: { mentorDesk: ["read"] },
     allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],

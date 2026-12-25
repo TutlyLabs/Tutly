@@ -1,6 +1,6 @@
 # Engagement
 
-Points, streaks, leagues, questions and the class page share the pieces below.
+Points, streaks, leagues and the class page share the pieces below.
 Every feature is off until someone switches it on.
 
 ## Points are not marks
@@ -56,11 +56,9 @@ One award is one student, one kind and one item (`refId`):
 | Kind                                         | `refId`       |
 | -------------------------------------------- | ------------- |
 | `CLASS_ATTENDED`, `CLASS_CAUGHT_UP`          | class id      |
-| `CLASS_CHECK`                                | class id      |
 | `ASSIGNMENT_SUBMITTED`, `ASSIGNMENT_QUALITY` | assignment id |
-| `DAILY_QUESTION`, `PRACTICE`, `COMEBACK`     | day           |
+| `STUDY`, `COMEBACK`                          | day           |
 | `ANSWER_ACCEPTED`                            | doubt id      |
-| `CONTEST`                                    | contest id    |
 | `STAFF_ADJUSTMENT`                           | a new id      |
 
 Rows are never changed. To correct an award, add the next `revision` with the
@@ -79,30 +77,22 @@ server's or the browser's time zone.
 
 ## Watched time
 
-Two figures, each with one writer:
+`VideoProgress.watchedSec`, `watchedRanges` and `completedAt` say how much of a
+video was seen, counting each part once. Only the class page code writes them.
+In one report `watchedSec` may grow by at most twice the server time since the
+last one, which allows double speed.
 
-- `ActivityDay.watchedSec` is time spent playing on a day, at any speed. The act
-  handler adds `playedSec` from `video.watched`, but never more than the server
-  time since `lastWatchedAt`. Two tabs therefore count once.
-- `VideoProgress.watchedSec`, `watchedRanges` and `completedAt` say how much of
-  a video was seen, counting each part once. The class page code writes them. In
-  one report `watchedSec` may grow by at most twice the server time since the
-  last one, which allows double speed.
-
-Catching up compares `VideoProgress.watchedSec` with `Video.duration`, or with
-the length of the live class. Never use `durationSec`, which the browser sends.
-Without either length there is no award.
+Catching up compares `watchedSec` with `Video.duration`, or with the length of
+the live class. Never use `durationSec`, which the browser sends. Without either
+length there is no award.
 
 ## Deleting
 
-- Deleting a course or a class keeps points, answers and certificates.
-- A question or question set that has been answered cannot be deleted. Retire or
-  withdraw it.
+- Deleting a course or a class keeps points, class questions and certificates.
 - Deleting a student removes their engagement data, except an issued
   certificate, which carries its own copy of the names.
-- Where an empty column means "everyone" (`Question.organizationId`,
-  `Holidays.organizationId` and `courseId`), the row is deleted or the deletion
-  is refused, so it can never spread to other colleges.
+- An empty `Holidays.organizationId` means every college, so deleting a college
+  or course deletes its holidays instead of clearing the column.
 
 ## Kept out of `Class` and `Video`
 

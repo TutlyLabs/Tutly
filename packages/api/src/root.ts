@@ -11,13 +11,13 @@ import { classesRouter } from "./routers/classes";
 import { classPageRouter } from "./routers/classPage";
 import { classQuestionsRouter } from "./routers/classQuestions";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
-import { contestsRouter } from "./routers/contests";
 import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
 import { doubtsRouter } from "./routers/doubts";
 import { driveRouter } from "./routers/drive";
 import { engagementRouter } from "./routers/engagement";
+import { examPlanRouter } from "./routers/examPlan";
 import { featureFlagsRouter } from "./routers/featureFlags";
 import { featuresRouter } from "./routers/features";
 import { fileUploadRouter } from "./routers/fileupload";
@@ -33,11 +33,9 @@ import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
 import { oauthRouter } from "./routers/oauth";
 import { pointsRouter } from "./routers/points";
-import { questionsRouter } from "./routers/questions";
 import { recapRouter } from "./routers/recap";
 import { reportRouter } from "./routers/report";
 import { reviewsRouter } from "./routers/reviews";
-import { revisionRouter } from "./routers/revision";
 import { sandboxRouter } from "./routers/sandbox";
 import { scheduleRouter } from "./routers/schedule";
 import { searchRouter } from "./routers/search";
@@ -98,15 +96,13 @@ export const appRouter = createTRPCRouter({
   achievements: achievementsRouter,
   classPage: classPageRouter,
   classQuestions: classQuestionsRouter,
-  contests: contestsRouter,
   engagement: engagementRouter,
+  examPlan: examPlanRouter,
   features: featuresRouter,
   league: leagueRouter,
   live: liveRouter,
   mentorDesk: mentorDeskRouter,
-  questions: questionsRouter,
   recap: recapRouter,
-  revision: revisionRouter,
   today: todayRouter,
   transcripts: transcriptsRouter,
 });

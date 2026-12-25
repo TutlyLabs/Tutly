@@ -20,15 +20,13 @@ const ROUTERS = [
   "achievements",
   "classPage",
   "classQuestions",
-  "contests",
   "engagement",
+  "examPlan",
   "features",
   "league",
   "live",
   "mentorDesk",
-  "questions",
   "recap",
-  "revision",
   "today",
   "transcripts",
 ];
@@ -41,7 +39,6 @@ const UNGATED = [
   "achievements.checkCertificate",
   "engagement.settings",
   "engagement.updateSettings",
-  "questions.answer",
 ];
 /** What the checks in front of a handler answer; a handler may say anything. */
 const REFUSED =
@@ -173,16 +170,12 @@ describe("every engagement procedure", () => {
 describe("staff-only procedures", () => {
   it.each([
     "engagement.adjustPoints",
-    "questions.save",
-    "questions.publish",
-    "questions.list",
     "live.startPoll",
     "live.confirmAttendance",
     "recap.save",
     "mentorDesk.list",
     "mentorDesk.courseHealth",
     "achievements.issueCertificate",
-    "contests.save",
     "league.audit",
     "classPage.setChapters",
     "transcripts.update",
@@ -190,14 +183,10 @@ describe("staff-only procedures", () => {
     expect(await setup({ on: true }).call(path)).toBe("FORBIDDEN");
   });
 
-  it("let a mentor review questions but not publish them", async () => {
+  it("let a mentor moderate class questions but not host a class", async () => {
     const { attempt } = setup({ role: "MENTOR", on: true });
-    const review = await attempt("questions.review", {
-      questionId: "q",
-      decision: "RECOMMEND",
-    });
-    expect(review.text).not.toMatch(REFUSED);
-    expect((await attempt("questions.publish")).text).toMatch(REFUSED);
+    expect((await attempt("classQuestions.hide")).text).not.toMatch(REFUSED);
+    expect((await attempt("live.startPoll")).text).toMatch(REFUSED);
   });
 });
 

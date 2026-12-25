@@ -4,11 +4,6 @@ export const ENGAGEMENT_FEATURES = [
   "engagement.streak",
   "engagement.comeback",
   "engagement.today",
-  "engagement.dailyQuestion",
-  "engagement.questionStudio",
-  "engagement.classCheck",
-  "engagement.practice",
-  "engagement.revision",
   "engagement.examPlan",
   "engagement.league",
   "engagement.groupBoards",
@@ -26,7 +21,6 @@ export const ENGAGEMENT_FEATURES = [
   "engagement.badges",
   "engagement.profilePins",
   "engagement.certificates",
-  "engagement.contests",
 ] as const;
 
 export type EngagementFeature = (typeof ENGAGEMENT_FEATURES)[number];

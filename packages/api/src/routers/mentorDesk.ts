@@ -88,13 +88,7 @@ export const mentorDeskRouter = createTRPCRouter({
             submissions: z.number().int(),
           }),
         ),
-        /** `null` with too few answers to tell. */
-        hardestTopics: z
-          .array(z.object({ topic: z.string(), correctPercent: z.number() }))
-          .max(3)
-          .nullable(),
         openQuestions: z.number().int(),
-        questionDaysLeft: z.number().int(),
         attendanceMissing: z.array(
           z.object({ classId: z.string(), title: z.string() }),
         ),

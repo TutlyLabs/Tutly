@@ -123,24 +123,12 @@ export const statement = {
 
   engagement: ["read", "update", "adjust", "configure"],
   league: ["read", "audit"],
-  question: [
-    "read",
-    "answer",
-    "suggest",
-    "list",
-    "review",
-    "create",
-    "draft",
-    "import",
-    "publish",
-  ],
   transcript: ["read", "update"],
   liveClass: ["join", "host"],
   recap: ["read", "rate", "draft", "publish"],
   mentorDesk: ["read", "update"],
   courseHealth: ["read"],
   achievement: ["read", "update"],
-  contest: ["read", "enter", "manage"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -239,12 +227,10 @@ const STUDENT_GRANTS = {
   featureFlag: ["read"],
   engagement: ["read", "update"],
   league: ["read"],
-  question: ["read", "answer", "suggest"],
   transcript: ["read"],
   liveClass: ["join"],
   recap: ["read", "rate"],
   achievement: ["read", "update"],
-  contest: ["read", "enter"],
 } satisfies Grants;
 
 const MENTOR_GRANTS = {
@@ -269,7 +255,6 @@ const MENTOR_GRANTS = {
   video: [...STUDENT_GRANTS.video, "list"],
   notification: [...STUDENT_GRANTS.notification, "create", "notifyBulk"],
   doubt: [...STUDENT_GRANTS.doubt, "moderate"],
-  question: [...STUDENT_GRANTS.question, "list", "review"],
   mentorDesk: ["read", "update"],
 } satisfies Grants;
 
@@ -335,12 +320,10 @@ const INSTRUCTOR_GRANTS = {
   certificate: [...MENTOR_GRANTS.certificate, "issue", "configure"],
   engagement: [...MENTOR_GRANTS.engagement, "adjust", "configure"],
   league: [...MENTOR_GRANTS.league, "audit"],
-  question: [...MENTOR_GRANTS.question, "create", "draft", "import", "publish"],
   transcript: [...MENTOR_GRANTS.transcript, "update"],
   liveClass: [...MENTOR_GRANTS.liveClass, "host"],
   recap: [...MENTOR_GRANTS.recap, "draft", "publish"],
   courseHealth: ["read"],
-  contest: [...MENTOR_GRANTS.contest, "manage"],
 } satisfies Grants;
 
 // ADMIN adds nothing over INSTRUCTOR yet; it exists so the hierarchy is total.
