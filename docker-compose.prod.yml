@@ -4,6 +4,7 @@ services:
     restart: always
     command:
       - --entrypoints.web.address=:80
+      - --serverstransport.forwardingtimeouts.dialtimeout=1s
       - --providers.docker.exposedbydefault=false
       - --providers.docker.network=app_network
     ports:
@@ -35,7 +36,8 @@ services:
       traefik.http.routers.web.rule: PathPrefix(`/`)
       traefik.http.routers.web.middlewares: web-retry
       # Retries only connections that were never accepted, so writes are safe.
-      traefik.http.middlewares.web-retry.retry.attempts: "3"
+      traefik.http.middlewares.web-retry.retry.attempts: "5"
+      traefik.http.middlewares.web-retry.retry.initialinterval: 500ms
       traefik.http.services.web.loadbalancer.server.port: "3000"
       traefik.http.services.web.loadbalancer.healthcheck.path: /api/health/ready
       traefik.http.services.web.loadbalancer.healthcheck.interval: 3s

@@ -32,7 +32,7 @@ The labels in `docker-compose.prod.yml` are the reference.
 - **An active check on `/api/health/ready`**, every few seconds. It takes a stopping replica out before it closes.
 - **At least 30 seconds** between SIGTERM and killing the container.
 - **A sticky cookie.** Not for sessions: it keeps a browser on one version during an update, so a page and its scripts match.
-- **Retries only for connections that were never accepted**, so a write is never sent twice.
+- **Retries only for connections that were never accepted**, so a write is never sent twice. Space them out, starting at 500 ms, and give up connecting after 1 second. After a crash, the proxy keeps sending pinned browsers to the dead replica until it notices, and this covers the gap.
 
 Containers from separate deployments join the same pool if they carry the same router and service labels. That lets a hosting panel update each one on its own.
 
