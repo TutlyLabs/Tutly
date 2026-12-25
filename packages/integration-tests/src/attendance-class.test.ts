@@ -118,6 +118,125 @@ describe("one class", () => {
     });
   });
 
+  it("lists who was not there, the longest absence first", async () => {
+    const [early, gone] = await Promise.all([
+      createUser(room.organization),
+      createUser(room.organization),
+    ]);
+    for (const user of [early, gone])
+      await enroll(user, room.course, room.mentor);
+    await db.enrolledUsers.updateMany({
+      where: { courseId: room.course.id },
+      data: { startDate: daysAgo(100) },
+    });
+    const before = await createClass(room.course, { createdAt: daysAgo(20) });
+    await save(
+      [
+        [room.student, 60],
+        [room.classmate, 60],
+      ],
+      [],
+      before.id,
+    );
+    await save([
+      [early, 10],
+      [room.classmate, 50],
+    ]);
+    await instructor.attendances.setAttended({
+      classId,
+      username: room.classmate.username,
+      attended: false,
+    });
+
+    const away = await instructor.attendances.listClassAttendance({
+      classId,
+      filter: "away",
+      sort: "missed",
+    });
+    expect(
+      away.items.map(({ username, missedInARow }) => [username, missedInARow]),
+    ).toEqual([
+      [gone.username, 2],
+      ...[room.student, room.classmate]
+        .map(({ username }) => [username, 1] as const)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    ]);
+    const second = await instructor.attendances.listClassAttendance({
+      classId,
+      filter: "away",
+      sort: "missed",
+      page: 2,
+      limit: 1,
+    });
+    expect(second.items).toEqual([away.items[1]]);
+    expect(away.total).toBe(3);
+  });
+
+  it("does not count minutes after staff said that someone was away", async () => {
+    await save([
+      [room.student, 50],
+      [room.classmate, 60],
+    ]);
+    const said = (attended: boolean | null) =>
+      instructor.attendances.setAttended({
+        classId,
+        username: room.student.username,
+        attended,
+      });
+    const lastOf = async () => {
+      const { items } = await instructor.attendances.listClassAttendance({
+        classId,
+        search: room.student.username,
+      });
+      return items[0]?.last;
+    };
+    await said(false);
+    expect(await headOf(room.instructor)).toMatchObject({
+      present: 1,
+      early: 0,
+      canSendTo: 1,
+    });
+    expect(await lastOf()).toEqual(["AWAY"]);
+    const { courses } = await instructor.attendances.overview();
+    expect(courses[0]?.classes[0]).toMatchObject({ present: 1, early: 0 });
+
+    await said(null);
+    expect(await lastOf()).toEqual(["THERE"]);
+  });
+
+  it("leaves out students who left the course, in every number", async () => {
+    await save([
+      [room.student, 60],
+      [room.classmate, 60],
+    ]);
+    await db.enrolledUsers.delete({
+      where: { id: room.classmateEnrollment.id },
+    });
+    const { items, total } = await instructor.attendances.listClassAttendance({
+      classId,
+    });
+    expect(items.map(({ username }) => username)).toEqual([
+      room.student.username,
+    ]);
+    expect(total).toBe(1);
+    expect(await headOf(room.instructor)).toMatchObject({
+      students: 1,
+      present: 1,
+    });
+    expect(
+      await instructor.attendances.getClassAttendanceSummary({ classId }),
+    ).toMatchObject({ total: 1, enrolled: 1, recorded: 1, present: 1 });
+    const { courses } = await instructor.attendances.overview();
+    expect(courses[0]).toMatchObject({
+      students: 1,
+      classes: [{ isTaken: true, recorded: 1, present: 1 }],
+    });
+
+    await db.enrolledUsers.delete({ where: { id: room.enrollment.id } });
+    const [course] = (await instructor.attendances.overview()).courses;
+    expect(course?.classes).toMatchObject([{ isTaken: true, recorded: 0 }]);
+  });
+
   it("is closed to students and to other colleges", async () => {
     const other = await createClassroom();
     for (const user of [room.student, other.instructor, other.mentor]) {
@@ -164,6 +283,30 @@ describe("sending the recording", () => {
       canSendTo: 0,
       recordingSentAt: first.sentAt,
     });
+  });
+
+  it("is not stopped by the notice that an upload sends", async () => {
+    await save([[room.student, 60]]);
+    await db.notification.createMany({
+      data: [
+        { objectIds: [classId], courseId: room.course.id },
+        { classId, courseId: room.course.id },
+      ].map((causedObjects) => ({
+        intendedForId: room.classmate.id,
+        causedById: room.instructor.id,
+        eventType: "ATTENDANCE_MISSED" as const,
+        mediumSent: "NOTIFICATION" as const,
+        message: "Class missed",
+        causedObjects,
+      })),
+    });
+    expect(await headOf(room.instructor)).toMatchObject({
+      canSendTo: 1,
+      recordingSentAt: null,
+    });
+    expect(await send(room.instructor)).toMatchObject({ sent: 1 });
+    expect(await send(room.instructor)).toMatchObject({ sent: 0 });
+    expect(await noticesOf(room.classmate)).toHaveLength(3);
   });
 
   it("goes to the own students when a mentor sends it", async () => {

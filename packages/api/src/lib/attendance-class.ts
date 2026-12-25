@@ -4,21 +4,26 @@ import type { Db } from "@tutly/db";
 import { Prisma } from "@tutly/db/client";
 
 import type { AttendanceClass } from "../schemas/attendance";
-import type { RosterScope } from "./attendance";
+import type { RosterInput, RosterScope, RosterSort } from "./attendance";
+import { getRosterPage } from "./attendance";
+import { attendanceHistory, IS_EARLY } from "./attendance-history";
 import { withLock } from "./idempotency";
 import { hasRecording } from "./recording";
+
+/** Marks our own notices: an upload sends the same type to those who missed. */
+const ABOUT = "recording";
 
 /** `sent`: when a student was told about the recording of this class. */
 const studentsCte = ({ classId, courseId, mentorUsername }: RosterScope) =>
   Prisma.sql`
     students as (
       select u.id, coalesce(r.attended, false) as present,
-        not coalesce(r.attended, false) and coalesce(r."attendedDuration", 0) > 0
-          as early,
+        ${IS_EARLY} as early,
         (
           select max(n."createdAt") from "Notification" n
           where n."intendedForId" = u.id
             and n."eventType" = 'ATTENDANCE_MISSED'
+            and n."causedObjects"->>'about' = ${ABOUT}
             and n."causedObjects"->>'classId' = ${classId}
         ) as sent
       from "User" u
@@ -140,6 +145,50 @@ export async function attendanceClass(
   };
 }
 
+/** The students of a class, each with the last classes up to this one. */
+export async function classAttendancePage(
+  db: Db,
+  scope: RosterScope,
+  {
+    sort,
+    ...input
+  }: Omit<RosterInput, "sort" | "order"> & { sort: RosterSort },
+) {
+  const { startTime, createdAt } = await db.class.findUniqueOrThrow({
+    where: { id: scope.classId },
+    select: { startTime: true, createdAt: true },
+  });
+  const historiesOf = (usernames?: string[]) =>
+    attendanceHistory(db, {
+      courseId: scope.courseId,
+      mentorUsername: scope.mentorUsername,
+      usernames,
+      until: startTime ?? createdAt,
+    });
+
+  const everyone =
+    sort === "missed"
+      ? (await historiesOf()).sort((a, b) => b.missedInARow - a.missedInARow)
+      : null;
+  const page = await getRosterPage(db, scope, {
+    ...input,
+    sort: sort === "missed" ? "username" : sort,
+    order: everyone?.map(({ username }) => username),
+  });
+  const histories =
+    everyone ?? (await historiesOf(page.items.map(({ username }) => username)));
+  const historyOf = new Map(histories.map((row) => [row.username, row]));
+  return {
+    ...page,
+    items: page.items.map((row) => ({
+      ...row,
+      /** The last five classes up to this one, the oldest first. */
+      last: historyOf.get(row.username)?.last ?? [],
+      missedInARow: historyOf.get(row.username)?.missedInARow ?? 0,
+    })),
+  };
+}
+
 /** Tells everyone who was not there, and nobody twice. */
 export async function sendRecording(
   db: Db,
@@ -170,7 +219,11 @@ export async function sendRecording(
           eventType: "ATTENDANCE_MISSED" as const,
           mediumSent: "NOTIFICATION" as const,
           message: `${sender.name} sent you the recording of ${cls.title}`,
-          causedObjects: { classId: cls.id, courseId: cls.course.id },
+          causedObjects: {
+            about: ABOUT,
+            classId: cls.id,
+            courseId: cls.course.id,
+          },
           customLink: `/courses/class?id=${cls.course.id}&classId=${cls.id}`,
           createdAt: now,
         })),

@@ -16,6 +16,14 @@ type Letter = keyof typeof MARKS;
 /** `EARLY`: in the report, but for too short. */
 export type AttendanceMark = (typeof MARKS)[Letter];
 
+/** `EARLY` for a record `r`. After "was not there" the minutes do not count. */
+export const IS_EARLY = Prisma.sql`(
+  not coalesce(r.attended, false) and coalesce(r."attendedDuration", 0) > 0
+  and not exists (
+    select 1 from unnest(r.data) entry where entry ->> 'SetBy' is not null
+  )
+)`;
+
 interface HistoryRow {
   id: string;
   username: string;
@@ -52,8 +60,8 @@ export async function attendanceHistory(
         and exists (select 1 from "Attendance" a where a."classId" = k.id)
     ), records as (
       select r.username, r."classId", h."heldAt",
-        case when r.attended then 'p' when r."attendedDuration" > 0 then 'e'
-          else 'a' end as mark
+        case when r.attended then 'p' when ${IS_EARLY} then 'e' else 'a' end
+          as mark
       from held h join "Attendance" r on r."classId" = h.id
     ), people as (
       select u.id, u.username, u.name, u.image, min(e."startDate") as "joinedAt"

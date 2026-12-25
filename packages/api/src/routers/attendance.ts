@@ -7,7 +7,6 @@ import type { RosterRow, RosterScope } from "../lib/attendance";
 import type { TRPCContext } from "../trpc";
 import {
   getOverallAttendancePage,
-  getRosterPage,
   getRosterSummary,
   OVERALL_SORTS,
   readOverallAttendance,
@@ -15,24 +14,11 @@ import {
   ROSTER_FILTERS,
   ROSTER_SORTS,
 } from "../lib/attendance";
-import { createAttendanceOnce } from "../lib/attendance-writes";
 import {
-  requireClassManageAccess,
-  requireClassReadAccess,
-  requireCourseManageAccess,
-  requireCourseReadAccess,
-  requireUser,
-  requireUsernameInOrganization,
-} from "../lib/authorization";
-import { recordAct } from "../lib/engagement/record-act";
-import { classIdSchema, paginationSchema } from "../schemas/common";
-import {
-  createTRPCRouter,
-  permissionProcedure,
-  protectedProcedure,
-} from "../trpc";
-import { attendanceClass, sendRecording } from "../lib/attendance-class";
-import { attendanceHistory } from "../lib/attendance-history";
+  attendanceClass,
+  classAttendancePage,
+  sendRecording,
+} from "../lib/attendance-class";
 import {
   attendanceOverview,
   attendanceStudents,
@@ -46,6 +32,16 @@ import {
   setPresentFrom,
   uploadContext,
 } from "../lib/attendance-report";
+import { createAttendanceOnce } from "../lib/attendance-writes";
+import {
+  requireClassManageAccess,
+  requireClassReadAccess,
+  requireCourseManageAccess,
+  requireCourseReadAccess,
+  requireUser,
+  requireUsernameInOrganization,
+} from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
 import {
   attendanceClassSchema,
   attendanceOverviewSchema,
@@ -57,6 +53,12 @@ import {
   studentsInputSchema,
   uploadContextSchema,
 } from "../schemas/attendance";
+import { classIdSchema, paginationSchema } from "../schemas/common";
+import {
+  createTRPCRouter,
+  permissionProcedure,
+  protectedProcedure,
+} from "../trpc";
 
 type StudentData = {
   Duration: number;
@@ -443,31 +445,12 @@ export const attendanceRouter = createTRPCRouter({
         classId: classIdSchema,
         search: searchSchema,
         filter: z.enum(keysOf(ROSTER_FILTERS)).default("all"),
-        sort: z.enum(keysOf(ROSTER_SORTS)).default("username"),
+        sort: z.enum([...keysOf(ROSTER_SORTS), "missed"]).default("username"),
       }),
     )
     .query(async ({ ctx, input }) => {
       const scope = await getRosterScope(ctx, input.classId);
-      const page = await getRosterPage(ctx.db, scope, input);
-      const { startTime, createdAt } = await ctx.db.class.findUniqueOrThrow({
-        where: { id: input.classId },
-        select: { startTime: true, createdAt: true },
-      });
-      const histories = await attendanceHistory(ctx.db, {
-        courseId: scope.courseId,
-        usernames: page.items.map(({ username }) => username),
-        until: startTime ?? createdAt,
-      });
-      const historyOf = new Map(histories.map((row) => [row.username, row]));
-      return {
-        ...page,
-        items: page.items.map((row) => ({
-          ...row,
-          /** The last five classes up to this one, the oldest first. */
-          last: historyOf.get(row.username)?.last ?? [],
-          missedInARow: historyOf.get(row.username)?.missedInARow ?? 0,
-        })),
-      };
+      return classAttendancePage(ctx.db, scope, input);
     }),
 
   /** Every student at once, for installed apps. */

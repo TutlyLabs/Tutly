@@ -4,6 +4,7 @@ import { Prisma } from "@tutly/db/client";
 
 import type { PaginationInput } from "../schemas/common";
 import { toPage } from "../schemas/common";
+import { IS_EARLY } from "./attendance-history";
 
 /** Shorter visits than this are listed as short. */
 const SHORT_MINUTES = 60;
@@ -14,6 +15,7 @@ export const ROSTER_FILTERS = {
   attended: Prisma.sql`status in ('present', 'below')`,
   below: Prisma.sql`status = 'below'`,
   missing: Prisma.sql`status = 'missing'`,
+  away: Prisma.sql`status in ('absent', 'missing')`,
   absent: Prisma.sql`status <> 'present'`,
   short: Prisma.sql`"attendedDuration" > 0 and "attendedDuration" < ${SHORT_MINUTES}`,
 } as const;
@@ -24,6 +26,9 @@ export const ROSTER_SORTS = {
   duration: Prisma.sql`"attendedDuration" desc nulls last, username`,
   mentor: Prisma.sql`"mentorUsername" nulls first, username`,
 } as const;
+
+/** `missed`: most classes missed in a row first. */
+export type RosterSort = keyof typeof ROSTER_SORTS | "missed";
 
 export interface RosterScope {
   classId: string;
@@ -47,9 +52,10 @@ export interface RosterRow {
 }
 
 /**
- * One row per student of the class: everyone with an attendance record, plus
- * enrolled students without one. `status` is present, below (attended, but not
- * long enough), absent (recorded without any time) or missing (no record).
+ * One row per student of the course, with or without a record in the class.
+ * Someone who left the course is not listed. `status` is present, below
+ * (attended, but not long enough), absent (recorded without any time, or staff
+ * said so) or missing (no record).
  */
 function rosterCte(scope: RosterScope, search?: string) {
   const mentees = scope.mentorUsername
@@ -73,22 +79,15 @@ function rosterCte(scope: RosterScope, search?: string) {
           case
             when r.id is null then 'missing'
             when r.attended then 'present'
-            when r."attendedDuration" > 0 then 'below'
+            when ${IS_EARLY} then 'below'
             else 'absent'
           end as status
         from "User" u
         left join "Attendance" r
           on r.username = u.username and r."classId" = ${scope.classId}
-        ${
-          scope.mentorUsername
-            ? Prisma.sql`join lateral (${enrolment}) own on true`
-            : Prisma.sql`left join lateral (${enrolment}) own on true`
-        }
-        where u.username in (
-          select username from "Attendance" where "classId" = ${scope.classId}
-          union
+        join lateral (${enrolment}) own on true
+        where u.role = 'STUDENT' and u.username in (
           select e.username from "EnrolledUsers" e
-          join "User" s on s.username = e.username and s.role = 'STUDENT'
           where e."courseId" = ${scope.courseId} ${mentees}
         )
       ) people
@@ -102,21 +101,29 @@ export function readRoster(db: Db, scope: RosterScope) {
     select * from roster order by username`;
 }
 
+export interface RosterInput extends PaginationInput {
+  filter: keyof typeof ROSTER_FILTERS;
+  sort: keyof typeof ROSTER_SORTS;
+  /** Usernames in the order to use instead of `sort`. */
+  order?: string[];
+  search?: string;
+}
+
 export async function getRosterPage(
   db: Db,
   scope: RosterScope,
-  input: PaginationInput & {
-    filter: keyof typeof ROSTER_FILTERS;
-    sort: keyof typeof ROSTER_SORTS;
-    search?: string;
-  },
+  input: RosterInput,
 ) {
+  const order = input.order
+    ? Prisma.sql`array_position(${input.order}::text[], username), username`
+    : Prisma.sql`status = 'missing',
+        status = 'below' and ${input.filter === "attended"},
+        ${ROSTER_SORTS[input.sort]}`;
   const [items, [count]] = await Promise.all([
     db.$queryRaw<Array<RosterRow>>`
       with ${rosterCte(scope, input.search)}
       select * from roster where ${ROSTER_FILTERS[input.filter]}
-      order by status = 'missing', status = 'below' and ${input.filter === "attended"},
-        ${ROSTER_SORTS[input.sort]}
+      order by ${order}
       limit ${input.limit} offset ${(input.page - 1) * input.limit}`,
     db.$queryRaw<Array<{ total: number }>>`
       with ${rosterCte(scope, input.search)}

@@ -95,7 +95,9 @@ const overviewClassSchema = z.object({
   title: z.string(),
   heldAt: z.date(),
   hasTime: z.boolean(),
-  /** Students with a record. None and no `report`: nobody uploaded yet. */
+  /** Without it nobody is missing: the report is. */
+  isTaken: z.boolean(),
+  /** All counts are about students who are in the course today. */
   recorded: z.number().int(),
   present: z.number().int(),
   early: z.number().int(),
@@ -165,8 +167,6 @@ export const attendanceClassSchema = overviewClassSchema
   .extend({
     course: z.object({ id: z.string(), title: z.string() }),
     students: z.number().int(),
-    /** Without it nobody is missing: the report is. */
-    isTaken: z.boolean(),
     report: z
       .object({
         by: z.object({
