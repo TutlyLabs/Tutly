@@ -9,6 +9,7 @@ interface ClassRow {
   classType: "LIVE" | "RECORDED";
   startTime: Date | null;
   endTime: Date | null;
+  meetingUrl: string | null;
   createdAt: Date;
   video: {
     videoLink: string | null;
@@ -24,6 +25,7 @@ export const CLASS_FIELDS = {
   classType: true,
   startTime: true,
   endTime: true,
+  meetingUrl: true,
   createdAt: true,
   video: { select: { videoLink: true, hlsPlaylistUrl: true, status: true } },
 } as const;
@@ -34,24 +36,36 @@ export const CLASS_FIELDS = {
  */
 export function orderClasses<T extends ClassRow>(rows: T[], now: Date) {
   const dated = rows
-    .map(({ video, startTime, endTime, createdAt, classType, ...item }) => {
-      const recorded = classType === "RECORDED";
-      const date = (!recorded && startTime) || createdAt;
-      return {
-        ...item,
-        recorded,
-        date,
-        live:
-          !recorded &&
-          !!startTime &&
-          !!endTime &&
-          startTime <= now &&
-          now <= endTime,
-        hasVideo:
-          video.status === "READY" &&
-          [video.videoLink, video.hlsPlaylistUrl].some(Boolean),
-      };
-    })
+    .map(
+      ({
+        video,
+        startTime,
+        endTime,
+        meetingUrl,
+        createdAt,
+        classType,
+        ...item
+      }) => {
+        const recorded = classType === "RECORDED";
+        const date = (!recorded && startTime) || createdAt;
+        return {
+          ...item,
+          recorded,
+          date,
+          live:
+            !recorded &&
+            !!startTime &&
+            !!endTime &&
+            startTime <= now &&
+            now <= endTime,
+          hasVideo:
+            video.status === "READY" &&
+            // Live classes used to store their meeting link as the video.
+            (!!video.hlsPlaylistUrl ||
+              (!!video.videoLink && video.videoLink !== meetingUrl)),
+        };
+      },
+    )
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   const numbered = new Set(

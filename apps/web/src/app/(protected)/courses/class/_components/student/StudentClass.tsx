@@ -13,7 +13,7 @@ import { useHeading } from "@/components/shell/heading";
 import { ROUND } from "@/components/shell/TopBar";
 import type { SessionUser } from "@/lib/auth";
 import { showsLiveBanner } from "@/lib/live-class";
-import { embeddedVideo } from "@/lib/video-link";
+import { embeddedVideo, recordingPage } from "@/lib/video-link";
 import { dayName, fullDate, timeOfDay } from "@/lib/when";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -65,11 +65,12 @@ export default function StudentClass({
   const current = details.data;
   const course = outline.data;
   const video = embeddedVideo(current.video.videoLink, current.video.videoType);
+  const page = recordingPage(current.video, current.meetingUrl);
   // An upload counts from the moment it starts, so its progress shows here.
   const hasRecording =
     current.video.videoType === "HLS"
       ? !!current.video.hlsPlaylistUrl || current.video.status !== "READY"
-      : !!video;
+      : !!video || !!page;
   const live = showsLiveBanner(current, hasRecording);
   const entry =
     course.classes.find((item) => item.id === classId) ??
@@ -82,6 +83,7 @@ export default function StudentClass({
         details={current}
         course={course}
         video={video}
+        page={page}
         live={live}
         hasRecording={hasRecording}
       />
