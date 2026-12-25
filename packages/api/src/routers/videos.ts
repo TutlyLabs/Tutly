@@ -16,12 +16,16 @@ import { createLogger, requestIdHeaders } from "@tutly/logger";
 import type { TRPCContext } from "../trpc";
 import {
   canManageCourse,
+  isStaff,
   organizationUserFilter,
   requireCourseManageAccess,
+  requireVideoViewAccess,
 } from "../lib/authorization";
+import { learnLength, saveProgress } from "../lib/classroom/save-progress";
+import { recordAct } from "../lib/engagement/record-act";
 import { createOutboundFetch } from "../lib/outbound";
 import { AWS_BUCKET_NAME, AWS_S3_URL, s3Client } from "../lib/s3";
-import { recordAct } from "../lib/engagement/record-act";
+import { idSchema } from "../schemas/common";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -46,6 +50,9 @@ const ALLOWED_VIDEO_MIME = new Set([
   "video/x-matroska",
   "video/webm",
 ]);
+
+/** A day of video is more than anyone uploads. */
+const secondSchema = z.number().int().min(0).max(86_400);
 
 const MAX_VIDEO_BYTES = 5 * 1024 * 1024 * 1024;
 
@@ -515,39 +522,32 @@ export const videosRouter = createTRPCRouter({
       return { success: true };
     }),
 
+  /**
+   * A player's report, about once a minute and when the student pauses or
+   * leaves. Older apps send the position only, which proves no watching.
+   */
   saveProgress: permissionProcedure("video", "progress")
     .input(
       z.object({
-        videoId: z.string(),
-        positionSec: z.number().int().min(0),
-        durationSec: z.number().int().min(0).optional(),
+        videoId: idSchema,
+        positionSec: secondSchema,
+        durationSec: secondSchema.optional(),
+        /** Real playing time since the previous report. */
+        playedSec: secondSchema.optional(),
+        /** The parts of the video that were played, from and until. */
+        seen: z.array(z.tuple([secondSchema, secondSchema])).max(50).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-      await ctx.db.videoProgress.upsert({
-        where: {
-          userId_videoId: { userId, videoId: input.videoId },
-        },
-        create: {
-          userId,
-          videoId: input.videoId,
-          positionSec: input.positionSec,
-          durationSec: input.durationSec ?? null,
-        },
-        update: {
-          positionSec: input.positionSec,
-          ...(input.durationSec !== undefined
-            ? { durationSec: input.durationSec }
-            : {}),
-        },
-      });
-      recordAct(ctx.db, {
-        type: "video.watched",
-        userId,
-        videoId: input.videoId,
-      });
-      return { success: true };
+      const { videoId, ...report } = input;
+      const { user } = ctx.session;
+      const video = await requireVideoViewAccess(ctx, videoId);
+      if (report.durationSec && isStaff(user)) {
+        await learnLength(ctx.db, user.id, videoId, report.durationSec);
+      }
+      const saved = await saveProgress(ctx.db, user.id, video, report);
+      recordAct(ctx.db, { type: "video.watched", userId: user.id, videoId });
+      return { success: true, doneAt: saved.doneAt };
     }),
 
   getProgress: permissionProcedure("video", "progress")
@@ -560,7 +560,12 @@ export const videosRouter = createTRPCRouter({
             videoId: input.videoId,
           },
         },
-        select: { positionSec: true, durationSec: true, updatedAt: true },
+        select: {
+          positionSec: true,
+          durationSec: true,
+          completedAt: true,
+          updatedAt: true,
+        },
       });
       return row;
     }),

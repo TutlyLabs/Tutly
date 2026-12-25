@@ -9,6 +9,7 @@ import {
   requireFolderForCourse,
   requireVideoLinkAccess,
 } from "../../lib/authorization";
+import { forgetPositions } from "../../lib/classroom/save-progress";
 import { deleteClassWithAttendance } from "../../lib/deletions";
 import { isMeetingLink } from "../../lib/meeting-link";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
@@ -293,6 +294,9 @@ export const agentClassesRouter = createTRPCRouter({
             where: { id: existing.videoId },
             data: { videoLink, videoType },
           });
+          if (videoLink !== existing.video.videoLink) {
+            await forgetPositions(tx, existing.videoId);
+          }
         }
 
         return tx.class.update({

@@ -34,6 +34,7 @@ function setup(video: { videoType: string; videoLink: string | null }) {
     },
     chatGroup: { findFirst: vi.fn().mockResolvedValue(null) },
     video: { update: vi.fn() },
+    $executeRaw: vi.fn(),
     class: {
       findUnique: vi.fn().mockResolvedValue({
         id: "class-1",

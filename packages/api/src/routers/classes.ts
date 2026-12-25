@@ -9,6 +9,7 @@ import {
   requireFolderForCourse,
   requireVideoLinkAccess,
 } from "../lib/authorization";
+import { forgetPositions } from "../lib/classroom/save-progress";
 import { deleteClassWithAttendance } from "../lib/deletions";
 import { parseIndiaTime } from "../lib/india-time";
 import { isMeetingLink } from "../lib/meeting-link";
@@ -212,13 +213,14 @@ export const classesRouter = createTRPCRouter({
           data: { video: { connect: { id: input.videoId } } },
         });
       } else if (input.videoType !== "HLS" && !keepsRecording) {
+        const videoLink = sendsMeetingLink ? null : (input.videoLink ?? null);
         await ctx.db.video.update({
           where: { id: existingClass.video.id },
-          data: {
-            videoLink: sendsMeetingLink ? null : (input.videoLink ?? null),
-            videoType: input.videoType,
-          },
+          data: { videoLink, videoType: input.videoType },
         });
+        if (videoLink !== existingClass.video.videoLink) {
+          await forgetPositions(ctx.db, existingClass.video.id);
+        }
       }
 
       // Handle folder logic

@@ -60,3 +60,9 @@ export function playbackOf(video: VideoFields): Playback | null {
   const openUrl = webAddress(link);
   return openUrl ? { src: null, embedId: null, openUrl } : null;
 }
+
+/** The players that report a position and can jump to one. */
+const HAS_POSITION: readonly VideoType[] = ["HLS", "YOUTUBE"];
+
+export const reportsPosition = (video: VideoFields) =>
+  HAS_POSITION.includes(video.videoType) && Boolean(playbackOf(video)?.src);
