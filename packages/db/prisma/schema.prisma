@@ -165,6 +165,8 @@ model User {
   oauthuserconsents       OauthUserConsent[]
 
   @@map("User")
+
+  @@index([organizationId, role])
 }
 
 model Profile {
@@ -272,6 +274,7 @@ model GroupMember {
   lastTypingAt DateTime?
 
   @@unique([groupId, userId])
+  @@index([userId])
 }
 
 model Message {
@@ -291,6 +294,8 @@ model Message {
   deletedAt DateTime?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
+
+  @@index([groupId, createdAt])
 }
 
 model MessageReaction {
@@ -413,6 +418,8 @@ model Notification {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([intendedForId, createdAt])
 }
 
 model Course {
@@ -460,6 +467,8 @@ model EnrolledUsers {
   updatedAt DateTime @updatedAt
 
   @@unique([username, courseId, mentorUsername])
+  @@index([courseId])
+  @@index([mentorUsername, courseId])
 }
 
 enum ClassType {
@@ -496,6 +505,8 @@ model Class {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([courseId, createdAt])
 }
 
 enum BookMarkCategory {
@@ -574,6 +585,7 @@ model Attendance {
   updatedAt DateTime @updatedAt
 
   @@unique([username, classId])
+  @@index([classId])
 }
 
 model Doubt {
@@ -707,6 +719,9 @@ model Attachment {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   dueDate   DateTime?
+
+  @@index([courseId, createdAt])
+  @@index([classId])
 }
 
 model submission {
@@ -737,6 +752,9 @@ model submission {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([enrolledUserId])
+  @@index([attachmentId, submissionDate])
 }
 
 enum pointCategory {
