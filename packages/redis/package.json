@@ -21,8 +21,7 @@
   },
   "dependencies": {
     "@tutly/logger": "workspace:*",
-    "ioredis": "^5.11.1",
-    "superjson": "2.2.7"
+    "ioredis": "^5.11.1"
   },
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",

@@ -1415,9 +1415,6 @@ importers:
       ioredis:
         specifier: ^5.11.1
         version: 5.11.1
-      superjson:
-        specifier: 2.2.7
-        version: 2.2.7
     devDependencies:
       '@tutly/eslint-config':
         specifier: workspace:*
