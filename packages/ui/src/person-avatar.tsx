@@ -5,15 +5,12 @@ import * as React from "react";
 import { cn } from "@tutly/utils";
 
 const TILES = {
-  peach: "bg-tile-peach",
   mint: "bg-tile-mint",
   lav: "bg-tile-lav",
   pink: "bg-tile-pink",
-  butter: "bg-tile-butter",
   sky: "bg-tile-sky",
   stone: "bg-tile-stone",
   lime: "bg-tile-lime",
-  coral: "bg-tile-coral",
 } as const;
 
 export type Tile = keyof typeof TILES;

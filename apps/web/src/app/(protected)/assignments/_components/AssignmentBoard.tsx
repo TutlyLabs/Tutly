@@ -295,7 +295,7 @@ export default function AssignmentBoard({
                     <Button
                       size="icon"
                       onClick={() => setCreateOpen(true)}
-                      className="h-9 w-9 rounded-full sm:hidden"
+                      className="h-10 w-10 rounded-full sm:hidden"
                       aria-label="New assignment"
                     >
                       <Plus className="h-4 w-4" />
@@ -306,7 +306,7 @@ export default function AssignmentBoard({
                   <Select value={currentCourse} onValueChange={updateCourse}>
                     <SelectTrigger
                       size="sm"
-                      className="bg-background h-9 max-w-[160px] rounded-full"
+                      className="bg-background max-w-[160px] rounded-full data-[size=sm]:h-10"
                     >
                       <SelectValue placeholder="Select course" />
                     </SelectTrigger>
@@ -323,15 +323,16 @@ export default function AssignmentBoard({
             </div>
 
             {/* Mode breakdown chips */}
+            {board.isLoading && <div className="h-6" />}
             {total > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto sm:flex-wrap">
                 {board.data?.modes.map(({ mode, count }) => {
                   const meta = getModeMeta(mode);
                   const Icon = meta.Icon;
                   return (
                     <span
                       key={mode}
-                      className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                      className="bg-muted/60 text-muted-foreground inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium"
                     >
                       <Icon className={cn("h-3 w-3", meta.text)} />
                       <span className="text-foreground">{count}</span>{" "}
@@ -373,7 +374,7 @@ export default function AssignmentBoard({
                     key={option.value}
                     onClick={() => updateFilter(option.value)}
                     className={cn(
-                      "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
+                      "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors sm:h-7",
                       active
                         ? "bg-primary text-primary-foreground shadow-sm"
                         : "text-foreground/70 hover:text-foreground",
@@ -445,7 +446,7 @@ export default function AssignmentBoard({
                   <button
                     type="button"
                     onClick={() => goToDetail(assignment.id)}
-                    className="hover:bg-accent/40 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors sm:gap-4 sm:px-5 sm:py-3.5"
+                    className="hover:bg-accent/40 flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-left transition-colors sm:flex-nowrap sm:gap-4 sm:px-5 sm:py-3.5"
                   >
                     <div
                       className="bg-muted/60 text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
@@ -454,7 +455,7 @@ export default function AssignmentBoard({
                       <Icon className="h-3.5 w-3.5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-foreground truncate text-sm font-medium sm:text-[15px]">
+                      <h4 className="text-foreground line-clamp-2 text-sm font-medium sm:line-clamp-1 sm:text-[15px]">
                         {assignment.title}
                       </h4>
                       <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center text-[11px]">
@@ -499,7 +500,7 @@ export default function AssignmentBoard({
                         )}
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    <div className="order-last flex basis-full flex-wrap items-center gap-1.5 pl-11 sm:order-none sm:shrink-0 sm:basis-auto sm:justify-end sm:pl-0">
                       {isStaff ? (
                         <>
                           <Badge className="h-6 gap-1 rounded-full bg-emerald-500/15 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400">

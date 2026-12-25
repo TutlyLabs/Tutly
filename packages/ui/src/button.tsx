@@ -21,7 +21,6 @@ const buttonVariants = cva(
         ghost:
           "hover:text-accent-foreground hover:bg-(--ghost-hover) dark:hover:bg-(--ghost-hover)",
         link: "text-primary underline-offset-4 hover:underline",
-        "on-dark": "bg-white text-[#17181c] hover:bg-white/90",
       },
       size: {
         default:

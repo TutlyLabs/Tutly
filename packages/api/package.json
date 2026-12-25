@@ -44,9 +44,9 @@
       "types": "./src/lib/template-policy.ts",
       "default": "./src/lib/template-policy.ts"
     },
-    "./lib/engagement/record-act": {
-      "types": "./src/lib/engagement/record-act.ts",
-      "default": "./src/lib/engagement/record-act.ts"
+    "./lib/engagement/*": {
+      "types": "./src/lib/engagement/*.ts",
+      "default": "./src/lib/engagement/*.ts"
     },
     "./schemas": {
       "types": "./src/schemas/common.ts",
@@ -71,7 +71,6 @@
     "@tutly/storage": "workspace:*",
     "@tutly/telemetry": "workspace:*",
     "@tutly/utils": "workspace:*",
-    "bcryptjs": "^3.0.3",
     "bullmq": "^5.81.6",
     "cheerio": "^1.2.0",
     "cron-parser": "4.9.0",
@@ -83,7 +82,6 @@
   "devDependencies": {
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
-    "@types/bcryptjs": "^3.0.0",
     "eslint": "^9.39.5",
     "typescript": "5.9.3",
     "vitest": "4.1.12"

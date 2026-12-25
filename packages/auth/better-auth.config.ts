@@ -15,10 +15,6 @@ export const auth = createServerAuth({
   baseURL: "http://localhost:3000",
   db: {} as Db,
   useSecureCookies: false,
-  password: {
-    hash: () => Promise.resolve(""),
-    verify: () => Promise.resolve(false),
-  },
   sendResetPassword: () => Promise.resolve(),
   customSessionHandler: () => Promise.resolve({ user: null, session: null }),
   // Present so the generated schema always includes the OAuth tables, whether

@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./attendance": {
+      "types": "./src/attendance/index.ts",
+      "default": "./src/attendance/index.ts"
+    },
     "./cn": {
       "types": "./src/cn.ts",
       "default": "./src/cn.ts"
@@ -27,6 +31,10 @@
     "./format": {
       "types": "./src/format.ts",
       "default": "./src/format.ts"
+    },
+    "./titles": {
+      "types": "./src/titles.ts",
+      "default": "./src/titles.ts"
     }
   },
   "scripts": {

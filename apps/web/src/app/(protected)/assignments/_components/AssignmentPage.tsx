@@ -54,6 +54,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import NewAttachmentPage from "@/app/(protected)/courses/class/_components/LazyNewAssignments";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { marksToSave, markText } from "@/lib/marks";
+import { touchArea } from "@/lib/touch-area";
+import { cn } from "@tutly/utils";
 import { api } from "@/trpc/react";
 import { GitTemplateSection } from "./GitTemplateSection";
 import { GitSubmissionSection } from "./GitSubmissionSection";
@@ -276,15 +278,18 @@ export default function AssignmentPage({
         {assignment?.title}
       </h1>
 
-      <div className="my-4 flex items-center justify-between text-xs font-medium md:text-sm">
-        <div className="flex items-center gap-2">
+      <div className="my-4 flex flex-wrap items-center justify-between gap-2 text-xs font-medium md:text-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium">
             # {assignment?.class?.course?.title}
           </span>
           {assignment?.class?.course && (
             <Link
               href={`/courses/class?id=${assignment.class.course.id}&classId=${assignment.class.id}`}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
+              className={cn(
+                "bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
+                touchArea,
+              )}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -332,7 +337,7 @@ export default function AssignmentPage({
               onOpenChange={setIsEditClassDialogOpen}
             >
               <DialogTrigger asChild>
-                <Button size="sm" className="h-8">
+                <Button size="sm" className={cn("h-8", touchArea)}>
                   Edit
                 </Button>
               </DialogTrigger>
@@ -889,7 +894,7 @@ const AdminAssignmentTable = ({
             Submissions
           </h2>
           <Select value={selectedMentor} onValueChange={onMentorChange}>
-            <SelectTrigger className="h-8 w-[160px]">
+            <SelectTrigger className={cn("h-8 w-[160px]", touchArea)}>
               <SelectValue placeholder="All mentors" />
             </SelectTrigger>
             <SelectContent>
@@ -905,7 +910,10 @@ const AdminAssignmentTable = ({
             onClick={() => setNonSubmissions(!nonSubmissions)}
             variant="ghost"
             size="sm"
-            className="text-muted-foreground hover:text-foreground h-8"
+            className={cn(
+              "text-muted-foreground hover:text-foreground h-8",
+              touchArea,
+            )}
           >
             {!nonSubmissions ? "Not received from?" : "Received from?"}
           </Button>
@@ -915,7 +923,7 @@ const AdminAssignmentTable = ({
           <div className="relative flex-1 sm:flex-none">
             <FaSearch className="text-muted-foreground/70 absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
             <Input
-              className="bg-background h-8 w-full pl-9 text-sm sm:w-[200px]"
+              className="bg-background h-10 w-full pl-9 text-sm sm:h-8 sm:w-[200px]"
               placeholder="Search username"
               value={searchQuery}
               onChange={(e) => onSearch(e.target.value)}
@@ -934,7 +942,7 @@ const AdminAssignmentTable = ({
               }}
               size="sm"
               variant="outline"
-              className="h-8"
+              className={cn("h-8", touchArea)}
               disabled={rerunAllMutation.isPending}
             >
               <FiRefreshCw
@@ -954,7 +962,7 @@ const AdminAssignmentTable = ({
               }
             }}
             size="sm"
-            className="h-8"
+            className={cn("h-8", touchArea)}
           >
             Evaluate
           </Button>
@@ -1112,6 +1120,7 @@ const AdminAssignmentTable = ({
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                className={touchArea}
                                 onClick={() =>
                                   setReportSubmissionId(submission.id)
                                 }
@@ -1123,6 +1132,7 @@ const AdminAssignmentTable = ({
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  className={touchArea}
                                   onClick={() =>
                                     rerunMutation.mutate({
                                       submissionId: submission.id,
@@ -1143,6 +1153,7 @@ const AdminAssignmentTable = ({
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                className={touchArea}
                                 onClick={() => {
                                   onEdit(index, submission.id);
                                 }}
@@ -1152,6 +1163,7 @@ const AdminAssignmentTable = ({
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                className={touchArea}
                                 onClick={() => onDelete(submission.id)}
                               >
                                 <MdOutlineDelete className="text-destructive h-4 w-4" />

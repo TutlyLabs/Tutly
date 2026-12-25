@@ -19,6 +19,21 @@ export type Act =
   | { type: "attendance.changed"; classId: string; usernames?: string[] }
   | { type: "video.watched"; userId: string; videoId: string }
   /**
+   * Text the server stored. `changed` is how many characters the student wrote
+   * themselves, counted by the server.
+   */
+  | {
+      type: "work.saved";
+      userId: string;
+      /** `null` for practice that belongs to no course. */
+      courseId: string | null;
+      /** Set for notes; everything else is code. */
+      classId?: string;
+      changed: number;
+    }
+  /** The class page is visible and in use; the server measures the time. */
+  | { type: "class.open"; userId: string; classId: string }
+  /**
    * May have come on, so check with `isFeatureOn`. Without a course or an
    * organisation, look wherever it is switched on.
    */

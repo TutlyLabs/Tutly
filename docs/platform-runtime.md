@@ -81,6 +81,8 @@ create one file with `defineJob(...)`, add it to `registry.ts`, and start it wit
 | `email.send`            | Sends one email, at most two per second                       |
 | `coding-scores.refresh` | Fetches a new coding score while the old one is still shown   |
 | `chat.notify`           | Creates in-app notifications for a chat message               |
+| `engagement.count-past` | Counts what students earned before points were switched on    |
+| `engagement.daily`      | Repairs points that a lost act left behind                    |
 
 - **Where jobs run.** Every web server process also runs a worker, so there is
   nothing extra to deploy. To move the work away from request traffic, start a

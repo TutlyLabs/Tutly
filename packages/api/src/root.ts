@@ -13,6 +13,7 @@ import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
 import { doubtsRouter } from "./routers/doubts";
 import { driveRouter } from "./routers/drive";
+import { engagementRouter } from "./routers/engagement";
 import { featureFlagsRouter } from "./routers/featureFlags";
 import { featuresRouter } from "./routers/features";
 import { fileUploadRouter } from "./routers/fileupload";
@@ -61,6 +62,7 @@ export const appRouter = createTRPCRouter({
   deviceTokens: deviceTokensRouter,
   doubts: doubtsRouter,
   drive: driveRouter,
+  engagement: engagementRouter,
   featureFlags: featureFlagsRouter,
   features: featuresRouter,
   fileupload: fileUploadRouter,

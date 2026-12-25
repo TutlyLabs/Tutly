@@ -17,6 +17,7 @@ export function Parts({
           key={index}
           className="relative -left-[0.95em] inline-block max-w-[calc(100%+0.95em)] truncate pl-[0.95em] align-bottom before:absolute before:left-[0.34em] before:content-['·']"
         >
+          {index > 0 && <span className="sr-only">, </span>}
           {part}
         </span>
       ))}

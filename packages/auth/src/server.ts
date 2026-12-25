@@ -24,6 +24,7 @@ import {
   DISABLED_ADMIN_PATHS,
 } from "./admin-policy";
 import { CLIENT_IP_HEADER } from "./client-ip";
+import { hashPassword, verifyPassword } from "./password";
 import { ac } from "./permissions";
 import { accountRateLimit, addressRateLimit } from "./rate-limit";
 import { hideTokenFromBrowser } from "./session";
@@ -43,7 +44,8 @@ export interface CreateServerAuthOptions {
   google?: { clientId: string; clientSecret: string };
   github?: { clientId: string; clientSecret: string };
   zoom?: { clientId: string; clientSecret: string };
-  password: {
+  /** Tests may swap in something cheaper; everything else uses `./password`. */
+  password?: {
     hash: (plaintext: string) => Promise<string>;
     verify: (data: { password: string; hash: string }) => Promise<boolean>;
   };
@@ -125,7 +127,10 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
       enabled: true,
       revokeSessionsOnPasswordReset: true,
       disableSignUp: true,
-      password: opts.password,
+      password: opts.password ?? {
+        hash: hashPassword,
+        verify: verifyPassword,
+      },
       sendResetPassword: opts.sendResetPassword,
     },
     emailVerification: {

@@ -74,8 +74,6 @@ const PAIRS: [text: string, surface: string][] = [
   ["--success", "--panel"],
   ["--success", "--soft"],
   ["--success", "--track"],
-  ["--on-stage", "--stage"],
-  ["--on-stage-muted", "--stage"],
 ];
 
 describe.each(Object.entries(themes))("new look, %s", (_, tokens) => {

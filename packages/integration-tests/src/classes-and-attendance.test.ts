@@ -4,7 +4,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
-import { expectError, expectHandled } from "./harness/expect";
+import { expectDenied, expectError, expectHandled } from "./harness/expect";
 import {
   createClass,
   createClassroom,
@@ -220,6 +220,87 @@ describe("classes", () => {
         videoLink: "https://drive.example.test/two",
         videoType: "DRIVE",
       },
+    });
+  });
+
+  describe("renamed together", () => {
+    const titles = async (...ids: string[]) =>
+      Promise.all(ids.map(async (id) => (await findClass(id))?.title));
+
+    it("get their new names and keep everything else", async () => {
+      const second = await createClass(room.course);
+      const untouched = await createClass(room.course);
+      const before = await findClass(second.id);
+
+      await instructor.classes.renameClasses({
+        courseId: room.course.id,
+        names: [
+          { classId: room.cls.id, title: "  Fetching data " },
+          { classId: second.id, title: "Hooks" },
+        ],
+      });
+
+      expect(await titles(room.cls.id, second.id, untouched.id)).toEqual([
+        "Fetching data",
+        "Hooks",
+        untouched.title,
+      ]);
+      expect(await findClass(second.id)).toEqual({
+        ...before,
+        title: "Hooks",
+        updatedAt: expect.any(Date) as Date,
+      });
+    });
+
+    it("all keep their names when one is in another course", async () => {
+      const elsewhere = await createClass(await createCourse(room.instructor));
+      await expectError(
+        instructor.classes.renameClasses({
+          courseId: room.course.id,
+          names: [
+            { classId: room.cls.id, title: "Hooks" },
+            { classId: elsewhere.id, title: "Hooks" },
+          ],
+        }),
+        "NOT_FOUND",
+      );
+      expect(await titles(room.cls.id, elsewhere.id)).toEqual([
+        room.cls.title,
+        elsewhere.title,
+      ]);
+    });
+
+    it.each([
+      ["an empty name", (id: string) => [{ classId: id, title: "  " }]],
+      [
+        "two names for one class",
+        (id: string) => [
+          { classId: id, title: "One" },
+          { classId: id, title: "Two" },
+        ],
+      ],
+    ])("refuse %s", async (_label, names) => {
+      await expectError(
+        instructor.classes.renameClasses({
+          courseId: room.course.id,
+          names: names(room.cls.id),
+        }),
+        "BAD_REQUEST",
+      );
+    });
+
+    it("can be named only by those who manage the course", async () => {
+      const elsewhere = await createClassroom();
+      for (const user of [room.student, room.mentor, elsewhere.instructor]) {
+        const api = await as(user);
+        await expectDenied(
+          api.classes.renameClasses({
+            courseId: room.course.id,
+            names: [{ classId: room.cls.id, title: "Mine" }],
+          }),
+        );
+      }
+      expect(await titles(room.cls.id)).toEqual([room.cls.title]);
     });
   });
 
