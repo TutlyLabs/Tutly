@@ -63,6 +63,9 @@ async function handleGet(req: NextRequest) {
   }
 
   const courseId = assignment.courseId;
+  if (!courseId) {
+    return NextResponse.json({ error: "Course not found" }, { status: 404 });
+  }
 
   // Check if user has access to this course
   const enrollment = await db.enrolledUsers.findFirst({
@@ -207,6 +210,9 @@ async function handlePost(request: NextRequest) {
   }
 
   const courseId = assignment.courseId;
+  if (!courseId) {
+    return NextResponse.json({ error: "Course not found" }, { status: 404 });
+  }
 
   // Check if user has access to this course
   const enrollment = await db.enrolledUsers.findFirst({

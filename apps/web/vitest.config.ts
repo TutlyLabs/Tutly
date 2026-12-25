@@ -12,8 +12,11 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "src") },
   },
+  css: { postcss: { plugins: [] } },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // These packages import .css, which Node cannot load itself.
+    server: { deps: { inline: [/@uiw\//] } },
   },
 });

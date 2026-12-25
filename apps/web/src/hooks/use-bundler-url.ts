@@ -54,7 +54,8 @@ export function useBundlerUrl(): string | undefined {
   }, []);
 
   return useMemo(() => {
-    const bundlerParam = searchParams?.get("bundler");
+    const bundlerParam =
+      process.env.NODE_ENV === "development" && searchParams?.get("bundler");
     if (bundlerParam && isValidBundlerUrl(bundlerParam)) {
       return bundlerParam;
     }
