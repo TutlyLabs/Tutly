@@ -24,41 +24,43 @@ type PlatformModule = {
   getScore: (handle: string) => Promise<PlatformScore>;
 };
 
-const PLATFORMS = {
-  github: "github",
-  codechef: "codechef",
-  codeforces: "codeforces",
-  hackerrank: "hackerrank",
-  interviewbit: "interviewbit",
-  leetcode: "leetcode",
-} as const;
+const PLATFORMS: Record<string, () => Promise<PlatformModule>> = {
+  github: () => import("./github"),
+  codechef: () => import("./codechef"),
+  codeforces: () => import("./codeforces"),
+  hackerrank: () => import("./hackerrank"),
+  interviewbit: () => import("./interviewbit"),
+  leetcode: () => import("./leetcode"),
+};
 
-type Platform = keyof typeof PLATFORMS;
+const loaderFor = (platform: string) =>
+  Object.keys(PLATFORMS).includes(platform) ? PLATFORMS[platform] : undefined;
 
 export async function validatePlatformHandles(
   handles: Record<string, string>,
 ): Promise<ValidationResult> {
   const validationPromises = Object.entries(handles).map(
     async ([platform, handle]) => {
-      if (!handle) return { platform, isValid: true };
-      if (!(platform in PLATFORMS)) return { platform, isValid: false };
-      const platformModule = (await import(
-        `./${platform as Platform}`
-      )) as PlatformModule;
-      const isValid = await platformModule.isHandleValid(handle);
-      return { platform, isValid };
+      if (!handle) return { platform, status: "valid" as const };
+      const load = loaderFor(platform);
+      if (!load) return { platform, status: "invalid" as const };
+      try {
+        const { isHandleValid } = await load();
+        const isValid = await isHandleValid(handle);
+        return { platform, status: isValid ? "valid" : "invalid" } as const;
+      } catch (error) {
+        logger.warn({ err: error, platform }, "could not check handle");
+        return { platform, status: "invalid" as const };
+      }
     },
   );
 
   const results = await Promise.all(validationPromises);
-  const invalidHandles = results
-    .filter((result) => !result.isValid)
-    .map((result) => result.platform);
+  const invalidFields = results
+    .filter((r) => r.status === "invalid")
+    .map((r) => r.platform);
 
-  return {
-    valid: invalidHandles.length === 0,
-    invalidFields: invalidHandles,
-  };
+  return { valid: invalidFields.length === 0, invalidFields };
 }
 
 export async function getPlatformScores(
@@ -74,18 +76,19 @@ export async function getPlatformScores(
 
   const scorePromises = Object.entries(handles).map(
     async ([platform, handle]) => {
-      if (!handle) return;
-      if (!(platform in PLATFORMS)) return;
+      const load = loaderFor(platform);
+      if (!handle || !load) return;
 
       try {
-        const { getScore } = (await import(
-          `./${platform as Platform}`
-        )) as PlatformModule;
+        const { getScore } = await load();
         const score = await getScore(handle);
         scores[platform] = score;
         scores.totalScore += parseInt(score.score);
       } catch (error) {
-        logger.error({ err: error, platform }, "failed to fetch platform score");
+        logger.error(
+          { err: error, platform },
+          "failed to fetch platform score",
+        );
         scores[platform] = null;
       }
     },

@@ -52,6 +52,7 @@ import {
 } from "@tutly/utils/codesandbox";
 import { useRouter, useSearchParams } from "next/navigation";
 import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { api } from "@/trpc/react";
 import { GitTemplateSection } from "./GitTemplateSection";
 import { GitSubmissionSection } from "./GitSubmissionSection";
@@ -485,6 +486,7 @@ const StudentAssignmentSubmission = ({
 }) => {
   const [externalLink, setExternalLink] = useState("");
   const router = useRouter();
+  const submissionKey = useIdempotencyKey();
   const submitExternalLinkMutation =
     api.submissions.submitExternalLink.useMutation({
       onSuccess: () => {
@@ -531,7 +533,9 @@ const StudentAssignmentSubmission = ({
         externalLink,
         maxSubmissions: assignment.maxSubmissions,
         courseId,
+        idempotencyKey: submissionKey.keyFor([assignment.id, externalLink]),
       });
+      submissionKey.done();
       setExternalLink("");
     } catch {
       // onError already surfaces the message.

@@ -1,3 +1,7 @@
+import { createPlatformFetch } from "./client";
+
+const fetch = createPlatformFetch("InterviewBit");
+
 const INTERVIEWBIT_API = "https://www.interviewbit.com/v2/";
 
 type ProblemsSolved = {
@@ -19,20 +23,18 @@ const makeRequest = async <TResponse>(endpoint: string): Promise<TResponse> => {
 };
 
 export async function isHandleValid(handle: string): Promise<boolean> {
-  try {
-    const data = await makeRequest<{ id: string }>(
-      `profile/username?id=${handle}`,
-    );
-    return Boolean(data.id);
-  } catch {
-    return false;
-  }
+  const response = await fetch(
+    `${INTERVIEWBIT_API}profile/username?id=${encodeURIComponent(handle)}`,
+  );
+  if (!response.ok) return false;
+  const data = (await response.json()) as { id?: string };
+  return Boolean(data.id);
 }
 
 export async function getScore(handle: string) {
   try {
     const problemsSolved = await makeRequest<ProblemsSolved>(
-      `problem_list/problems_solved_overview_count?username=${handle}`,
+      `problem_list/problems_solved_overview_count?username=${encodeURIComponent(handle)}`,
     );
     let score = 0;
 

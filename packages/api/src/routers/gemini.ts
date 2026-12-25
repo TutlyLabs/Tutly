@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { geminiFetch as fetch } from "../lib/gemini-client";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import { db } from "@tutly/db";
 

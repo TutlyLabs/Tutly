@@ -725,7 +725,9 @@ export const assignmentsRouter = createTRPCRouter({
         include: {
           enrolledUser: {
             include: {
-              user: true,
+              user: {
+                select: { id: true, name: true, username: true, image: true },
+              },
             },
           },
           points: true,
@@ -1154,7 +1156,7 @@ export const assignmentsRouter = createTRPCRouter({
     const students = await ctx.db.user.findMany({
       where: {
         role: "STUDENT",
-        organizationId: currentUser.organizationId,
+        organizationId: currentUser.organizationId ?? "",
         ...(currentUser.role === "MENTOR" && {
           enrolledUsers: {
             some: {

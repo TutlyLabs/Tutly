@@ -1,3 +1,7 @@
+import { createPlatformFetch } from "./client";
+
+const fetch = createPlatformFetch("Codeforces");
+
 const CODEFORCES_API = "https://codeforces.com/api/";
 
 type CodeforcesResponse = {
@@ -30,20 +34,20 @@ const makeRequest = async (endpoint: string) => {
 };
 
 export async function isHandleValid(handle: string): Promise<boolean> {
-  try {
-    await makeRequest(`user.status?handle=${handle}&from=1&count=1`);
-    return true;
-  } catch {
-    return false;
-  }
+  const response = await fetch(
+    `${CODEFORCES_API}user.status?handle=${encodeURIComponent(handle)}&from=1&count=1`,
+  );
+  return response.ok;
 }
 
 export async function getScore(handle: string) {
   const [profile, submissions] = await Promise.all([
-    makeRequest(`user.info?handles=${handle}`) as Promise<Array<UserInfo>>,
-    makeRequest(`user.status?handle=${handle}&from=1&count=500`) as Promise<
-      Array<Submission>
+    makeRequest(`user.info?handles=${encodeURIComponent(handle)}`) as Promise<
+      Array<UserInfo>
     >,
+    makeRequest(
+      `user.status?handle=${encodeURIComponent(handle)}&from=1&count=500`,
+    ) as Promise<Array<Submission>>,
   ]);
 
   const visitedProblems = new Set<string>();

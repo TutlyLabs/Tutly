@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 
 import { db } from "@tutly/db";
 import { recordTestRunOutcome } from "@tutly/api/lib/test-run-scoring";
+import { withRequestContext } from "@/lib/request-context";
 
 function checkSecret(req: NextRequest): boolean {
   const provided = req.headers.get("x-service-token") ?? "";
@@ -34,7 +35,7 @@ type CallbackBody = {
   reportArtifactId?: string;
 };
 
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   if (!checkSecret(req)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -69,3 +70,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json(outcome);
 }
+
+export const POST = withRequestContext(handlePost);

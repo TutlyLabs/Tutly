@@ -26,6 +26,7 @@ import {
 export interface VideoJobData {
   videoId: string;
   rawObjectKey: string;
+  requestId?: string;
 }
 
 const HLS_BASE_PREFIX = "videos/hls";

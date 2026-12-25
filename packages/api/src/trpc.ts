@@ -9,6 +9,7 @@ import type {
 } from "@tutly/auth/permissions";
 import type { SessionUser, SessionWithUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
+import { withRequestLogging, withTiming } from "./lib/request-logging";
 import { hasPermission } from "@tutly/auth/access-control";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
@@ -66,35 +67,13 @@ const t = initTRPC.context<TRPCContext>().create({
 export const createCallerFactory = t.createCallerFactory;
 export const createTRPCRouter = t.router;
 
-const timingMiddleware = t.middleware(async ({ next, path }) => {
-  const start = Date.now();
-  const result = await next();
-  logger.info(
-    { path, durationMs: Date.now() - start },
-    "trpc request completed",
-  );
-  return result;
-});
+const timingMiddleware = t.middleware((opts) =>
+  withTiming(opts, () => opts.next()),
+);
 
-/**
- * Errors used to vanish outside development because only the Next.js route
- * handler logged them. Logs path, code and the caller's user id — never the
- * email, token, input or message, any of which can carry user data.
- */
-const errorLoggingMiddleware = t.middleware(async ({ next, path, ctx }) => {
-  const result = await next();
-  if (!result.ok) {
-    logger.error(
-      {
-        path,
-        code: result.error.code,
-        userId: ctx.session?.user?.id ?? "anonymous",
-      },
-      "trpc request failed",
-    );
-  }
-  return result;
-});
+const errorLoggingMiddleware = t.middleware((opts) =>
+  withRequestLogging(opts, () => opts.next()),
+);
 
 const baseProcedure = t.procedure
   .use(errorLoggingMiddleware)

@@ -1,14 +1,3 @@
-import pino from "pino";
+import { createLogger } from "@tutly/logger";
 
-import { env } from "./env.js";
-
-export const logger = pino({
-  level: env.LOG_LEVEL,
-  transport:
-    process.env.NODE_ENV === "production"
-      ? undefined
-      : {
-          target: "pino-pretty",
-          options: { translateTime: "SYS:HH:MM:ss", ignore: "pid,hostname" },
-        },
-});
+export const logger = createLogger("runner-orchestrator");
