@@ -6,13 +6,13 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { PersonRow } from "@/components/teach/PersonRow";
 import { SearchBox } from "@/components/teach/SearchBox";
 import { ShareBar } from "@/components/teach/ShareBar";
-import { SubTabs } from "@/components/teach/SubTabs";
 import { api, type RouterInputs } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Pagination } from "@tutly/ui/pagination";
 import { Rows } from "@tutly/ui/row";
+import { TabRow } from "@tutly/ui/tab-row";
 import { cn } from "@tutly/utils";
 
 import { PeopleSkeleton } from "./AttendanceSkeleton";
@@ -42,7 +42,8 @@ export function Students({ courseId }: { courseId: string }) {
   return (
     <>
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <SubTabs<Filter>
+        <TabRow<Filter>
+          quiet
           label="Which students"
           value={filter}
           onChange={(name) => {

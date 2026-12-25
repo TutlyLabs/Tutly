@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { useHeading } from "@/components/shell/heading";
 import { SearchBox } from "@/components/teach/SearchBox";
-import { TabCount } from "@/components/teach/SubTabs";
 import { capital, dayName, timeOfDay } from "@/lib/when";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
@@ -17,7 +16,7 @@ import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Parts } from "@tutly/ui/parts";
 import { RowMark } from "@tutly/ui/row";
-import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
+import { TabRow } from "@tutly/ui/tab-row";
 import { classTitle } from "@tutly/utils/titles";
 
 import { AddReports, type SavedReports } from "../reports/AddReports";
@@ -162,23 +161,16 @@ function Taken({ head, canChange }: { head: Head; canChange: boolean }) {
     <>
       <Split present={present} early={early} away={away} />
       <div className="mt-8 mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <Tabs
+        <TabRow<PeopleTab>
+          label="Students of this class"
+          tabs={tabs}
           value={tab}
-          onValueChange={(name) =>
+          onChange={(name) =>
             router.replace(`${attendanceHref(head.id)}&tab=${name}`, {
               scroll: false,
             })
           }
-          className="max-w-full"
-        >
-          <TabsList aria-label="Students of this class" className="max-w-full">
-            {tabs.map(({ name, label, count }) => (
-              <TabsTrigger key={name} value={name}>
-                {label} <TabCount>{count}</TabCount>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        />
         <SearchBox
           label="Name or roll number"
           value={text}

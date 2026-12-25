@@ -109,7 +109,8 @@ describe("the attendance overview", () => {
           ],
         },
       ],
-      openNames: { names: 2, classes: 2, first: ["iphone", "Someone"] },
+      // Anybody can be "iPhone", so each class asks for itself.
+      openNames: { names: 3, classes: 2, first: ["iphone", "Someone"] },
     });
   });
 

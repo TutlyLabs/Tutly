@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { useHeading } from "@/components/shell/heading";
-import { TabCount } from "@/components/teach/SubTabs";
 import { dayName } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
@@ -18,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
+import { TabCount } from "@tutly/ui/tab-row";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { classTitle } from "@tutly/utils/titles";
 

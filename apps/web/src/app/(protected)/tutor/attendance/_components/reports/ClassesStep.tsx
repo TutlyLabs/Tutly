@@ -266,13 +266,13 @@ export function ClassesStep({
       >
         <StepHead title="Which class?">
           <p className="text-muted-foreground mt-1">
-            {isAll
-              ? files.length === 1
-                ? "The report has found its class"
-                : `All ${files.length} reports have found their class`
-              : `${placed.length} of ${plural(files.length, "report")} ${placed.length === 1 ? "has found its" : "have found their"} class`}{" "}
-            by the date and time inside the file.
-            {waiting.length > 0 &&
+            {files.length === 1
+              ? isAll
+                ? "The report has found its class."
+                : "This report needs you."
+              : `${isAll ? "All" : `${placed.length} of`} ${files.length} reports ${placed.length === 1 ? "has found its" : "have found their"} class by the date and time inside the file.`}
+            {files.length > 1 &&
+              waiting.length > 0 &&
               ` ${inWords(waiting.length)} ${waiting.length === 1 ? "needs" : "need"} you.`}
           </p>
         </StepHead>

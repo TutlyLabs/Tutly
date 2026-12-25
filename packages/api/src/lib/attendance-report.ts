@@ -469,7 +469,7 @@ export async function placeName(
   return { classIds: changed };
 }
 
-interface PersonOfCourse extends CoursePerson {
+export interface PersonOfCourse extends CoursePerson {
   id: string;
   image: string | null;
 }
