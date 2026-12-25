@@ -21,11 +21,15 @@ import { startJobWorker, stopJobWorker } from "./worker";
 
 vi.mock("@tutly/db", () => ({ db: {} }));
 
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 const url = process.env.TEST_REDIS_URL;
 const tag = randomUUID().slice(0, 8);
 const name = (part: string) => `live.${tag}.${part}`;
+const eventually = <T>(check: () => T | Promise<T>) =>
+  vi.waitFor(check, { timeout: 10_000, interval: 50 });
 
-describe.skipIf(!url)("queue against a live Redis", () => {
+describe.skipIf(!url && !process.env.CI)("queue against a live Redis", () => {
   const input = z.object({ value: z.string() });
   const make = (part: string, run: JobDefinition["run"], overrides = {}) =>
     defineJob({
@@ -37,7 +41,7 @@ describe.skipIf(!url)("queue against a live Redis", () => {
     });
   const start = (...jobs: unknown[]) => startJobWorker(jobs as never);
   const workerIsAnnounced = () =>
-    vi.waitFor(async () => {
+    eventually(async () => {
       const found = await getRedis().run(
         (redis) => redis.exists(WORKER_KEY),
         () => 0,
@@ -45,14 +49,11 @@ describe.skipIf(!url)("queue against a live Redis", () => {
       expect(found).toBe(1);
     });
   const finished = (job: unknown, id: string, owner: string) =>
-    vi.waitFor(
-      async () => {
-        const status = await getJobStatus(job as never, id, owner);
-        expect(status?.state).not.toBe("running");
-        return status;
-      },
-      { timeout: 8_000, interval: 50 },
-    );
+    eventually(async () => {
+      const status = await getJobStatus(job as never, id, owner);
+      expect(status?.state).not.toBe("running");
+      return status;
+    });
 
   beforeAll(() => {
     vi.stubEnv("REDIS_URL", url);
@@ -119,7 +120,7 @@ describe.skipIf(!url)("queue against a live Redis", () => {
     const { id } = await enqueue(job, { value: "x" }, { owner: "alice" });
     const queue = getQueue("default")!;
     const reaches = (state: string) =>
-      vi.waitFor(async () => expect(await queue.getJobState(id)).toBe(state));
+      eventually(async () => expect(await queue.getJobState(id)).toBe(state));
     await reaches("active");
 
     const load = Job.fromId.bind(Job);
@@ -177,15 +178,17 @@ describe.skipIf(!url)("queue against a live Redis", () => {
   });
 
   it("finishes the running job before it stops", async () => {
+    let started = false;
     let done = false;
     const job = make("slow", async () => {
+      started = true;
       await new Promise((resolve) => setTimeout(resolve, 400));
       done = true;
     });
     start(job);
     await workerIsAnnounced();
     await enqueue(job, { value: "x" });
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await eventually(() => expect(started).toBe(true));
     await stopJobWorker();
     expect(done).toBe(true);
   });
@@ -197,13 +200,13 @@ describe.skipIf(!url)("queue against a live Redis", () => {
       (await getQueue("default")!.getJobSchedulers()).map((s) => s.key);
 
     start(job);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await scheduled()).toContain(name("nightly"));
     });
     await stopJobWorker();
 
     start();
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect(await scheduled()).not.toContain(name("nightly"));
     });
   });

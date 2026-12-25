@@ -17,11 +17,14 @@ vi.mock("../lib/runner-client", () => ({
   enqueueTestRunBatch: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 const url = process.env.TEST_DATABASE_URL;
+const isMissing = !url && !process.env.CI;
 const tag = randomUUID().slice(0, 8);
 const key = () => randomUUID();
 
-describe.skipIf(!url)("double submits against a real database", () => {
+describe.skipIf(isMissing)("double submits against a real database", () => {
   let db: Db;
   let as: (
     user: SessionUser,

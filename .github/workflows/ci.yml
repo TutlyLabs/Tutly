@@ -140,6 +140,15 @@ jobs:
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -160,7 +169,12 @@ jobs:
         run: cp .env.example .env
 
       - name: Test
-        run: pnpm turbo run test $AFFECTED
+        run: |
+          DATABASE_URL="$TEST_DATABASE_URL" pnpm -F @tutly/db db:push
+          pnpm turbo run test $AFFECTED
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tutly_api_tests
+          TEST_REDIS_URL: redis://localhost:6379
 
       # Not --affected: it also covers the app, which it does not depend on.
       - name: Integration tests

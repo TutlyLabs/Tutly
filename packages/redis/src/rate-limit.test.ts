@@ -83,7 +83,7 @@ describe("without Redis", () => {
 });
 
 const liveUrl = process.env.TEST_REDIS_URL;
-describe.skipIf(!liveUrl)("with a live Redis", () => {
+describe.skipIf(!liveUrl && !process.env.CI)("with a live Redis", () => {
   const redis = createRedisClient({ url: liveUrl, logger: silent });
   afterAll(() => redis.close());
 
