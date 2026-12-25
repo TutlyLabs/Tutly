@@ -9,7 +9,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { Button } from "@tutly/ui/button";
 import {
@@ -21,6 +20,7 @@ import {
   FormMessage,
 } from "@tutly/ui/form";
 import { Input } from "@tutly/ui/input";
+import { useRefresh } from "@/hooks/use-refresh";
 import { useFileUpload } from "@/components/useFileUpload";
 import { api } from "@/trpc/react";
 
@@ -38,7 +38,7 @@ interface DocumentsProps {
 export default function Documents({ documents, onUpdate }: DocumentsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const router = useRouter();
+  const refresh = useRefresh();
 
   const { uploadFile } = useFileUpload({
     fileType: FileType.OTHER,
@@ -51,7 +51,7 @@ export default function Documents({ documents, onUpdate }: DocumentsProps) {
           },
         });
         toast.success("Resume uploaded successfully");
-        router.refresh();
+        refresh();
       } catch (error) {
         toast.error("Failed to upload resume");
       }

@@ -3,8 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { Plus, Video, Phone, Radio } from "lucide-react";
-import { useRouter } from "next/navigation";
 
+import { useRefresh } from "@/hooks/use-refresh";
 import {
   canPlayLink,
   recordingInput,
@@ -99,7 +99,7 @@ const EditClassDialog = ({
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
 
-  const router = useRouter();
+  const refresh = useRefresh();
   const utils = api.useUtils();
   const updateClass = api.classes.updateClass.useMutation({
     onSuccess: () =>
@@ -237,7 +237,7 @@ const EditClassDialog = ({
 
       toast.success("Class updated successfully");
       onOpenChange(false);
-      router.refresh();
+      refresh();
     } catch {
       toast.error("Failed to update class");
     } finally {

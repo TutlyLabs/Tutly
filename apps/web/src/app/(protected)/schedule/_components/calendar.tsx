@@ -14,7 +14,6 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { MdHolidayVillage } from "react-icons/md";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import {
@@ -51,6 +50,7 @@ import {
 } from "@tutly/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { Textarea } from "@tutly/ui/textarea";
+import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
 import AddHolidayDialog from "@/app/(protected)/dashboard/_components/Holidays";
 
@@ -83,7 +83,7 @@ export const Calendar = ({
   holidays,
   isAuthorized = false,
 }: CalendarProps) => {
-  const router = useRouter();
+  const refresh = useRefresh();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [view, setView] = useState<ViewType>("month");
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
@@ -97,7 +97,7 @@ export const Calendar = ({
   const { mutate: deleteHoliday } = api.holidays.deleteHoliday.useMutation({
     onSuccess: () => {
       toast.success("Holiday deleted successfully");
-      router.refresh();
+      refresh();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to delete holiday");
@@ -107,7 +107,7 @@ export const Calendar = ({
   const { mutate: editHolidays } = api.holidays.editHolidays.useMutation({
     onSuccess: () => {
       toast.success("Holiday updated successfully");
-      router.refresh();
+      refresh();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to update holiday");

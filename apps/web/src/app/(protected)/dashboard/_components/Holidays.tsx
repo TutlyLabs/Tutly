@@ -4,7 +4,6 @@ import day from "@tutly/utils/dayjs";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 
 import { Button } from "@tutly/ui/button";
 import { Calendar } from "@tutly/ui/calendar";
@@ -19,17 +18,18 @@ import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";
 import { Textarea } from "@tutly/ui/textarea";
+import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
 
 export default function AddHolidayDialog() {
   const [startDate, setStartDate] = useState<Date>();
   const [endDate, setEndDate] = useState<Date>();
-  const router = useRouter();
+  const refresh = useRefresh();
 
   const { mutate: addHoliday } = api.holidays.addHoliday.useMutation({
     onSuccess: () => {
       toast.success("Holiday added successfully");
-      router.refresh();
+      refresh();
     },
     onError: (error) => {
       toast.error(error.message || "Something went wrong");

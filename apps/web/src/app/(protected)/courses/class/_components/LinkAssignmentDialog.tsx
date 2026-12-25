@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   CalendarDays,
@@ -28,6 +27,7 @@ import {
 import { Input } from "@tutly/ui/input";
 import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
+import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
 
 const MODE_META: Record<
@@ -110,7 +110,7 @@ export default function LinkAssignmentDialog({
   classId,
   onLinked,
 }: LinkAssignmentDialogProps) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -124,7 +124,7 @@ export default function LinkAssignmentDialog({
     onSuccess: () => {
       toast.success("Assignment linked to this class");
       void utils.attachments.invalidate();
-      router.refresh();
+      refresh();
       onOpenChange(false);
       setSelectedId(null);
       onLinked?.();
