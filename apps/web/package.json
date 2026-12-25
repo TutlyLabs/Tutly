@@ -28,6 +28,7 @@
     "format": "prettier \"**/*.{ts,tsx,js,jsx,mdx}\" --cache",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "page-weight": "node scripts/page-weight.mjs",
     "postinstall": "node scripts/copy-vscode-assets.js && node scripts/copy-sandpack-assets.js",
     "preview": "next build --webpack && next start",
     "start": "next start",
