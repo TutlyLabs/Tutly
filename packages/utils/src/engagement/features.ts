@@ -7,6 +7,7 @@ export const ENGAGEMENT_FEATURES = [
   "engagement.comeback",
   "engagement.league",
   "engagement.groupBoards",
+  "engagement.playgroundDrafts",
 ] as const;
 
 export type EngagementFeature = (typeof ENGAGEMENT_FEATURES)[number];

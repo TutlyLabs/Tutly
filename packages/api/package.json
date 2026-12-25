@@ -48,6 +48,10 @@
       "types": "./src/lib/template-policy.ts",
       "default": "./src/lib/template-policy.ts"
     },
+    "./lib/drafts": {
+      "types": "./src/lib/drafts.ts",
+      "default": "./src/lib/drafts.ts"
+    },
     "./lib/engagement/*": {
       "types": "./src/lib/engagement/*.ts",
       "default": "./src/lib/engagement/*.ts"

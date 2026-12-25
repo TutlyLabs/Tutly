@@ -12,6 +12,7 @@ import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
 import { doubtsRouter } from "./routers/doubts";
+import { draftsRouter } from "./routers/drafts";
 import { driveRouter } from "./routers/drive";
 import { engagementRouter } from "./routers/engagement";
 import { featureFlagsRouter } from "./routers/featureFlags";
@@ -62,6 +63,7 @@ export const appRouter = createTRPCRouter({
   menu: menuRouter,
   deviceTokens: deviceTokensRouter,
   doubts: doubtsRouter,
+  drafts: draftsRouter,
   drive: driveRouter,
   engagement: engagementRouter,
   featureFlags: featureFlagsRouter,

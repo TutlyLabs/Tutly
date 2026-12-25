@@ -110,6 +110,13 @@ A streak ends when a week closes below the pace. Holidays, days outside a course
 and finished weeks without a class in any of the student's courses do not count
 against it.
 
+## Playground drafts
+
+`drafts.save` keeps code that has not been handed in, whether or not engagement
+is switched on. Each save names the version it was edited from, so an old tab
+cannot overwrite newer work. Later saves with real changes count as study; the
+first does not, because it is mostly starter code.
+
 ## Leagues
 
 - One league per college and week. A student joins with the first points of the
