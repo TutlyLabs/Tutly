@@ -12,6 +12,7 @@ import {
 import { deleteClassWithAttendance } from "../lib/deletions";
 import { parseIndiaTime } from "../lib/india-time";
 import { isMeetingLink } from "../lib/meeting-link";
+import { readTestNames, topicOfClass } from "../lib/test-names";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const classesRouter = createTRPCRouter({
@@ -257,6 +258,32 @@ export const classesRouter = createTRPCRouter({
           video: true,
           Folder: true,
         },
+      });
+    }),
+
+  /** Names for classes that only have a number, found in their tests. */
+  nameIdeas: permissionProcedure("class", "update")
+    .input(z.object({ courseId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      const classes = await ctx.db.class.findMany({
+        where: { courseId: input.courseId },
+        select: {
+          id: true,
+          title: true,
+          attachments: {
+            where: { attachmentType: "ASSIGNMENT" },
+            select: { testNames: true },
+          },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      });
+      return classes.flatMap(({ id, title, attachments }) => {
+        const topics = attachments.flatMap(
+          ({ testNames }) => readTestNames(testNames).topics,
+        );
+        const idea = topicOfClass(title, [...new Set(topics)]);
+        return idea ? [{ classId: id, title: idea }] : [];
       });
     }),
 
