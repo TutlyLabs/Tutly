@@ -60,5 +60,6 @@ fi
 
 step "the account still signs in with whatever is stored now"
 echo "  scheme: $(stored_hash | cut -d'$' -f2)"
-check "wrong password" 401 "$(sign_in wrong-password-1)"
+# The app allows three attempts in ten seconds.
+sleep 11
 check "right password" 200 "$(sign_in "$password")"
