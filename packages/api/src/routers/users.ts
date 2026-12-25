@@ -6,9 +6,16 @@ import { z } from "zod";
 import type { Role } from "@tutly/db/browser";
 
 import {
+  isStaff,
   requireCourseReadAccess,
-  requireUserInOrganization,
 } from "../lib/authorization";
+import {
+  assertCanManageAccount,
+  publicProfileDetails,
+  requireManageableUser,
+  userTableFilters,
+  userTableSort,
+} from "../lib/user-management";
 import {
   createTRPCRouter,
   mentorProcedure,
@@ -287,7 +294,7 @@ export const usersRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       assertCanAssignRole(ctx.session.user.role, input.role);
-      await requireUserInOrganization(ctx, input.id);
+      await requireManageableUser(ctx, input.id);
 
       return await ctx.db.user.update({
         where: { id: input.id },
@@ -307,7 +314,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireUserInOrganization(ctx, input.id);
+      await requireManageableUser(ctx, input.id);
 
       await ctx.db.user.delete({ where: { id: input.id } });
     }),
@@ -344,6 +351,9 @@ export const usersRouter = createTRPCRouter({
               organizationId: ctx.session.user.organization?.id,
             },
           });
+          if (existingUser) {
+            assertCanManageAccount(ctx.session.user, existingUser);
+          }
 
           const hashedPassword =
             "password" in userData && userData.password
@@ -367,6 +377,9 @@ export const usersRouter = createTRPCRouter({
                     providerId: "credential",
                   },
                   data: { password: hashedPassword },
+                });
+                await tx.session.deleteMany({
+                  where: { userId: existingUser.id },
                 });
               }
               return updatedUser;
@@ -433,7 +446,7 @@ export const usersRouter = createTRPCRouter({
       }
 
       // Cross-tenant password reset was previously possible for any instructor.
-      await requireUserInOrganization(ctx, user.id);
+      await requireManageableUser(ctx, user.id);
 
       const hashedPassword = await bcrypt.hash(input.newPassword, 10);
 
@@ -456,6 +469,8 @@ export const usersRouter = createTRPCRouter({
           },
         });
       }
+
+      await ctx.db.session.deleteMany({ where: { userId: user.id } });
 
       return { message: "Password reset successfully" };
     }),
@@ -679,7 +694,8 @@ export const usersRouter = createTRPCRouter({
           role: {
             in: ["STUDENT", "MENTOR"],
           },
-          organizationId: currentUser.organizationId,
+          organizationId: currentUser.organizationId ?? "",
+          AND: userTableFilters(filters),
         },
       };
 
@@ -705,12 +721,6 @@ export const usersRouter = createTRPCRouter({
 
         if (typeof column === "string") {
           switch (operator) {
-            case "contains":
-              where.user[column] = { contains: value, mode: "insensitive" };
-              break;
-            case "equals":
-              where.user[column] = value;
-              break;
             case "online":
               where.user.lastSeen = { gte: onlineCutoff };
               break;
@@ -850,15 +860,8 @@ export const usersRouter = createTRPCRouter({
       }
 
       const searchTerm = search ?? "";
-      const sortField = sort || "name";
-      const sortDirection = direction || "asc";
-      const filters = filter ?? [];
-      const activeFilters = filters
-        .map((f) => {
-          const [column, operator, value] = f.split(":");
-          return { column, operator, value };
-        })
-        .filter((f) => f.column && f.operator && f.value);
+      const orderBy = userTableSort(sort, direction);
+      const columnFilters = userTableFilters(filter);
 
       const courses = await ctx.db.course.findMany({
         where:
@@ -893,7 +896,8 @@ export const usersRouter = createTRPCRouter({
           role: {
             in: ["STUDENT", "MENTOR"],
           },
-          organizationId: currentUser.organizationId,
+          organizationId: currentUser.organizationId ?? "",
+          AND: columnFilters,
         };
 
         if (searchTerm) {
@@ -903,37 +907,6 @@ export const usersRouter = createTRPCRouter({
             { email: { contains: searchTerm, mode: "insensitive" } },
           ];
         }
-
-        // Apply custom filters
-        activeFilters.forEach((filter) => {
-          const { column, operator, value } = filter;
-
-          if (typeof column === "string") {
-            switch (operator) {
-              case "contains":
-                userWhere[column] = {
-                  contains: value,
-                  mode: "insensitive",
-                };
-                break;
-              case "equals":
-                userWhere[column] = value;
-                break;
-              case "startsWith":
-                userWhere[column] = { startsWith: value, mode: "insensitive" };
-                break;
-              case "endsWith":
-                userWhere[column] = { endsWith: value, mode: "insensitive" };
-                break;
-              case "greaterThan":
-                userWhere[column] = { gt: Number(value) };
-                break;
-              case "lessThan":
-                userWhere[column] = { lt: Number(value) };
-                break;
-            }
-          }
-        });
 
         totalItems = await ctx.db.user.count({ where: userWhere });
 
@@ -947,9 +920,7 @@ export const usersRouter = createTRPCRouter({
             role: true,
             disabledAt: true,
           },
-          orderBy: {
-            [sortField]: sortDirection,
-          },
+          orderBy,
           skip: (page - 1) * limit,
           take: limit,
         });
@@ -987,10 +958,12 @@ export const usersRouter = createTRPCRouter({
         // For mentors: show only their assigned mentees
         const mentorWhere: Record<string, any> = {
           mentorUsername: currentUser.username,
+          user: { AND: columnFilters },
         };
 
         if (searchTerm) {
           mentorWhere.user = {
+            AND: columnFilters,
             OR: [
               { name: { contains: searchTerm, mode: "insensitive" } },
               { username: { contains: searchTerm, mode: "insensitive" } },
@@ -998,43 +971,6 @@ export const usersRouter = createTRPCRouter({
             ],
           };
         }
-
-        activeFilters.forEach((filter) => {
-          const { column, operator, value } = filter;
-
-          if (typeof column === "string") {
-            if (!mentorWhere.user) mentorWhere.user = {};
-            switch (operator) {
-              case "contains":
-                mentorWhere.user[column] = {
-                  contains: value,
-                  mode: "insensitive",
-                };
-                break;
-              case "equals":
-                mentorWhere.user[column] = value;
-                break;
-              case "startsWith":
-                mentorWhere.user[column] = {
-                  startsWith: value,
-                  mode: "insensitive",
-                };
-                break;
-              case "endsWith":
-                mentorWhere.user[column] = {
-                  endsWith: value,
-                  mode: "insensitive",
-                };
-                break;
-              case "greaterThan":
-                mentorWhere.user[column] = { gt: Number(value) };
-                break;
-              case "lessThan":
-                mentorWhere.user[column] = { lt: Number(value) };
-                break;
-            }
-          }
-        });
 
         totalItems = await ctx.db.enrolledUsers.count({ where: mentorWhere });
 
@@ -1052,11 +988,7 @@ export const usersRouter = createTRPCRouter({
               },
             },
           },
-          orderBy: {
-            user: {
-              [sortField]: sortDirection,
-            },
-          },
+          orderBy: { user: orderBy },
           skip: (page - 1) * limit,
           take: limit,
           distinct: ["username"],
@@ -1093,6 +1025,7 @@ export const usersRouter = createTRPCRouter({
           username: true,
           image: true,
           role: true,
+          organizationId: true,
           isProfilePublic: true,
           createdAt: true,
           profile: {
@@ -1236,11 +1169,27 @@ export const usersRouter = createTRPCRouter({
         ([date, count]) => ({ date, count }),
       );
 
+      const viewer = ctx.session?.user;
+      const isSelf = viewer?.id === user.id;
+      const isOwnStaff =
+        Boolean(viewer && isStaff(viewer)) &&
+        Boolean(user.organizationId) &&
+        viewer?.organizationId === user.organizationId;
+      const canViewPrivate = isSelf || isOwnStaff;
+      const { organizationId: _organizationId, ...publicUser } = user;
+
       return {
-        ...user,
+        ...publicUser,
+        id: viewer ? user.id : "",
+        profile:
+          user.profile && !isSelf
+            ? publicProfileDetails(user.profile, {
+                includeAcademics: canViewPrivate,
+              })
+            : user.profile,
         taughtCourses,
-        stats,
-        instructorStats,
+        stats: canViewPrivate ? stats : null,
+        instructorStats: canViewPrivate ? instructorStats : null,
         activityHeatmap,
       };
     }),
@@ -1280,7 +1229,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input: { id } }) => {
-      await requireUserInOrganization(ctx, id);
+      await requireManageableUser(ctx, id);
 
       const user = await ctx.db.user.findUnique({
         where: { id },
