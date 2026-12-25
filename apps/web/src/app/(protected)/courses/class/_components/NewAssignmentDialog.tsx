@@ -14,7 +14,7 @@ import {
 } from "@tutly/ui/dialog";
 import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
-import NewAttachmentPage from "./NewAssignments";
+import NewAttachmentPage from "./LazyNewAssignments";
 
 interface NewAssignmentDialogProps {
   courseId: string;

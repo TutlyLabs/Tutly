@@ -4,7 +4,6 @@ import { enrichSession } from "@tutly/auth/enrich-session";
 import { createServerAuth, type ServerAuth } from "@tutly/auth/server";
 
 import {
-  RESEND_API_KEY,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   GITHUB_CLIENT_ID,
@@ -16,13 +15,13 @@ import {
   MCP_ALLOW_DYNAMIC_CLIENT_REGISTRATION,
   MCP_RESOURCE_URL,
 } from "@/lib/constants";
+import { enqueueAndForget } from "@tutly/api/jobs/enqueue";
+import { sendEmail } from "@tutly/api/jobs/send-email";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import ResetPasswordEmailTemplate from "@/components/email/ResetPasswordEmailTemplate";
 
 const logger = createLogger("web:auth");
-
-const resend = new Resend(RESEND_API_KEY);
 
 export const auth: ServerAuth = createServerAuth({
   secret: BETTER_AUTH_SECRET,
@@ -34,29 +33,18 @@ export const auth: ServerAuth = createServerAuth({
       where: { id: user.id },
       select: { name: true },
     });
-    const userName = userData?.name || "User";
-    try {
-      const { data, error } = await resend.emails.send({
-        from: "Tutly <no-reply@otp.tutly.in>",
-        to: [user.email],
-        subject: "Reset Your Password - Tutly",
-        react: ResetPasswordEmailTemplate({ resetLink: url, name: userName }),
-      });
-      if (error) {
-        logger.error(
-          { userId: user.id, code: error.name },
-          "password reset email rejected",
-        );
-        throw new Error("Failed to send password reset email");
-      }
-      logger.info(
-        { userId: user.id, emailId: data?.id },
-        "password reset email sent",
-      );
-    } catch (error) {
-      logger.error({ err: error, userId: user.id }, "password reset failed");
-      throw error;
-    }
+    const { render } = await import("@react-email/render");
+    const html = await render(
+      ResetPasswordEmailTemplate({
+        resetLink: url,
+        name: userData?.name || "User",
+      }),
+    );
+    await enqueueAndForget(
+      sendEmail,
+      { to: user.email, subject: "Reset Your Password - Tutly", html },
+      { key: url },
+    );
   },
   afterEmailVerification: async (user) => {
     await db.user.update({

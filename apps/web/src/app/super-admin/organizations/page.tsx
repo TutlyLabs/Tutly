@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useQueryState } from "nuqs";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useDebounce } from "@tutly/hooks";
 
 export default function OrganizationsPage() {
   const [search, setSearch] = useQueryState("search", { defaultValue: "" });
@@ -14,12 +16,16 @@ export default function OrganizationsPage() {
   });
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = api.superAdmin.listOrganizations.useQuery({
-    page,
-    limit: 10,
-    search: search || undefined,
-    status: (statusFilter as any) || undefined,
-  });
+  const debounced = useDebounce(search.trim(), 300);
+  const { data, isLoading } = api.superAdmin.listOrganizations.useQuery(
+    {
+      page,
+      limit: 10,
+      search: debounced || undefined,
+      status: (statusFilter as any) || undefined,
+    },
+    { placeholderData: keepPreviousData },
+  );
 
   return (
     <div className="space-y-6">

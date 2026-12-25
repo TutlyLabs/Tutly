@@ -1,10 +1,10 @@
 "use client";
 
-import html2canvas from "html2canvas";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { IoMdDownload } from "react-icons/io";
 
+import { loadWithRetry } from "@/lib/load-with-retry";
 import { saveDataUrl } from "@/lib/native-files";
 import type { RouterOutputs } from "@/trpc/react";
 
@@ -44,6 +44,9 @@ export default function StudentCertificate({
 
     setIsLoading(true);
     try {
+      const { default: html2canvas } = await loadWithRetry(
+        () => import("html2canvas"),
+      );
       const canvas = await html2canvas(certificateElement);
       const imgData = canvas.toDataURL("image/png");
       await saveDataUrl(imgData, `${user.name}_${courseTitle}_Certificate.png`);

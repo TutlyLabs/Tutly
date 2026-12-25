@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
 
-import RichTextEditor from "@/components/editor/RichTextEditor";
+import RichTextEditor from "@/components/editor/LazyRichTextEditor";
 import { Button } from "@tutly/ui/button";
 import {
   Form,
@@ -58,7 +58,7 @@ const formSchema = z.object({
   hiddenTestCommand: z.string().optional(),
 });
 
-interface NewAttachmentPageProps {
+export interface NewAttachmentPageProps {
   classes?: any;
   courseId?: string;
   classId?: string;

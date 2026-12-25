@@ -85,6 +85,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm turbo run build $AFFECTED
 
+      - name: Page weight
+        if: ${{ !cancelled() }}
+        run: pnpm -F web page-weight
+
       # Here because the app is already built.
       - name: Browser tests
         if: ${{ !cancelled() }}

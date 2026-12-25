@@ -1,8 +1,8 @@
 "use client";
 
-import html2canvas from "html2canvas";
 import { useState } from "react";
 
+import { loadWithRetry } from "@/lib/load-with-retry";
 import { saveDataUrl } from "@/lib/native-files";
 
 import Certificate from "./Certificate";
@@ -26,6 +26,9 @@ export default function Generate({
 
     setIsLoading(true);
     try {
+      const { default: html2canvas } = await loadWithRetry(
+        () => import("html2canvas"),
+      );
       const canvas = await html2canvas(certificateElement);
       const imgData = canvas.toDataURL("image/png");
       await saveDataUrl(imgData, `${user?.name}_Certificate.png`);

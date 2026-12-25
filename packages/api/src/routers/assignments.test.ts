@@ -84,20 +84,19 @@ describe("the marks behind a student's result", () => {
 
   it("are only the student's own on the course page", async () => {
     const attachments = vi.fn().mockResolvedValue([]);
-    const enrolment = vi.fn().mockResolvedValue({ id: "enrolment-1" });
     await callAs("STUDENT", {
-      enrolledUsers: { findFirst: enrolment },
+      enrolledUsers: { count: vi.fn().mockResolvedValue(1) },
       attachment: { findMany: attachments },
     }).attachments.getCourseAssignments({ courseId: "course-1" });
 
-    expect(enrolment.mock.lastCall?.[0]).toMatchObject({
-      where: { username: "STUDENT", courseId: "course-1" },
-    });
     expect(attachments.mock.lastCall?.[0]).toMatchObject({
-      include: {
+      select: {
         submissions: {
-          where: { enrolledUserId: "enrolment-1", status: "SUBMITTED" },
-          include: {
+          where: {
+            enrolledUser: { username: "STUDENT", courseId: "course-1" },
+            status: "SUBMITTED",
+          },
+          select: {
             points: { select: { category: true, score: true, maxScore: true } },
             review: { select: { status: true } },
           },

@@ -10,6 +10,7 @@ import {
   getCustomDomainInstructions,
   verifyCustomDomain,
 } from "../lib/cloudflare";
+import { paginationSchema, toPage } from "../schemas/common";
 import { createTRPCRouter, superAdminProcedure } from "../trpc";
 
 const logger = createLogger("api:superAdmin");
@@ -73,7 +74,7 @@ export const superAdminRouter = createTRPCRouter({
           where,
           skip,
           take: limit,
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           include: {
             _count: { select: { users: true, domains: true } },
           },
@@ -230,7 +231,7 @@ export const superAdminRouter = createTRPCRouter({
           where,
           skip,
           take: limit,
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           select: {
             id: true,
             name: true,
@@ -260,6 +261,33 @@ export const superAdminRouter = createTRPCRouter({
     }),
 
   // ─── Domain Management ──────────────────────────────────────
+  listDomainsPage: superAdminProcedure
+    .input(
+      paginationSchema.extend({
+        orgId: z.string().optional(),
+        status: z
+          .enum(["PENDING_VERIFICATION", "ACTIVE", "FAILED", "REMOVED"])
+          .optional(),
+      }),
+    )
+    .query(async ({ ctx, input: { orgId, status, page, limit } }) => {
+      const where = { organizationId: orgId, status };
+      const [items, total] = await Promise.all([
+        ctx.db.organizationDomain.findMany({
+          where,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          include: {
+            organization: { select: { id: true, name: true, orgCode: true } },
+          },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        ctx.db.organizationDomain.count({ where }),
+      ]);
+      return toPage(items, total, { page, limit });
+    }),
+
+  /** Kept for older clients; new ones use `listDomainsPage`. */
   listDomains: superAdminProcedure
     .input(
       z.object({

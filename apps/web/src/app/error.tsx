@@ -4,6 +4,18 @@ import { useEffect } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import Link from "next/link";
 
+import { isLoadError } from "@/lib/load-with-retry";
+
+const RELOADED_AT = "tutly-reloaded-at";
+
+/** After a release, an open page asks for files that are gone. */
+function reloadOnce() {
+  const last = Number(sessionStorage.getItem(RELOADED_AT));
+  if (!navigator.onLine || Date.now() - last < 60_000) return;
+  sessionStorage.setItem(RELOADED_AT, String(Date.now()));
+  window.location.reload();
+}
+
 export default function GlobalError({
   error,
   reset,
@@ -13,6 +25,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error(error);
+    if (isLoadError(error)) reloadOnce();
   }, [error]);
 
   return (
@@ -35,7 +48,9 @@ export default function GlobalError({
       <div className="mt-6 flex items-center gap-3">
         <button
           type="button"
-          onClick={reset}
+          onClick={() =>
+            isLoadError(error) ? window.location.reload() : reset()
+          }
           className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md px-5 text-sm font-medium transition-colors"
         >
           <RefreshCw className="h-4 w-4" />

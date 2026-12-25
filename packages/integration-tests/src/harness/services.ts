@@ -1,5 +1,7 @@
 import { onTestFinished } from "vitest";
 
+import { acceptEmail, EMAIL_API } from "./email";
+
 type Answer = (request: Request) => Response | Promise<Response>;
 
 export const TEST_RUNNER = "http://test-runner.test";
@@ -13,6 +15,7 @@ const accept: Answer = () => Response.json({ ok: true });
 
 const answers = new Map<string, Answer>();
 const defaults = new Map<string, Answer>([
+  [EMAIL_API, acceptEmail],
   [TEST_RUNNER, accept],
   [VIDEO_WORKER, accept],
 ]);

@@ -10,7 +10,7 @@ import UserCards from "./_components/UserCards";
 export default function ActivityPage() {
   const sp = useSearchParams();
   const search = sp.get("search") ?? undefined;
-  const baseFilter = sp.getAll("filter");
+  const baseFilter = sp.getAll("filter").flatMap((list) => list.split(","));
   const lastSeen = sp.get("lastSeen");
   const page = parseInt(sp.get("page") ?? "1");
   const limit = parseInt(sp.get("limit") ?? "10");

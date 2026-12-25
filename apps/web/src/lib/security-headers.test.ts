@@ -5,6 +5,8 @@ import {
   buildContentSecurityPolicy,
   cspEnforced,
   documentSecurityHeaders,
+  OWN_HOST_PATTERN,
+  strictTransportSecurity,
 } from "./security-headers";
 
 const ENV_KEYS = [
@@ -32,10 +34,28 @@ describe("base headers", () => {
     const byKey = Object.fromEntries(
       BASE_SECURITY_HEADERS.map((h) => [h.key, h.value]),
     );
-    expect(byKey["Strict-Transport-Security"]).toContain("max-age=");
     expect(byKey["X-Content-Type-Options"]).toBe("nosniff");
     expect(byKey["X-Frame-Options"]).toBe("SAMEORIGIN");
     expect(byKey["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
+  });
+});
+
+describe("HSTS", () => {
+  it("adds includeSubDomains and preload only for our own hosts", () => {
+    expect(strictTransportSecurity(true)).toBe(
+      "max-age=63072000; includeSubDomains; preload",
+    );
+    expect(strictTransportSecurity(false)).toBe("max-age=63072000");
+  });
+
+  it("matches our hosts but not a college's own domain", () => {
+    const own = new RegExp(`^(?:${OWN_HOST_PATTERN})$`);
+    expect(own.test("tutly.in")).toBe(true);
+    expect(own.test("learn.tutly.in")).toBe(true);
+    expect(own.test("app.staging.tutly.in")).toBe(true);
+    expect(own.test("college.edu")).toBe(false);
+    expect(own.test("tutly.in.evil.com")).toBe(false);
+    expect(own.test("nottutly.in")).toBe(false);
   });
 });
 

@@ -1,5 +1,61 @@
 # web
 
+## 4.11.0
+
+### Minor Changes
+
+- [#222](https://github.com/TutlyLabs/Tutly/pull/222) [`8abb59b`](https://github.com/TutlyLabs/Tutly/commit/8abb59b750f589a096a5e506bbe2cd007687c8c1) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Each assignment now counts once towards a student's points, with the best graded attempt. Until now every graded attempt was added up, so some totals are lower than before, even though no marks were changed or removed. A few are higher, because the leaderboard now includes assignments that are not linked to a class.
+
+- [#246](https://github.com/TutlyLabs/Tutly/pull/246) [`dab9f94`](https://github.com/TutlyLabs/Tutly/commit/dab9f94e802a1a770d997cb152042350964ff94c) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Staff can add a recording to a live class, and students see it once the class has ended. The start and end times of a live class are now saved in your own time zone.
+
+- [#210](https://github.com/TutlyLabs/Tutly/pull/210) [`856f8f4`](https://github.com/TutlyLabs/Tutly/commit/856f8f408373b0773a7e6a8a1cca2de0ab1b3051) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add optional tracing and per-procedure latency and error metrics, exported over OTLP. Nothing is loaded or sent unless an endpoint is configured.
+
+### Patch Changes
+
+- [#232](https://github.com/TutlyLabs/Tutly/pull/232) [`a3c1a6c`](https://github.com/TutlyLabs/Tutly/commit/a3c1a6c042a648ac65f8e11695b9e24d66080ea3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - People can sign in with their username in upper or lower case, whichever way it was entered when their account was created.
+
+- [#261](https://github.com/TutlyLabs/Tutly/pull/261) [`a964ab5`](https://github.com/TutlyLabs/Tutly/commit/a964ab55951662b78ec28ffc26b897bcd1a33dd4) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Open pages faster on phones: the help chat is downloaded when someone opens it from the menu, and on larger screens only after the page itself.
+
+- [#233](https://github.com/TutlyLabs/Tutly/pull/233) [`5edac54`](https://github.com/TutlyLabs/Tutly/commit/5edac545948608841347141d99c693e10bcd7cb6) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Managing accounts gives clear messages: a taken username or email address is named, an account with course records is kept and can be disabled instead, and an import can set a first password.
+
+- [#258](https://github.com/TutlyLabs/Tutly/pull/258) [`3b7a0e7`](https://github.com/TutlyLabs/Tutly/commit/3b7a0e703a91111c5fefeb616a2acce1a202fde5) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Set the due date of an assignment with one click: in 3 days, in a week or in two weeks. A due date now lasts until the end of that day in India instead of 5:30 in the morning, and the form explains what it means for students.
+
+- [#247](https://github.com/TutlyLabs/Tutly/pull/247) [`9229e70`](https://github.com/TutlyLabs/Tutly/commit/9229e705f013c3e93ef8fe132016723b8e5e50c0) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Marked work says "Evaluated" with your score, such as "Evaluated, 18/20", instead of "Submitted".
+
+- [#216](https://github.com/TutlyLabs/Tutly/pull/216) [`0e43b3d`](https://github.com/TutlyLabs/Tutly/commit/0e43b3d64449c2d38cfd90563ca4b04697d03f8d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Apply assignment limits, artifact access and test scores from the assignment itself.
+
+- [#215](https://github.com/TutlyLabs/Tutly/pull/215) [`d907962`](https://github.com/TutlyLabs/Tutly/commit/d9079626bb87318a248c644698cbd6fedc4b1c72) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Reports, statistics and the cohort glimpse open much faster, and long student lists are paged.
+
+- [#248](https://github.com/TutlyLabs/Tutly/pull/248) [`c626df9`](https://github.com/TutlyLabs/Tutly/commit/c626df9180c18fe9a1afa1dcb1f02c1dd1dbf511) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Holidays now belong to the college that adds them. They no longer appear in other colleges, and other colleges can no longer change them.
+
+- [#229](https://github.com/TutlyLabs/Tutly/pull/229) [`5d1fcde`](https://github.com/TutlyLabs/Tutly/commit/5d1fcde1d0d9f5bf2e85cb8ffabf4672aa1c3bce) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Deleting a class now removes its attendance too, and an assignment that students have worked on is kept with a clear message instead of an error.
+
+- [#208](https://github.com/TutlyLabs/Tutly/pull/208) [`d8e3e70`](https://github.com/TutlyLabs/Tutly/commit/d8e3e70832dcbc9140c236415a8e68211ad19ef9) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Community groups, member lists and notifications load less data and open faster.
+
+- [#255](https://github.com/TutlyLabs/Tutly/pull/255) [`08f1af9`](https://github.com/TutlyLabs/Tutly/commit/08f1af9d212e9a620d70b6bbf213fb65b478a77a) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Keep live classes at the time staff entered.
+
+- [#254](https://github.com/TutlyLabs/Tutly/pull/254) [`6bf9ed1`](https://github.com/TutlyLabs/Tutly/commit/6bf9ed1141259d5f237f8c7f9371fe7d5a14feea) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Staff can give a mark of 0. An empty field means no mark, and clearing a mark removes it
+
+- [#228](https://github.com/TutlyLabs/Tutly/pull/228) [`13381ef`](https://github.com/TutlyLabs/Tutly/commit/13381ef4170f2712f7fb0b79e32d8abe11140885) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Attendance pages load one page at a time, and a mentor's percentages only count classes of that course.
+
+- [#200](https://github.com/TutlyLabs/Tutly/pull/200) [`cb831bd`](https://github.com/TutlyLabs/Tutly/commit/cb831bdcaf159e18a62f644afd6c873623313595) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Leaderboards load one page at a time and rank each course within its own mentor group.
+
+- [#234](https://github.com/TutlyLabs/Tutly/pull/234) [`3024d99`](https://github.com/TutlyLabs/Tutly/commit/3024d995fc0490899f062f2b32ad4f1ccdfd9d24) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Keep public profiles out of search engines and give the same answer for unknown, private and disabled profiles.
+
+- [#211](https://github.com/TutlyLabs/Tutly/pull/211) [`2a93dce`](https://github.com/TutlyLabs/Tutly/commit/2a93dce5b435cf7cb131412fec7051d563963b3e) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Dashboards, certificates and profiles load faster and take student totals from one shared definition.
+
+- [#270](https://github.com/TutlyLabs/Tutly/pull/270) [`db123ce`](https://github.com/TutlyLabs/Tutly/commit/db123ce54a8c853c654a5dc7f1008c8c31d2b321) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Load logos, icons and drawings faster: the picture files are up to 60 times smaller and stay in the browser for a day.
+
+- [#267](https://github.com/TutlyLabs/Tutly/pull/267) [`4b918cb`](https://github.com/TutlyLabs/Tutly/commit/4b918cb1a4a46a8154b4aceb04997ed5de26f3e8) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - See a change as soon as it is saved. Marks, feedback, due dates, courses, folders, the schedule, holidays, documents and profiles showed the old value until the page was reloaded, and correcting a mark a second time could save nothing.
+
+- [#238](https://github.com/TutlyLabs/Tutly/pull/238) [`75053b9`](https://github.com/TutlyLabs/Tutly/commit/75053b93b57dbf7a4b5a9c24b2f95f07fe77e571) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add liveness and readiness checks, JSON request logs with a request id, and a clean shutdown to the API. Web images built without a version still make browsers on the previous release reload.
+
+- [#223](https://github.com/TutlyLabs/Tutly/pull/223) [`859f079`](https://github.com/TutlyLabs/Tutly/commit/859f07922dfb30b9f7879f9e80aebaba619a4382) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Shorten the session cache, re-check the account each request, and keep the session token out of the browser body.
+
+- [#266](https://github.com/TutlyLabs/Tutly/pull/266) [`12f5322`](https://github.com/TutlyLabs/Tutly/commit/12f53221d5aba0eb6afb0e51869a55c02797d7b8) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Points for tests now come only from the test runner and from staff. A test run a student starts for themselves is still kept and shown back to them, but it no longer changes their points or the review status, and it is not listed to staff as a result.
+
+- [#237](https://github.com/TutlyLabs/Tutly/pull/237) [`7072988`](https://github.com/TutlyLabs/Tutly/commit/707298839198b756f6fbb364943fcc62cdc5fabc) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add optional tracing and job metrics to the workers. A trace now continues from the web request through the queue to the job.
+
 ## 4.10.0
 
 ### Minor Changes

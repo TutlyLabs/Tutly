@@ -25,7 +25,6 @@ export const AWS_S3_URL =
   process.env.AWS_S3_URL || "http://localhost:4566/tutly-local";
 
 // Email Service
-export const RESEND_API_KEY = process.env.RESEND_API_KEY || "re_123456";
 
 // OAuth Provider Configuration
 export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";

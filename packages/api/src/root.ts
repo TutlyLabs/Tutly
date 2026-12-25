@@ -35,6 +35,7 @@ import { statisticsRouter } from "./routers/statistics";
 import { submissionRouter } from "./routers/submission";
 import { superAdminRouter } from "./routers/superAdmin";
 import { testRunsRouter } from "./routers/testRuns";
+import { userImportsRouter } from "./routers/userImports";
 import { usersRouter } from "./routers/users";
 import { videosRouter } from "./routers/videos";
 import { vscodeRouter } from "./routers/vscode";
@@ -78,6 +79,7 @@ export const appRouter = createTRPCRouter({
   statistics: statisticsRouter,
   submissions: submissionRouter,
   testRuns: testRunsRouter,
+  userImports: userImportsRouter,
   users: usersRouter,
   videos: videosRouter,
   vscode: vscodeRouter,

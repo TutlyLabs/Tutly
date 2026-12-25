@@ -10,6 +10,7 @@ import {
   createClassroom,
   createCourse,
   createSubmission,
+  uid,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -72,6 +73,88 @@ describe("classes", () => {
       ...live,
       startTime: new Date("2030-01-31T10:00:00.000Z"),
       endTime: new Date("2030-01-31T11:00:00.000Z"),
+    });
+  });
+
+  describe("held live", () => {
+    const planned = {
+      classTitle: "Live session",
+      classType: "LIVE",
+      liveProvider: "GOOGLE_MEET",
+      meetingUrl: "https://meet.example.test/abc",
+      startTime: "2030-01-31T10:00:00.000Z",
+      endTime: "2030-01-31T11:00:00.000Z",
+      createdAt: "2030-01-31",
+    } as const;
+    const recording = {
+      videoLink: "https://drive.example.test/recording",
+      videoType: "DRIVE",
+    } as const;
+
+    let id: string;
+    let student: Api;
+
+    beforeEach(async () => {
+      student = await as(room.student);
+      const cls = await instructor.classes.createClass({
+        ...planned,
+        courseId: room.course.id,
+        videoLink: null,
+        videoType: "DRIVE",
+      });
+      id = cls.id;
+    });
+
+    const save = (
+      video: typeof recording | { videoLink: string; videoType: "ZOOM" },
+    ) =>
+      instructor.classes.updateClass({
+        ...planned,
+        ...video,
+        classId: id,
+        courseId: room.course.id,
+      });
+
+    const seen = {
+      title: planned.classTitle,
+      classType: "LIVE",
+      meetingUrl: planned.meetingUrl,
+      startTime: new Date(planned.startTime),
+      endTime: new Date(planned.endTime),
+    };
+
+    it("show students the meeting first and the recording later", async () => {
+      expect(await student.classes.getClassDetails({ id })).toMatchObject({
+        ...seen,
+        video: { videoLink: null },
+      });
+      await save(recording);
+      expect(await student.classes.getClassDetails({ id })).toMatchObject({
+        ...seen,
+        video: recording,
+      });
+    });
+
+    it("keep their recording when the meeting link is saved again", async () => {
+      await save(recording);
+      await save({ videoLink: planned.meetingUrl, videoType: "ZOOM" });
+      expect(await findClass(id)).toMatchObject({ ...seen, video: recording });
+    });
+
+    const inCalendar = async () => {
+      const { events } = await student.schedule.getScheduleData();
+      return events.filter(({ name }) => name === planned.classTitle);
+    };
+
+    it("are in the calendar on the day they are held", async () => {
+      const [event, ...others] = await inCalendar();
+      expect(others).toEqual([]);
+      expect(event?.startDate.toISOString()).toContain("2030-01-31");
+    });
+
+    it("are in the calendar at the time they start", async () => {
+      const [event] = await inCalendar();
+      expect(event?.startDate).toEqual(seen.startTime);
     });
   });
 
@@ -216,7 +299,7 @@ describe("attendance", () => {
     });
   });
 
-  it.fails("handles a second upload for the same class", async () => {
+  it("handles a second upload for the same class", async () => {
     const rows = [{ username: room.student.username, Duration: 60 }];
     await upload(rows);
     await expectHandled(upload(rows));
@@ -231,6 +314,21 @@ describe("attendance", () => {
       "BAD_REQUEST",
     );
     expect(await stored()).toEqual({});
+  });
+
+  it("is stored once an unknown student in the file is corrected", async () => {
+    const file = (second: string) => [
+      { username: room.student.username, Duration: 60 },
+      { username: second, Duration: 50 },
+    ];
+    await expectError(upload(file(`UNKNOWN_${uid()}`)), "BAD_REQUEST");
+    expect(await stored()).toEqual({});
+
+    await upload(file(room.classmate.username));
+    expect(await stored()).toEqual({
+      [room.student.username]: [true, 60],
+      [room.classmate.username]: [true, 50],
+    });
   });
 
   it("can be reassigned to another enrolled student", async () => {

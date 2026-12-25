@@ -99,7 +99,7 @@ const convertStringToJson = (text: string) => {
   };
 };
 
-interface RichTextEditorProps {
+export interface RichTextEditorProps {
   onChange: (jsonValue: string) => void;
   initialValue?: string | Prisma.JsonValue;
   height?: string;

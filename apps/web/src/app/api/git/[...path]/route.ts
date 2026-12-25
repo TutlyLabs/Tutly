@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { env } from "process";
-import { createOutboundFetch } from "@tutly/api/lib/outbound";
+import {
+  createOutboundFetch,
+  ServiceUnavailableError,
+} from "@tutly/api/lib/outbound";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { assignmentRepoAccess, submissionRepoAccess } from "@/lib/git-access";
@@ -202,6 +205,9 @@ async function handleGitRequest(
       { err: error, repoPath: targetRepoPath },
       "git proxy request failed",
     );
+    if (error instanceof ServiceUnavailableError) {
+      return new NextResponse(error.message, { status: 503 });
+    }
     return new NextResponse("Internal Server Error", { status: 500 });
   }
 }

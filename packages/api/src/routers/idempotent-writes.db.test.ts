@@ -215,6 +215,18 @@ describe.skipIf(!url)("double submits against a real database", () => {
     expect(points.map((p) => p.score)).toEqual([9]);
   });
 
+  it("accepts the same attendance sheet twice and refuses another", async () => {
+    const upload = (Duration: number) =>
+      as(teacher).attendances.postAttendance({
+        classId,
+        data: [{ username: student.username, Duration }],
+        maxInstructionDuration: 30,
+      });
+    const results = await Promise.all([upload(45), upload(45)]);
+    expect(results).toEqual([{ count: 1 }, { count: 1 }]);
+    await expect(upload(20)).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
   it("sends a chat message once per key", async () => {
     const send = (idempotencyKey?: string) =>
       as(student).chat.sendMessage({ groupId, content: "ok", idempotencyKey });
