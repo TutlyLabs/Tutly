@@ -164,8 +164,9 @@ model User {
   oauthopaqueaccesstokens OauthOpaqueAccessToken[]
   oauthuserconsents       OauthUserConsent[]
 
-  @@index([organizationId, role])
   @@map("User")
+
+  @@index([organizationId, role])
 }
 
 model Profile {

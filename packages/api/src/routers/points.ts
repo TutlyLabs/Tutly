@@ -25,36 +25,33 @@ export const pointsRouter = createTRPCRouter({
       await requireSubmissionReviewAccess(ctx, input.submissionId);
 
       const { submissionId } = input;
-      const points = await withLock(
-        ctx.db,
-        ["points", submissionId],
-        async (tx) => {
-          const existing = await tx.point.findMany({ where: { submissionId } });
-          const points = [];
-          for (const { category, score } of input.marks) {
-            const current = existing.find((p) => p.category === category);
-            if (current?.score === score) {
-              points.push(current);
-              continue;
-            }
-            points.push(
-              await tx.point.upsert({
-                where: { submissionId_category: { submissionId, category } },
-                create: { submissionId, category, score },
-                update: { score },
-              }),
-            );
-            await tx.events.create({
-              data: {
-                eventCategory: "ASSIGNMENT_EVALUATION",
-                causedById: currentUser.id,
-                eventCategoryDataId: submissionId,
-              },
-            });
+      const lock = ["points", submissionId];
+      const points = await withLock(ctx.db, lock, async (tx) => {
+        const existing = await tx.point.findMany({ where: { submissionId } });
+        const points = [];
+        for (const { category, score } of input.marks) {
+          const current = existing.find((p) => p.category === category);
+          if (current?.score === score) {
+            points.push(current);
+            continue;
           }
-          return points;
-        },
-      );
+          points.push(
+            await tx.point.upsert({
+              where: { submissionId_category: { submissionId, category } },
+              create: { submissionId, category, score },
+              update: { score },
+            }),
+          );
+          await tx.events.create({
+            data: {
+              eventCategory: "ASSIGNMENT_EVALUATION",
+              causedById: currentUser.id,
+              eventCategoryDataId: submissionId,
+            },
+          });
+        }
+        return points;
+      });
       recordAct(ctx.db, { type: "submission.marked", submissionId });
       return points;
     }),
