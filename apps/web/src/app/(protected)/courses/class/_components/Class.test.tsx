@@ -1,33 +1,24 @@
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const query = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
-  invalidate: vi.fn(),
-  mutations: {} as Record<string, { onSuccess?: () => unknown }>,
+  options: {} as Record<string, { gcTime?: number } | undefined>,
 }));
 
 vi.mock("@/trpc/react", () => {
   const procedure = (path: string) => ({
-    useQuery: () => ({ data: query.data[path], refetch: vi.fn() }),
-    useMutation: (options = {}) => {
-      query.mutations[path] = options;
-      return { mutateAsync: vi.fn() };
+    useQuery: (_: unknown, options?: { gcTime?: number }) => {
+      query.options[path] = options;
+      return { data: query.data[path], refetch: vi.fn() };
     },
-    invalidate: (...args: unknown[]) => query.invalidate(path, ...args),
+    useMutation: () => ({ mutateAsync: vi.fn() }),
   });
   const router = (name: string) =>
     new Proxy({}, { get: (_, key) => procedure(`${name}.${String(key)}`) });
-  const client = new Proxy({}, { get: (_, key) => router(String(key)) });
   return {
-    api: new Proxy(
-      {},
-      {
-        get: (_, key) =>
-          key === "useUtils" ? () => client : router(String(key)),
-      },
-    ),
+    api: new Proxy({}, { get: (_, key) => router(String(key)) }),
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
@@ -94,10 +85,6 @@ function render(classDetails: object, note?: object | null) {
   );
 }
 
-beforeEach(() => {
-  query.invalidate.mockClear();
-});
-
 describe("class notes", () => {
   it("opens an empty editor when there is no note yet", () => {
     const page = render(recorded, null);
@@ -109,14 +96,9 @@ describe("class notes", () => {
     expect(render(recorded, undefined)).toContain("Loading notes");
   });
 
-  it("loads the saved note again on the next visit", async () => {
+  it("keeps no old copy that could cover the saved note", () => {
     render(recorded, null);
-    await query.mutations["notes.updateNote"]?.onSuccess?.();
-    expect(query.invalidate).toHaveBeenCalledWith(
-      "notes.getNote",
-      { userId: "user-1", objectId: "class-1" },
-      { refetchType: "none" },
-    );
+    expect(query.options["notes.getNote"]?.gcTime).toBe(0);
   });
 });
 

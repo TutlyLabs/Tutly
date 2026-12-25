@@ -131,10 +131,12 @@ export default function Class({
   const { data: classDetails } = api.classes.getClassDetails.useQuery({
     id: classId,
   });
-  const { data: notesData } = api.notes.getNote.useQuery({
-    userId: currentUser.id,
-    objectId: classId,
-  });
+  // The editor reads its text once, when it opens. An old copy would hide the
+  // saved note and the next edit would overwrite it, so none is kept.
+  const { data: notesData } = api.notes.getNote.useQuery(
+    { userId: currentUser.id, objectId: classId },
+    { gcTime: 0 },
+  );
   const { data: bookmarkData } = api.bookmarks.getBookmark.useQuery({
     userId: currentUser.id,
     objectId: classId,
@@ -170,15 +172,7 @@ export default function Class({
     }
   }, [notesData]);
 
-  const utils = api.useUtils();
-  const updateNote = api.notes.updateNote.useMutation({
-    // Refetching now would replace what is being typed; the next visit does it.
-    onSuccess: () =>
-      utils.notes.getNote.invalidate(
-        { userId: currentUser.id, objectId: classId },
-        { refetchType: "none" },
-      ),
-  });
+  const updateNote = api.notes.updateNote.useMutation();
   const toggleBookmark = api.bookmarks.toggleBookmark.useMutation();
   const deleteAttachment = api.attachments.deleteAttachment.useMutation();
   const deleteClass = api.classes.deleteClass.useMutation();
