@@ -302,6 +302,54 @@ describe("coursework in the browser", () => {
     });
   });
 
+  it("imports a list of people and names the row that failed", async () => {
+    const people = Array.from({ length: 30 }, (_, index) => {
+      const id = uid();
+      return {
+        name: `Person ${id}`,
+        username: index === 16 ? room.student.username : id,
+        email: `${id.toLowerCase()}@example.test`,
+      };
+    });
+    const emails = people.map(({ email }) => email);
+    const refused = emails[16];
+    const sheet = people
+      .map(({ name, username, email }) =>
+        [name, username, "STUDENT", email].join("\t"),
+      )
+      .join("\n");
+
+    await visit(browser, "instructor-imports-people", async (page) => {
+      await signIn(page, room.instructor);
+      await page.goto("/tutor/manage-users");
+      await page.getByRole("button", { name: "Bulk Import" }).click();
+      const dialog = page.getByRole("dialog", { name: "Bulk Import Data" });
+      await dialog
+        .getByRole("textbox")
+        .first()
+        .evaluate((field, text) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.setData("text", text);
+          field.dispatchEvent(
+            new ClipboardEvent("paste", { clipboardData, bubbles: true }),
+          );
+        }, sheet);
+      await dialog.getByRole("button", { name: "Import", exact: true }).click();
+
+      await page
+        .getByText("Imported 29 users, 1 failed")
+        .waitFor({ timeout: 60_000 });
+      await page.getByText(`Row 17 (${refused})`).waitFor();
+    });
+
+    const stored = await db.user.findMany({
+      where: { email: { in: emails }, organizationId: room.organization.id },
+    });
+    expect(stored.map(({ email }) => email).sort()).toEqual(
+      emails.filter((email) => email !== refused).sort(),
+    );
+  });
+
   it("lets an instructor delete a class that has attendance", async () => {
     await db.attendance.create({
       data: { classId: room.cls.id, username: room.student.username },
