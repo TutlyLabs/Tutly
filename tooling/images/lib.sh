@@ -11,7 +11,7 @@ cleanup() {
       docker logs --tail 60 "$name" 2>&1 || true
     done
   fi
-  for name in "${containers[@]}"; do docker rm -f "$name" >/dev/null 2>&1 || true; done
+  for name in "${containers[@]}"; do docker rm -fv "$name" >/dev/null 2>&1 || true; done
   docker network rm "$network" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
