@@ -78,12 +78,24 @@ export function cspEnforced(): boolean {
   return process.env.CSP_ENFORCE === "true";
 }
 
-/** Headers safe on every route, assets included. */
+const HSTS_MAX_AGE = 63072000; // two years
+
+/** Our own hosts: tutly.in and its subdomains. A college's own domain never matches. */
+export const OWN_HOST_PATTERN = "([a-z0-9-]+\\.)*tutly\\.in";
+
+/**
+ * HSTS. `includeSubDomains` and `preload` ride along only for our own hosts: on
+ * a college's own apex domain they would force https on all of its other
+ * subdomains for two years. Every other host gets a plain max-age.
+ */
+export function strictTransportSecurity(ownHost: boolean): string {
+  return ownHost
+    ? `max-age=${HSTS_MAX_AGE}; includeSubDomains; preload`
+    : `max-age=${HSTS_MAX_AGE}`;
+}
+
+/** Headers safe on every route, assets included. HSTS is added per host in next.config. */
 export const BASE_SECURITY_HEADERS: { key: string; value: string }[] = [
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
-  },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
