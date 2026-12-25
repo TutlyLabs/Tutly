@@ -27,6 +27,10 @@
     "./format": {
       "types": "./src/format.ts",
       "default": "./src/format.ts"
+    },
+    "./titles": {
+      "types": "./src/titles.ts",
+      "default": "./src/titles.ts"
     }
   },
   "scripts": {
