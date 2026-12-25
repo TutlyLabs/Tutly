@@ -13,6 +13,6 @@ It prints row counts and ages only, never data.
 
 `ops/backup/verify-latest.sh` downloads the newest dump from S3-compatible storage and runs the same check. Give it a read-only key.
 
-Run `--help` for all settings. Set `HEARTBEAT_URL` to a monitoring service that alerts when a ping is late, so a check that stops running is noticed too.
+Run `verify-restore.sh --help` for all settings. Set `HEARTBEAT_URL` to a monitoring service that alerts when a ping is late, so a check that stops running is noticed too.
 
 `ops/backup/test.sh` exercises both scripts with synthetic data.
