@@ -1,0 +1,113 @@
+groups:
+  - name: tutly-api
+    interval: 1m
+    rules:
+      - alert: ApiLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(trpc_server_duration_seconds_bucket[10m]))) > 1
+          and sum by (job) (increase(trpc_server_duration_seconds_count[10m])) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: p95 API latency is above 1s
+          description: "95% of calls finish within {{ $value | humanizeDuration }}. Check the slowest procedures and event loop delay."
+
+      - alert: ApiProcedureSlow
+        expr: |
+          histogram_quantile(0.95, sum by (job, procedure, le) (rate(trpc_server_duration_seconds_bucket[15m]))) > 2.5
+          and sum by (job, procedure) (increase(trpc_server_duration_seconds_count[15m])) > 20
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.procedure }} is slow"
+          description: "p95 is {{ $value | humanizeDuration }}."
+
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum by (job) (rate(trpc_server_errors_total{fault="server"}[10m]))
+            / sum by (job) (rate(trpc_server_duration_seconds_count[10m])) > 0.02
+          and sum by (job) (increase(trpc_server_errors_total{fault="server"}[10m])) > 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: More than 2% of API calls are failing
+          description: "{{ $value | humanizePercentage }} of calls end in a server fault."
+
+      - alert: ApiProcedureFailing
+        expr: |
+          sum by (job, procedure) (rate(trpc_server_errors_total{fault="server"}[10m]))
+            / sum by (job, procedure) (rate(trpc_server_duration_seconds_count[10m])) > 0.2
+          and sum by (job, procedure) (increase(trpc_server_errors_total{fault="server"}[10m])) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.procedure }} is failing"
+          description: "{{ $value | humanizePercentage }} of its calls end in a server fault."
+
+      - alert: WebNotReporting
+        expr: absent(process_memory_usage_bytes{job="tutly-web"})
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: No web replica has reported for 10 minutes
+          description: The web app is down, or it cannot reach the telemetry endpoint.
+
+      - alert: EventLoopBlocked
+        expr: nodejs_eventloop_delay_p99_seconds > 0.25
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} is CPU-bound"
+          description: "Event loop delay p99 is {{ $value | humanizeDuration }}, so every request on this replica waits."
+
+      - alert: WebMemoryHigh
+        expr: process_memory_usage_bytes{job="tutly-web"} > 1.2e9
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} is using over 1.2 GB"
+          description: "Resident memory is {{ $value | humanize1024 }}B."
+
+  - name: tutly-jobs
+    interval: 1m
+    rules:
+      - alert: JobsFailing
+        expr: |
+          sum by (queue) (increase(worker_job_duration_seconds_count{outcome!="ok"}[30m]))
+            / sum by (queue) (increase(worker_job_duration_seconds_count[30m])) > 0.3
+          and sum by (queue) (increase(worker_job_duration_seconds_count{outcome!="ok"}[30m])) > 3
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Jobs in {{ $labels.queue }} are failing"
+          description: "{{ $value | humanizePercentage }} of jobs failed in the last 30 minutes."
+
+      - alert: JobsNotStarting
+        expr: |
+          sum by (queue) (worker_queue_jobs{state="waiting"}) > 0
+          and sum by (queue) (worker_queue_jobs{state="active"}) == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nothing is working on {{ $labels.queue }}"
+          description: "{{ $value }} jobs are waiting and none is running."
+
+      - alert: WorkerStoppedReporting
+        expr: |
+          group by (queue) (worker_queue_jobs offset 1h)
+          unless group by (queue) (worker_queue_jobs)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The worker for {{ $labels.queue }} stopped reporting"
+          description: It reported an hour ago and does not now.

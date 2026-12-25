@@ -4,15 +4,18 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import type { Role } from "@tutly/db/browser";
+import { Prisma } from "@tutly/db/client";
 
-import {
-  isStaff,
-  requireCourseReadAccess,
-} from "../lib/authorization";
+import { isStaff, requireCourseReadAccess } from "../lib/authorization";
+import { getWorkTotals } from "../lib/points";
 import {
   assertCanManageAccount,
+  claimIdentities,
+  deleteUnusedAccount,
   publicProfileDetails,
   requireManageableUser,
+  saveCredentialPassword,
+  storingIdentity,
   userTableFilters,
   userTableSort,
 } from "../lib/user-management";
@@ -242,22 +245,13 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      const existingUser = await ctx.db.user.findUnique({
-        where: { username: input.username },
-      });
+      const [username] = await claimIdentities(ctx.db, [input]);
 
-      if (existingUser) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: "That username is already taken",
-        });
-      }
-
-      return await ctx.db.$transaction(async (tx) => {
+      const creation = ctx.db.$transaction(async (tx) => {
         const createdUser = await tx.user.create({
           data: {
             name: input.name,
-            username: input.username,
+            username: username!,
             email: input.email,
             role: input.role as Role,
             organization: {
@@ -280,6 +274,7 @@ export const usersRouter = createTRPCRouter({
 
         return createdUser;
       });
+      return storingIdentity(creation);
     }),
 
   updateUser: staffProcedure
@@ -295,16 +290,19 @@ export const usersRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       assertCanAssignRole(ctx.session.user.role, input.role);
       await requireManageableUser(ctx, input.id);
+      const [username] = await claimIdentities(ctx.db, [input]);
 
-      return await ctx.db.user.update({
-        where: { id: input.id },
-        data: {
-          name: input.name,
-          username: input.username,
-          email: input.email,
-          role: input.role as Role,
-        },
-      });
+      return storingIdentity(
+        ctx.db.user.update({
+          where: { id: input.id },
+          data: {
+            name: input.name,
+            username,
+            email: input.email,
+            role: input.role as Role,
+          },
+        }),
+      );
     }),
 
   deleteUser: staffProcedure
@@ -316,7 +314,7 @@ export const usersRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await requireManageableUser(ctx, input.id);
 
-      await ctx.db.user.delete({ where: { id: input.id } });
+      await deleteUnusedAccount(ctx.db, input.id);
     }),
 
   bulkUpsert: staffProcedure
@@ -343,17 +341,26 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      return await Promise.all(
-        input.map(async (userData) => {
-          const existingUser = await ctx.db.user.findFirst({
-            where: {
-              email: userData.email,
-              organizationId: ctx.session.user.organization?.id,
-            },
-          });
-          if (existingUser) {
-            assertCanManageAccount(ctx.session.user, existingUser);
-          }
+      const colleagues = await ctx.db.user.findMany({
+        where: {
+          email: { in: input.map((row) => row.email) },
+          organizationId: ctx.session.user.organization.id,
+        },
+        select: { id: true, email: true, role: true },
+      });
+      for (const colleague of colleagues) {
+        assertCanManageAccount(ctx.session.user, colleague);
+      }
+      const byEmail = new Map(colleagues.map((user) => [user.email, user]));
+      const usernames = await claimIdentities(
+        ctx.db,
+        input.map((row) => ({ ...row, id: byEmail.get(row.email)?.id })),
+      );
+
+      const writes = Promise.all(
+        input.map(async (userData, index) => {
+          const username = usernames[index]!;
+          const existingUser = byEmail.get(userData.email);
 
           const hashedPassword =
             "password" in userData && userData.password
@@ -366,18 +373,16 @@ export const usersRouter = createTRPCRouter({
                 where: { id: existingUser.id },
                 data: {
                   name: userData.name,
-                  username: userData.username,
+                  username,
                   role: userData.role as Role,
                 },
               });
               if (hashedPassword) {
-                await tx.account.updateMany({
-                  where: {
-                    userId: existingUser.id,
-                    providerId: "credential",
-                  },
-                  data: { password: hashedPassword },
-                });
+                await saveCredentialPassword(
+                  tx,
+                  existingUser.id,
+                  hashedPassword,
+                );
                 await tx.session.deleteMany({
                   where: { userId: existingUser.id },
                 });
@@ -386,23 +391,11 @@ export const usersRouter = createTRPCRouter({
             });
           }
 
-          // For new users, check if username already exists
-          const usernameExists = await ctx.db.user.findUnique({
-            where: { username: userData.username },
-          });
-
-          if (usernameExists) {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message: "One or more usernames are already taken",
-            });
-          }
-
           return ctx.db.$transaction(async (tx) => {
             const createdUser = await tx.user.create({
               data: {
                 name: userData.name,
-                username: userData.username,
+                username,
                 email: userData.email,
                 organization: {
                   connect: { id: ctx.session.user.organization?.id },
@@ -426,6 +419,7 @@ export const usersRouter = createTRPCRouter({
           });
         }),
       );
+      return storingIdentity(writes);
     }),
 
   instructor_resetPassword: staffProcedure
@@ -1027,6 +1021,7 @@ export const usersRouter = createTRPCRouter({
           role: true,
           organizationId: true,
           isProfilePublic: true,
+          disabledAt: true,
           createdAt: true,
           profile: {
             select: {
@@ -1054,9 +1049,19 @@ export const usersRouter = createTRPCRouter({
         },
       });
 
-      if (!user) return null;
-      // No id here: a private profile must not hand out an internal user id.
-      if (!user.isProfilePublic) return { isPrivate: true as const };
+      // Unknown, private and disabled all answer the same way, so walking the
+      // usernames tells a signed-out visitor nothing. No id is returned.
+      if (!user || !user.isProfilePublic || user.disabledAt) {
+        return { isPrivate: true as const };
+      }
+
+      const viewer = ctx.session?.user;
+      const isSelf = viewer?.id === user.id;
+      const isOwnStaff =
+        Boolean(viewer && isStaff(viewer)) &&
+        Boolean(user.organizationId) &&
+        viewer?.organizationId === user.organizationId;
+      const canViewPrivate = isSelf || isOwnStaff;
 
       // For instructors/mentors also fetch courses they teach/mentor + stats
       let taughtCourses: Array<{
@@ -1075,24 +1080,18 @@ export const usersRouter = createTRPCRouter({
           select: { id: true, title: true, image: true },
         });
         taughtCourses = courses.slice(0, 10);
-        const courseIds = courses.map((c) => c.id);
-        const [studentCount, assignmentCount] = await Promise.all([
-          courseIds.length > 0
-            ? ctx.db.enrolledUsers.count({
-                where: { courseId: { in: courseIds } },
-              })
-            : Promise.resolve(0),
-          courseIds.length > 0
-            ? ctx.db.attachment.count({
-                where: { courseId: { in: courseIds } },
-              })
-            : Promise.resolve(0),
-        ]);
-        instructorStats = {
-          totalStudents: studentCount,
-          totalCourses: courses.length,
-          totalAssignments: assignmentCount,
-        };
+        if (canViewPrivate) {
+          const inCourses = { courseId: { in: courses.map((c) => c.id) } };
+          const [totalStudents, totalAssignments] = await Promise.all([
+            ctx.db.enrolledUsers.count({ where: inCourses }),
+            ctx.db.attachment.count({ where: inCourses }),
+          ]);
+          instructorStats = {
+            totalStudents,
+            totalCourses: courses.length,
+            totalAssignments,
+          };
+        }
       }
 
       // Compute stats for students
@@ -1102,80 +1101,54 @@ export const usersRouter = createTRPCRouter({
         assignmentsEvaluated: number;
         attendancePercentage: number | null;
       } | null = null;
-      const activityCounts: Record<string, number> = {};
+      let activityHeatmap: Array<{ date: string; count: number }> = [];
       const oneYearAgo = new Date();
       oneYearAgo.setDate(oneYearAgo.getDate() - 364);
       oneYearAgo.setHours(0, 0, 0, 0);
 
       if (user.role === "STUDENT") {
-        const [submissions, attendance] = await Promise.all([
-          ctx.db.submission.findMany({
-            where: { enrolledUser: { username: user.username } },
-            include: { points: { select: { score: true } } },
-          }),
-          ctx.db.attendance.findMany({
-            where: { username: user.username },
-            select: { attended: true },
-          }),
-        ]);
-        const totalPoints = submissions.reduce(
-          (acc, s) => acc + s.points.reduce((a, p) => a + (p.score ?? 0), 0),
-          0,
-        );
-        const evaluatedCount = submissions.filter(
-          (s) => s.points.length > 0,
-        ).length;
-        const attendancePercentage =
-          attendance.length > 0
-            ? Math.round(
-                (attendance.filter((a) => a.attended).length /
-                  attendance.length) *
-                  100,
-              )
-            : null;
-        stats = {
-          totalPoints,
-          totalSubmissions: submissions.length,
-          assignmentsEvaluated: evaluatedCount,
-          attendancePercentage,
-        };
-
-        for (const s of submissions) {
-          const d = s.submissionDate ?? s.createdAt;
-          if (d && d >= oneYearAgo) {
-            const key = d.toISOString().slice(0, 10);
-            activityCounts[key] = (activityCounts[key] ?? 0) + 1;
-          }
+        activityHeatmap = await ctx.db.$queryRaw<
+          Array<{ date: string; count: number }>
+        >`
+          select to_char(s."submissionDate", 'YYYY-MM-DD') as date,
+            count(*)::int as count
+          from submission s
+          join "EnrolledUsers" e on e.id = s."enrolledUserId"
+          where e.username = ${user.username}
+            and s."submissionDate" >= ${oneYearAgo}
+          group by 1`;
+        if (canViewPrivate) {
+          const [work, attendance] = await Promise.all([
+            getWorkTotals(ctx.db, Prisma.sql`e.username = ${user.username}`),
+            ctx.db.attendance.groupBy({
+              by: ["attended"],
+              where: { username: user.username },
+              _count: true,
+            }),
+          ]);
+          const attended = attendance.find((row) => row.attended)?._count ?? 0;
+          const recorded = attendance.reduce((sum, row) => sum + row._count, 0);
+          stats = {
+            totalPoints: work.points,
+            totalSubmissions: work.submissions,
+            assignmentsEvaluated: work.evaluatedAssignments,
+            attendancePercentage:
+              recorded > 0 ? Math.round((attended / recorded) * 100) : null,
+          };
         }
       } else if (user.role === "INSTRUCTOR" || user.role === "MENTOR") {
-        const points = await ctx.db.point.findMany({
-          where: {
-            createdAt: { gte: oneYearAgo },
-            submissions: {
-              enrolledUser: {
-                course: { createdById: user.id },
-              },
-            },
-          },
-          select: { createdAt: true },
-        });
-        for (const p of points) {
-          const key = p.createdAt.toISOString().slice(0, 10);
-          activityCounts[key] = (activityCounts[key] ?? 0) + 1;
-        }
+        activityHeatmap = await ctx.db.$queryRaw<
+          Array<{ date: string; count: number }>
+        >`
+          select to_char(p."createdAt", 'YYYY-MM-DD') as date,
+            count(*)::int as count
+          from "Course" c
+          join "EnrolledUsers" e on e."courseId" = c.id
+          join submission s on s."enrolledUserId" = e.id
+          join "Point" p on p."submissionId" = s.id
+          where c."createdById" = ${user.id} and p."createdAt" >= ${oneYearAgo}
+          group by 1`;
       }
-
-      const activityHeatmap = Object.entries(activityCounts).map(
-        ([date, count]) => ({ date, count }),
-      );
-
-      const viewer = ctx.session?.user;
-      const isSelf = viewer?.id === user.id;
-      const isOwnStaff =
-        Boolean(viewer && isStaff(viewer)) &&
-        Boolean(user.organizationId) &&
-        viewer?.organizationId === user.organizationId;
-      const canViewPrivate = isSelf || isOwnStaff;
 
       return {
         id: viewer ? user.id : "",
@@ -1193,8 +1166,8 @@ export const usersRouter = createTRPCRouter({
               })
             : user.profile,
         taughtCourses,
-        stats: canViewPrivate ? stats : null,
-        instructorStats: canViewPrivate ? instructorStats : null,
+        stats,
+        instructorStats,
         activityHeatmap,
       };
     }),

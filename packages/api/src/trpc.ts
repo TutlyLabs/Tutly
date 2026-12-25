@@ -13,6 +13,7 @@ import { withRequestLogging, withTiming } from "./lib/request-logging";
 import { hasPermission } from "@tutly/auth/access-control";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
+import { withProcedureTelemetry } from "@tutly/telemetry/procedure";
 
 import { invalidateAfter } from "./lib/cache-invalidation";
 
@@ -82,9 +83,11 @@ const baseProcedure = t.procedure
   .use(timingMiddleware)
   .use(t.middleware((opts) => invalidateAfter(opts)));
 
-export const publicProcedure = baseProcedure;
+export const publicProcedure = baseProcedure.use((opts) =>
+  withProcedureTelemetry(opts, () => opts.next()),
+);
 
-export const protectedProcedure = baseProcedure.use(({ ctx, next }) => {
+export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
   if (!ctx.session?.user) {
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }

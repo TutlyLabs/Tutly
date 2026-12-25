@@ -6,13 +6,18 @@ import { readSandpackTemplate, readSubmission } from "@tutly/storage";
 
 import type { SandpackTemplate } from "../lib/template-policy";
 import {
+  canManageAssignment,
   requireAssignmentManageAccess,
   requireAssignmentReadAccess,
   requireCourseReadAccess,
   resolveTargetUsername,
 } from "../lib/authorization";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
-import { mergeForAudience } from "../lib/template-policy";
+import { templateColumns, withoutTemplateFiles } from "../lib/submission-rules";
+import {
+  filterTemplateForStudent,
+  mergeForAudience,
+} from "../lib/template-policy";
 import {
   buildWorkspaceObjectKey,
   getArtifactUploadUrl,
@@ -21,8 +26,9 @@ import {
 import { defaultWorkspaceConfig } from "../lib/workspace-config";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
-async function loadSandboxTemplateRaw(
+async function loadSandboxTemplate(
   assignmentId: string,
+  { full }: { full: boolean },
 ): Promise<string | null> {
   const row = await db.attachment.findUnique({
     where: { id: assignmentId },
@@ -30,9 +36,11 @@ async function loadSandboxTemplateRaw(
   });
   if (!row) return null;
   const parsed = await readSandpackTemplate(locatorFrom(row));
-  return parsed
-    ? Buffer.from(JSON.stringify(parsed), "utf-8").toString("base64")
-    : null;
+  if (!parsed) return null;
+  const template = full
+    ? parsed
+    : filterTemplateForStudent(parsed as SandpackTemplate);
+  return Buffer.from(JSON.stringify(template), "utf-8").toString("base64");
 }
 
 export type AssignmentDetails = {
@@ -72,7 +80,7 @@ export const assignmentsRouter = createTRPCRouter({
   getAssignmentDetailsForSubmission: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
-      await requireAssignmentReadAccess(ctx, input.id);
+      const access = await requireAssignmentReadAccess(ctx, input.id);
       const currentUser = ctx.session.user;
 
       const assignment = await ctx.db.attachment.findUnique({
@@ -138,7 +146,9 @@ export const assignmentsRouter = createTRPCRouter({
           link: assignment.link,
           details: assignment.details,
           detailsJson: assignment.detailsJson,
-          sandboxTemplate: await loadSandboxTemplateRaw(assignment.id),
+          sandboxTemplate: await loadSandboxTemplate(assignment.id, {
+            full: canManageAssignment(currentUser, access),
+          }),
           class: {
             id: assignment.class.id,
             title: assignment.class.title,
@@ -261,6 +271,7 @@ export const assignmentsRouter = createTRPCRouter({
               where: {
                 attachmentType: "ASSIGNMENT",
               },
+              omit: templateColumns,
               include: {
                 class: true,
                 submissions: {
@@ -287,6 +298,7 @@ export const assignmentsRouter = createTRPCRouter({
               classId: null,
               courseId: { in: courseIds },
             },
+            omit: templateColumns,
             include: {
               class: true,
               submissions: {
@@ -667,7 +679,7 @@ export const assignmentsRouter = createTRPCRouter({
         : [];
 
       return {
-        assignment: assignmentData,
+        assignment: withoutTemplateFiles(assignmentData),
         assignments: sortedAssignments,
         notSubmittedMentees,
         isCourseAdmin,

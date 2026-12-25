@@ -180,9 +180,12 @@ export const coursesRouter = createTRPCRouter({
             id: currentUser.organization.id,
           },
         },
-        include: {
-          course: true,
-          enrolledUsers: true,
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          email: true,
+          image: true,
         },
         orderBy: {
           username: "asc",

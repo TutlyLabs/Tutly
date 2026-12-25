@@ -1,16 +1,27 @@
-// todo: fix overall attendance for mentor exceeding 100%
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import type { Prisma, Role } from "@tutly/db/browser";
-import { db } from "@tutly/db";
+import type { Prisma } from "@tutly/db/browser";
 
+import type { RosterRow, RosterScope } from "../lib/attendance";
 import type { TRPCContext } from "../trpc";
+import {
+  getOverallAttendancePage,
+  getRosterPage,
+  getRosterSummary,
+  OVERALL_SORTS,
+  readOverallAttendance,
+  readRoster,
+  ROSTER_FILTERS,
+  ROSTER_SORTS,
+} from "../lib/attendance";
 import {
   requireClassManageAccess,
   requireClassReadAccess,
+  requireUser,
   requireUsernameInOrganization,
 } from "../lib/authorization";
+import { classIdSchema, paginationSchema } from "../schemas/common";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -23,14 +34,23 @@ type StudentData = {
   Joins?: Prisma.InputJsonValue;
 };
 
-export type AttendanceRecord = {
-  username: string;
-  name: string;
-  mail: string | null;
-  image: string | null;
-  role: string;
-  count: number;
-};
+const searchSchema = z.string().trim().max(100).optional();
+
+const keysOf = <T extends object>(options: T) =>
+  Object.keys(options) as [keyof T & string, ...Array<keyof T & string>];
+
+async function getRosterScope(
+  ctx: TRPCContext,
+  classId: string,
+): Promise<RosterScope> {
+  const user = requireUser(ctx);
+  const cls = await requireClassReadAccess(ctx, classId);
+  return {
+    classId,
+    courseId: cls.courseId!,
+    mentorUsername: user.role === "MENTOR" ? user.username : undefined,
+  };
+}
 
 async function requireAttendanceManageAccess(ctx: TRPCContext, id: string) {
   const record = await ctx.db.attendance.findUnique({
@@ -230,48 +250,45 @@ export const attendanceRouter = createTRPCRouter({
       return { id: record.id };
     }),
 
+  /** Every student at once, for installed apps. */
   getAttendanceOfAllStudents: permissionProcedure("attendance", "list").query(
-    async ({ ctx }) => {
-      const currentUser = ctx.session.user;
-
-      const enrolledUsers = await ctx.db.enrolledUsers.findMany({
-        where: {
-          username: currentUser.username,
-          user: {
-            organizationId: currentUser.organization?.id,
-          },
-        },
-        orderBy: {
-          createdAt: "asc",
-        },
-      });
-
-      const courseId = enrolledUsers[0]?.courseId ?? "";
-
-      const totalAttendance =
-        await serverActionOfgetTotalNumberOfClassesAttended(
-          currentUser.username,
-          currentUser.role,
-          courseId,
-        );
-      const totalCount = await serverActionOftotatlNumberOfClasses(courseId);
-
-      const jsonData = Object.entries(totalAttendance).map(([, value]) => ({
-        username: value.username,
-        name: value.name,
-        mail: value.mail,
-        image: value.image,
-        role: value.role,
-        percentage: (Number(value.count) * 100) / Number(totalCount),
-        // The table has always rendered these two; without them it showed 0/0.
-        classesAttended: Number(value.count),
-        totalClasses: Number(totalCount),
-      }));
-
-      return jsonData;
-    },
+    ({ ctx }) => readOverallAttendance(ctx.db, ctx.session.user),
   ),
 
+  listOverallAttendance: permissionProcedure("attendance", "list")
+    .input(
+      paginationSchema.extend({
+        search: searchSchema,
+        sort: z.enum(keysOf(OVERALL_SORTS)).default("username"),
+        direction: z.enum(["asc", "desc"]).default("asc"),
+      }),
+    )
+    .query(({ ctx, input }) =>
+      getOverallAttendancePage(ctx.db, ctx.session.user, input),
+    ),
+
+  getClassAttendanceSummary: permissionProcedure("attendance", "list")
+    .input(z.object({ classId: classIdSchema, search: searchSchema }))
+    .query(async ({ ctx, input }) => {
+      const scope = await getRosterScope(ctx, input.classId);
+      return getRosterSummary(ctx.db, scope, input.search);
+    }),
+
+  listClassAttendance: permissionProcedure("attendance", "list")
+    .input(
+      paginationSchema.extend({
+        classId: classIdSchema,
+        search: searchSchema,
+        filter: z.enum(keysOf(ROSTER_FILTERS)).default("all"),
+        sort: z.enum(keysOf(ROSTER_SORTS)).default("username"),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const scope = await getRosterScope(ctx, input.classId);
+      return getRosterPage(ctx.db, scope, input);
+    }),
+
+  /** Every student at once, for installed apps. */
   viewAttendanceByClassId: permissionProcedure("attendance", "list")
     .input(
       z.object({
@@ -279,247 +296,64 @@ export const attendanceRouter = createTRPCRouter({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const currentUser = ctx.session.user;
-      await requireClassReadAccess(ctx, input.classId);
-
-      const attendance =
-        currentUser.role === "MENTOR"
-          ? await ctx.db.attendance.findMany({
-              where: {
-                classId: input.classId,
-                user: {
-                  enrolledUsers: {
-                    some: {
-                      mentorUsername: currentUser.username,
-                    },
-                  },
-                },
-              },
-              include: {
-                user: {
-                  select: {
-                    name: true,
-                    image: true,
-                    email: true,
-                    enrolledUsers: {
-                      select: {
-                        mentorUsername: true,
-                      },
-                    },
-                  },
-                },
-              },
-            })
-          : await ctx.db.attendance.findMany({
-              where: {
-                classId: input.classId,
-              },
-              include: {
-                user: {
-                  select: {
-                    name: true,
-                    image: true,
-                    email: true,
-                    enrolledUsers: {
-                      select: {
-                        mentorUsername: true,
-                      },
-                    },
-                  },
-                },
-              },
-            });
-
-      let present = 0;
-
-      attendance.forEach((ele) => {
-        if (ele.attended) {
-          present++;
-        }
+      const scope = await getRosterScope(ctx, input.classId);
+      const roster = await readRoster(ctx.db, scope);
+      const toUser = (row: RosterRow) => ({
+        name: row.name,
+        image: row.image,
+        email: row.email,
+        enrolledUsers: [{ mentorUsername: row.mentorUsername }],
       });
 
-      // Get the course ID from the class
-      const classData = await ctx.db.class.findUnique({
-        where: { id: input.classId },
-        select: { courseId: true },
-      });
-
-      // Get total enrolled students count for the course
-      let totalEnrolledStudents = 0;
-      let notAttendedStudents: Array<{
-        username: string;
-        user: {
-          name: string;
-          image: string | null;
-          email: string | null;
-          enrolledUsers: Array<{
-            mentorUsername: string | null;
-          }>;
-        };
-      }> = [];
-
-      if (classData?.courseId) {
-        if (currentUser.role === "MENTOR") {
-          totalEnrolledStudents = await ctx.db.enrolledUsers.count({
-            where: {
-              courseId: classData.courseId,
-              mentorUsername: currentUser.username,
-            },
-          });
-
-          // Get students who haven't attended
-          const enrolledStudents = await ctx.db.enrolledUsers.findMany({
-            where: {
-              courseId: classData.courseId,
-              mentorUsername: currentUser.username,
-            },
-            include: {
-              user: {
-                select: {
-                  username: true,
-                  name: true,
-                  image: true,
-                  email: true,
-                  enrolledUsers: {
-                    select: {
-                      mentorUsername: true,
-                    },
-                  },
-                },
+      const attendance = roster.flatMap((row) =>
+        row.id && row.createdAt && row.updatedAt
+          ? [
+              {
+                id: row.id,
+                username: row.username,
+                classId: input.classId,
+                attendedDuration: row.attendedDuration,
+                attended: row.attended,
+                data: row.data,
+                createdAt: row.createdAt,
+                updatedAt: row.updatedAt,
+                user: toUser(row),
               },
-            },
-          });
-
-          const attendedUsernames = new Set(attendance.map((a) => a.username));
-
-          notAttendedStudents = enrolledStudents
-            .filter((enrolled) => !attendedUsernames.has(enrolled.username))
-            .map((enrolled) => ({
-              username: enrolled.username,
-              user: {
-                name: enrolled.user.name,
-                image: enrolled.user.image,
-                email: enrolled.user.email,
-                enrolledUsers: enrolled.user.enrolledUsers,
-              },
-            }));
-        } else {
-          totalEnrolledStudents = await ctx.db.enrolledUsers.count({
-            where: {
-              courseId: classData.courseId,
-              user: {
-                role: "STUDENT",
-              },
-            },
-          });
-
-          // Get students who haven't attended
-          const enrolledStudents = await ctx.db.enrolledUsers.findMany({
-            where: {
-              courseId: classData.courseId,
-              user: {
-                role: "STUDENT",
-              },
-            },
-            include: {
-              user: {
-                select: {
-                  username: true,
-                  name: true,
-                  image: true,
-                  email: true,
-                  enrolledUsers: {
-                    select: {
-                      mentorUsername: true,
-                    },
-                  },
-                },
-              },
-            },
-          });
-
-          const attendedUsernames = new Set(attendance.map((a) => a.username));
-
-          notAttendedStudents = enrolledStudents
-            .filter((enrolled) => !attendedUsernames.has(enrolled.username))
-            .map((enrolled) => ({
-              username: enrolled.username,
-              user: {
-                name: enrolled.user.name,
-                image: enrolled.user.image,
-                email: enrolled.user.email,
-                enrolledUsers: enrolled.user.enrolledUsers,
-              },
-            }));
-        }
-      }
-
+            ]
+          : [],
+      );
+      const summary = await getRosterSummary(ctx.db, scope);
       return {
         attendance,
-        present,
-        totalEnrolledStudents,
-        notAttendedStudents,
+        present: summary.present,
+        totalEnrolledStudents: summary.enrolled,
+        notAttendedStudents: roster
+          .filter((row) => !row.id)
+          .map((row) => ({ username: row.username, user: toUser(row) })),
       };
     }),
 
   getAttendancePageData: protectedProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
 
-    // Fetch courses with complex includes
-    let courses = await ctx.db.course.findMany({
+    const courses = await ctx.db.course.findMany({
       where: {
         enrolledUsers: {
           some: {
             username: currentUser.username || "",
           },
         },
+        ...(currentUser.role === "INSTRUCTOR" ? {} : { isPublished: true }),
       },
-      include: {
-        classes: true,
-        createdBy: {
-          select: {
-            id: true,
-            username: true,
-            name: true,
-            image: true,
-            email: true,
-            role: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-        },
-        _count: {
-          select: {
-            classes: true,
-          },
-        },
-        courseAdmins: {
-          select: {
-            id: true,
-            username: true,
-            name: true,
-            image: true,
-            email: true,
-            role: true,
-            createdAt: true,
-            updatedAt: true,
-          },
+      select: {
+        id: true,
+        title: true,
+        classes: {
+          select: { id: true, title: true, createdAt: true },
+          orderBy: { createdAt: "asc" },
         },
       },
     });
-
-    // Sort classes by creation date
-    courses.forEach((course) => {
-      course.classes.sort((a, b) => {
-        return Number(a.createdAt) - Number(b.createdAt);
-      });
-    });
-
-    // Filter published courses for non-instructors
-    if (currentUser.role !== "INSTRUCTOR") {
-      const publishedCourses = courses.filter((course) => course.isPublished);
-      courses = publishedCourses;
-    }
 
     return {
       courses,
@@ -527,84 +361,3 @@ export const attendanceRouter = createTRPCRouter({
     };
   }),
 });
-
-// Helper functions
-export async function serverActionOfgetTotalNumberOfClassesAttended(
-  username: string,
-  role: Role,
-  courseId: string,
-) {
-  let attendance;
-  if (role === "MENTOR") {
-    attendance = await db.attendance.findMany({
-      where: {
-        user: {
-          enrolledUsers: {
-            some: {
-              mentorUsername: username,
-              courseId,
-            },
-          },
-        },
-      },
-      select: {
-        username: true,
-        user: true,
-        attended: true,
-      },
-    });
-  } else {
-    attendance = await db.attendance.findMany({
-      where: {
-        user: {
-          role: "STUDENT",
-        },
-        class: {
-          courseId,
-        },
-      },
-      select: {
-        username: true,
-        user: true,
-        attended: true,
-      },
-    });
-  }
-
-  const groupByTotalAttendance: Record<string, AttendanceRecord> = {};
-
-  attendance.forEach((attendanceData) => {
-    if (attendanceData.attended && attendanceData.username) {
-      const existingRecord = groupByTotalAttendance[
-        attendanceData.username
-      ] ?? {
-        count: 0,
-        username: attendanceData.username,
-        name: attendanceData.user.name,
-        mail: attendanceData.user.email,
-        image: attendanceData.user.image,
-        role: attendanceData.user.role,
-      };
-      groupByTotalAttendance[attendanceData.username] = {
-        username: attendanceData.username,
-        name: attendanceData.user.name,
-        mail: attendanceData.user.email,
-        image: attendanceData.user.image,
-        role: attendanceData.user.role,
-        count: existingRecord.count + 1,
-      };
-    }
-  });
-
-  return groupByTotalAttendance;
-}
-
-export async function serverActionOftotatlNumberOfClasses(courseId: string) {
-  const getAllClasses = await db.class.count({
-    where: {
-      courseId,
-    },
-  });
-
-  return getAllClasses;
-}

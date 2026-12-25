@@ -55,7 +55,10 @@ describe("account management", () => {
     const db = {
       user: {
         findUnique: vi.fn().mockResolvedValue(target),
-        findFirst: vi.fn().mockResolvedValue(target),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ _count: {} }),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ ...target, email: "t@example.com" }]),
         update: vi.fn().mockResolvedValue(target),
         delete: vi.fn().mockResolvedValue(target),
       },
@@ -65,6 +68,7 @@ describe("account management", () => {
         updateMany: vi.fn(),
       },
       session: { deleteMany: vi.fn() },
+      submission: { count: vi.fn().mockResolvedValue(0) },
       $transaction: (run: (tx: unknown) => unknown) => run(db),
     };
     return db;
@@ -220,8 +224,8 @@ describe("getPublicProfile", () => {
         enrolledUsers: [],
       }),
     },
-    submission: { findMany: vi.fn().mockResolvedValue([]) },
-    attendance: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    attendance: { groupBy: vi.fn().mockResolvedValue([]) },
   };
   const load = async (viewer: SessionUser | null) => {
     const result = await caller(viewer, db).getPublicProfile({
@@ -231,11 +235,41 @@ describe("getPublicProfile", () => {
     return result;
   };
 
+  it("hides unknown, private and disabled behind one answer", async () => {
+    const hidden = { isPrivate: true } as const;
+    const base = {
+      id: "owner",
+      username: "OWNER",
+      role: "STUDENT",
+      organizationId: "org-a",
+      isProfilePublic: true,
+      disabledAt: null,
+      profile,
+      enrolledUsers: [],
+    };
+    const cases = [
+      null,
+      { ...base, isProfilePublic: false },
+      { ...base, disabledAt: new Date() },
+    ];
+    for (const row of cases) {
+      const scoped = {
+        ...db,
+        user: { findUnique: vi.fn().mockResolvedValue(row) },
+      };
+      const result = await caller(null, scoped).getPublicProfile({
+        username: "OWNER",
+      });
+      expect(result).toEqual(hidden);
+    }
+  });
+
   it("shows visitors only what the page displays", async () => {
     const result = await load(null);
     expect(result).not.toHaveProperty("organizationId");
     expect(result.id).toBe("");
     expect(result.stats).toBeNull();
+    expect(db.attendance.groupBy).not.toHaveBeenCalled();
     expect(result.profile).toEqual({
       headline: "Hi",
       academicDetails: { college: "C", branch: "B" },

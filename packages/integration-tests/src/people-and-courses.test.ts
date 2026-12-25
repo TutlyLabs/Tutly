@@ -8,6 +8,7 @@ import { expectDenied, expectError, expectHandled } from "./harness/expect";
 import {
   createClassroom,
   createOrganization,
+  createSubmission,
   createUser,
   enroll,
   uid,
@@ -96,33 +97,65 @@ describe("creating users", () => {
   });
 });
 
-describe("creating users, open issues", () => {
-  // Sign-in upper-cases the username, so a lower-case one never matches.
-  it.fails("accepts a lower-case username at sign-in", async () => {
-    const person = newPerson();
-    const username = person.username.toLowerCase();
-    await instructor.users.createUser({
-      ...person,
-      username,
-      password: PASSWORD,
+describe("accounts that clash or are in use", () => {
+  it("explains that a username or email address is taken", async () => {
+    const taken = [
+      { username: room.student.username },
+      { email: room.student.email! },
+    ];
+    for (const clash of taken) {
+      const person = { ...newPerson(), ...clash };
+      const refusal = {
+        code: "CONFLICT",
+        message: expect.stringContaining(Object.values(clash)[0]!) as string,
+      };
+      await expect(
+        instructor.users.createUser({ ...person, password: PASSWORD }),
+      ).rejects.toMatchObject(refusal);
+      const other = await createUser(room.organization);
+      await expect(
+        instructor.users.updateUser({ ...person, id: other.id }),
+      ).rejects.toMatchObject(refusal);
+      expect(await findUser(other.username)).toMatchObject({
+        name: other.name,
+        email: other.email,
+      });
+    }
+  });
+
+  it("keeps an account that has records, and says what they are", async () => {
+    const busy = await createClassroom();
+    const staff = await as(busy.instructor);
+    await createSubmission(busy.enrollment, busy.assignment);
+    await expect(
+      staff.users.deleteUser({ id: busy.student.id }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringMatching(
+        /1 course enrolment and 1 submission.*Disable the account/,
+      ) as string,
     });
-    expect((await new Browser().signIn(username, PASSWORD)).ok).toBe(true);
-  });
-
-  it.fails("explains that an email address is taken", async () => {
-    await expectHandled(
-      instructor.users.createUser({
-        ...newPerson(),
-        email: room.student.email!,
-        password: PASSWORD,
+    await expect(
+      staff.users.deleteUser({ id: busy.mentor.id }),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining("1 assigned student") as string,
+    });
+    expect(
+      await db.enrolledUsers.findUnique({
+        where: { id: busy.enrollment.id },
+        include: { submission: true },
       }),
-    );
-  });
+    ).toMatchObject({
+      username: busy.student.username,
+      mentorUsername: busy.mentor.username,
+      submission: [{}],
+    });
 
-  it.fails("handles deleting a user who is enrolled in a course", async () => {
-    const student = await createUser(room.organization);
-    await enroll(student, room.course, room.mentor);
-    await expectHandled(instructor.users.deleteUser({ id: student.id }));
+    const noted = await createUser(busy.organization);
+    await db.notes.create({
+      data: { userId: noted.id, objectId: busy.cls.id, category: "CLASS" },
+    });
+    await expectError(staff.users.deleteUser({ id: noted.id }), "CONFLICT");
   });
 });
 
@@ -164,8 +197,7 @@ describe("bulk import", () => {
     }
   });
 
-  // The password is dropped when the account has none yet.
-  it.fails("sets a first password for an existing user", async () => {
+  it("sets a first password for an existing user", async () => {
     const existing = await createUser(room.organization);
     await instructor.users.bulkUpsert([
       {
@@ -179,6 +211,32 @@ describe("bulk import", () => {
     expect((await new Browser().signIn(existing.username, PASSWORD)).ok).toBe(
       true,
     );
+  });
+
+  it("imports nothing when a row clashes, and names every problem", async () => {
+    const [fresh, twice] = [newPerson(), newPerson()];
+    const elsewhere = await createUser(await createOrganization());
+    const rows = [
+      fresh,
+      twice,
+      { ...newPerson(), email: twice.email },
+      { ...newPerson(), username: room.student.username },
+      { ...newPerson(), email: elsewhere.email! },
+    ];
+
+    const error = await instructor.users.bulkUpsert(rows).then(
+      () => null,
+      (reason: Error & { code?: string }) => reason,
+    );
+    expect(error?.code).toBe("CONFLICT");
+    for (const named of [
+      twice.email,
+      room.student.username,
+      elsewhere.email!,
+    ]) {
+      expect(error?.message).toContain(named);
+    }
+    expect(await findUser(fresh.username)).toBeNull();
   });
 
   it("does not touch a person of another organisation with the same email", async () => {
@@ -299,6 +357,18 @@ describe("enrolment", () => {
 
     await instructor.courses.unenrollStudentFromCourse(target);
     expect(await db.enrolledUsers.count({ where: target })).toBe(0);
+  });
+
+  it.fails("handles unenrolling a student who has submitted work", async () => {
+    const busy = await createClassroom();
+    await createSubmission(busy.enrollment, busy.assignment);
+    const staff = await as(busy.instructor);
+    await expectHandled(
+      staff.courses.unenrollStudentFromCourse({
+        courseId: busy.course.id,
+        username: busy.student.username,
+      }),
+    );
   });
 
   it("does not enrol someone from another organisation", async () => {

@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Badge } from "@tutly/ui/badge";
@@ -26,6 +27,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@tutly/ui/tooltip";
 import { cn } from "@tutly/utils";
 import { UserLink } from "@/components/UserLink";
 import { api } from "@/trpc/react";
+import type { RouterOutputs } from "@/trpc/react";
+import { useDebounce } from "@tutly/hooks";
 
 import {
   buildShareMessage,
@@ -36,6 +39,7 @@ import {
   type AssignmentRow,
   type CourseReport,
   type MentorRow,
+  type RiskGroup as RiskGroupKey,
 } from "./report-utils";
 
 const ALL = "__all__";
@@ -47,10 +51,14 @@ export default function GlimpseClient() {
   const [staleDays, setStaleDays] = useState(7);
   const [recentDays, setRecentDays] = useState(7);
 
-  const reportQ = api.glimpse.getCohortReport.useQuery({
-    staleDays,
-    recentDays,
-  });
+  const reportQ = api.glimpse.getCohortReport.useQuery(
+    {
+      staleDays: useDebounce(staleDays, 400),
+      recentDays: useDebounce(recentDays, 400),
+      includeStudents: false,
+    },
+    { placeholderData: keepPreviousData },
+  );
 
   const report = reportQ.data ?? null;
 
@@ -680,6 +688,7 @@ function CourseView({
 
         {selectedMentor ? (
           <MentorPanel
+            key={`${course.id}-${selectedMentor.mentorUsername}`}
             course={course}
             mentor={selectedMentor}
             staleDays={staleDays}
@@ -812,22 +821,7 @@ function MentorPanel({
   onCopy: () => void;
   onShare: () => void;
 }) {
-  const own = (username: string | null) => username === mentor.mentorUsername;
-  const seenInThisRow = new Set<string>();
-
-  const neverSignedInMine = course.neverSignedInList.filter((p) =>
-    own(p.mentor),
-  );
-  neverSignedInMine.forEach((p) => seenInThisRow.add(p.username));
-
-  const neverSubmittedMine = course.neverSubmittedList.filter(
-    (p) => own(p.mentor) && !seenInThisRow.has(p.username),
-  );
-  neverSubmittedMine.forEach((p) => seenInThisRow.add(p.username));
-
-  const idleMine = course.idleList.filter(
-    (p) => own(p.mentor) && !seenInThisRow.has(p.username),
-  );
+  const { neverSignedIn, neverSubmitted, idle } = mentor.atRisk;
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -890,48 +884,53 @@ function MentorPanel({
         />
       </div>
 
-      {neverSignedInMine.length > 0 && (
+      {neverSignedIn.total > 0 && (
         <RiskGroup
           title="Never signed in"
           icon={<AlertTriangle className="h-3.5 w-3.5 text-rose-500" />}
-          rows={neverSignedInMine.map((p) => ({
-            name: p.name,
-            username: p.username,
-            extra: p.email ?? "—",
-          }))}
+          courseId={course.id}
+          mentorUsername={mentor.mentorUsername}
+          group="neverSignedIn"
+          staleDays={staleDays}
+          total={neverSignedIn.total}
+          extra={(p) => p.email ?? "—"}
           extraLabel="Email"
         />
       )}
-      {neverSubmittedMine.length > 0 && (
+      {neverSubmitted.total > 0 && (
         <RiskGroup
           title="Never submitted any assignment"
           icon={<AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
-          rows={neverSubmittedMine.map((p) => ({
-            name: p.name,
-            username: p.username,
-            extra: p.lastSeen
+          courseId={course.id}
+          mentorUsername={mentor.mentorUsername}
+          group="neverSubmitted"
+          staleDays={staleDays}
+          total={neverSubmitted.total}
+          extra={(p) =>
+            p.lastSeen
               ? `last seen ${relativeIST(p.lastSeen)}`
-              : "never signed in",
-          }))}
+              : "never signed in"
+          }
           extraLabel="Last seen"
         />
       )}
-      {idleMine.length > 0 && (
+      {idle.total > 0 && (
         <RiskGroup
           title={`Idle ≥ ${staleDays} days`}
           icon={<AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
-          rows={idleMine.map((p) => ({
-            name: p.name,
-            username: p.username,
-            extra: p.lastSeen ? relativeIST(p.lastSeen) : "—",
-          }))}
+          courseId={course.id}
+          mentorUsername={mentor.mentorUsername}
+          group="idle"
+          staleDays={staleDays}
+          total={idle.total}
+          extra={(p) => (p.lastSeen ? relativeIST(p.lastSeen) : "—")}
           extraLabel="Last seen"
         />
       )}
 
-      {neverSignedInMine.length === 0 &&
-        neverSubmittedMine.length === 0 &&
-        idleMine.length === 0 && (
+      {neverSignedIn.total === 0 &&
+        neverSubmitted.total === 0 &&
+        idle.total === 0 && (
           <div className="bg-muted/30 text-muted-foreground rounded-lg border p-6 text-center text-xs">
             All mentees in this cohort are active — nothing to flag.
           </div>
@@ -940,25 +939,49 @@ function MentorPanel({
   );
 }
 
+type FlaggedStudent =
+  RouterOutputs["glimpse"]["listFlaggedStudents"]["items"][number];
+
 function RiskGroup({
   title,
   icon,
-  rows,
+  courseId,
+  mentorUsername,
+  group,
+  staleDays,
+  total,
+  extra,
   extraLabel,
   pageSize = 10,
 }: {
   title: string;
   icon: React.ReactNode;
-  rows: { name: string | null; username: string; extra: string }[];
+  courseId: string;
+  mentorUsername: string | null;
+  group: RiskGroupKey;
+  staleDays: number;
+  total: number;
+  extra: (student: FlaggedStudent) => string;
   extraLabel: string;
   pageSize?: number;
 }) {
   const [page, setPage] = useState(0);
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, pageCount - 1);
-  const slice = rows.slice(safePage * pageSize, (safePage + 1) * pageSize);
   const start = safePage * pageSize + 1;
-  const end = Math.min(rows.length, (safePage + 1) * pageSize);
+  const end = Math.min(total, (safePage + 1) * pageSize);
+  const { data } = api.glimpse.listFlaggedStudents.useQuery(
+    {
+      courseId,
+      mentorUsername,
+      group,
+      staleDays,
+      page: safePage + 1,
+      limit: pageSize,
+    },
+    { placeholderData: keepPreviousData },
+  );
+  const slice = data?.items ?? [];
 
   return (
     <div>
@@ -966,7 +989,7 @@ function RiskGroup({
         {icon}
         {title}
         <Badge variant="outline" className="text-[10px]">
-          {rows.length}
+          {total}
         </Badge>
       </h4>
       <div className="overflow-hidden rounded-md border">
@@ -989,17 +1012,17 @@ function RiskGroup({
                     </UserLink>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-xs">
-                    {r.extra}
+                    {extra(r)}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
-        {rows.length > pageSize && (
+        {total > pageSize && (
           <div className="bg-muted/30 text-muted-foreground flex items-center justify-between border-t px-3 py-2 text-[11px]">
             <span>
-              {start}–{end} of {rows.length}
+              {start}–{end} of {total}
             </span>
             <div className="flex items-center gap-1">
               <Button

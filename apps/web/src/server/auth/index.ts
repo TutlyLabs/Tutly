@@ -75,6 +75,7 @@ export const auth: ServerAuth = createServerAuth({
       db,
       user,
       session,
+      requireStoredSession: true,
       onError: (error) =>
         logger.error({ err: error }, "session enrichment failed"),
     }),
@@ -97,7 +98,10 @@ export const auth: ServerAuth = createServerAuth({
   },
   trustedOrigins: () => [
     "https://learn.tutly.in",
-    "http://localhost:3000",
+    // Set by the platform on its own preview deployments, never by a request.
+    ...[process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+      .filter(Boolean)
+      .map((host) => `https://${host}`),
     ...(process.env.NODE_ENV === "development"
       ? ["exp://", "exp://**", "http://localhost:*"]
       : []),

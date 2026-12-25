@@ -9,6 +9,7 @@ import {
   requireFolderForCourse,
   requireVideoLinkAccess,
 } from "../lib/authorization";
+import { deleteClassWithAttendance } from "../lib/deletions";
 import { isMeetingLink } from "../lib/meeting-link";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -325,11 +326,7 @@ export const classesRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await requireClassManageAccess(ctx, input.classId);
 
-      return ctx.db.class.delete({
-        where: {
-          id: input.classId,
-        },
-      });
+      return deleteClassWithAttendance(ctx.db, input.classId);
     }),
 
   getClassesByCourseId: permissionProcedure("class", "list")
@@ -370,11 +367,7 @@ export const classesRouter = createTRPCRouter({
         },
         include: {
           video: {
-            omit: {
-              rawObjectKey: true,
-              uploadedById: true,
-              errorMessage: true,
-            },
+            omit: { rawObjectKey: true, uploadedById: true, errorMessage: true },
           },
           Folder: true,
           attachments: {

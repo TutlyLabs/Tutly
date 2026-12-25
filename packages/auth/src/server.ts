@@ -15,6 +15,7 @@ import { username } from "better-auth/plugins/username";
 import type { Db } from "@tutly/db";
 import type { Role } from "@tutly/db/browser";
 
+import { usernameCase } from "./usernames";
 import type { CustomSessionInput, CustomSessionResult } from "./session";
 import { hasPermission } from "./access-control";
 import {
@@ -23,6 +24,7 @@ import {
   DISABLED_ADMIN_PATHS,
 } from "./admin-policy";
 import { ac } from "./permissions";
+import { hideTokenFromBrowser } from "./session";
 
 export interface CreateServerAuthOptions {
   secret: string;
@@ -109,7 +111,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
       updateAge: 60 * 60 * 24,
       cookieCache: {
         enabled: true,
-        maxAge: 60 * 30,
+        maxAge: 60 * 5,
       },
     },
     user: {
@@ -118,6 +120,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
     },
     emailAndPassword: {
       enabled: true,
+      revokeSessionsOnPasswordReset: true,
       disableSignUp: true,
       password: opts.password,
       sendResetPassword: opts.sendResetPassword,
@@ -153,8 +156,9 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
     },
     plugins: [
       expo(),
+      usernameCase(opts.db),
       username({
-        usernameNormalization: (u) => u.toUpperCase(),
+        usernameNormalization: false,
         displayUsernameNormalization: false,
         usernameValidator: (u) => Boolean(u && u.trim().length),
         displayUsernameValidator: (displayUsername) => {
@@ -226,7 +230,10 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
           ]
         : []),
       // Must stay last: it overrides /get-session.
-      customSession(opts.customSessionHandler),
+      customSession(async (input, ctx): Promise<CustomSessionResult> => {
+        const result = await opts.customSessionHandler(input);
+        return hideTokenFromBrowser(result, Boolean(ctx.request));
+      }),
     ],
     disabledPaths: [...DISABLED_ADMIN_PATHS, ...(opts.mcp ? ["/token"] : [])],
     databaseHooks: {
@@ -252,13 +259,10 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         }
       }),
     },
-    trustedOrigins: (request) => {
-      const base = opts.trustedOrigins?.(request) ?? [];
-      const all = [...base, ...NATIVE_TRUSTED_ORIGINS];
-      const origin = request?.headers.get("origin");
-      if (origin?.endsWith(".vercel.app")) all.push(origin);
-      return all;
-    },
+    trustedOrigins: (request) => [
+      ...(opts.trustedOrigins?.(request) ?? []),
+      ...NATIVE_TRUSTED_ORIGINS,
+    ],
   });
 }
 

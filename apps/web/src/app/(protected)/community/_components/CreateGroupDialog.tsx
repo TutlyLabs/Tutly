@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useDebounce } from "@tutly/hooks";
 import { toast } from "sonner";
 import { Search, X } from "lucide-react";
 import { Button } from "@tutly/ui/button";
@@ -37,9 +39,14 @@ export function CreateGroupDialog({
 
   const utils = api.useUtils();
 
+  const debouncedSearch = useDebounce(searchQ, 300);
   const { data: searchResults = [] } = api.chat.searchUsers.useQuery(
-    { query: searchQ },
-    { enabled: searchQ.length >= 2 },
+    { query: debouncedSearch },
+    {
+      enabled: debouncedSearch.length >= 2,
+      placeholderData:
+        debouncedSearch.length >= 2 ? keepPreviousData : undefined,
+    },
   );
 
   const createGroup = api.chat.createGroup.useMutation({

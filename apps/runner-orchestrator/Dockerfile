@@ -48,6 +48,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3010/health/ready >/dev/null || exit 1
 
 ENV NODE_ENV=production
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 
 WORKDIR /app/apps/runner-orchestrator
 CMD ["node", "--import", "tsx", "src/index.ts"]

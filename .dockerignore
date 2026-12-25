@@ -17,7 +17,6 @@
 
 # Apps not built in any docker image
 apps/cli
-apps/api
 apps/landing
 apps/extension
 apps/api-server

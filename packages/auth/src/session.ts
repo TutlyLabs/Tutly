@@ -34,3 +34,16 @@ export type CustomSessionInput = {
 export type CustomSessionResult =
   | SessionWithUser
   | { user: null; session: null };
+
+/**
+ * The session token is a credential; a browser authenticates with the cookie
+ * and never needs it in the JSON body, where script or a persisted cache could
+ * read it. In-process callers (`isHttp` false) still get it.
+ */
+export function hideTokenFromBrowser(
+  result: CustomSessionResult,
+  isHttp: boolean,
+): CustomSessionResult {
+  if (!isHttp || !result.session) return result;
+  return { ...result, session: { ...result.session, token: "" } };
+}

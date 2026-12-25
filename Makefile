@@ -196,4 +196,7 @@ clean: check-deps
 prod-deploy:
 	@echo "Building and deploying production Docker image..."
 	@docker network inspect app_network >/dev/null 2>&1 || docker network create app_network
-	docker compose -f docker-compose.prod.yml up -d --build
+	docker compose -f docker-compose.prod.yml build
+	docker compose -f docker-compose.prod.yml up -d --no-recreate web
+	COMPOSE_FILE=docker-compose.prod.yml ops/rolling/update.sh web
+	docker compose -f docker-compose.prod.yml up -d --no-build

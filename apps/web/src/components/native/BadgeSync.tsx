@@ -9,12 +9,11 @@ import { api } from "@/trpc/react";
 export default function BadgeSync() {
   const session = useClientSession();
   const userId = session.data?.user?.id;
-  const notificationsQuery = api.notifications.getNotifications.useQuery(
-    undefined,
-    { enabled: Boolean(userId) },
-  );
+  const unreadQuery = api.notifications.getUnreadCount.useQuery(undefined, {
+    enabled: Boolean(userId),
+  });
 
-  const unread = notificationsQuery.data?.filter((n) => !n.readAt).length ?? 0;
+  const unread = unreadQuery.data?.count ?? 0;
 
   useEffect(() => {
     if (!isNative()) return;

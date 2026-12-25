@@ -1,5 +1,11 @@
 import { Role } from "@tutly/db/browser";
+import { Prisma } from "@tutly/db/client";
 
+import {
+  assignmentsOf,
+  getPointsByAssignment,
+  getWorkByCourse,
+} from "../lib/points";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const dashboardRouter = createTRPCRouter({
@@ -19,31 +25,6 @@ export const dashboardRouter = createTRPCRouter({
           select: {
             id: true,
             title: true,
-            attachments: {
-              where: {
-                attachmentType: "ASSIGNMENT",
-              },
-              select: {
-                id: true,
-                title: true,
-                submissions: {
-                  where: {
-                    enrolledUser: {
-                      username: currentUser.username,
-                    },
-                    status: "SUBMITTED",
-                  },
-                  select: {
-                    id: true,
-                    points: {
-                      select: {
-                        score: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
           },
         },
       },
@@ -52,24 +33,53 @@ export const dashboardRouter = createTRPCRouter({
       },
     });
 
+    const courseIds = enrolledCourses.flatMap(({ course }) => course?.id ?? []);
+    const [assignments, points, totalsOf] = await Promise.all([
+      ctx.db.attachment.findMany({
+        where: assignmentsOf(courseIds),
+        select: {
+          id: true,
+          title: true,
+          courseId: true,
+          class: { select: { courseId: true } },
+          submissions: {
+            where: {
+              enrolledUser: { username: currentUser.username },
+              status: "SUBMITTED",
+            },
+            select: { id: true, points: { select: { score: true } } },
+          },
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
+      getPointsByAssignment(ctx.db, currentUser.username),
+      getWorkByCourse(ctx.db, Prisma.sql`e.username = ${currentUser.username}`),
+    ]);
+
     return {
       courses: enrolledCourses.map((enrolledCourse) => {
-        const courseAssignments = enrolledCourse.course?.attachments ?? [];
-        const submissions = courseAssignments.flatMap((a) => a.submissions);
-
-        const totalPoints = submissions.reduce(
-          (acc, curr) =>
-            acc + curr.points.reduce((acc, curr) => acc + curr.score, 0),
-          0,
-        );
+        const courseId = enrolledCourse.course?.id;
+        const courseAssignments = assignments
+          .filter(
+            (a) =>
+              courseId &&
+              (a.courseId === courseId || a.class?.courseId === courseId),
+          )
+          .map(({ id, title, submissions }) => ({
+            id,
+            title,
+            submissions,
+            points: points.get(id) ?? 0,
+          }));
+        const totals = totalsOf(courseId);
 
         return {
-          courseId: enrolledCourse.course?.id,
+          courseId,
           courseTitle: enrolledCourse.course?.title,
           mentorUsername: enrolledCourse.mentorUsername,
           assignments: courseAssignments,
-          assignmentsSubmitted: submissions.length,
-          totalPoints,
+          assignmentsSubmitted: totals.assignments,
+          totalPoints: totals.points,
           totalAssignments: courseAssignments.length,
         };
       }),
@@ -91,63 +101,35 @@ export const dashboardRouter = createTRPCRouter({
           },
         },
       },
-      select: {
-        id: true,
-        title: true,
-        attachments: {
-          where: {
-            attachmentType: "ASSIGNMENT",
-          },
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-        enrolledUsers: {
-          where: {
-            mentorUsername: currentUser.username,
-          },
-          select: {
-            user: {
-              select: {
-                username: true,
-              },
-            },
-            submission: {
-              select: {
-                id: true,
-                points: {
-                  select: {
-                    score: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      select: { id: true, title: true },
       orderBy: {
         createdAt: "desc",
       },
     });
 
-    return {
-      courses: mentorCourses.map((mentorCourse) => {
-        const courseEnrollments = mentorCourse.enrolledUsers;
-        const submissions = courseEnrollments.flatMap((e) => e.submission);
-        const evaluatedSubmissions = submissions.filter((s) =>
-          s.points.some((p) => p.score > 0),
-        );
-
-        return {
-          courseId: mentorCourse.id,
-          courseTitle: mentorCourse.title,
-          assignments: mentorCourse.attachments,
-          menteeCount: courseEnrollments.length,
-          evaluatedAssignments: evaluatedSubmissions.length,
-          totalSubmissions: submissions.length,
-        };
+    const [mentees, workOf] = await Promise.all([
+      ctx.db.enrolledUsers.groupBy({
+        by: ["courseId"],
+        where: { mentorUsername: currentUser.username },
+        _count: true,
       }),
+      getWorkByCourse(
+        ctx.db,
+        Prisma.sql`e."mentorUsername" = ${currentUser.username}`,
+      ),
+    ]);
+    const menteesByCourse = new Map(
+      mentees.map((row) => [row.courseId, row._count]),
+    );
+
+    return {
+      courses: mentorCourses.map((course) => ({
+        courseId: course.id,
+        courseTitle: course.title,
+        menteeCount: menteesByCourse.get(course.id) ?? 0,
+        evaluatedAssignments: workOf(course.id).evaluatedAssignments,
+        totalSubmissions: workOf(course.id).submissions,
+      })),
     };
   }),
 

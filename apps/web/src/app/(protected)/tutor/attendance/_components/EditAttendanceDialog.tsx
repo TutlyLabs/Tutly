@@ -40,12 +40,7 @@ export default function EditAttendanceDialog({
   const [username, setUsername] = useState(record?.username ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const refresh = async () => {
-    await Promise.all([
-      utils.attendances.viewAttendanceByClassId.invalidate(),
-      utils.attendances.getAttendanceOfAllStudents.invalidate(),
-    ]);
-  };
+  const refresh = () => utils.attendances.invalidate();
 
   const update = api.attendances.updateAttendanceRecord.useMutation({
     onSuccess: async () => {

@@ -1,0 +1,28 @@
+name: Workflow check
+
+on:
+  pull_request:
+    paths:
+      - ".github/**"
+      - "tooling/github/**"
+
+permissions:
+  contents: read
+
+jobs:
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Lint workflows
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
+          -shellcheck= -ignore 'property "labels" is not defined'
+
+      - name: Test deploy tooling
+        working-directory: tooling/github
+        run: node --test deploy/test/*.test.mjs

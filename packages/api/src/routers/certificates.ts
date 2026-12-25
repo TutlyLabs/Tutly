@@ -1,5 +1,8 @@
 import { TRPCError } from "@trpc/server";
 
+import { Prisma } from "@tutly/db/client";
+
+import { assignmentsOf, getWorkByCourse } from "../lib/points";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const certificatesRouter = createTRPCRouter({
@@ -13,72 +16,39 @@ export const certificatesRouter = createTRPCRouter({
       });
     }
 
-    const enrolledCourses = await ctx.db.enrolledUsers.findMany({
+    const enrolments = await ctx.db.enrolledUsers.findMany({
       where: {
         username: currentUser.username,
+        courseId: { not: null },
         user: {
           organizationId: currentUser.organizationId,
         },
       },
-      select: {
-        course: {
-          select: {
-            id: true,
-            title: true,
-            attachments: {
-              where: {
-                attachmentType: "ASSIGNMENT",
-              },
-              select: {
-                id: true,
-                title: true,
-                submissions: {
-                  where: {
-                    enrolledUser: {
-                      username: currentUser.username,
-                    },
-                    status: "SUBMITTED",
-                  },
-                  select: {
-                    id: true,
-                    points: {
-                      select: {
-                        score: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      select: { course: { select: { id: true, title: true } } },
       orderBy: {
         createdAt: "desc",
       },
     });
+    const enrolledCourses = enrolments.flatMap(({ course }) => course ?? []);
 
-    const courses = enrolledCourses.map((enrolledCourse) => {
-      if (!enrolledCourse.course?.id || !enrolledCourse.course.title) {
-        throw new Error("Course ID or title is missing");
-      }
+    const [totalsOf, assignments] = await Promise.all([
+      getWorkByCourse(ctx.db, Prisma.sql`e.username = ${currentUser.username}`),
+      ctx.db.attachment.findMany({
+        where: assignmentsOf(enrolledCourses.map((course) => course.id)),
+        select: { courseId: true, class: { select: { courseId: true } } },
+      }),
+    ]);
 
-      const courseAssignments = enrolledCourse.course.attachments;
-      const submissions = courseAssignments.flatMap((a) => a.submissions);
-
-      const totalPoints = submissions.reduce(
-        (acc, curr) =>
-          acc + curr.points.reduce((acc, curr) => acc + curr.score, 0),
-        0,
-      );
-
+    const courses = enrolledCourses.map((course) => {
+      const totals = totalsOf(course.id);
       return {
-        courseId: enrolledCourse.course.id,
-        courseTitle: enrolledCourse.course.title,
-        assignments: courseAssignments,
-        assignmentsSubmitted: submissions.length,
-        totalPoints,
-        totalAssignments: courseAssignments.length,
+        courseId: course.id,
+        courseTitle: course.title,
+        assignmentsSubmitted: totals.assignments,
+        totalPoints: totals.points,
+        totalAssignments: assignments.filter(
+          (a) => a.courseId === course.id || a.class?.courseId === course.id,
+        ).length,
       };
     });
 

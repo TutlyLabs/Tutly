@@ -2,7 +2,7 @@
 
 import { api } from "@/trpc/react";
 import { ProfileView } from "./ProfileView";
-import { Lock, User } from "lucide-react";
+import { Lock } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@tutly/ui/button";
 
@@ -13,31 +13,21 @@ export function ProfileViewClient({ username }: { username: string }) {
 
   if (isLoading) return <ProfileSkeleton />;
 
-  if (!profile) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
-        <div className="bg-muted flex h-20 w-20 items-center justify-center rounded-full">
-          <User className="text-muted-foreground h-10 w-10" />
-        </div>
-        <h1 className="text-foreground text-2xl font-bold">User not found</h1>
-        <p className="text-muted-foreground">
-          No profile exists for @{username}
-        </p>
-        <Button asChild variant="outline">
-          <Link href="/">Go home</Link>
-        </Button>
-      </div>
-    );
-  }
-
-  if ("isPrivate" in profile && profile.isPrivate) {
+  // Unknown, private and disabled profiles share one page, so the view does
+  // not reveal which it is.
+  if (!profile || ("isPrivate" in profile && profile.isPrivate)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
         <div className="bg-muted flex h-20 w-20 items-center justify-center rounded-full">
           <Lock className="text-muted-foreground h-10 w-10" />
         </div>
-        <h1 className="text-foreground text-2xl font-bold">Private Profile</h1>
-        <p className="text-muted-foreground">This profile is private.</p>
+        <h1 className="text-foreground text-2xl font-bold">
+          This profile is private
+        </h1>
+        <p className="text-muted-foreground">It is not available to view.</p>
+        <Button asChild variant="outline">
+          <Link href="/">Go home</Link>
+        </Button>
       </div>
     );
   }

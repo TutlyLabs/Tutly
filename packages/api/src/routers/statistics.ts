@@ -1,29 +1,135 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import type { Attendance, submission } from "@tutly/db/browser";
+import type { SessionUser } from "@tutly/auth/session";
+import { Prisma } from "@tutly/db/client";
 
+import type { PaginationInput } from "../schemas/common";
+import type { TRPCContext } from "../trpc";
 import {
   requireCourseReadAccess,
+  requireUser,
   resolveTargetMentorUsername,
   resolveTargetUsername,
 } from "../lib/authorization";
 import { cacheCourseStatistics } from "../lib/cached-reads";
 import {
-  createTRPCRouter,
-  mentorProcedure,
-  protectedProcedure,
-} from "../trpc";
+  assignmentsOf,
+  getWorkByAssignment,
+  getWorkTotals,
+  pointsCtes,
+} from "../lib/points";
+import { paginationSchema, toPage } from "../schemas/common";
+import { createTRPCRouter, mentorProcedure, protectedProcedure } from "../trpc";
 
-type AttendanceWithClass = {
-  class: {
-    createdAt: Date;
+const menteesInput = z.object({
+  courseId: z.string(),
+  mentorUsername: z.string().optional(),
+});
+
+const searchInput = { search: z.string().trim().max(100).optional() };
+
+function courseMembersWhere(
+  user: SessionUser,
+  role: "STUDENT" | "MENTOR",
+  enrolment: Prisma.EnrolledUsersWhereInput,
+): Prisma.UserWhereInput {
+  return {
+    role,
+    enrolledUsers: { some: enrolment },
+    ...(user.organizationId
+      ? { organizationId: user.organizationId }
+      : { id: user.id }),
   };
-} & Attendance;
+}
 
-type SubmissionWithPoints = {
-  points: Array<{ score: number }>;
-} & submission;
+const memberSelect = (courseId: string) =>
+  ({
+    id: true,
+    username: true,
+    name: true,
+    image: true,
+    mobile: true,
+    enrolledUsers: {
+      where: { courseId },
+      select: { courseId: true, mentorUsername: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    },
+  }) satisfies Prisma.UserSelect;
+
+/** Undefined for roles that have no mentees to see. */
+async function resolveMenteesWhere(
+  ctx: TRPCContext,
+  input: z.infer<typeof menteesInput>,
+) {
+  const currentUser = requireUser(ctx);
+  await requireCourseReadAccess(ctx, input.courseId);
+  const requestedMentor = input.mentorUsername
+    ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
+    : undefined;
+  if (
+    !requestedMentor &&
+    currentUser.role !== "INSTRUCTOR" &&
+    currentUser.role !== "MENTOR"
+  ) {
+    return undefined;
+  }
+  const mentorUsername =
+    requestedMentor ??
+    (currentUser.role === "MENTOR" ? currentUser.username : undefined);
+  return courseMembersWhere(currentUser, "STUDENT", {
+    courseId: input.courseId,
+    ...(mentorUsername && { mentorUsername }),
+  });
+}
+
+async function listMembers(
+  ctx: TRPCContext,
+  members: Prisma.UserWhereInput | undefined,
+  input: PaginationInput & { courseId: string; search?: string },
+) {
+  if (!members) return toPage([], 0, input);
+  const contains = { contains: input.search, mode: "insensitive" as const };
+  const where = {
+    ...members,
+    ...(input.search && {
+      OR: [{ name: contains }, { username: contains }, { mobile: contains }],
+    }),
+  };
+  const [users, total] = await Promise.all([
+    ctx.db.user.findMany({
+      where,
+      select: memberSelect(input.courseId),
+      orderBy: { username: "asc" },
+      skip: (input.page - 1) * input.limit,
+      take: input.limit,
+    }),
+    ctx.db.user.count({ where }),
+  ]);
+  return toPage(users, total, input);
+}
+
+/** Undefined for roles whose charts stay empty. */
+function workScope(
+  user: SessionUser,
+  courseId: string,
+  mentorUsername: string | undefined,
+): { work: Prisma.Sql; students: Prisma.UserWhereInput } | undefined {
+  if (mentorUsername !== undefined) {
+    return {
+      work: Prisma.sql`e."courseId" = ${courseId} and e."mentorUsername" = ${mentorUsername}`,
+      students: {
+        role: "STUDENT",
+        enrolledUsers: { some: { courseId, mentorUsername } },
+      },
+    };
+  }
+  if (user.role !== "INSTRUCTOR") return undefined;
+  return {
+    work: Prisma.sql`e."courseId" = ${courseId}`,
+    students: { role: "STUDENT", enrolledUsers: { some: { courseId } } },
+  };
+}
 
 export const statisticsRouter = createTRPCRouter({
   getPiechartData: protectedProcedure
@@ -41,69 +147,52 @@ export const statisticsRouter = createTRPCRouter({
         ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
         : undefined;
       const targetMentor = requestedMentor ?? currentUser.username;
-      let assignments: Array<SubmissionWithPoints> | undefined;
-      let noOfTotalMentees: number | undefined;
-      if (currentUser.role === "MENTOR" || requestedMentor) {
-        assignments = await ctx.db.submission.findMany({
-          where: {
-            enrolledUser: {
-              mentorUsername: targetMentor,
-              courseId: input.courseId,
-            },
-            status: "SUBMITTED",
-          },
-          include: {
-            points: true,
-          },
-        });
-        noOfTotalMentees = await ctx.db.enrolledUsers.count({
-          where: {
-            mentorUsername: targetMentor,
-            courseId: input.courseId,
-          },
-        });
-      } else if (currentUser.role === "INSTRUCTOR") {
-        assignments = await ctx.db.submission.findMany({
-          where: {
-            assignment: {
-              courseId: input.courseId,
-            },
-            status: "SUBMITTED",
-          },
-          include: {
-            points: true,
-          },
-        });
-        noOfTotalMentees = await ctx.db.enrolledUsers.count({
-          where: {
-            courseId: input.courseId,
-            user: {
-              role: "STUDENT",
-            },
-          },
-        });
-      }
-      let assignmentsWithPoints = 0,
-        assignmentsWithoutPoints = 0;
-      assignments?.forEach((assignment) => {
-        if (assignment.points.length > 0) {
-          assignmentsWithPoints += 1;
-        } else {
-          assignmentsWithoutPoints += 1;
-        }
-      });
-      const noOfTotalAssignments = await ctx.db.attachment.count({
-        where: {
-          attachmentType: "ASSIGNMENT",
-          courseId: input.courseId,
-        },
-      });
-      const notSubmitted =
-        noOfTotalAssignments * (noOfTotalMentees ?? 0) -
-        assignmentsWithPoints -
-        assignmentsWithoutPoints;
+      const scope = workScope(
+        currentUser,
+        input.courseId,
+        currentUser.role === "MENTOR" || requestedMentor
+          ? targetMentor
+          : undefined,
+      );
+      const [work, students, assignments] = await Promise.all([
+        scope && getWorkTotals(ctx.db, scope.work),
+        scope && ctx.db.user.count({ where: scope.students }),
+        ctx.db.attachment.count({ where: assignmentsOf([input.courseId]) }),
+      ]);
+      const submitted = work?.assignments ?? 0;
+      const evaluated = work?.evaluatedAssignments ?? 0;
 
-      return [assignmentsWithPoints, assignmentsWithoutPoints, notSubmitted];
+      return [
+        evaluated,
+        submitted - evaluated,
+        assignments * (students ?? 0) - submitted,
+      ];
+    }),
+
+  /** Counts every attempt, unlike the pie chart, which counts assignments. */
+  getEvaluationStats: protectedProcedure
+    .input(menteesInput)
+    .query(async ({ ctx, input }) => {
+      const currentUser = ctx.session.user;
+      await requireCourseReadAccess(ctx, input.courseId);
+      const requestedMentor = input.mentorUsername
+        ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
+        : undefined;
+      const scope = workScope(
+        currentUser,
+        input.courseId,
+        requestedMentor ??
+          (currentUser.role === "MENTOR" ? currentUser.username : undefined),
+      );
+      if (!scope) return { submissions: 0, evaluated: 0 };
+      const [row] = await ctx.db.$queryRaw<
+        Array<{ submissions: number; evaluated: number }>
+      >`
+        with ${pointsCtes(scope.work)}
+        select count(*)::int as submissions,
+          (count(*) filter (where marks > 0))::int as evaluated
+        from attempts`;
+      return row ?? { submissions: 0, evaluated: 0 };
     }),
 
   getLinechartData: protectedProcedure
@@ -122,70 +211,59 @@ export const statisticsRouter = createTRPCRouter({
         ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
         : undefined;
       const targetMentor = requestedMentor ?? currentUser.username;
-      let attendance: Array<AttendanceWithClass> = [];
+      let attendanceWhere: Prisma.AttendanceWhereInput | undefined;
       if (currentUser.role === "MENTOR" || requestedMentor) {
-        attendance = await ctx.db.attendance.findMany({
-          where: {
-            user: {
-              enrolledUsers: {
-                some: {
-                  mentorUsername: targetMentor,
-                },
-              },
-            },
-            attended: true,
-            class: {
-              course: {
-                id: input.courseId,
+        attendanceWhere = {
+          user: {
+            enrolledUsers: {
+              some: {
+                mentorUsername: targetMentor,
               },
             },
           },
-          include: {
-            class: {
-              select: {
-                createdAt: true,
-              },
-            },
-          },
-        });
+          attended: true,
+          class: { courseId: input.courseId },
+        };
       } else if (currentUser.role === "INSTRUCTOR") {
-        attendance = await ctx.db.attendance.findMany({
-          where: {
-            attended: true,
-            class: {
-              courseId: input.courseId,
-            },
-          },
-          include: {
-            class: {
-              select: {
-                createdAt: true,
-              },
-            },
-          },
-        });
+        attendanceWhere = {
+          user: { role: "STUDENT" },
+          attended: true,
+          class: { courseId: input.courseId },
+        };
       }
-      const eligibleWhere =
-        currentUser.role === "MENTOR" || requestedMentor
-          ? {
-              courseId: input.courseId,
-              mentorUsername: targetMentor,
-            }
-          : { courseId: input.courseId };
+      const eligibleWhere: Prisma.UserWhereInput = {
+        role: "STUDENT",
+        enrolledUsers: {
+          some: {
+            courseId: input.courseId,
+            ...(currentUser.role === "MENTOR" || requestedMentor
+              ? { mentorUsername: targetMentor }
+              : {}),
+          },
+        },
+      };
 
-      const [getAllClasses, totalEligible] = await Promise.all([
+      const [getAllClasses, totalEligible, attendance] = await Promise.all([
         ctx.db.class.findMany({
           where: { courseId: input.courseId },
           select: { id: true, title: true, createdAt: true },
           orderBy: { createdAt: "asc" },
         }),
-        ctx.db.enrolledUsers.count({ where: eligibleWhere }),
+        ctx.db.user.count({ where: eligibleWhere }),
+        attendanceWhere
+          ? ctx.db.attendance.groupBy({
+              by: ["classId"],
+              where: attendanceWhere,
+              _count: true,
+            })
+          : [],
       ]);
+      const attendeesByClass = new Map(
+        attendance.map((row) => [row.classId, row._count]),
+      );
 
       return getAllClasses.map((classData) => {
-        const attendees = attendance.filter(
-          (a) => a.classId === classData.id,
-        ).length;
+        const attendees = attendeesByClass.get(classData.id) ?? 0;
         return {
           class: classData.createdAt.toISOString().split("T")[0] ?? "",
           title: classData.title,
@@ -211,53 +289,41 @@ export const statisticsRouter = createTRPCRouter({
         ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
         : undefined;
       const targetMentor = requestedMentor ?? currentUser.username;
-      const submissionWhere =
+      const workWhere =
         currentUser.role === "MENTOR" || requestedMentor
-          ? {
-              enrolledUser: {
-                mentorUsername: targetMentor,
-              },
-              status: "SUBMITTED" as const,
-            }
-          : { status: "SUBMITTED" as const };
+          ? Prisma.sql`e."courseId" = ${input.courseId} and e."mentorUsername" = ${targetMentor}`
+          : Prisma.sql`e."courseId" = ${input.courseId}`;
 
-      const eligibleStudentsWhere =
-        currentUser.role === "MENTOR" || requestedMentor
-          ? {
-              courseId: input.courseId,
-              mentorUsername: targetMentor,
-            }
-          : { courseId: input.courseId };
-
-      const [assignments, totalEligible] = await Promise.all([
-        ctx.db.attachment.findMany({
-          where: {
-            attachmentType: "ASSIGNMENT",
+      const eligibleStudentsWhere: Prisma.UserWhereInput = {
+        role: "STUDENT",
+        enrolledUsers: {
+          some: {
             courseId: input.courseId,
+            ...(currentUser.role === "MENTOR" || requestedMentor
+              ? { mentorUsername: targetMentor }
+              : {}),
           },
+        },
+      };
+
+      const [assignments, totalEligible, work] = await Promise.all([
+        ctx.db.attachment.findMany({
+          where: assignmentsOf([input.courseId]),
           select: {
             id: true,
             title: true,
             dueDate: true,
             maxSubmissions: true,
-            submissions: {
-              where: submissionWhere,
-              select: {
-                id: true,
-                points: { select: { id: true } },
-              },
-            },
           },
           orderBy: { createdAt: "asc" },
         }),
-        ctx.db.enrolledUsers.count({ where: eligibleStudentsWhere }),
+        ctx.db.user.count({ where: eligibleStudentsWhere }),
+        getWorkByAssignment(ctx.db, workWhere),
       ]);
 
       return assignments.map((a) => {
-        const total = a.submissions.length;
-        const evaluated = a.submissions.filter(
-          (s) => s.points.length > 0,
-        ).length;
+        const total = work.get(a.id)?.submitted ?? 0;
+        const evaluated = work.get(a.id)?.evaluated ?? 0;
         const pending = total - evaluated;
         const notSubmitted = Math.max(0, totalEligible - total);
         const overdue = a.dueDate
@@ -291,56 +357,25 @@ export const statisticsRouter = createTRPCRouter({
         ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
         : undefined;
       const targetMentor = requestedMentor ?? currentUser.username;
-      type MenteeSelect = { course: true; enrolledUsers: true };
-      let students:
-        | Awaited<
-            ReturnType<
-              typeof ctx.db.user.findMany<{ include: MenteeSelect }>
-            >
-          >
-        | undefined;
-      if (currentUser.role === "MENTOR" || requestedMentor) {
-        students = await ctx.db.user.findMany({
-          where: {
-            enrolledUsers: {
-              some: {
-                course: {
-                  id: input.courseId,
-                },
-                mentorUsername: targetMentor,
-              },
-            },
-            role: "STUDENT",
-            organizationId: currentUser.organizationId ?? "",
-          },
-          include: {
-            course: true,
-            enrolledUsers: true,
-          },
-        });
-      } else if (currentUser.role === "INSTRUCTOR") {
-        students = await ctx.db.user.findMany({
-          where: {
-            enrolledUsers: {
-              some: {
-                course: {
-                  id: input.courseId,
-                },
-              },
-            },
-            role: "STUDENT",
-            organizationId: currentUser.organizationId ?? "",
-          },
-          include: {
-            course: true,
-            enrolledUsers: true,
-          },
-        });
+      if (
+        !requestedMentor &&
+        currentUser.role !== "INSTRUCTOR" &&
+        currentUser.role !== "MENTOR"
+      ) {
+        return [];
       }
-
-      return students ?? [];
+      return ctx.db.user.findMany({
+        where: courseMembersWhere(currentUser, "STUDENT", {
+          courseId: input.courseId,
+          ...(currentUser.role === "MENTOR" || requestedMentor
+            ? { mentorUsername: targetMentor }
+            : {}),
+        }),
+        select: memberSelect(input.courseId),
+      });
     }),
 
+  /** Kept for installed apps, like `getAllMentees`; new clients page. */
   getAllMentors: mentorProcedure
     .input(
       z.object({
@@ -350,25 +385,36 @@ export const statisticsRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
       await requireCourseReadAccess(ctx, input.courseId);
-      const mentors = await ctx.db.user.findMany({
-        where: {
-          enrolledUsers: {
-            some: {
-              course: {
-                id: input.courseId,
-              },
-            },
-          },
-          role: "MENTOR",
-          organizationId: currentUser.organizationId ?? "",
-        },
-        include: {
-          course: true,
-          enrolledUsers: true,
-        },
+      return ctx.db.user.findMany({
+        where: courseMembersWhere(currentUser, "MENTOR", {
+          courseId: input.courseId,
+        }),
+        select: memberSelect(input.courseId),
       });
+    }),
 
-      return mentors;
+  countMentees: mentorProcedure
+    .input(menteesInput)
+    .query(async ({ ctx, input }) => {
+      const where = await resolveMenteesWhere(ctx, input);
+      return { count: where ? await ctx.db.user.count({ where }) : 0 };
+    }),
+
+  listMentees: mentorProcedure
+    .input(paginationSchema.extend({ ...menteesInput.shape, ...searchInput }))
+    .query(async ({ ctx, input }) => {
+      const where = await resolveMenteesWhere(ctx, input);
+      return listMembers(ctx, where, input);
+    }),
+
+  listMentors: mentorProcedure
+    .input(paginationSchema.extend({ courseId: z.string(), ...searchInput }))
+    .query(async ({ ctx, input }) => {
+      await requireCourseReadAccess(ctx, input.courseId);
+      const where = courseMembersWhere(ctx.session.user, "MENTOR", {
+        courseId: input.courseId,
+      });
+      return listMembers(ctx, where, input);
     }),
 
   studentBarchartData: protectedProcedure
@@ -385,46 +431,18 @@ export const statisticsRouter = createTRPCRouter({
         input.studentUsername,
         input.courseId,
       );
-      let assignments = await ctx.db.submission.findMany({
-        where: {
-          enrolledUser: {
-            username: targetStudent,
-          },
-          assignment: {
-            courseId: input.courseId,
-          },
-          status: "SUBMITTED",
-        },
-        include: {
-          points: true,
-        },
-      });
-      let totalPoints = 0;
-      const tem = assignments;
-      assignments = assignments.filter(
-        (assignment) => assignment.points.length > 0,
-      );
-      const underReview = tem.length - assignments.length;
-      assignments.forEach((assignment) => {
-        assignment.points.forEach((point) => {
-          totalPoints += point.score;
-        });
-      });
-      const noOfTotalAssignments = await ctx.db.attachment.findMany({
-        where: {
-          attachmentType: "ASSIGNMENT",
-          courseId: input.courseId,
-        },
-      });
-      let totalAssignments = 0;
-      noOfTotalAssignments.forEach((assignment) => {
-        totalAssignments += assignment.maxSubmissions ?? 0;
-      });
+      const [work, assignments] = await Promise.all([
+        getWorkTotals(
+          ctx.db,
+          Prisma.sql`e.username = ${targetStudent} and e."courseId" = ${input.courseId}`,
+        ),
+        ctx.db.attachment.count({ where: assignmentsOf([input.courseId]) }),
+      ]);
       return {
-        evaluated: assignments.length,
-        unreviewed: underReview,
-        unsubmitted: totalAssignments - assignments.length - underReview,
-        totalPoints: totalPoints,
+        evaluated: work.evaluatedAssignments,
+        unreviewed: work.assignments - work.evaluatedAssignments,
+        unsubmitted: assignments - work.assignments,
+        totalPoints: work.points,
       };
     }),
 

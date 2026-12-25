@@ -1,6 +1,6 @@
 {
   "name": "video-worker",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -18,6 +18,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@tutly/db": "workspace:*",
     "@tutly/logger": "workspace:*",
+    "@tutly/telemetry": "workspace:*",
     "bullmq": "^5.81.6",
     "express": "^5.3.0",
     "fluent-ffmpeg": "^2.1.3",

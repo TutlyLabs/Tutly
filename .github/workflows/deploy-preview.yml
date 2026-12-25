@@ -68,7 +68,7 @@ jobs:
         app: ${{ fromJSON(needs.plan.outputs.apps) }}
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ matrix.app == 'web' && secrets.VERCEL_PROJECT_ID_WEB || matrix.app == 'landing' && secrets.VERCEL_PROJECT_ID_LANDING || secrets.VERCEL_PROJECT_ID_API }}
+      VERCEL_PROJECT_ID: ${{ secrets[fromJSON('{"web":"VERCEL_PROJECT_ID_WEB","landing":"VERCEL_PROJECT_ID_LANDING","api":"VERCEL_PROJECT_ID_API"}')[matrix.app]] }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

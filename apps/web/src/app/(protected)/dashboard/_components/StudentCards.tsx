@@ -143,11 +143,7 @@ const AssignmentTable = ({
                 {assignment.submissions?.length || 0}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {assignment.submissions?.reduce(
-                  (total, submission) =>
-                    total + (submission.points?.[0]?.score ?? 0),
-                  0,
-                )}
+                {assignment.points}
               </TableCell>
             </TableRow>
           ))}

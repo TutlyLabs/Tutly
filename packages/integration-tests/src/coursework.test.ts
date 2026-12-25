@@ -81,6 +81,32 @@ describe("assignments", () => {
     expect(await db.attachment.findUnique({ where: { id } })).toBeNull();
   });
 
+  it("are kept, with a clear message, once a student has work in them", async () => {
+    const workspace = await createAssignment(room.cls, {
+      submissionMode: "WORKSPACE",
+    });
+    await student.submissions.startWorkspace({ assignmentId: workspace.id });
+    await submitLink(student);
+    await submitLink(await as(room.classmate));
+
+    for (const [{ id }, attached] of [
+      [room.assignment, "2 submissions"],
+      [workspace, "1 unfinished draft"],
+    ] as const) {
+      const refusal = {
+        code: "CONFLICT",
+        message: expect.stringContaining(attached) as string,
+      };
+      await expect(
+        instructor.attachments.deleteAttachment({ id }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        instructor.agent.assignments.delete({ assignmentId: id }),
+      ).rejects.toMatchObject(refusal);
+      expect(await submissionsOf(id)).not.toHaveLength(0);
+    }
+  });
+
   it("are listed for an enrolled student with only their own submissions", async () => {
     await submitLink(student);
     await createSubmission(room.classmateEnrollment, room.assignment);
@@ -127,10 +153,11 @@ describe("submitting", () => {
     expect(await submissionsOf(room.assignment.id)).toHaveLength(0);
   });
 
-  it.fails("works for an enrolled student without a mentor", async () => {
+  it("works for an enrolled student without a mentor", async () => {
     const newcomer = await createUser(room.organization);
     await enroll(newcomer, room.course);
     await submitLink(await as(newcomer));
+    expect(await submissionsOf(room.assignment.id)).toHaveLength(1);
   });
 
   it("stores the files of an in-browser submission", async () => {
@@ -285,7 +312,7 @@ describe("totals", () => {
     ]);
   });
 
-  it.fails("on the mentor dashboard, without unfinished work", async () => {
+  it("on the mentor dashboard, without unfinished work", async () => {
     const workspace = await createAssignment(room.cls, {
       submissionMode: "WORKSPACE",
     });
@@ -294,7 +321,7 @@ describe("totals", () => {
     expect(courses).toMatchObject([{ totalSubmissions: 2 }]);
   });
 
-  it.fails("on the mentor dashboard, with a mark of zero", async () => {
+  it("on the mentor dashboard, with a mark of zero", async () => {
     const third = await createAssignment(room.cls);
     await createSubmission(room.enrollment, third, { STYLING: 0 });
     const { courses } = await mentor.dashboard.getMentorDashboardData();
@@ -320,15 +347,14 @@ describe("totals", () => {
     ]);
   });
 
-  // The charts count the instructor and mentors as students.
-  it.fails("in the assignment chart, for students only", async () => {
+  it("in the assignment chart, for students only", async () => {
     const [first] = await instructor.statistics.getBarchartData({
       courseId: room.course.id,
     });
     expect(first).toMatchObject({ submissions: 2, notSubmitted: 0 });
   });
 
-  it.fails("in the attendance chart, for students only", async () => {
+  it("in the attendance chart, for students only", async () => {
     const [first] = await instructor.statistics.getLinechartData({
       courseId: room.course.id,
       menteesCount: 2,
@@ -402,7 +428,26 @@ describe("totals", () => {
     });
   });
 
-  it.fails("in the report of a course without classes", async () => {
+  it("count the best graded attempt of a resubmitted assignment", async () => {
+    const courseId = room.course.id;
+    await createSubmission(room.enrollment, room.assignment, { STYLING: 9 });
+    await createSubmission(room.enrollment, room.assignment);
+
+    const dashboard = await student.dashboard.getStudentDashboardData();
+    expect(dashboard.courses).toMatchObject([
+      { assignmentsSubmitted: 2, totalPoints: 17 },
+    ]);
+    const ranking = await mentor.leaderboard.getCourseRanking({ courseId });
+    expect(ranking.items).toMatchObject([
+      { username: room.student.username, totalPoints: 17 },
+    ]);
+    const report = await instructor.report.generateReport({ courseId });
+    expect(
+      report.find(({ username }) => username === room.student.username),
+    ).toMatchObject({ submissionLength: 4, score: 17 });
+  });
+
+  it("in the report of a course without classes", async () => {
     const empty = await createCourse(room.instructor);
     await enroll(room.student, empty, room.mentor);
     const [row] = await instructor.report.generateReport({

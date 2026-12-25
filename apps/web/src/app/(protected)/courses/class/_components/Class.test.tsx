@@ -18,7 +18,13 @@ vi.mock("@/trpc/react", () => {
   const router = (name: string) =>
     new Proxy({}, { get: (_, key) => procedure(`${name}.${String(key)}`) });
   return {
-    api: new Proxy({}, { get: (_, key) => router(String(key)) }),
+    api: new Proxy(
+      { useUtils: () => ({}) },
+      {
+        get: (target, key) =>
+          key === "useUtils" ? target.useUtils : router(String(key)),
+      },
+    ),
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));

@@ -12,8 +12,13 @@ import {
   idempotentId,
   isUniqueViolation,
 } from "../lib/idempotency";
+import { cursorSchema, idSchema, toCursorPage } from "../schemas/common";
 
 const MESSAGE_PAGE_SIZE = 40;
+const MAX_NEW_MESSAGES = 200;
+const MAX_PINNED_MESSAGES = 100;
+/** The client shows "99+" from here on, so counting further is wasted. */
+const MAX_UNREAD = 100;
 const CHAT_NOTIFICATION_EVENTS = ["DIRECT_MESSAGE", "CHAT_MENTION"] as const;
 
 function notificationPreview(type: string, content: string) {
@@ -51,55 +56,141 @@ async function requireUsersInOrganization(ctx: TRPCContext, userIds: string[]) {
 }
 
 export const chatRouter = createTRPCRouter({
-  // List groups the current user belongs to
-  getMyGroups: protectedProcedure.query(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-    const memberships = await ctx.db.groupMember.findMany({
-      where: { userId },
-      include: {
-        group: {
-          include: {
-            course: { select: { id: true, title: true, image: true } },
-            members: {
-              select: {
-                userId: true,
-                user: { select: { id: true, name: true, username: true, image: true } },
-              },
-            },
-            messages: {
-              where: { deletedAt: null },
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              include: {
-                sender: { select: { id: true, name: true, username: true, image: true } },
-              },
+  // List groups the current user belongs to. `compact` leaves members out of
+  // everything but DMs; installed apps still expect the full list.
+  getMyGroups: protectedProcedure
+    .input(z.object({ compact: z.boolean().default(false) }).optional())
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const memberships = await ctx.db.groupMember.findMany({
+        where: { userId },
+        include: {
+          group: {
+            include: {
+              course: { select: { id: true, title: true, image: true } },
             },
           },
         },
-      },
-      orderBy: { group: { updatedAt: "desc" } },
-    });
+        orderBy: [{ group: { updatedAt: "desc" } }, { groupId: "asc" }],
+      });
 
-    const unreadCounts = await Promise.all(
-      memberships.map((m) =>
-        ctx.db.message.count({
+      const [activity, members] = await Promise.all([
+        ctx.db.$queryRaw<
+          Array<{
+            groupId: string;
+            lastMessageId: string | null;
+            memberCount: number;
+            unreadCount: number;
+          }>
+        >`
+          select gm."groupId",
+            (
+              select m.id from "Message" m
+              where m."groupId" = gm."groupId" and m."deletedAt" is null
+              order by m."createdAt" desc, m.id desc limit 1
+            ) as "lastMessageId",
+            (
+              select count(*) from "GroupMember" o
+              where o."groupId" = gm."groupId"
+            )::int as "memberCount",
+            (
+              select count(*) from (
+                select 1 from "Message" m
+                where m."groupId" = gm."groupId" and m."deletedAt" is null
+                  and m."senderId" <> ${userId}
+                  and (gm."lastReadAt" is null or m."createdAt" > gm."lastReadAt")
+                limit ${MAX_UNREAD}
+              ) unread
+            )::int as "unreadCount"
+          from "GroupMember" gm
+          where gm."userId" = ${userId}`,
+        ctx.db.groupMember.findMany({
           where: {
-            groupId: m.groupId,
-            deletedAt: null,
-            senderId: { not: userId },
-            ...(m.lastReadAt ? { createdAt: { gt: m.lastReadAt } } : {}),
+            groupId: { in: memberships.map((m) => m.groupId) },
+            ...(input?.compact ? { group: { type: "DIRECT" } } : {}),
+          },
+          select: {
+            groupId: true,
+            userId: true,
+            user: { select: { id: true, name: true, username: true, image: true } },
           },
         }),
-      ),
-    );
+      ]);
 
-    return memberships.map((m, i) => ({
-      ...m.group,
-      memberRole: m.role,
-      lastReadAt: m.lastReadAt,
-      unreadCount: unreadCounts[i] ?? 0,
-    }));
-  }),
+      const lastMessages = await ctx.db.message.findMany({
+        where: {
+          id: { in: activity.flatMap((a) => a.lastMessageId ?? []) },
+        },
+        include: {
+          sender: { select: { id: true, name: true, username: true, image: true } },
+        },
+      });
+
+      const activityByGroup = new Map(activity.map((a) => [a.groupId, a]));
+      const membersByGroup = new Map<
+        string,
+        Array<Omit<(typeof members)[number], "groupId">>
+      >();
+      for (const { groupId, ...member } of members) {
+        const list = membersByGroup.get(groupId) ?? [];
+        list.push(member);
+        membersByGroup.set(groupId, list);
+      }
+
+      return memberships.map((m) => ({
+        ...m.group,
+        members: membersByGroup.get(m.groupId) ?? [],
+        messages: lastMessages.filter((message) => message.groupId === m.groupId),
+        memberRole: m.role,
+        lastReadAt: m.lastReadAt,
+        memberCount: activityByGroup.get(m.groupId)?.memberCount ?? 0,
+        unreadCount: activityByGroup.get(m.groupId)?.unreadCount ?? 0,
+      }));
+    }),
+
+  // Members of one group, oldest first. Also backs @mention suggestions.
+  getMembers: protectedProcedure
+    .input(
+      cursorSchema.extend({
+        groupId: idSchema,
+        search: z.string().trim().max(100).optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const membership = await ctx.db.groupMember.findUnique({
+        where: {
+          groupId_userId: { groupId: input.groupId, userId: ctx.session.user.id },
+        },
+        select: { id: true },
+      });
+      if (!membership) throw new TRPCError({ code: "FORBIDDEN" });
+
+      const members = await ctx.db.groupMember.findMany({
+        where: {
+          groupId: input.groupId,
+          ...(input.search && {
+            user: {
+              OR: [
+                { name: { contains: input.search, mode: "insensitive" } },
+                { username: { contains: input.search, mode: "insensitive" } },
+              ],
+            },
+          }),
+        },
+        select: {
+          id: true,
+          userId: true,
+          role: true,
+          user: {
+            select: { id: true, name: true, username: true, image: true, role: true },
+          },
+        },
+        orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+        take: input.limit + 1,
+        ...(input.cursor && { cursor: { id: input.cursor }, skip: 1 }),
+      });
+      return toCursorPage(members, input.limit);
+    }),
 
   // Get messages for a group (cursor pagination)
   getMessages: protectedProcedure
@@ -119,7 +210,7 @@ export const chatRouter = createTRPCRouter({
 
       const messages = await ctx.db.message.findMany({
         where: { groupId: input.groupId },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: MESSAGE_PAGE_SIZE + 1,
         cursor: input.cursor ? { id: input.cursor } : undefined,
         include: {
@@ -158,12 +249,13 @@ export const chatRouter = createTRPCRouter({
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
-      return ctx.db.message.findMany({
+      const messages = await ctx.db.message.findMany({
         where: {
           groupId: input.groupId,
           createdAt: { gt: input.since },
         },
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: MAX_NEW_MESSAGES,
         include: {
           sender: { select: { id: true, name: true, username: true, image: true } },
           reactions: { include: { user: { select: { id: true, name: true } } } },
@@ -174,6 +266,7 @@ export const chatRouter = createTRPCRouter({
           },
         },
       });
+      return messages.reverse();
     }),
 
   // Send a message
@@ -264,7 +357,7 @@ export const chatRouter = createTRPCRouter({
         try {
           const group = await ctx.db.chatGroup.findUnique({
             where: { id: input.groupId },
-            include: { members: { select: { userId: true } } },
+            select: { type: true },
           });
           if (!group) return;
           const sender = await ctx.db.user.findUnique({
@@ -276,15 +369,18 @@ export const chatRouter = createTRPCRouter({
 
           if (group.type === "DIRECT") {
             // Notify the other person in a DM
-            const otherId = group.members.find((m) => m.userId !== userId)?.userId;
-            if (otherId) {
+            const other = await ctx.db.groupMember.findFirst({
+              where: { groupId: input.groupId, userId: { not: userId } },
+              select: { userId: true },
+            });
+            if (other) {
               await ctx.db.notification.create({
                 data: {
                   message: `${senderName}: ${notificationPreview(input.type, input.content)}`,
                   eventType: "DIRECT_MESSAGE" as any,
                   causedObjects,
                   causedById: userId,
-                  intendedForId: otherId,
+                  intendedForId: other.userId,
                   mediumSent: "NOTIFICATION" as any,
                   customLink: `/community?g=${input.groupId}`,
                 },
@@ -295,25 +391,24 @@ export const chatRouter = createTRPCRouter({
             const mentions = [...input.content.matchAll(/@(\w+)/g)].map((m) => m[1]!);
             if (mentions.length > 0) {
               const mentionedUsers = await ctx.db.user.findMany({
-                where: { username: { in: mentions }, id: { not: userId } },
+                where: {
+                  username: { in: mentions },
+                  id: { not: userId },
+                  groupMemberships: { some: { groupId: input.groupId } },
+                },
                 select: { id: true },
               });
-              for (const mentionedUser of mentionedUsers) {
-                // Only notify if they're a member of the group
-                const isMember = group.members.some((m) => m.userId === mentionedUser.id);
-                if (!isMember) continue;
-                await ctx.db.notification.create({
-                  data: {
-                    message: `${senderName} mentioned you: ${notificationPreview(input.type, input.content)}`,
-                    eventType: "CHAT_MENTION" as any,
-                    causedObjects,
-                    causedById: userId,
-                    intendedForId: mentionedUser.id,
-                    mediumSent: "NOTIFICATION" as any,
-                    customLink: `/community?g=${input.groupId}`,
-                  },
-                });
-              }
+              await ctx.db.notification.createMany({
+                data: mentionedUsers.map((mentionedUser) => ({
+                  message: `${senderName} mentioned you: ${notificationPreview(input.type, input.content)}`,
+                  eventType: "CHAT_MENTION" as const,
+                  causedObjects,
+                  causedById: userId,
+                  intendedForId: mentionedUser.id,
+                  mediumSent: "NOTIFICATION" as const,
+                  customLink: `/community?g=${input.groupId}`,
+                })),
+              });
             }
           }
 
@@ -414,7 +509,8 @@ export const chatRouter = createTRPCRouter({
 
       return ctx.db.message.findMany({
         where: { groupId: input.groupId, isPinned: true, deletedAt: null },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: MAX_PINNED_MESSAGES,
         include: { sender: { select: { id: true, name: true, username: true, image: true } } },
       });
     }),
@@ -475,9 +571,9 @@ export const chatRouter = createTRPCRouter({
       });
     }),
 
-  // Get group info + members
+  // Get group info. `compact` leaves the members to `getMembers`, except in a DM.
   getGroupInfo: protectedProcedure
-    .input(z.object({ groupId: z.string() }))
+    .input(z.object({ groupId: z.string(), compact: z.boolean().default(false) }))
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
@@ -485,18 +581,26 @@ export const chatRouter = createTRPCRouter({
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
-      return ctx.db.chatGroup.findUnique({
-        where: { id: input.groupId },
-        include: {
-          course: { select: { id: true, title: true, image: true } },
-          members: {
-            include: {
-              user: { select: { id: true, name: true, username: true, image: true, role: true } },
-            },
+      const [group, members, memberCount] = await Promise.all([
+        ctx.db.chatGroup.findUnique({
+          where: { id: input.groupId },
+          include: {
+            course: { select: { id: true, title: true, image: true } },
+            createdBy: { select: { id: true, name: true, username: true, image: true } },
           },
-          createdBy: { select: { id: true, name: true, username: true, image: true } },
-        },
-      });
+        }),
+        ctx.db.groupMember.findMany({
+          where: {
+            groupId: input.groupId,
+            ...(input.compact ? { group: { type: "DIRECT" } } : {}),
+          },
+          include: {
+            user: { select: { id: true, name: true, username: true, image: true, role: true } },
+          },
+        }),
+        ctx.db.groupMember.count({ where: { groupId: input.groupId } }),
+      ]);
+      return group && { ...group, members, memberCount, memberRole: member.role };
     }),
 
   // Create a custom group
@@ -587,27 +691,15 @@ export const chatRouter = createTRPCRouter({
   // Count groups with unread messages (for sidebar badge)
   getUnreadCount: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const memberships = await ctx.db.groupMember.findMany({
-      where: { userId },
-      select: {
-        lastReadAt: true,
-        group: {
-          select: {
-            messages: {
-              where: { deletedAt: null, senderId: { not: userId } },
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { createdAt: true },
-            },
-          },
-        },
-      },
-    });
-    const count = memberships.filter((m) => {
-      const last = m.group.messages[0];
-      return last && (!m.lastReadAt || last.createdAt > m.lastReadAt);
-    }).length;
-    return { count };
+    const [row] = await ctx.db.$queryRaw<Array<{ count: number }>>`
+      select count(*)::int as count from "GroupMember" gm
+      where gm."userId" = ${userId} and exists (
+        select 1 from "Message" m
+        where m."groupId" = gm."groupId" and m."deletedAt" is null
+          and m."senderId" <> ${userId}
+          and (gm."lastReadAt" is null or m."createdAt" > gm."lastReadAt")
+      )`;
+    return { count: row?.count ?? 0 };
   }),
 
   // Create or get 1:1 DM group between two users

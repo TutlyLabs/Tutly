@@ -25,6 +25,8 @@ import {
 import { Button } from "@tutly/ui/button";
 import { Textarea } from "@tutly/ui/textarea";
 import { Input } from "@tutly/ui/input";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useDebounce } from "@tutly/hooks";
 import { Dialog, DialogContent } from "@tutly/ui/dialog";
 import { api } from "@/trpc/react";
 import { cn } from "@tutly/utils";
@@ -39,6 +41,7 @@ import { useFileUpload } from "@/components/useFileUpload";
 import { FileType } from "@tutly/db/browser";
 
 const POLL_MS = 3000;
+const MENTION_SUGGESTIONS = 6;
 const COMMON_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 interface User {
@@ -55,6 +58,7 @@ interface Group {
   type: string;
   image: string | null;
   memberRole?: string;
+  memberCount: number;
   members: Array<{
     userId: string;
     user?: { id: string; name: string; username: string; image: string | null };
@@ -126,21 +130,27 @@ export function ChatView({
   const isInitialLoad = useRef(true);
   const utils = api.useUtils();
 
-  // Compute mention suggestions from group members
+  const debouncedMention = useDebounce(mentionQuery ?? "", 200);
+  const { data: mentionMembers } = api.chat.getMembers.useQuery(
+    {
+      groupId: group.id,
+      search: debouncedMention || undefined,
+      limit: MENTION_SUGGESTIONS + 1,
+    },
+    { enabled: mentionQuery !== null, placeholderData: keepPreviousData },
+  );
+  // Filtered again so results for an earlier query are never offered.
   const mentionCandidates =
     mentionQuery !== null
-      ? group.members
-          .filter(
-            (m): m is typeof m & { user: NonNullable<typeof m.user> } =>
-              !!m.user && m.userId !== currentUser.id,
-          )
+      ? (mentionMembers?.items ?? [])
           .map((m) => m.user)
           .filter(
             (u) =>
-              u.username.toLowerCase().includes(mentionQuery.toLowerCase()) ||
-              u.name.toLowerCase().includes(mentionQuery.toLowerCase()),
+              u.id !== currentUser.id &&
+              (u.username.toLowerCase().includes(mentionQuery.toLowerCase()) ||
+                u.name.toLowerCase().includes(mentionQuery.toLowerCase())),
           )
-          .slice(0, 6)
+          .slice(0, MENTION_SUGGESTIONS)
       : [];
 
   const { data: msgData, isLoading } = api.chat.getMessages.useQuery(
@@ -375,7 +385,7 @@ export function ChatView({
       ? dmOther
         ? `@${dmOther.username}`
         : "Direct message"
-      : `${group.members.length} members`;
+      : `${group.memberCount} members`;
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
