@@ -12,7 +12,6 @@ import {
   resolveTargetMentorUsername,
   resolveTargetUsername,
 } from "../lib/authorization";
-import { cacheCourseStatistics } from "../lib/cached-reads";
 import {
   assignmentsOf,
   getWorkByAssignment,
@@ -139,7 +138,6 @@ export const statisticsRouter = createTRPCRouter({
         mentorUsername: z.string().optional(),
       }),
     )
-    .use(cacheCourseStatistics)
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
       await requireCourseReadAccess(ctx, input.courseId);
@@ -203,7 +201,6 @@ export const statisticsRouter = createTRPCRouter({
         mentorUsername: z.string().optional(),
       }),
     )
-    .use(cacheCourseStatistics)
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
       await requireCourseReadAccess(ctx, input.courseId);
@@ -281,7 +278,6 @@ export const statisticsRouter = createTRPCRouter({
         mentorUsername: z.string().optional(),
       }),
     )
-    .use(cacheCourseStatistics)
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
       await requireCourseReadAccess(ctx, input.courseId);

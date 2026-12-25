@@ -15,7 +15,6 @@ import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { withProcedureTelemetry } from "@tutly/telemetry/procedure";
 
-import { invalidateAfter } from "./lib/cache-invalidation";
 import { enforceRateLimit, withRetryAfter } from "./lib/rate-limit";
 
 const logger = createLogger("api:trpc");
@@ -90,8 +89,7 @@ const rateLimitMiddleware = t.middleware(async ({ ctx, next, path }) => {
 const baseProcedure = t.procedure
   .use(errorLoggingMiddleware)
   .use(timingMiddleware)
-  .use(rateLimitMiddleware)
-  .use(t.middleware((opts) => invalidateAfter(opts)));
+  .use(rateLimitMiddleware);
 
 export const publicProcedure = baseProcedure.use((opts) =>
   withProcedureTelemetry(opts, () => opts.next()),

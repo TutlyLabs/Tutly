@@ -32,10 +32,6 @@
       "types": "./src/lib/authorization.ts",
       "default": "./src/lib/authorization.ts"
     },
-    "./lib/cache-invalidation": {
-      "types": "./src/lib/cache-invalidation.ts",
-      "default": "./src/lib/cache-invalidation.ts"
-    },
     "./lib/test-run-scoring": {
       "types": "./src/lib/test-run-scoring.ts",
       "default": "./src/lib/test-run-scoring.ts"

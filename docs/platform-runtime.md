@@ -26,7 +26,7 @@ a Redis failure and hidden from the caller.
 | Setting            | Value        | Reason                                                             |
 | ------------------ | ------------ | ------------------------------------------------------------------ |
 | `maxmemory`        | set a limit  | Every key the app writes expires, but a limit keeps the host safe. |
-| `maxmemory-policy` | `noeviction` | Queues lose jobs if keys are evicted. A full cache is only a miss. |
+| `maxmemory-policy` | `noeviction` | Queues lose jobs if keys are evicted.                              |
 
 Each server process opens one connection for this client.
 
@@ -57,38 +57,17 @@ and then refills evenly.
 - The caller's address comes from `resolveClientIp`, which ignores anything the
   caller could have added to the forwarding headers.
 
-## Cached reads
+## Caching
 
-Only reads that are both expensive and shared are cached, at the moment the
-course statistics. Add the middleware after `.input(...)`:
+Coding scores are stored in Redis, because other companies' servers are slow to
+answer. Results of our own database are not.
 
-```ts
-getPiechartData: protectedProcedure
-  .input(schema)
-  .use(cacheCourseStatistics)
-  .query(...)
-```
-
-- **Access is checked on every call**, also when the answer comes from the
-  cache. `authorize` is required.
-- **Entries are personal by default.** The key holds the organisation, role,
-  user and the whole input. `sharedBy` lets people in the same organisation and
-  role share an entry, and must name everything about the viewer that the
-  result depends on. Users without an organisation never share.
-- **Writes drop entries at once.** `COURSE_CHANGES` in
-  `packages/api/src/lib/cache-invalidation.ts` maps each mutation to the course
-  it changes. A test fails when a new mutation is in neither that list nor the
-  list of mutations without an effect. Code that writes outside a procedure
-  calls `invalidateCoursesOf`.
-- **Entries expire** after five minutes. That is also the longest an answer can
-  be out of date if Redis is unreachable at the moment of a write.
-- **A crowd causes one load** per server process.
-- Results over 1 MB are not stored.
-
-Before caching something new, measure it. Session loading, feature flags and
-course lists take one to four indexed queries, so a cache would only replace one
-round trip with another. Caching the session would also delay disabling an
-account or changing a role.
+The course charts were cached until their queries were rewritten: in a course
+with 1,900 students and 21,000 submissions the slowest now takes about a third
+of a second, and every submission would clear the cache. Before caching
+something, measure it, and count how often the data changes. Session loading,
+feature flags and course lists take one to four indexed queries, so a cache
+would only replace one round trip with another.
 
 ## Background jobs
 
@@ -138,7 +117,7 @@ runs. Reports are not queued, because they take well under a second.
 
 | State                                     | With several servers                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
-| Rate limits, cache, jobs                  | Shared through Redis. Without Redis each server has its own.                   |
+| Rate limits, jobs                         | Shared through Redis. Without Redis each server has its own.                   |
 | Sessions, sign-in state                   | In the database and in signed cookies                                          |
 | Circuit breakers, loads in progress       | Per server on purpose. The worst case is one extra attempt per server.         |
 | Database, storage, Redis and push clients | One set per server. Count database connections before adding servers.          |
