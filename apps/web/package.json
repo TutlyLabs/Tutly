@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "4.9.3",
+  "version": "4.10.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -105,6 +105,7 @@
     "@tutly/logger": "workspace:*",
     "@tutly/mcp-tools": "workspace:*",
     "@tutly/storage": "workspace:*",
+    "@tutly/telemetry": "workspace:*",
     "@tutly/ui": "workspace:*",
     "@tutly/utils": "workspace:*",
     "@uiw/react-md-editor": "^4.2.6",

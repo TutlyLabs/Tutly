@@ -232,6 +232,7 @@ export const assignmentsRouter = createTRPCRouter({
       ? {
           id: true,
           points: { select: { id: true } },
+          review: { select: { status: true } },
         }
       : {
           id: true,
@@ -241,6 +242,7 @@ export const assignmentsRouter = createTRPCRouter({
           points: {
             select: { id: true, score: true, category: true },
           },
+          review: { select: { status: true } },
         };
 
     const assignments = await ctx.db.course.findMany({

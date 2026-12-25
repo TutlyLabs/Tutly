@@ -1,14 +1,51 @@
 services:
+  proxy:
+    image: traefik:v3.6
+    restart: always
+    command:
+      - --entrypoints.web.address=:80
+      - --serverstransport.forwardingtimeouts.dialtimeout=1s
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=app_network
+    ports:
+      - ${WEB_PORT:-3000}:80
+    networks:
+      - app_network
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # Runs as identical replicas. Update them with ops/rolling/update.sh.
   web:
-    container_name: web
+    image: ${WEB_IMAGE:-tutly-web:local}
     build:
       context: .
       dockerfile: ./apps/web/Dockerfile
     restart: always
-    ports:
-      - 3000:3000
+    # Time to notice the replica is leaving, plus time to finish open requests.
+    stop_grace_period: 40s
+    deploy:
+      replicas: ${WEB_REPLICAS:-2}
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
     networks:
       - app_network
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.web.rule: PathPrefix(`/`)
+      traefik.http.routers.web.middlewares: web-retry
+      # Retries only connections that were never accepted, so writes are safe.
+      traefik.http.middlewares.web-retry.retry.attempts: "5"
+      traefik.http.middlewares.web-retry.retry.initialinterval: 500ms
+      traefik.http.services.web.loadbalancer.server.port: "3000"
+      traefik.http.services.web.loadbalancer.healthcheck.path: /api/health/ready
+      traefik.http.services.web.loadbalancer.healthcheck.interval: 3s
+      traefik.http.services.web.loadbalancer.healthcheck.timeout: 2s
+      # Keeps a browser on one version while an update is in progress.
+      traefik.http.services.web.loadbalancer.sticky.cookie.name: replica
+      traefik.http.services.web.loadbalancer.sticky.cookie.httponly: "true"
+
   api:
     container_name: api
     build:
@@ -34,6 +71,8 @@ services:
       context: .
       dockerfile: ./apps/runner-orchestrator/Dockerfile
     restart: always
+    # Lets a running test finish. One instance only: its queue is in memory.
+    stop_grace_period: 3m
     cpus: 0.5
     mem_limit: 512m
     ports:
@@ -50,7 +89,7 @@ services:
       - /var/lib/tutly-runner:/var/lib/tutly-runner
       - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3010/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3010/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -59,5 +98,3 @@ networks:
   app_network:
     name: app_network
     external: true
-
-version: "3"

@@ -1,0 +1,23 @@
+name: Rolling update
+
+on:
+  pull_request:
+    paths:
+      - "ops/rolling/**"
+      - "docker-compose.prod.yml"
+      - ".github/workflows/rolling-update.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rolling:
+    name: rolling update
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Update two replicas under load
+        run: bash ops/rolling/test.sh
