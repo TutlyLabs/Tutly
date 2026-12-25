@@ -252,7 +252,6 @@ export async function loadStreak(
     week: { ...week, days, hasClasses: hasClassesNow },
     studyGoal: {
       activeSec: POINT_LIMITS.studyActiveSec,
-      proofSec: POINT_LIMITS.studyProofSec,
       paidDaysPerWeek: POINT_LIMITS.studyPaidDaysPerWeek,
     },
   };

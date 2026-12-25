@@ -1,10 +1,10 @@
 import type { Db, StudyDay, VideoType } from "@tutly/db";
 import type { DayKey, StudyTime } from "@tutly/utils/engagement";
 import {
-  activeStudy,
   dayKeyOf,
   daysOfWeek,
   isClassStudied,
+  isProvenStudy,
   POINT_LIMITS,
   studyPoints,
   weekKeyOfDay,
@@ -170,7 +170,7 @@ export async function settleSavedWork(
 
 /**
  * A class page that is open and in use. It is ignored where the player can be
- * measured, and never counts by itself.
+ * measured, and earns nothing by itself.
  */
 export async function settleOpenClass(
   db: Db,
@@ -199,7 +199,7 @@ async function study(
   now: Date,
 ): Promise<Earned[]> {
   const day = dayKeyOf(at);
-  const { hasEarned, isNewlyActive } = await withStudents(
+  const { hasEarned, isNewStep } = await withStudents(
     db,
     [userId],
     async (tx) => {
@@ -213,7 +213,7 @@ async function study(
         writtenSec: stored?.writtenSec ?? 0,
         openSec: stored?.openSec ?? 0,
       };
-      const wasActive = activeStudy(time) !== null;
+      const wasProven = isProvenStudy(time);
       time[COLUMNS[report.evidence]] += added;
       const data = { ...time, [clock]: last && last > at ? last : at };
       await tx.studyDay.upsert({
@@ -222,7 +222,7 @@ async function study(
         update: data,
       });
 
-      const isNewlyActive = !wasActive && activeStudy(time) !== null;
+      const isNewStep = !wasProven && isProvenStudy(time);
 
       const isStudied =
         cls !== null &&
@@ -250,12 +250,12 @@ async function study(
       const changed = mayEarn
         ? await settle(tx, [claim], now)
         : new Set<string>();
-      return { hasEarned: changed.size > 0, isNewlyActive };
+      return { hasEarned: changed.size > 0, isNewStep };
     },
   );
 
   const earned = hasEarned ? [{ organizationId, userIds: [userId] }] : [];
-  if (!isNewlyActive) return earned;
+  if (!isNewStep) return earned;
   const step = { username, courseId, day, now };
   return [...earned, ...(await settleComeback(db, step))];
 }

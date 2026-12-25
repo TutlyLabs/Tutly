@@ -16,6 +16,9 @@ export const LEAGUE = {
   minRanked: 5,
   /** With fewer, there are places but nobody moves up. */
   minMovingUp: 10,
+  /** A college sees its league after this many weeks in a row like this. */
+  opensAfterWeeks: 2,
+  opensWithPlayers: 10,
   /** Weeks of points that decide who is similar. */
   recentWeeks: 4,
 } as const;

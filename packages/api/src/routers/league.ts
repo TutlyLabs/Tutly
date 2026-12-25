@@ -80,6 +80,13 @@ export const leagueRouter = createTRPCRouter({
         summarySchema.extend({
           status: z.enum(["NOT_JOINED", "HIDDEN", "PAUSED"]),
         }),
+        /** The college needs more players first: show own points and streak. */
+        summarySchema.extend({
+          status: z.literal("NOT_OPEN"),
+          goodWeeks: z.number().int(),
+          neededWeeks: z.number().int(),
+          neededPlayers: z.number().int(),
+        }),
         summarySchema.extend({
           status: z.literal("TOO_FEW"),
           joined: z.number().int(),
@@ -123,7 +130,7 @@ export const leagueRouter = createTRPCRouter({
       z.object({ items: z.array(resultSchema), nextCursor: nextCursorSchema }),
     )
     .query(({ ctx, input }) =>
-      leagueHistory(ctx.db, ctx.session.user.id, input),
+      leagueHistory(ctx.db, ctx.session.user, input, new Date()),
     ),
 
   /**

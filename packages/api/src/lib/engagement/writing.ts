@@ -121,6 +121,28 @@ interface Student {
   organizationId: string | null;
 }
 
+/**
+ * The course in which these notes count, or `null`. Ask before reading what a
+ * text was before, so that a save costs nothing more while points are off.
+ */
+export async function countedCourseOf(
+  db: Db,
+  { role, organizationId }: Student & { role: string },
+  classId: string,
+): Promise<string | null> {
+  if (role !== "STUDENT") return null;
+  const { "engagement.points": reach } = await reachOf(db, organizationId, [
+    "engagement.points",
+  ]);
+  if (isNowhere(reach)) return null;
+  const cls = await db.class.findUnique({
+    where: { id: classId },
+    select: { courseId: true },
+  });
+  const courseId = cls?.courseId ?? null;
+  return isInReach(reach, courseId) ? courseId : null;
+}
+
 /** One save of a text the server stores, for work inside a course or free. */
 interface Save {
   student: Student;
@@ -139,7 +161,6 @@ interface Save {
  * runs afterwards and only where points are on.
  */
 export function recordWriting(db: Db, save: Save): void {
-  if (insertedCharacters(save.before, save.after) === 0) return;
   afterwards(() => compare(db, save));
 }
 
@@ -159,6 +180,7 @@ async function compare(db: Db, { sources, student, ...save }: Save) {
     ["engagement.points"],
   );
   if (courseId ? !isInReach(reach, courseId) : isNowhere(reach)) return;
+  if (insertedCharacters(save.before, save.after) === 0) return;
   const changed = ownCharacters({ ...save, sources: await sources() });
   if (changed === 0) return;
   const userId = student.id;
@@ -188,27 +210,21 @@ const taskText = (task: {
 
 const taskSelect = { title: true, details: true, detailsJson: true } as const;
 
-/** `recordWriting` for the notes of a class. */
+/** `recordWriting` for the notes of a class, in the course that counts them. */
 export function recordClassNote(
   db: Db,
   student: Student,
-  classId: string,
+  { courseId, classId }: { courseId: string; classId: string },
   before: StoredNote | null,
   after: StoredNote,
 ): void {
-  const texts = { before: noteText(before), after: noteText(after) };
-  if (insertedCharacters(texts.before, texts.after) === 0) return;
-  afterwards(async () => {
-    const cls = await db.class.findUnique({
-      where: { id: classId },
-      select: { courseId: true },
-    });
-    if (!cls?.courseId) return;
-    await compare(db, {
-      ...texts,
+  afterwards(() =>
+    compare(db, {
       student,
-      courseId: cls.courseId,
+      courseId,
       classId,
+      before: noteText(before),
+      after: noteText(after),
       secondsSinceLastSave: before
         ? (after.updatedAt.getTime() - before.updatedAt.getTime()) / 1000
         : null,
@@ -224,8 +240,8 @@ export function recordClassNote(
         ]);
         return [...tasks.map(taskText), ...notes.map(noteText)];
       },
-    });
-  });
+    }),
+  );
 }
 
 /** What an assignment says, which is not the student's own writing. */

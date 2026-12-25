@@ -17,6 +17,12 @@ Switching a course off does not take it out of an organisation that is on.
 The UI asks `features.mine`, the server `isFeatureOn`. Do not use
 `featureFlags.isEnabled` for these keys: it does not know about courses.
 
+## What may count
+
+**What can be faked feeds the streak, never the league.** A streak only compares
+people with themselves. Points need something the server has checked: attendance,
+a hand-in, a mark, or text that was really typed.
+
 ## Writing a procedure
 
 Start from `lib/engagement/procedures.ts`:
@@ -71,6 +77,8 @@ attendance changes totals and streaks, but no current week.
 is the same the stored value stays, even if the value in `POINTS` has changed
 since. A new basis adds a correction.
 
+The first five hand-ins of a day earn points. Where points are on, starter code
+that was not changed is refused, so nobody spends their only attempt on it.
 Handing in counts in full without a due date and before it is marked. A due date
 that is set or moved later never takes points away.
 
@@ -92,11 +100,13 @@ points belongs in `afterEarning`, which runs after every act that changed some.
 - No column grows faster than the server's own clock, so two tabs count once.
 - Ten minutes make the day active. Typed text counts for ten minutes a day and
   then earns `POINTS.studyDayWritten`, on at most five days a week.
-- `openSec` only counts together with `studyProofSec` of typed text, and not at
-  all for a class whose player can be measured.
+- Ten minutes with a class open also make the day active, but earn nothing. It is
+  not counted for a class whose player can be measured.
 - An open class can earn `POINTS.studyDayClassOpen`, once per class for good,
   when `VideoProgress` has enough open time and enough own notes. The basis is
   then `CLASS_OPEN:<class id>`. `engagement.classOpenPoints` switches this off.
+- Ask `countedCourseOf` before reading what a note was before, so that saving
+  costs nothing more while points are off.
 - Copied text is not writing. `ownCharacters` drops large and sudden inserts and
   everything that also stands in the assignments or in earlier notes.
 
@@ -124,12 +134,16 @@ first does not, because it is mostly starter code.
 - Points are read live. Only `closeWeeks` stores a result, and it counts only what
   was recorded within 15 minutes after the week, however late it runs. Running it
   again is safe.
+- A college sees its league after two weeks in a row with ten or more players.
+  Until then it runs unseen, and `league.current` answers `NOT_OPEN`.
 - Until the finished week can be closed, it is still the one shown.
 - Fewer than five players see their own points only. From ten, the top places move
   up. Nobody moves down. Tiers start again in January and July.
 - `WAYS_TO_EARN` says what counts at once. Do not promise attendance: it is often
   uploaded after the week is over.
-- A nickname hides the account. Never return a user id beside one.
+- A nickname hides the account. Never return a user id beside one. Staff can take
+  one away with `engagement.removeNickname`; the student then gets a neutral one,
+  because the real name would show who it was.
 - Mentor groups and the course board count the points of that course only.
 
 ## Days and weeks

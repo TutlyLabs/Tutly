@@ -12,6 +12,21 @@ export const POINTS = {
   comeback: 10,
 } as const;
 
+export const POINT_LIMITS = {
+  studyActiveSec: 10 * 60,
+  studyPaidSec: 20 * 60,
+  studyProofSec: 100,
+  /** Typed text counts for this long a day, so slow pasting is not worth it. */
+  typedSecPerDay: 10 * 60,
+  studyPaidDaysPerWeek: 5,
+  /** Old work is still open, so a pile of it must not decide a week. */
+  handInsPerDay: 5,
+  comebackAfterDays: 7,
+  comebackEveryDays: 30,
+  /** A later mark counts for the day the work was handed in. */
+  markDelayDays: 14,
+} as const;
+
 /**
  * What earns points, for screens that explain it. Attendance is often uploaded
  * months later, so it adds to totals and streaks but nobody should expect it in
@@ -21,33 +36,28 @@ export const WAYS_TO_EARN = [
   {
     kind: "ASSIGNMENT_SUBMITTED",
     points: POINTS.submitted,
+    perDay: POINT_LIMITS.handInsPerDay,
     countsThisWeek: true,
   },
   {
     kind: "ASSIGNMENT_QUALITY",
     points: POINTS.qualityMax,
+    perDay: null,
     countsThisWeek: true,
   },
-  { kind: "STUDY", points: POINTS.studyDayWritten, countsThisWeek: true },
+  {
+    kind: "STUDY",
+    points: POINTS.studyDayWritten,
+    perDay: 1,
+    countsThisWeek: true,
+  },
   {
     kind: "CLASS_ATTENDED",
     points: POINTS.classAttended,
+    perDay: null,
     countsThisWeek: false,
   },
 ] as const;
-
-export const POINT_LIMITS = {
-  studyActiveSec: 10 * 60,
-  studyPaidSec: 20 * 60,
-  studyProofSec: 100,
-  /** Typed text counts for this long a day, so slow pasting is not worth it. */
-  typedSecPerDay: 10 * 60,
-  studyPaidDaysPerWeek: 5,
-  comebackAfterDays: 7,
-  comebackEveryDays: 30,
-  /** A later mark counts for the day the work was handed in. */
-  markDelayDays: 14,
-} as const;
 
 /**
  * Work counts in full with or without a due date, and before it is marked. The
