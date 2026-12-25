@@ -3,16 +3,10 @@
 import { Suspense } from "react";
 
 import "@/styles/globals.css";
-import { AppSidebar } from "@/components/sidebar/AppSidebar";
-import { AppHeader } from "@/components/sidebar/AppHeader";
-import { ImpersonationBanner } from "@/components/ImpersonationBanner";
+import { AppShell, AppShellLoading } from "@/components/shell";
 import { LayoutProvider } from "@/providers/layout-provider";
-import { LayoutContent } from "@/components/LayoutContent";
 import Crisp from "@/components/Crisp";
-import {
-  AppShellSkeleton,
-  FullPageSpinnerSkeleton,
-} from "@/components/loader/Skeletons";
+import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
 import { ProtectedShell } from "@/components/auth/ProtectedShell";
 import { authClient } from "@/server/auth/client";
 import { api } from "@/trpc/react";
@@ -39,7 +33,7 @@ function ProtectedLayoutContent({ children }: { children: React.ReactNode }) {
     key: "ai_assistant",
   });
 
-  if (!data?.user) return <AppShellSkeleton />;
+  if (!data?.user) return <AppShellLoading />;
   const user = data.user;
   const isImpersonating = (data.session as { impersonatedBy?: string } | null)
     ?.impersonatedBy;
@@ -47,24 +41,14 @@ function ProtectedLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <LayoutProvider>
       <NotificationsProvider>
-        <div className="flex h-screen w-full overflow-hidden">
-          <div>
-            <AppSidebar
-              user={user}
-              isIntegrationsEnabled={integrationsQ.data ?? false}
-              isAIAssistantEnabled={aiAssistantQ.data ?? false}
-            />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out">
-            {isImpersonating && <ImpersonationBanner user={user} />}
-            <AppHeader user={user} />
-            <LayoutContent>
-              <Suspense fallback={<FullPageSpinnerSkeleton />}>
-                {children}
-              </Suspense>
-            </LayoutContent>
-          </div>
-        </div>
+        <AppShell
+          user={user}
+          impersonating={Boolean(isImpersonating)}
+          integrations={integrationsQ.data ?? false}
+          assistant={aiAssistantQ.data ?? false}
+        >
+          <Suspense fallback={<FullPageSpinnerSkeleton />}>{children}</Suspense>
+        </AppShell>
         <Crisp user={user} organization={user.organization} />
       </NotificationsProvider>
     </LayoutProvider>
