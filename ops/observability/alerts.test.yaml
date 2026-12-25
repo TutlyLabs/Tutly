@@ -93,3 +93,42 @@ tests:
         eval_time: 55m
         exp_samples:
           - value: 2
+
+  - name: jobs that work stay quiet, long ones included
+    interval: 1m
+    input_series:
+      - series: 'worker_job_duration_seconds_count{queue="video",outcome="ok"}'
+        values: "0+2x120"
+      - series: 'worker_queue_jobs{queue="video",state="waiting"}'
+        values: "5x120"
+      - series: 'worker_queue_jobs{queue="video",state="active"}'
+        values: "1x120"
+    alert_rule_test:
+      - { eval_time: 110m, alertname: JobsFailing }
+      - { eval_time: 110m, alertname: JobsNotStarting }
+      - { eval_time: 110m, alertname: WorkerStoppedReporting }
+
+  - name: failing jobs, then a stuck queue, then silence
+    interval: 1m
+    input_series:
+      - series: 'worker_job_duration_seconds_count{queue="tests",outcome="ok"}'
+        values: "0+1x40 _x80"
+      - series: 'worker_job_duration_seconds_count{queue="tests",outcome="timeout"}'
+        values: "0+1x40 _x80"
+      - series: 'worker_queue_jobs{queue="tests",state="waiting"}'
+        values: "3x60 _x60"
+      - series: 'worker_queue_jobs{queue="tests",state="active"}'
+        values: "2x20 0x39 _x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="JobsFailing", alertstate="firing"})
+        eval_time: 40m
+        exp_samples:
+          - value: 1
+      - expr: count(ALERTS{alertname="JobsNotStarting", alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - value: 1
+      - expr: count(ALERTS{alertname="WorkerStoppedReporting", alertstate="firing"})
+        eval_time: 85m
+        exp_samples:
+          - value: 1

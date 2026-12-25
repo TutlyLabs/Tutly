@@ -1,3 +1,5 @@
+import { flushTelemetry } from "./telemetry.js";
+
 import { timingSafeEqual } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 
@@ -13,6 +15,7 @@ import {
 } from "@tutly/logger";
 
 import { createHealth, pingDatabase } from "@tutly/db/health";
+import { captureTrace, withCallerTrace } from "@tutly/telemetry/job";
 
 import { db } from "./db.js";
 import { env } from "./env.js";
@@ -36,7 +39,9 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use((req, _res, next) => {
   const requestId = resolveRequestId(req.header(REQUEST_ID_HEADER));
-  runWithRequestContext({ requestId }, next);
+  withCallerTrace(req.headers, () =>
+    runWithRequestContext({ requestId }, next),
+  );
 });
 
 function checkSecret(
@@ -120,6 +125,7 @@ app.post("/enqueue", checkSecret, async (req, res) => {
       videoId,
       rawObjectKey,
       requestId: getRequestContext().requestId,
+      trace: captureTrace(),
     });
     logger.info({ videoId, jobId }, "enqueued job");
     res.json({ ok: true, jobId });
@@ -145,6 +151,7 @@ async function shutdown() {
   await worker.close();
   await new Promise((resolve) => server.close(resolve));
   await Promise.allSettled([db.$disconnect(), connection.quit()]);
+  await flushTelemetry();
   process.exit(0);
 }
 process.on("SIGTERM", shutdown);

@@ -1,6 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { resolveRequestId, runWithRequestContext } from "@tutly/logger";
+import { observeQueue, withJobTelemetry } from "@tutly/telemetry/job";
 
 import { env } from "./env.js";
 import { processVideoJob, type VideoJobData } from "./job.js";
@@ -16,12 +17,24 @@ export const connection = new Redis(env.REDIS_URL, {
 export const videoQueue = new Queue<VideoJobData>(QUEUE_NAME, { connection });
 
 export function startWorker() {
+  observeQueue(QUEUE_NAME, () =>
+    videoQueue.getJobCounts("waiting", "active", "delayed", "failed"),
+  );
   const worker = new Worker<VideoJobData>(
     QUEUE_NAME,
     async (job) =>
       runWithRequestContext(
         { requestId: resolveRequestId(job.data.requestId) },
-        () => processVideoJob(job.data, job),
+        () =>
+          withJobTelemetry(
+            {
+              queue: QUEUE_NAME,
+              trace: job.data.trace,
+              // A retry waits on purpose, so only the first run counts.
+              enqueuedAt: job.attemptsMade === 0 ? job.timestamp : undefined,
+            },
+            () => processVideoJob(job.data, job),
+          ),
       ),
     {
       connection,

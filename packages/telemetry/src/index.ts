@@ -1,3 +1,4 @@
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { hostname } from "node:os";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 
@@ -30,6 +31,8 @@ export type { TelemetryConfig } from "./config";
 export interface TelemetryOptions {
   serviceName: string;
   serviceVersion?: string;
+  /** Reached only by our own services, so it follows their sampling decision. */
+  internal?: boolean;
   /** Called for export problems, at most once a minute. */
   onWarning?: (message: string) => void;
 }
@@ -116,7 +119,7 @@ export function startTelemetry(options: TelemetryOptions): Telemetry | null {
   if (config.traces) {
     const tracerProvider = new TracerProvider({
       resource,
-      sampler: createSampler(config.sampleRatio),
+      sampler: createSampler(config.sampleRatio, { followCaller: options.internal }),
       spanLimits: { attributeCountLimit: 32, eventCountLimit: 8 },
       spanProcessors: [
         new BatchSpanProcessor({
@@ -145,6 +148,13 @@ export function startTelemetry(options: TelemetryOptions): Telemetry | null {
       }),
     );
     stops.push(() => tracerProvider.shutdown());
+
+    // Patches happen on require, so do that now rather than hope nothing has
+    // loaded these yet, and pass them on to ES module imports.
+    const load = createRequire(`${process.cwd()}/`);
+    load("http");
+    load("https");
+    syncBuiltinESMExports();
   }
 
   return {

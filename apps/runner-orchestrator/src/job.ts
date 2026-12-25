@@ -5,7 +5,10 @@ import { requeueOrFail } from "./recovery.js";
 import { runTests } from "./runner.js";
 import { assembleWorkspace, cleanupWorkspace } from "./sandbox.js";
 
-export async function processJob(testRunId: string): Promise<void> {
+/** Resolves to a reason when the run could not be graded. */
+export async function processJob(
+  testRunId: string,
+): Promise<string | undefined> {
   const log = logger.child({ testRunId });
   const mode = runnerMode;
   let cwd: string | undefined;
@@ -14,7 +17,7 @@ export async function processJob(testRunId: string): Promise<void> {
     const claim = await claimRun(testRunId);
     if (!claim.claimed || !claim.run) {
       log.info("claim skipped (run not in QUEUED state)");
-      return;
+      return undefined;
     }
     const { run } = claim;
 
@@ -37,7 +40,7 @@ export async function processJob(testRunId: string): Promise<void> {
         status: "ERROR",
         errorMessage: `runner-spawn-failed: ${outcome.error}`,
       });
-      return;
+      return "spawn-failed";
     }
 
     if (outcome.kind === "timeout") {
@@ -47,7 +50,7 @@ export async function processJob(testRunId: string): Promise<void> {
         status: "ERROR",
         errorMessage: "runner timeout",
       });
-      return;
+      return "timeout";
     }
 
     if (outcome.kind === "oom") {
@@ -57,7 +60,7 @@ export async function processJob(testRunId: string): Promise<void> {
         status: "ERROR",
         errorMessage: "runner OOM",
       });
-      return;
+      return "oom";
     }
 
     const { report } = outcome;
@@ -77,7 +80,10 @@ export async function processJob(testRunId: string): Promise<void> {
       jestReport: report.raw,
       errorMessage: report.errorMessage,
     });
-    if (!delivered) await requeueOrFail({ id: testRunId });
+    if (!delivered) {
+      await requeueOrFail({ id: testRunId });
+      return "undelivered";
+    }
   } catch (err) {
     log.error({ err }, "job failed unexpectedly");
     await postResults({
@@ -85,6 +91,7 @@ export async function processJob(testRunId: string): Promise<void> {
       status: "ERROR",
       errorMessage: err instanceof Error ? err.message : String(err),
     }).catch(() => undefined);
+    return "error";
   } finally {
     if (cwd) {
       await cleanupWorkspace(cwd);
