@@ -10,6 +10,7 @@ import {
   requireCourseManageAccess,
 } from "../lib/authorization";
 import { requireDeletableAssignment } from "../lib/deletions";
+import { parseDueDate } from "../lib/india-time";
 import { sandpackTemplateSchema } from "../lib/sandpack-template-schema";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import { templateColumns } from "../lib/submission-rules";
@@ -27,7 +28,7 @@ export const attachmentsRouter = createTRPCRouter({
         details: z.string().optional(),
         detailsJson: z.any().optional(),
         link: z.string().optional(),
-        dueDate: z.date().optional(),
+        dueDate: z.date().transform(parseDueDate).optional(),
         attachmentType: z.enum([
           "ASSIGNMENT",
           "GITHUB",
@@ -123,7 +124,7 @@ export const attachmentsRouter = createTRPCRouter({
         details: z.string().optional(),
         detailsJson: z.any().optional(),
         link: z.string().optional(),
-        dueDate: z.date().optional(),
+        dueDate: z.date().transform(parseDueDate).optional(),
         attachmentType: z.enum([
           "ASSIGNMENT",
           "GITHUB",

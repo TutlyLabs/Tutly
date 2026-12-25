@@ -10,6 +10,7 @@ import {
   requireCourseReadAccess,
 } from "../../lib/authorization";
 import { requireDeletableAssignment } from "../../lib/deletions";
+import { parseDueDate } from "../../lib/india-time";
 import { defaultWorkspaceConfig } from "../../lib/workspace-config";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import {
@@ -166,7 +167,7 @@ export const agentAssignmentsRouter = createTRPCRouter({
         title: titleSchema,
         details: z.string().optional(),
         link: z.string().trim().url().optional(),
-        dueDate: isoDateSchema.optional(),
+        dueDate: isoDateSchema.transform(parseDueDate).optional(),
         maxSubmissions: z.number().int().min(1).max(100).optional(),
         submissionMode: submissionModeSchema.optional(),
         workspace: workspaceConfigSchema.optional(),

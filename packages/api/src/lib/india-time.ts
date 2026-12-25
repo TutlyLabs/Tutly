@@ -7,3 +7,9 @@ export function parseIndiaTime(value: string): Date {
   const isClockTime = /T[\d:.]+$/.test(value);
   return new Date(isClockTime ? `${value}+05:30` : value);
 }
+
+/** A due date without a time, sent as midnight UTC, lasts all day in India. */
+export function parseDueDate(value: Date): Date {
+  const [day, time] = value.toISOString().split("T");
+  return time === "00:00:00.000Z" ? new Date(`${day}T23:59:59+05:30`) : value;
+}
