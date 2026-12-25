@@ -7,6 +7,7 @@ import {
   POINT_FIELDS,
   workStatus,
 } from "../student-work";
+import { isCheckedForStudents } from "../test-visibility";
 import { nextToDo, watchNext } from "./next-up";
 
 export interface Learner {
@@ -199,7 +200,10 @@ export async function readCourse(
   };
 }
 
-/** Passed and all visible tests of the latest run of each assignment. */
+/**
+ * Passed and all visible tests of the latest run of each assignment. The counts
+ * of a run that is not checked for students can include hidden tests.
+ */
 export async function latestTests(
   db: Db,
   username: string,
@@ -212,14 +216,22 @@ export async function latestTests(
       submission: { enrolledUser: { username } },
       visibleTotal: { gt: 0 },
     },
-    select: { assignmentId: true, visiblePassed: true, visibleTotal: true },
+    select: {
+      assignmentId: true,
+      visiblePassed: true,
+      visibleTotal: true,
+      outputSummary: true,
+      errorMessage: true,
+    },
     distinct: ["assignmentId"],
     orderBy: [{ assignmentId: "asc" }, { createdAt: "desc" }],
   });
   return new Map(
-    runs.map(({ assignmentId, visiblePassed, visibleTotal }) => [
-      assignmentId,
-      { passed: visiblePassed, total: visibleTotal },
-    ]),
+    runs
+      .filter(isCheckedForStudents)
+      .map(({ assignmentId, visiblePassed, visibleTotal }) => [
+        assignmentId,
+        { passed: visiblePassed, total: visibleTotal },
+      ]),
   );
 }

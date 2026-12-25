@@ -64,6 +64,7 @@ const run = (
   passed: number,
   total: number,
   at = NOW,
+  data: Partial<Prisma.SubmissionTestRunUncheckedCreateInput> = {},
 ) =>
   db.submissionTestRun.create({
     data: {
@@ -73,6 +74,7 @@ const run = (
       visibleTotal: total,
       hiddenTotal: 9,
       createdAt: at,
+      ...data,
     },
   });
 
@@ -243,6 +245,12 @@ describe("the home of a student", () => {
     expect(older.id).toBeTruthy();
     expect({ openWork, isNew }).toEqual({ openWork: 4, isNew: false });
     expect(totals).toMatchObject({ handedIn: 2, work: 6, average: 8 });
+
+    // From before hidden tests were kept apart, so its counts are not sure.
+    const results = [{ title: "/app.test.ts > adds", passed: true }];
+    await run(attempt, 4, 5, NOW, { outputSummary: { results } });
+    const again = await homeOf(room.student);
+    expect(again.todo.find(({ id }) => id === begun.id)?.tests).toBeNull();
   });
 
   it("opens the newest running course, or the one that was chosen", async () => {

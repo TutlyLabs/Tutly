@@ -108,7 +108,9 @@ export function separateHiddenTests<T extends TestResult>(
 }
 
 /** Runs from before the check need the template to be shown to a student. */
-export function isCheckedForStudents(run: ProjectableRun) {
+export function isCheckedForStudents(
+  run: Pick<ProjectableRun, "outputSummary" | "errorMessage">,
+) {
   const summary = (run.outputSummary ?? {}) as RunSummary;
   return (
     summary.checkedForStudents === true ||
