@@ -64,22 +64,12 @@ export const statement = {
   review: ["read", "list", "update"],
   testRun: ["create", "read", "list", "rerun", "record", "reap"],
   attendance: ["create", "read", "list", "delete"],
-  doubt: [
-    "create",
-    "read",
-    "list",
-    "respond",
-    "vote",
-    "accept",
-    "moderate",
-    "delete",
-    "deleteAny",
-  ],
+  doubt: ["create", "read", "list", "respond", "delete", "deleteAny"],
   note: ["read", "list", "update", "delete"],
   bookmark: ["read", "list", "toggle"],
   schedule: ["create", "read", "list", "update", "delete", "addAttachment"],
   holiday: ["create", "read", "list", "update", "delete"],
-  certificate: ["read", "issue", "configure"],
+  certificate: ["read"],
   report: ["read", "export"],
   statistics: ["read"],
   leaderboard: ["read"],
@@ -117,18 +107,9 @@ export const statement = {
   serviceConnection: ["create", "read", "list", "update", "delete", "test"],
   portSession: ["create", "read", "list", "close"],
   integration: ["read", "update", "delete"],
-  featureFlag: ["read"],
+  featureFlag: ["read", "update"],
   // A key inherits its owner's role, so issuing one stays INSTRUCTOR+.
   apiKey: ["create", "read", "list", "delete"],
-
-  engagement: ["read", "update", "adjust", "configure"],
-  league: ["read", "audit"],
-  transcript: ["read", "update"],
-  liveClass: ["join", "host"],
-  recap: ["read", "rate", "draft", "publish"],
-  mentorDesk: ["read", "update"],
-  courseHealth: ["read"],
-  achievement: ["read", "update", "give", "audit"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -198,7 +179,7 @@ const STUDENT_GRANTS = {
   review: ["read", "list"],
   testRun: ["create", "read"],
   attendance: ["read"],
-  doubt: ["create", "read", "list", "respond", "vote", "accept", "delete"],
+  doubt: ["create", "read", "list", "respond", "delete"],
   note: ["read", "list", "update", "delete"],
   bookmark: ["read", "list", "toggle"],
   schedule: ["read", "list"],
@@ -225,12 +206,6 @@ const STUDENT_GRANTS = {
   portSession: ["create", "read", "list", "close"],
   integration: ["read", "update", "delete"],
   featureFlag: ["read"],
-  engagement: ["read", "update"],
-  league: ["read"],
-  transcript: ["read"],
-  liveClass: ["join"],
-  recap: ["read", "rate"],
-  achievement: ["read", "update"],
 } satisfies Grants;
 
 const MENTOR_GRANTS = {
@@ -254,9 +229,6 @@ const MENTOR_GRANTS = {
   glimpse: ["read"],
   video: [...STUDENT_GRANTS.video, "list"],
   notification: [...STUDENT_GRANTS.notification, "create", "notifyBulk"],
-  doubt: [...STUDENT_GRANTS.doubt, "moderate"],
-  mentorDesk: ["read", "update"],
-  achievement: [...STUDENT_GRANTS.achievement, "give"],
 } satisfies Grants;
 
 const INSTRUCTOR_GRANTS = {
@@ -317,15 +289,8 @@ const INSTRUCTOR_GRANTS = {
   ],
   chat: [...MENTOR_GRANTS.chat, "manage"],
   ai: ["read", "execute"],
+  featureFlag: [...MENTOR_GRANTS.featureFlag, "update"],
   apiKey: ["create", "read", "list", "delete"],
-  certificate: [...MENTOR_GRANTS.certificate, "issue", "configure"],
-  engagement: [...MENTOR_GRANTS.engagement, "adjust", "configure"],
-  league: [...MENTOR_GRANTS.league, "audit"],
-  transcript: [...MENTOR_GRANTS.transcript, "update"],
-  liveClass: [...MENTOR_GRANTS.liveClass, "host"],
-  recap: [...MENTOR_GRANTS.recap, "draft", "publish"],
-  achievement: [...MENTOR_GRANTS.achievement, "audit"],
-  courseHealth: ["read"],
 } satisfies Grants;
 
 // ADMIN adds nothing over INSTRUCTOR yet; it exists so the hierarchy is total.

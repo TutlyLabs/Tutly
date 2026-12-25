@@ -8,20 +8,11 @@ const target: FeatureTarget = {
   organizationId: "org-1",
   courseId: "course-1",
 };
-const org = (enabled: boolean, organizationId = "org-1") => ({
-  organizationId,
-  courseId: null,
-  enabled,
-});
-const course = (enabled: boolean, courseId = "course-1") => ({
-  organizationId: null,
-  courseId,
-  enabled,
-});
-const flag = (scopes: ReturnType<typeof org | typeof course>[]) => ({
+const flag = (courseIds: string[], organizationIds: string[] = []) => ({
   enabled: true,
   allowedRoles: [],
-  scopes,
+  courseIds,
+  organizationIds,
 });
 
 describe("resolveFeature", () => {
@@ -31,24 +22,18 @@ describe("resolveFeature", () => {
   });
 
   it.each([
-    ["organisation on", [org(true)], true],
-    ["course on", [course(true)], true],
-    ["organisation on, course off", [org(true), course(false)], false],
-    ["organisation off, course on", [org(false), course(true)], false],
-    ["another organisation on", [org(true, "org-2")], false],
-    ["another course on", [course(true, "course-2")], false],
-  ])("%s", (_, scopes, expected) => {
-    expect(resolveFeature(flag(scopes), target)).toBe(expected);
-  });
-
-  it("can be stopped everywhere at once", () => {
-    const on = flag([org(true), course(true)]);
-    expect(resolveFeature({ ...on, enabled: false }, target)).toBe(false);
+    ["this course", flag(["course-1"]), true],
+    ["another course", flag(["course-2"]), false],
+    ["this organisation", flag([], ["org-1"]), true],
+    ["another organisation", flag([], ["org-2"]), false],
+  ])("listing %s", (_, listed, expected) => {
+    expect(resolveFeature(listed, target)).toBe(expected);
+    expect(resolveFeature({ ...listed, enabled: false }, target)).toBe(false);
   });
 
   it("respects the roles on the flag", () => {
     const staffOnly = {
-      ...flag([org(true)]),
+      ...flag(["course-1"]),
       allowedRoles: ["ADMIN" as const],
     };
     expect(resolveFeature(staffOnly, target)).toBe(false);
@@ -57,7 +42,6 @@ describe("resolveFeature", () => {
 
   it("never matches a missing organisation or course", () => {
     const nobody = { role: "STUDENT" as const, organizationId: null };
-    expect(resolveFeature(flag([course(true)]), nobody)).toBe(false);
-    expect(resolveFeature(flag([org(true)]), nobody)).toBe(false);
+    expect(resolveFeature(flag(["course-1"], ["org-1"]), nobody)).toBe(false);
   });
 });

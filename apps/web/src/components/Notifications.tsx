@@ -65,7 +65,10 @@ export interface causedObjects {
   groupId?: string;
 }
 
-export const NOTIFICATION_HREF_MAP = {
+export const NOTIFICATION_HREF_MAP: Record<
+  NotificationEventTypes,
+  (obj: causedObjects) => string
+> = {
   CLASS_CREATED: (obj: causedObjects) => `/classes/${obj.classId}`,
   ASSIGNMENT_CREATED: (obj: causedObjects) =>
     `/assignments/detail?id=${obj.assignmentId}`,
@@ -79,9 +82,7 @@ export const NOTIFICATION_HREF_MAP = {
     obj.groupId ? `/community?g=${obj.groupId}` : `/community`,
   DIRECT_MESSAGE: (obj: causedObjects) =>
     obj.groupId ? `/community?g=${obj.groupId}` : `/community`,
-} satisfies Partial<
-  Record<NotificationEventTypes, (obj: causedObjects) => string>
->;
+};
 
 const DEFAULT_NOTIFICATION_CONFIG = {
   label: "Notification",
@@ -94,17 +95,15 @@ const DEFAULT_NOTIFICATION_CONFIG = {
   }),
 };
 
-const NOTIFICATION_TYPES: Partial<
-  Record<
-    NotificationEventTypes,
-    {
-      label: string;
-      icon: React.ElementType;
-      color: string;
-      bgColor: string;
-      getLink: (causedObjects: causedObjects) => NotificationLink;
-    }
-  >
+const NOTIFICATION_TYPES: Record<
+  NotificationEventTypes,
+  {
+    label: string;
+    icon: React.ElementType;
+    color: string;
+    bgColor: string;
+    getLink: (causedObjects: causedObjects) => NotificationLink;
+  }
 > = {
   CLASS_CREATED: {
     label: "Classes",

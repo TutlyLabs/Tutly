@@ -1,4 +1,3 @@
-import { achievementsRouter } from "./routers/achievements";
 import { agentRouter } from "./routers/agent";
 import { aiQueryRouter } from "./routers/aiQuery";
 import { assignmentsRouter } from "./routers/assignments";
@@ -8,16 +7,12 @@ import { bookmarksRouter } from "./routers/bookmarks";
 import { certificatesRouter } from "./routers/certificates";
 import { chatRouter } from "./routers/chat";
 import { classesRouter } from "./routers/classes";
-import { classPageRouter } from "./routers/classPage";
-import { classQuestionsRouter } from "./routers/classQuestions";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
 import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
 import { doubtsRouter } from "./routers/doubts";
 import { driveRouter } from "./routers/drive";
-import { engagementRouter } from "./routers/engagement";
-import { examPlanRouter } from "./routers/examPlan";
 import { featureFlagsRouter } from "./routers/featureFlags";
 import { featuresRouter } from "./routers/features";
 import { fileUploadRouter } from "./routers/fileupload";
@@ -26,15 +21,10 @@ import { geminiRouter } from "./routers/gemini";
 import { leaderboardRouter } from "./routers/getLeaderboard";
 import { glimpseRouter } from "./routers/glimpse";
 import { holidaysRouter } from "./routers/holidays";
-import { leagueRouter } from "./routers/league";
-import { liveRouter } from "./routers/live";
-import { lookRouter } from "./routers/look";
-import { mentorDeskRouter } from "./routers/mentorDesk";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
 import { oauthRouter } from "./routers/oauth";
 import { pointsRouter } from "./routers/points";
-import { recapRouter } from "./routers/recap";
 import { reportRouter } from "./routers/report";
 import { reviewsRouter } from "./routers/reviews";
 import { sandboxRouter } from "./routers/sandbox";
@@ -45,8 +35,6 @@ import { statisticsRouter } from "./routers/statistics";
 import { submissionRouter } from "./routers/submission";
 import { superAdminRouter } from "./routers/superAdmin";
 import { testRunsRouter } from "./routers/testRuns";
-import { todayRouter } from "./routers/today";
-import { transcriptsRouter } from "./routers/transcripts";
 import { usersRouter } from "./routers/users";
 import { videosRouter } from "./routers/videos";
 import { vscodeRouter } from "./routers/vscode";
@@ -70,6 +58,7 @@ export const appRouter = createTRPCRouter({
   doubts: doubtsRouter,
   drive: driveRouter,
   featureFlags: featureFlagsRouter,
+  features: featuresRouter,
   fileupload: fileUploadRouter,
   folders: foldersRouter,
   gemini: geminiRouter,
@@ -92,21 +81,6 @@ export const appRouter = createTRPCRouter({
   users: usersRouter,
   videos: videosRouter,
   vscode: vscodeRouter,
-
-  // Engagement. Everything here is behind a flag that is off by default.
-  achievements: achievementsRouter,
-  classPage: classPageRouter,
-  classQuestions: classQuestionsRouter,
-  engagement: engagementRouter,
-  examPlan: examPlanRouter,
-  features: featuresRouter,
-  league: leagueRouter,
-  live: liveRouter,
-  look: lookRouter,
-  mentorDesk: mentorDeskRouter,
-  recap: recapRouter,
-  today: todayRouter,
-  transcripts: transcriptsRouter,
 });
 
 // export type definition of API

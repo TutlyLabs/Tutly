@@ -142,28 +142,8 @@ const EXPECTED: {
     allowed: HIERARCHY,
   },
   {
-    name: "engagement:update",
-    request: { engagement: ["update"] },
-    allowed: HIERARCHY,
-  },
-  {
-    name: "engagement:adjust",
-    request: { engagement: ["adjust"] },
-    allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
-  },
-  {
-    name: "achievement:give",
-    request: { achievement: ["give"] },
-    allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
-  },
-  {
-    name: "mentorDesk:read",
-    request: { mentorDesk: ["read"] },
-    allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
-  },
-  {
-    name: "liveClass:host",
-    request: { liveClass: ["host"] },
+    name: "featureFlag:update",
+    request: { featureFlag: ["update"] },
     allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
   },
   {

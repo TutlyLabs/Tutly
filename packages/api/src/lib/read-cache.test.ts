@@ -29,12 +29,9 @@ vi.mock("@tutly/db", () => ({ db: {} }));
 /** Mutations that no cached course read can show. Add new ones here or there. */
 const NO_EFFECT = [
   /^superAdmin\./,
+  /^features\./,
   /^(aiQuery|gemini|sandbox|serviceConnections|deviceTokens|codingPlatforms)\./,
   /^(chat|bookmarks|notes|notifications|holidays|folders|fileupload|videos|oauth|doubts)\./,
-  /^(achievements|classQuestions|engagement|features|league|look|mentorDesk|recap)\./,
-  /^classPage\.setChapters$/,
-  /^live\.(configure|setState|sendMessage|removeMessage|startPoll|closePoll|vote|beat|confirmCode|showCode|askToCorrect)$/,
-  /^transcripts\.(update|setVisible|prepare|setTerms|moveToPlayer)$/,
   /^assignments\.(updateWorkspaceConfig|createWorkspaceStarterUpload)$/,
   /^attachments\.updateAttachmentSandboxTemplate$/,
   /^courses\.createCourse$/,

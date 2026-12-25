@@ -17,30 +17,7 @@ export type Act =
   | { type: "submission.removed"; assignmentId: string; username: string }
   /** Without `usernames`, the whole class. */
   | { type: "attendance.changed"; classId: string; usernames?: string[] }
-  /** `playedSec` is the real playing time since the previous report. */
-  | {
-      type: "video.watched";
-      userId: string;
-      videoId: string;
-      playedSec?: number;
-    }
-  /**
-   * `changed` is how many characters differ from what was stored, counted on
-   * the server.
-   */
-  | {
-      type: "work.saved";
-      userId: string;
-      courseId: string;
-      /** Set when the text belongs to a class. */
-      classId?: string;
-      /** Set for code. */
-      assignmentId?: string;
-      changed: number;
-    }
-  /** The class page is visible and in use; the server measures the time. */
-  | { type: "class.open"; userId: string; classId: string }
-  | { type: "doubt.accepted"; doubtId: string }
+  | { type: "video.watched"; userId: string; videoId: string }
   /**
    * May have come on, so check with `isFeatureOn`. Without a course or an
    * organisation, look wherever it is switched on.

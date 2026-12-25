@@ -56,9 +56,6 @@ export const COURSE_CHANGES: Record<string, Change> = {
   "classes.updateClass": { course: "courseId", class: "classId" },
   "classes.deleteClass": { class: "classId" },
 
-  "live.confirmAttendance": { class: "classId" },
-  "live.answerCorrection": { class: "classId" },
-
   "courses.updateCourse": { course: "id" },
   "courses.deleteCourse": { course: "id" },
   "courses.enrollStudentToCourse": { course: "courseId" },

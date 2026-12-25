@@ -62,10 +62,7 @@ interface NewAttachmentPageProps {
   isEditing?: boolean;
   attachment?: Omit<
     Attachment,
-    | "gitTemplateRepo"
-    | "hiddenTestFiles"
-    | "sandboxTemplate"
-    | "showcaseBlocked"
+    "gitTemplateRepo" | "hiddenTestFiles" | "sandboxTemplate"
   >;
   onCancel?: () => void;
   onComplete?: () => void;
