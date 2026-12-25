@@ -33,6 +33,7 @@ RUN pnpm install
 COPY --from=builder /app/out/full/ .
 
 COPY --from=sandpack /www ./apps/web/public/sandpack
+RUN node apps/web/scripts/isolate-preview.mjs
 
 # skip env validation during build
 ENV SKIP_ENV_VALIDATION=1

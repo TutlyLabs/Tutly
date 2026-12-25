@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
-import { STATIC_PREVIEW_SANDBOX, withStorageShim } from "./staticPreview";
+import { STATIC_PREVIEW_SANDBOX, withStandins } from "./staticPreview";
 
 type StaticPreviewProps = {
   onConsoleLog?: (log: { type: string; args: unknown[] }) => void;
@@ -85,7 +85,7 @@ function StaticPreview({
       `${override}\n${scripts.join("\n")}\n</body>`,
     );
 
-    return withStorageShim(html);
+    return withStandins(html);
   }, [sandpack.files]);
 
   // Push srcDoc to the iframe imperatively, debounced — re-binding the React
