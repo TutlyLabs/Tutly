@@ -1,0 +1,233 @@
+import { TRPCError } from "@trpc/server";
+import { describe, expect, it, vi } from "vitest";
+
+import type { SessionUser } from "@tutly/auth/session";
+import type { Role } from "@tutly/db/browser";
+import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
+
+import type { SessionContext, TRPCContext } from "../trpc";
+import { appRouter, createCaller } from "../root";
+
+vi.mock("@tutly/db", () => ({ db: {} }));
+
+const ROUTERS = [
+  "achievements",
+  "classPage",
+  "classQuestions",
+  "contests",
+  "engagement",
+  "features",
+  "league",
+  "live",
+  "mentorDesk",
+  "questions",
+  "recap",
+  "revision",
+  "today",
+  "transcripts",
+];
+
+const procedures = Object.keys(appRouter._def.procedures).filter((path) =>
+  ROUTERS.includes(path.split(".")[0] ?? ""),
+);
+/** Not tied to one feature; each says why where it is declared. */
+const UNGATED = [
+  "achievements.checkCertificate",
+  "engagement.settings",
+  "engagement.updateSettings",
+  "questions.answer",
+];
+const gated = procedures.filter(
+  (path) => !path.startsWith("features.") && !UNGATED.includes(path),
+);
+
+interface World {
+  role?: Role;
+  signedIn?: boolean;
+  enrolled?: boolean;
+  courseOwner?: string;
+  /** The course has every released feature on. */
+  on?: boolean;
+  released?: boolean;
+}
+
+function setup(world: World = {}) {
+  const { role = "STUDENT", signedIn = true, enrolled = true } = world;
+  const user = {
+    id: "user-1",
+    username: "ONE",
+    role,
+    organizationId: "org-1",
+    adminForCourses: [],
+  } as unknown as SessionUser;
+  const flags = ENGAGEMENT_FEATURES.map((key) => ({
+    id: `flag:${key}`,
+    key,
+    enabled: true,
+    allowedRoles: [],
+    scopes: world.on
+      ? [{ courseId: "course-1", organizationId: null, enabled: true }]
+      : [],
+  }));
+  const db = {
+    course: {
+      findUnique: vi.fn().mockResolvedValue({
+        id: "course-1",
+        createdById: world.courseOwner ?? "someone",
+        createdBy: { organizationId: "org-1" },
+        courseAdmins: [],
+      }),
+      findMany: vi.fn().mockResolvedValue(enrolled ? [{ id: "course-1" }] : []),
+    },
+    class: {
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ id: "class-1", courseId: "course-1" }),
+    },
+    enrolledUsers: { count: vi.fn().mockResolvedValue(enrolled ? 1 : 0) },
+    featureFlag: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue(world.released === false ? [] : flags),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue(world.released === false ? null : flags[0]),
+      upsert: vi.fn(),
+    },
+    featureFlagScope: { upsert: vi.fn(), deleteMany: vi.fn() },
+  };
+  const api = createCaller({
+    db: db as unknown as TRPCContext["db"],
+    session: (signedIn
+      ? { user, session: {} }
+      : null) as unknown as SessionContext,
+    token: null,
+    source: "test",
+    headers: new Headers(),
+    authMethod: "session",
+  });
+
+  const call = async (path: string, input: object = {}) => {
+    const [router = "", name = ""] = path.split(".");
+    const run = (
+      api as unknown as Record<
+        string,
+        Record<string, (input: unknown) => Promise<unknown>>
+      >
+    )[router]?.[name];
+    try {
+      await run?.({ courseId: "course-1", classId: "class-1", ...input });
+    } catch (error) {
+      return error instanceof TRPCError ? error.code : String(error);
+    }
+    return "OK";
+  };
+  return { api, call, db };
+}
+
+describe("every engagement procedure", () => {
+  it("is covered here", () => {
+    expect(new Set(procedures.map((path) => path.split(".")[0]))).toEqual(
+      new Set(ROUTERS),
+    );
+    for (const path of UNGATED) expect(procedures).toContain(path);
+  });
+
+  it.each(procedures)("%s needs an account", async (path) => {
+    const { call } = setup({ signedIn: false });
+    const isPublic = path === "achievements.checkCertificate";
+    expect(await call(path)).toBe(isPublic ? "BAD_REQUEST" : "UNAUTHORIZED");
+  });
+
+  it.each(gated)("%s is off until switched on", async (path) => {
+    for (const released of [false, true]) {
+      const { call } = setup({ role: "SUPER_ADMIN", released });
+      expect(await call(path)).toBe("FORBIDDEN");
+    }
+  });
+
+  it.each(gated)("%s is reachable once on", async (path) => {
+    const { call } = setup({ role: "SUPER_ADMIN", on: true });
+    expect(await call(path)).toMatch(/^(NOT_IMPLEMENTED|BAD_REQUEST)$/);
+  });
+
+  it.each(gated)("%s is closed to people outside the course", async (path) => {
+    const { call } = setup({ enrolled: false, on: true });
+    expect(await call(path)).toMatch(/^(NOT_FOUND|FORBIDDEN)$/);
+  });
+});
+
+describe("staff-only procedures", () => {
+  it.each([
+    "engagement.adjustPoints",
+    "questions.save",
+    "questions.publish",
+    "questions.list",
+    "live.startPoll",
+    "live.confirmAttendance",
+    "recap.save",
+    "mentorDesk.list",
+    "mentorDesk.courseHealth",
+    "achievements.issueCertificate",
+    "contests.save",
+    "league.audit",
+    "classPage.setChapters",
+    "transcripts.update",
+  ])("%s refuses a student", async (path) => {
+    expect(await setup({ on: true }).call(path)).toBe("FORBIDDEN");
+  });
+
+  it("let a mentor review questions but not publish them", async () => {
+    const { call } = setup({ role: "MENTOR", on: true });
+    const review = { questionId: "q", decision: "RECOMMEND" };
+    expect(await call("questions.review", review)).toBe("NOT_IMPLEMENTED");
+    expect(await call("questions.publish")).toBe("FORBIDDEN");
+  });
+});
+
+describe("features", () => {
+  const feature = "engagement.league";
+
+  it("lists what is on in each course", async () => {
+    expect(await setup().api.features.mine()).toEqual([
+      { courseId: "course-1", features: [] },
+    ]);
+    expect(await setup({ on: true }).api.features.mine()).toEqual([
+      { courseId: "course-1", features: [...ENGAGEMENT_FEATURES] },
+    ]);
+  });
+
+  it("are switched on by course staff, once released", async () => {
+    const { call, db } = setup({ role: "INSTRUCTOR", courseOwner: "user-1" });
+    const input = { feature, state: "on" };
+    expect(await call("features.set", input)).toBe("OK");
+    expect(db.featureFlagScope.upsert).toHaveBeenCalledOnce();
+
+    const unreleased = setup({ role: "INSTRUCTOR", released: false });
+    expect(await unreleased.call("features.set", input)).toBe("NOT_FOUND");
+    const student = setup();
+    expect(await student.call("features.set", input)).toBe("FORBIDDEN");
+  });
+
+  it("are switched for a whole organisation by its admin only", async () => {
+    const input = { courseId: undefined, feature, state: "off" };
+    const instructor = setup({ role: "INSTRUCTOR" });
+    expect(await instructor.call("features.set", input)).toBe("FORBIDDEN");
+
+    const { call, db } = setup({ role: "ADMIN" });
+    expect(await call("features.set", input)).toBe("OK");
+    expect(db.featureFlagScope.upsert.mock.calls[0]?.[0]).toMatchObject({
+      create: { organizationId: "org-1", enabled: false },
+    });
+  });
+
+  it("are released by a super admin only", async () => {
+    const input = { feature, enabled: true };
+    expect(await setup({ role: "ADMIN" }).call("features.release", input)).toBe(
+      "FORBIDDEN",
+    );
+    const { call, db } = setup({ role: "SUPER_ADMIN" });
+    expect(await call("features.release", input)).toBe("OK");
+    expect(db.featureFlag.upsert).toHaveBeenCalledOnce();
+  });
+});
