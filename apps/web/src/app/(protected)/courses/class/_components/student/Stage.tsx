@@ -62,6 +62,7 @@ export function Stage({
       {video ? (
         <VideoPlayer
           key={`${details.video.id}:${video.id}`}
+          bare
           progressId={details.video.id}
           videoId={video.id}
           videoType={video.type}
@@ -117,7 +118,7 @@ function Waiting({
   return (
     <StagePanel title={words.title} text={words.text} live={status === "live"}>
       {status !== "ended" && (
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
           {meetingUrl && (
             <Button asChild size="lg">
               <a href={meetingUrl} target="_blank" rel="noopener noreferrer">
@@ -148,7 +149,7 @@ function StagePanel({
   children: React.ReactNode;
 }) {
   return (
-    <Panel className="flex flex-col items-start justify-center py-7 max-md:mx-4 md:px-9 lg:min-h-100">
+    <Panel className="flex flex-col items-center justify-center py-9 text-center max-md:mx-4 lg:aspect-video">
       {live && (
         <span className="bg-live rounded-chip mb-2.5 inline-flex h-6 items-center px-2.25 text-[0.8125rem] font-[550] text-white">
           Live

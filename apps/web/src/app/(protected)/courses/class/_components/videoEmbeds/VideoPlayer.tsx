@@ -35,6 +35,8 @@ interface VideoPlayerProps {
   /** Ours, to save the place in the video. */
   progressId?: string;
   videoType: "YOUTUBE" | "DRIVE";
+  /** Without corners and the Drive link, where the page brings its own. */
+  bare?: boolean;
 }
 
 interface YouTubePlayer {
@@ -92,7 +94,12 @@ interface YouTubePlayerConfig {
   };
 }
 
-const VideoPlayer = ({ videoId, progressId, videoType }: VideoPlayerProps) => {
+const VideoPlayer = ({
+  videoId,
+  progressId,
+  videoType,
+  bare,
+}: VideoPlayerProps) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -308,11 +315,11 @@ const VideoPlayer = ({ videoId, progressId, videoType }: VideoPlayerProps) => {
   return (
     <div
       ref={playerContainerRef}
-      className="group relative aspect-video overflow-hidden rounded-lg bg-black"
+      className={`group relative aspect-video overflow-hidden bg-black ${bare ? "" : "rounded-lg"}`}
     >
       <div ref={videoRef} className="absolute inset-0" />
 
-      {videoType === "DRIVE" && (
+      {videoType === "DRIVE" && !bare && (
         <a
           href={`https://drive.google.com/file/d/${videoId}/view`}
           target="_blank"

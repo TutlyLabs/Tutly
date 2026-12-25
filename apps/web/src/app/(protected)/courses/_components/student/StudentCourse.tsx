@@ -27,6 +27,7 @@ import { CourseSkeleton } from "./CourseSkeleton";
 
 const OPEN_FOLDERS = 2;
 const FIRST_ROWS = 10;
+const CLOSED_FOLDERS = 3;
 
 export function StudentCourse({
   courseId,
@@ -88,9 +89,14 @@ function toFolders(classes: OutlineClass[]): Folder[] {
 function Classes({ outline }: { outline: Outline }) {
   const { course, classes, coming, otherWork } = outline;
   const [all, setAll] = useState(false);
+  const [allFolders, setAllFolders] = useState(false);
   const folders = useMemo(() => toFolders(classes), [classes]);
   const open = all ? folders : folders.slice(0, OPEN_FOLDERS);
   const folded = all ? [] : folders.slice(OPEN_FOLDERS);
+  const closed =
+    allFolders || folded.length <= CLOSED_FOLDERS + 1
+      ? folded
+      : folded.slice(0, CLOSED_FOLDERS);
   const cut = !all && open.some((folder) => folder.classes.length > FIRST_ROWS);
 
   return (
@@ -140,7 +146,7 @@ function Classes({ outline }: { outline: Outline }) {
       ))}
       {folded.length > 0 && (
         <div className="divide-line border-line mt-6 divide-y border-y">
-          {folded.map((folder) => (
+          {closed.map((folder) => (
             <FoldedFolder
               key={folder.id}
               courseId={course.id}
@@ -148,6 +154,16 @@ function Classes({ outline }: { outline: Outline }) {
             />
           ))}
         </div>
+      )}
+      {closed.length < folded.length && (
+        <Button
+          variant="secondary"
+          className="mt-3.5 w-full"
+          onClick={() => setAllFolders(true)}
+        >
+          Show all {folders.length}
+          {folders.every(({ title }) => /^Week \d/.test(title)) && " weeks"}
+        </Button>
       )}
       {otherWork.length > 0 && (
         <Section title="Other assignments">

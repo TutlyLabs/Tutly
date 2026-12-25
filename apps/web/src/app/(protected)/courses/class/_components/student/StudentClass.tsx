@@ -5,6 +5,7 @@ import { Bookmark, ExternalLink, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import {
+  allClassesWords,
   ClassRow,
   type Outline,
   type OutlineClass,
@@ -167,7 +168,7 @@ function Title({
               href={`/statistics/detail?id=${course.id}`}
               className="underline-offset-4 hover:underline"
             >
-              Marked as absent
+              Missed
             </Link>
           )}
         </Parts>
@@ -245,14 +246,14 @@ function BookmarkButton({
 
 /** The class after this one first, then the ones before it. */
 function Around({ outline, classId }: { outline: Outline; classId: string }) {
-  const { course, classes, coming } = outline;
+  const { course, classes } = outline;
   const index = classes.findIndex((item) => item.id === classId);
   const after = index > 0 ? classes[index - 1] : undefined;
   const before = classes.slice(index + 1, index + 1 + AROUND);
   const all = (
     <SectionAction asChild>
       <Link href={`/courses/detail?id=${course.id}`}>
-        All {classes.length + coming.length} classes
+        {allClassesWords(outline)}
       </Link>
     </SectionAction>
   );

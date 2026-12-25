@@ -56,7 +56,7 @@ export function AccountMenu({
         className={
           variant === "row"
             ? "hover:bg-soft data-[state=open]:bg-soft flex w-full cursor-pointer items-center gap-2.5 rounded-full py-1.5 pr-3 pl-2 text-left transition-colors duration-150"
-            : "relative cursor-pointer rounded-full after:absolute after:-inset-1.5"
+            : "relative grid cursor-pointer rounded-full after:absolute after:-inset-1.5"
         }
       >
         <PersonAvatar
