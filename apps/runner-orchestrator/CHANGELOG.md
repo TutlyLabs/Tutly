@@ -1,5 +1,11 @@
 # runner-orchestrator
 
+## 0.4.2
+
+### Patch Changes
+
+- [#237](https://github.com/TutlyLabs/Tutly/pull/237) [`7072988`](https://github.com/TutlyLabs/Tutly/commit/707298839198b756f6fbb364943fcc62cdc5fabc) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add optional tracing and job metrics to the workers. A trace now continues from the web request through the queue to the job.
+
 ## 0.4.1
 
 ### Patch Changes
