@@ -1,8 +1,8 @@
 "use client";
 
 import jsPDF from "jspdf";
-import "jspdf-autotable";
-import type { Styles, UserOptions } from "jspdf-autotable";
+import autoTable from "jspdf-autotable";
+import type { Styles } from "jspdf-autotable";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { api } from "@/trpc/react";
@@ -26,12 +26,6 @@ import day from "@tutly/utils/dayjs";
 
 import type { Course } from "@tutly/db/browser";
 import NoDataFound from "@/components/NoDataFound";
-
-declare module "jspdf" {
-  interface jsPDF {
-    autoTable: (options: UserOptions) => jsPDF;
-  }
-}
 
 export interface DataItem {
   username: string;
@@ -229,7 +223,7 @@ const Report = ({
       }
     });
 
-    doc.autoTable({
+    autoTable(doc, {
       head: [visibleHeaders],
       body: tableData,
       startY: 20,
