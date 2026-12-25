@@ -2,11 +2,14 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import type { TRPCContext } from "../trpc";
+import { enqueueAndForget } from "../jobs/enqueue";
+import { notifyChatMessage } from "../jobs/notify-chat-message";
 import {
   organizationUserFilter,
   requireUser,
   requireUserInOrganization,
 } from "../lib/authorization";
+import { notificationPreview } from "../lib/chat-notifications";
 import {
   idempotencyKeySchema,
   idempotentId,
@@ -20,12 +23,6 @@ const MAX_PINNED_MESSAGES = 100;
 /** The client shows "99+" from here on, so counting further is wasted. */
 const MAX_UNREAD = 100;
 const CHAT_NOTIFICATION_EVENTS = ["DIRECT_MESSAGE", "CHAT_MENTION"] as const;
-
-function notificationPreview(type: string, content: string) {
-  if (type === "IMAGE") return "📷 Photo";
-  if (type === "FILE") return "📎 File";
-  return content.slice(0, 100);
-}
 
 /**
  * Batch tenancy filter for the member-id lists this router accepts. Kept local
@@ -352,80 +349,11 @@ export const chatRouter = createTRPCRouter({
         data: { updatedAt: new Date() },
       });
 
-      // Fire notifications (fire-and-forget)
-      void (async () => {
-        try {
-          const group = await ctx.db.chatGroup.findUnique({
-            where: { id: input.groupId },
-            select: { type: true },
-          });
-          if (!group) return;
-          const sender = await ctx.db.user.findUnique({
-            where: { id: userId },
-            select: { name: true },
-          });
-          const senderName = sender?.name ?? "Someone";
-          const causedObjects = { groupId: input.groupId, messageId: message.id };
-
-          if (group.type === "DIRECT") {
-            // Notify the other person in a DM
-            const other = await ctx.db.groupMember.findFirst({
-              where: { groupId: input.groupId, userId: { not: userId } },
-              select: { userId: true },
-            });
-            if (other) {
-              await ctx.db.notification.create({
-                data: {
-                  message: `${senderName}: ${notificationPreview(input.type, input.content)}`,
-                  eventType: "DIRECT_MESSAGE" as any,
-                  causedObjects,
-                  causedById: userId,
-                  intendedForId: other.userId,
-                  mediumSent: "NOTIFICATION" as any,
-                  customLink: `/community?g=${input.groupId}`,
-                },
-              });
-            }
-          } else if (input.type === "TEXT") {
-            // Detect @mentions and notify mentioned users
-            const mentions = [...input.content.matchAll(/@(\w+)/g)].map((m) => m[1]!);
-            if (mentions.length > 0) {
-              const mentionedUsers = await ctx.db.user.findMany({
-                where: {
-                  username: { in: mentions },
-                  id: { not: userId },
-                  groupMemberships: { some: { groupId: input.groupId } },
-                },
-                select: { id: true },
-              });
-              await ctx.db.notification.createMany({
-                data: mentionedUsers.map((mentionedUser) => ({
-                  message: `${senderName} mentioned you: ${notificationPreview(input.type, input.content)}`,
-                  eventType: "CHAT_MENTION" as const,
-                  causedObjects,
-                  causedById: userId,
-                  intendedForId: mentionedUser.id,
-                  mediumSent: "NOTIFICATION" as const,
-                  customLink: `/community?g=${input.groupId}`,
-                })),
-              });
-            }
-          }
-
-          // The message may have been deleted while notifications were being created.
-          const current = await ctx.db.message.findUnique({
-            where: { id: message.id },
-            select: { deletedAt: true },
-          });
-          if (!current || current.deletedAt) {
-            await ctx.db.notification.deleteMany({
-              where: { causedObjects: { path: ["messageId"], equals: message.id } },
-            });
-          }
-        } catch {
-          // Notification errors should never fail the message send
-        }
-      })();
+      void enqueueAndForget(
+        notifyChatMessage,
+        { messageId: message.id },
+        { key: message.id },
+      );
 
       return message;
     }),

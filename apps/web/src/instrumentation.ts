@@ -6,6 +6,8 @@ export async function register() {
     setOutboundDefaults();
     const { startInstrumentation } = await import("./server/instrumentation");
     await startInstrumentation();
+    const { startJobs } = await import("@tutly/api/jobs/start");
+    startJobs();
   }
 }
 

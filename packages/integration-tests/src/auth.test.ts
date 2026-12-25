@@ -1,13 +1,13 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Organization } from "@tutly/db";
 import { db } from "@tutly/db";
 
 import type { TestUser } from "./harness/factories";
+import { outbox } from "./harness/email";
 import { expectError } from "./harness/expect";
 import { createOrganization, createUser, uid } from "./harness/factories";
 import { as, Browser } from "./harness/session";
-import { outbox } from "./harness/stubs/resend";
 
 const PASSWORD = "correct-horse-battery";
 const NEW_PASSWORD = "a-brand-new-password";
@@ -178,7 +178,11 @@ describe("password reset", () => {
     });
     expect(response.ok).toBe(true);
 
-    const email = outbox.find(({ to }) => to.includes(user.email!));
+    const email = await vi.waitFor(() => {
+      const found = outbox.find(({ to }) => to.includes(user.email!));
+      expect(found).toBeDefined();
+      return found;
+    });
     const token = /\/reset-password\/([^"?\s]+)/.exec(email?.body ?? "")?.[1];
     expect(token).toBeTruthy();
 

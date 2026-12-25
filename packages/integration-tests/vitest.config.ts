@@ -21,7 +21,6 @@ export default defineConfig({
         find: /^\.\/ffmpeg\.js$/,
         replacement: local("src/harness/stubs/ffmpeg.ts"),
       },
-      { find: /^resend$/, replacement: local("src/harness/stubs/resend.ts") },
       {
         find: /^flydrive\/drivers\/s3$/,
         replacement: local("src/harness/stubs/s3-driver.ts"),

@@ -12,6 +12,18 @@
       "types": "./src/lib/outbound.ts",
       "default": "./src/lib/outbound.ts"
     },
+    "./jobs/enqueue": {
+      "types": "./src/jobs/enqueue.ts",
+      "default": "./src/jobs/enqueue.ts"
+    },
+    "./jobs/send-email": {
+      "types": "./src/jobs/send-email.ts",
+      "default": "./src/jobs/send-email.ts"
+    },
+    "./jobs/start": {
+      "types": "./src/jobs/start.ts",
+      "default": "./src/jobs/start.ts"
+    },
     "./lib/authorization": {
       "types": "./src/lib/authorization.ts",
       "default": "./src/lib/authorization.ts"
@@ -60,8 +72,11 @@
     "@tutly/telemetry": "workspace:*",
     "@tutly/utils": "workspace:*",
     "bcryptjs": "^3.0.3",
+    "bullmq": "^5.81.6",
     "cheerio": "^1.2.0",
+    "cron-parser": "4.9.0",
     "firebase-admin": "^13.10.0",
+    "ioredis": "^5.11.1",
     "superjson": "2.2.7",
     "zod": "^4.6.7"
   },

@@ -30,6 +30,8 @@ vi.mock("@tutly/db", () => ({ db: {} }));
 const NO_EFFECT = [
   /^superAdmin\./,
   /^features\./,
+  // The import job calls users.bulkUpsert, which is listed.
+  /^userImports\./,
   /^(aiQuery|gemini|sandbox|serviceConnections|deviceTokens|codingPlatforms)\./,
   /^(chat|bookmarks|notes|notifications|holidays|folders|fileupload|videos|oauth|doubts)\./,
   /^assignments\.(updateWorkspaceConfig|createWorkspaceStarterUpload)$/,
