@@ -6,6 +6,7 @@ import { Plus, UserRoundPlus, Users } from "lucide-react";
 
 import { CoursePicker, scopesOf } from "@/components/learn/CoursePicker";
 import { groupCourses } from "@/lib/batches";
+import { hasName } from "@/lib/class-names";
 import { capital, dayName } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -18,7 +19,7 @@ import { AddBar } from "./AddBar";
 import { NewWorkDialog } from "./NewWorkDialog";
 import { RecentClasses } from "./RecentClasses";
 import { StaffHomeSkeleton } from "./StaffHomeSkeleton";
-import { LookAt, ToMark } from "./StaffPanels";
+import { LookAt, ToMark, Unnamed } from "./StaffPanels";
 
 export default function InstructorHome() {
   const teaching = api.home.teaching.useQuery();
@@ -74,6 +75,7 @@ export default function InstructorHome() {
   const classes = teaching.data.classes.filter(({ courseId }) =>
     courseIds.includes(courseId),
   );
+  const unnamed = classes.filter(({ title }) => !hasName(title));
   const places = courseIds.map((id) => ({ id, label: labels.get(id) ?? "" }));
 
   return (
@@ -106,6 +108,10 @@ export default function InstructorHome() {
           </div>
           <aside className="flex flex-col gap-4 max-lg:mt-7">
             <PeoplePanels courseIds={courseIds} />
+            <Unnamed
+              count={unnamed.length}
+              href={`/courses/names?id=${unnamed[0]?.courseId}`}
+            />
           </aside>
         </div>
       )}
