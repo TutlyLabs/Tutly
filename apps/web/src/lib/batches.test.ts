@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupCourses } from "./batches";
+import { groupCourses, inTeachingOrder } from "./batches";
 
 const groups = (...titles: string[]) =>
   groupCourses(titles.map((title) => ({ id: title, title }))).map(
@@ -30,4 +30,35 @@ describe("groupCourses", () => {
       ["Web (Batch-1)", ["Web (Batch-1)"]],
     ]);
   });
+});
+
+it("orders classes by day, number and batch, not by the hour", () => {
+  const held = (courseId: string, number: number | null, day: string) => ({
+    courseId,
+    number,
+    heldAt: new Date(`2026-12-${day}Z`),
+  });
+  const labels = new Map([
+    ["one", "Batch-1"],
+    ["two", "Batch-2"],
+  ]);
+  const classes = [
+    held("two", 51, "19T12:00"),
+    held("two", 52, "21T10:00"),
+    held("one", 51, "19T06:00"),
+    held("one", null, "21T12:00"),
+    held("one", 52, "21T06:00"),
+  ];
+  expect(
+    inTeachingOrder(classes, labels).map(({ courseId, number }) => [
+      number,
+      courseId,
+    ]),
+  ).toEqual([
+    [52, "one"],
+    [52, "two"],
+    [null, "one"],
+    [51, "one"],
+    [51, "two"],
+  ]);
 });
