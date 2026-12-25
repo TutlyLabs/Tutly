@@ -2,7 +2,11 @@ import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
 
-function counted(count: number, singular: string, plural = `${singular}s`) {
+export function counted(
+  count: number,
+  singular: string,
+  plural = `${singular}s`,
+) {
   return count > 0 ? `${count} ${count === 1 ? singular : plural}` : null;
 }
 

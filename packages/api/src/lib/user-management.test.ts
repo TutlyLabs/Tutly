@@ -55,7 +55,10 @@ describe("account management", () => {
     const db = {
       user: {
         findUnique: vi.fn().mockResolvedValue(target),
-        findFirst: vi.fn().mockResolvedValue(target),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ _count: {} }),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ ...target, email: "t@example.com" }]),
         update: vi.fn().mockResolvedValue(target),
         delete: vi.fn().mockResolvedValue(target),
       },
@@ -65,6 +68,7 @@ describe("account management", () => {
         updateMany: vi.fn(),
       },
       session: { deleteMany: vi.fn() },
+      submission: { count: vi.fn().mockResolvedValue(0) },
       $transaction: (run: (tx: unknown) => unknown) => run(db),
     };
     return db;

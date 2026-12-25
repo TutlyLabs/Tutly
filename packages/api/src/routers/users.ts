@@ -11,8 +11,12 @@ import {
 } from "../lib/authorization";
 import {
   assertCanManageAccount,
+  deleteUnusedAccount,
   publicProfileDetails,
+  requireFreeIdentities,
   requireManageableUser,
+  saveCredentialPassword,
+  storingIdentity,
   userTableFilters,
   userTableSort,
 } from "../lib/user-management";
@@ -242,18 +246,9 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      const existingUser = await ctx.db.user.findUnique({
-        where: { username: input.username },
-      });
+      await requireFreeIdentities(ctx.db, [input]);
 
-      if (existingUser) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: "That username is already taken",
-        });
-      }
-
-      return await ctx.db.$transaction(async (tx) => {
+      const creation = ctx.db.$transaction(async (tx) => {
         const createdUser = await tx.user.create({
           data: {
             name: input.name,
@@ -280,6 +275,7 @@ export const usersRouter = createTRPCRouter({
 
         return createdUser;
       });
+      return storingIdentity(creation);
     }),
 
   updateUser: staffProcedure
@@ -295,16 +291,19 @@ export const usersRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       assertCanAssignRole(ctx.session.user.role, input.role);
       await requireManageableUser(ctx, input.id);
+      await requireFreeIdentities(ctx.db, [input]);
 
-      return await ctx.db.user.update({
-        where: { id: input.id },
-        data: {
-          name: input.name,
-          username: input.username,
-          email: input.email,
-          role: input.role as Role,
-        },
-      });
+      return storingIdentity(
+        ctx.db.user.update({
+          where: { id: input.id },
+          data: {
+            name: input.name,
+            username: input.username,
+            email: input.email,
+            role: input.role as Role,
+          },
+        }),
+      );
     }),
 
   deleteUser: staffProcedure
@@ -316,7 +315,7 @@ export const usersRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await requireManageableUser(ctx, input.id);
 
-      await ctx.db.user.delete({ where: { id: input.id } });
+      await deleteUnusedAccount(ctx.db, input.id);
     }),
 
   bulkUpsert: staffProcedure
@@ -343,17 +342,25 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      return await Promise.all(
+      const colleagues = await ctx.db.user.findMany({
+        where: {
+          email: { in: input.map((row) => row.email) },
+          organizationId: ctx.session.user.organization.id,
+        },
+        select: { id: true, email: true, role: true },
+      });
+      for (const colleague of colleagues) {
+        assertCanManageAccount(ctx.session.user, colleague);
+      }
+      const byEmail = new Map(colleagues.map((user) => [user.email, user]));
+      await requireFreeIdentities(
+        ctx.db,
+        input.map((row) => ({ ...row, id: byEmail.get(row.email)?.id })),
+      );
+
+      const writes = Promise.all(
         input.map(async (userData) => {
-          const existingUser = await ctx.db.user.findFirst({
-            where: {
-              email: userData.email,
-              organizationId: ctx.session.user.organization?.id,
-            },
-          });
-          if (existingUser) {
-            assertCanManageAccount(ctx.session.user, existingUser);
-          }
+          const existingUser = byEmail.get(userData.email);
 
           const hashedPassword =
             "password" in userData && userData.password
@@ -371,30 +378,16 @@ export const usersRouter = createTRPCRouter({
                 },
               });
               if (hashedPassword) {
-                await tx.account.updateMany({
-                  where: {
-                    userId: existingUser.id,
-                    providerId: "credential",
-                  },
-                  data: { password: hashedPassword },
-                });
+                await saveCredentialPassword(
+                  tx,
+                  existingUser.id,
+                  hashedPassword,
+                );
                 await tx.session.deleteMany({
                   where: { userId: existingUser.id },
                 });
               }
               return updatedUser;
-            });
-          }
-
-          // For new users, check if username already exists
-          const usernameExists = await ctx.db.user.findUnique({
-            where: { username: userData.username },
-          });
-
-          if (usernameExists) {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message: "One or more usernames are already taken",
             });
           }
 
@@ -426,6 +419,7 @@ export const usersRouter = createTRPCRouter({
           });
         }),
       );
+      return storingIdentity(writes);
     }),
 
   instructor_resetPassword: staffProcedure
