@@ -17,7 +17,12 @@ import type { Role } from "@tutly/db/browser";
 
 import type { CustomSessionInput, CustomSessionResult } from "./session";
 import { hasPermission } from "./access-control";
-import { ac, ROLES } from "./permissions";
+import {
+  ADMIN_PLUGIN_ROLES,
+  assertCanImpersonate,
+  DISABLED_ADMIN_PATHS,
+} from "./admin-policy";
+import { ac } from "./permissions";
 
 export interface CreateServerAuthOptions {
   secret: string;
@@ -186,7 +191,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         ac,
         adminRoles: ["ADMIN", "INSTRUCTOR", "SUPER_ADMIN"],
         impersonationSessionDuration: 60 * 60,
-        roles: ROLES,
+        roles: ADMIN_PLUGIN_ROLES,
       }),
       ...(opts.mcp
         ? [
@@ -223,7 +228,18 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
       // Must stay last: it overrides /get-session.
       customSession(opts.customSessionHandler),
     ],
-    ...(opts.mcp && { disabledPaths: ["/token"] }),
+    disabledPaths: [...DISABLED_ADMIN_PATHS, ...(opts.mcp ? ["/token"] : [])],
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const { impersonatedBy } = session as { impersonatedBy?: string };
+            if (!impersonatedBy) return;
+            await assertCanImpersonate(opts.db, impersonatedBy, session.userId);
+          },
+        },
+      },
+    },
     hooks: {
       // Prisma lists can't be null, so an unscoped client would read back
       // with no scopes rather than inheriting the provider's.
