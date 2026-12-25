@@ -7,6 +7,7 @@ import {
   requireClassManageAccess,
   requireClassReadAccess,
 } from "../../lib/authorization";
+import { recordAct } from "../../lib/engagement/record-act";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import { dryRunSchema, requireGrant } from "./shared";
 
@@ -320,6 +321,7 @@ export const agentAttendanceRouter = createTRPCRouter({
         });
       });
 
+      recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return {
         dryRun: false as const,
         written: written.count,
@@ -344,6 +346,7 @@ export const agentAttendanceRouter = createTRPCRouter({
       const deleted = await ctx.db.attendance.deleteMany({
         where: { classId: input.classId },
       });
+      recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return { dryRun: false as const, deleted: deleted.count };
     }),
 });

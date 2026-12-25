@@ -21,6 +21,7 @@ import {
 } from "../lib/authorization";
 import { createOutboundFetch } from "../lib/outbound";
 import { AWS_BUCKET_NAME, AWS_S3_URL, s3Client } from "../lib/s3";
+import { recordAct } from "../lib/engagement/record-act";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -540,6 +541,11 @@ export const videosRouter = createTRPCRouter({
             ? { durationSec: input.durationSec }
             : {}),
         },
+      });
+      recordAct(ctx.db, {
+        type: "video.watched",
+        userId,
+        videoId: input.videoId,
       });
       return { success: true };
     }),

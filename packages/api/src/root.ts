@@ -14,6 +14,7 @@ import { deviceTokensRouter } from "./routers/deviceTokens";
 import { doubtsRouter } from "./routers/doubts";
 import { driveRouter } from "./routers/drive";
 import { featureFlagsRouter } from "./routers/featureFlags";
+import { featuresRouter } from "./routers/features";
 import { fileUploadRouter } from "./routers/fileupload";
 import { foldersRouter } from "./routers/folders";
 import { geminiRouter } from "./routers/gemini";
@@ -57,6 +58,7 @@ export const appRouter = createTRPCRouter({
   doubts: doubtsRouter,
   drive: driveRouter,
   featureFlags: featureFlagsRouter,
+  features: featuresRouter,
   fileupload: fileUploadRouter,
   folders: foldersRouter,
   gemini: geminiRouter,

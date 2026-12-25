@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseIndiaTime } from "./india-time";
+import { parseDueDate, parseIndiaTime } from "./india-time";
 
 const SIX_PM = new Date("2026-12-16T12:30:00.000Z");
 
@@ -22,5 +22,20 @@ describe("parseIndiaTime", () => {
 
   it("leaves days alone", () => {
     expect(parseIndiaTime("2026-12-16")).toEqual(new Date("2026-12-16"));
+  });
+});
+
+describe("parseDueDate", () => {
+  it("ends a plain day at midnight in India, not at 5:30 in the morning", () => {
+    const due = parseDueDate(new Date("2026-12-30"));
+    expect(due).toEqual(new Date("2026-12-30T18:29:59.000Z"));
+    expect(due.toLocaleString("en-GB", { timeZone: "Asia/Kolkata" })).toBe(
+      "30/12/2026, 23:59:59",
+    );
+  });
+
+  it("keeps a date that has a time", () => {
+    const due = new Date("2026-12-30T12:00:00.000Z");
+    expect(parseDueDate(due)).toBe(due);
   });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { recordAct } from "../lib/engagement/record-act";
 import { requireSubmissionReviewAccess } from "../lib/workspace-access";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
@@ -94,6 +95,10 @@ export const reviewsRouter = createTRPCRouter({
         });
       }
 
+      recordAct(ctx.db, {
+        type: "submission.marked",
+        submissionId: submission.id,
+      });
       return review;
     }),
 });

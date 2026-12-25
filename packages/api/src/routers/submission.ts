@@ -61,6 +61,7 @@ import {
   workspaceArtifactBucket,
 } from "../lib/workspace-artifacts";
 import { defaultWorkspaceConfig } from "../lib/workspace-config";
+import { recordAct } from "../lib/engagement/record-act";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -294,6 +295,10 @@ export const submissionRouter = createTRPCRouter({
 
       if (run) void enqueueTestRun(run.id);
 
+      recordAct(ctx.db, {
+        type: "submission.submitted",
+        submissionId: submission.id,
+      });
       return submission;
     }),
 
@@ -343,7 +348,8 @@ export const submissionRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireSubmissionReviewAccess(ctx, input.submissionId);
+      const { attachmentId: assignmentId, enrolledUser } =
+        await requireSubmissionReviewAccess(ctx, input.submissionId);
 
       await ctx.db.submission.delete({
         where: {
@@ -352,6 +358,11 @@ export const submissionRouter = createTRPCRouter({
         },
       });
 
+      recordAct(ctx.db, {
+        type: "submission.removed",
+        assignmentId,
+        username: enrolledUser.username,
+      });
       return { id: input.submissionId };
     }),
 
@@ -402,6 +413,10 @@ export const submissionRouter = createTRPCRouter({
           attachmentId: input.assignmentId,
           submissionLink: input.externalLink,
         },
+      });
+      recordAct(ctx.db, {
+        type: "submission.submitted",
+        submissionId: submission.id,
       });
       return submission;
     }),
@@ -870,6 +885,10 @@ export const submissionRouter = createTRPCRouter({
         },
       );
 
+      recordAct(ctx.db, {
+        type: "submission.submitted",
+        submissionId: submitted.id,
+      });
       return {
         submission: submitted,
         upload,
