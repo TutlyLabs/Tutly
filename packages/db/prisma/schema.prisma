@@ -157,6 +157,14 @@ model User {
   messagesSent     Message[]         @relation("MessagesSent")
   reactions        MessageReaction[] @relation("Reactions")
 
+  publicProfile     PublicProfile?
+  profileHandles    ProfileHandle[]
+  profilePins       ProfilePin[]
+  connectedAccounts ConnectedAccount[]
+  profileViews      ProfileViewCount[]
+  mentorQuotes      MentorQuote[]
+  skillsConfirmed   AssignmentSkill[]
+
   banned     Boolean?  @default(false)
   banReason  String?
   banExpires DateTime?
@@ -822,6 +830,7 @@ model Attachment {
   testRuns        SubmissionTestRun[]
   portSessions    PortSession[]
   reviews         SubmissionReview[]
+  skills          AssignmentSkill[]
 
   showcaseBlocked Boolean @default(false)
 
@@ -847,6 +856,8 @@ model submission {
   testRuns     SubmissionTestRun[]
   portSessions PortSession[]
   review       SubmissionReview?
+  profilePins  ProfilePin[]
+  mentorQuotes MentorQuote[]
 
   overallFeedback String?
 
@@ -2288,4 +2299,190 @@ model IssuedCertificate {
 
   @@unique([userId, courseId, revision])
   @@index([courseId])
+}
+
+// ─── Public profile ───────────────────────────────────────────────────────────
+
+enum ProfileAudience {
+  ONLY_ME
+  COLLEGE
+  ANYONE
+}
+
+/// What a person chose about their public page. No row means nothing was chosen,
+/// which means `COLLEGE`: signed-in people of the same organisation only.
+model PublicProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The current handle; `ProfileHandle` also keeps the earlier ones.
+  handle          String?        @unique
+  currentHandle   ProfileHandle? @relation(fields: [handle], references: [handle], onDelete: SetNull)
+  handleChangedAt DateTime?
+
+  audience         ProfileAudience @default(COLLEGE)
+  // Section to audience, for sections held back; never wider than `audience`.
+  sections         Json            @default("{}")
+  searchable       Boolean         @default(false)
+  contactOn        Boolean         @default(false)
+  // Confirmed being 18 or older; empty counts as under 18.
+  adultConfirmedAt DateTime?
+  publishedAt      DateTime?
+
+  openTo       String[] @default([])
+  setupStep    Int      @default(0)
+  dismissed    String[] @default([])
+  imageVersion Int      @default(0)
+
+  // Set when staff took the page back to the college.
+  restrictedAt     DateTime?
+  restrictedReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Every handle ever taken. A handle is never given to a second person.
+model ProfileHandle {
+  handle String  @id
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // Set when the owner moved on; links are forwarded until then.
+  forwardsUntil DateTime?
+
+  profile PublicProfile?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ProfileViewCount {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month  String @db.VarChar(7)
+  views  Int    @default(0)
+
+  @@unique([userId, month])
+}
+
+model Skill {
+  key       String   @id
+  name      String
+  aliases   String[] @default([])
+  groupName String
+
+  assignments AssignmentSkill[]
+
+  createdAt DateTime @default(now())
+}
+
+/// A suggestion until staff confirm it; only confirmed ones count as evidence.
+model AssignmentSkill {
+  id           String     @id @default(uuid())
+  assignmentId String
+  assignment   Attachment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  skillKey     String
+  skill        Skill      @relation(fields: [skillKey], references: [key], onDelete: Cascade)
+
+  confirmedById String?
+  confirmedBy   User?     @relation(fields: [confirmedById], references: [id], onDelete: SetNull)
+  confirmedAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([assignmentId, skillKey])
+  @@index([skillKey])
+}
+
+enum PreviewStatus {
+  NONE
+  QUEUED
+  READY
+  FAILED
+}
+
+/// A project on the profile. Without a submission the student added it, and it
+/// carries no mark.
+model ProfilePin {
+  id           String      @id @default(uuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submissionId String?
+  submission   submission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  slug     String
+  title    String
+  summary  String?
+  learned  String?          @db.Text
+  url      String?
+  codeUrl  String?
+  skills   String[]         @default([])
+  position Int              @default(0)
+  // Empty follows the projects section.
+  audience ProfileAudience?
+
+  imageUrl      String?
+  previewUrl    String?
+  previewStatus PreviewStatus @default(NONE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, slug])
+  @@unique([userId, submissionId])
+}
+
+enum QuoteStatus {
+  ASKED
+  APPROVED
+  WITHDRAWN
+}
+
+/// A sentence of feedback the mentor allows on the student's page.
+model MentorQuote {
+  id           String     @id @default(uuid())
+  submissionId String
+  submission   submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  mentorId     String
+  mentor       User       @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+
+  text      String
+  status    QuoteStatus @default(ASKED)
+  showName  Boolean     @default(false)
+  decidedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([submissionId, mentorId])
+  @@index([mentorId, status])
+}
+
+/// An account on another site. Its numbers are shown only once it is confirmed.
+model ConnectedAccount {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site   String
+  handle String
+
+  // "<site>:<handle>" once confirmed, so nobody else can claim the account.
+  confirmedKey  String?   @unique
+  confirmedAt   DateTime?
+  code          String?
+  codeExpiresAt DateTime?
+
+  stats     Json?
+  fetchedAt DateTime?
+  isMissing Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, site])
+  @@index([fetchedAt])
 }
