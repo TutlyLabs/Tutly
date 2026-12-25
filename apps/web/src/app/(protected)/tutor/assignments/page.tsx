@@ -5,12 +5,11 @@ import {
   PageHeaderSkeleton,
 } from "@/components/loader/Skeletons";
 import NoDataFound from "@/components/NoDataFound";
-import { PullToRefresh } from "@/components/native/PullToRefresh";
 import { api } from "@/trpc/react";
 import AssignmentBoard from "@/app/(protected)/assignments/_components/AssignmentBoard";
 
 export default function TutorAssignmentsPage() {
-  const q = api.assignments.getAssignmentsPageData.useQuery();
+  const q = api.assignments.getBoardCourses.useQuery();
 
   if (q.isLoading) {
     return (
@@ -28,17 +27,13 @@ export default function TutorAssignmentsPage() {
     );
   }
 
-  const { courses, assignments } = q.data;
+  if (q.data.length === 0) {
+    return (
+      <div className="mt-20 p-4 text-center font-semibold">
+        <NoDataFound message="No Course available" />
+      </div>
+    );
+  }
 
-  return (
-    <PullToRefresh onRefresh={() => q.refetch()}>
-      {!courses || courses.length === 0 ? (
-        <div className="mt-20 p-4 text-center font-semibold">
-          <NoDataFound message="No Course available" />
-        </div>
-      ) : (
-        <AssignmentBoard courses={courses} assignments={assignments} />
-      )}
-    </PullToRefresh>
-  );
+  return <AssignmentBoard courses={q.data} />;
 }

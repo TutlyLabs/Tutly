@@ -1,131 +1,126 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { UserLink } from "@/components/UserLink";
+import { useEffect, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
 
-import SortBy from "./SortBy";
+import { ListSkeleton } from "@/components/loader/Skeletons";
+import { UserLink } from "@/components/UserLink";
+import { api } from "@/trpc/react";
+import { cn } from "@tutly/utils";
+import { Button } from "@tutly/ui/button";
+
+import SortBy, { toReviewSort } from "./SortBy";
+
+const PAGE_SIZE = 50;
 
 export const SubmissionList = ({
   assignmentId,
-  assignment,
-  submissions,
-  searchParams,
+  maxSubmissions,
+  submissionId,
   username,
 }: {
-  assignmentId: any;
-  assignment: any;
-  submissions: any;
-  searchParams: any;
-  username: any;
+  assignmentId: string;
+  maxSubmissions?: number | null;
+  submissionId?: string;
+  username?: string;
 }) => {
   const router = useRouter();
-  const sortBy = searchParams?.sortBy || "username";
+  const searchParams = useSearchParams();
+  const sort = toReviewSort(searchParams.get("sortBy"));
+  const listKey = [assignmentId, username, sort].join();
+  // The list opens on the page with the submission the address names.
+  const [opened, setOpened] = useState({ listKey, submissionId });
+  const [chosen, setChosen] = useState<{ listKey: string; page: number }>();
+  if (opened.listKey !== listKey) setOpened({ listKey, submissionId });
+
+  const { data, isLoading } = api.assignments.listSubmissionsToReview.useQuery(
+    {
+      assignmentId,
+      username,
+      sort,
+      limit: PAGE_SIZE,
+      ...(chosen?.listKey === listKey
+        ? { page: chosen.page }
+        : { submissionId: opened.submissionId }),
+    },
+    { placeholderData: keepPreviousData },
+  );
+  const page = data?.page ?? 1;
+  const isListed = data?.items.some(({ id }) => id === submissionId);
 
   useEffect(() => {
-    if (searchParams?.submissionId) {
-      const element = document.getElementById(
-        `submission-${searchParams.submissionId}`,
-      );
-      if (element) {
-        element.scrollIntoView({ block: "center" });
-      }
-    }
-  }, [searchParams?.submissionId]);
+    if (!isListed) return;
+    document
+      .getElementById(`submission-${submissionId}`)
+      ?.scrollIntoView({ block: "center" });
+  }, [submissionId, isListed]);
 
-  submissions = submissions.sort((a: any, b: any) => {
-    if (sortBy == "username") {
-      return a.enrolledUser.username.localeCompare(b.enrolledUser.username);
-    } else if (sortBy == "points") {
-      return b.points.length - a.points.length;
-    } else if (sortBy == "submissionCount") {
-      return a.submissionCount - b.submissionCount;
-    } else if (sortBy == "submissionIndex") {
-      return a.submissionIndex - b.submissionIndex;
-    } else if (sortBy == "submissionDate") {
-      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    }
-  });
+  const open = (id: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("submissionId", id);
+    router.push(`/assignments/evaluate?${params.toString()}`);
+  };
 
   return (
     <div className="h-full overflow-y-auto">
       <SortBy />
       <div className="border-b p-2">
         <p className="text-sm font-semibold">
-          Submissions {assignment && `(max:${assignment?.maxSubmissions})`}
+          Submissions {maxSubmissions != null && `(max:${maxSubmissions})`}
         </p>
         <p className="text-xs text-slate-600">
-          {
-            submissions.filter(
-              (submission: any) => submission?.points.length === 0,
-            ).length
-          }{" "}
-          un-evaluated / {submissions.length} total
+          {data?.unevaluated ?? 0} un-evaluated / {data?.total ?? 0} total
         </p>
       </div>
-      <div>
-        {Array.isArray(submissions) &&
-          submissions.map((singleSubmission: any, index) => {
-            if (!singleSubmission) return null;
-            let hrefLink = username
-              ? `/assignments/evaluate?id=${assignmentId}&username=${singleSubmission.enrolledUser.username}&submissionId=${singleSubmission.id}`
-              : `/assignments/evaluate?id=${assignmentId}&submissionId=${singleSubmission.id}`;
-
-            const sortBy = searchParams?.sortBy;
-            const isReviewed =
-              singleSubmission.review?.status === "REVIEWED" ||
-              singleSubmission.review?.status === "AUTO_SCORED";
-
-            if (sortBy) {
-              if (username) {
-                hrefLink = `/assignments/evaluate?id=${assignmentId}&username=${singleSubmission.enrolledUser.username}&submissionId=${singleSubmission.id}&sortBy=${sortBy}`;
-              } else {
-                hrefLink = `/assignments/evaluate?id=${assignmentId}&submissionId=${singleSubmission.id}&sortBy=${sortBy}`;
-              }
-            }
-
-            if (singleSubmission.id === searchParams?.submissionId) {
-              hrefLink = `${hrefLink}#submission-${singleSubmission.id}`;
-            }
-
-            return (
-              <div
-                key={index}
-                id={
-                  singleSubmission.id === searchParams?.submissionId
-                    ? `submission-${singleSubmission.id}`
-                    : undefined
-                }
-                onClick={() => router.push(hrefLink)}
-                className={`cursor-pointer border-b p-2 hover:bg-gray-100 hover:text-blue-500 ${
-                  singleSubmission.id == searchParams?.submissionId &&
-                  "bg-gray-100 text-blue-500"
-                } ${isReviewed && "text-green-500"}`}
-              >
-                <p className="flex items-center gap-1 text-sm">
-                  <UserLink
-                    username={singleSubmission.enrolledUser.username}
-                    target="_blank"
-                    stopPropagation
-                    className="hover:text-blue-600"
-                  >
-                    {singleSubmission.enrolledUser.username}
-                  </UserLink>
-                  {singleSubmission.submissionCount > 1 &&
-                    ` (${singleSubmission.submissionIndex}/${singleSubmission.submissionCount})`}
-                </p>
-                <p className="text-xs text-slate-600">
-                  {singleSubmission.enrolledUser.user.name}
-                </p>
-                {!assignment && (
-                  <p className="text-xs text-slate-600">
-                    {singleSubmission?.assignment?.title}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-      </div>
+      {isLoading && <ListSkeleton rows={6} />}
+      {data?.items.map((item) => (
+        <div
+          key={item.id}
+          id={`submission-${item.id}`}
+          onClick={() => open(item.id)}
+          className={cn(
+            "cursor-pointer border-b p-2 hover:bg-gray-100 hover:text-blue-500",
+            item.id === submissionId && "bg-gray-100 text-blue-500",
+            item.reviewed && "text-green-500",
+          )}
+        >
+          <p className="flex items-center gap-1 text-sm">
+            <UserLink
+              username={item.username}
+              target="_blank"
+              stopPropagation
+              className="hover:text-blue-600"
+            >
+              {item.username}
+            </UserLink>
+            {item.submissionCount > 1 &&
+              ` (${item.submissionIndex}/${item.submissionCount})`}
+          </p>
+          <p className="text-xs text-slate-600">{item.name}</p>
+        </div>
+      ))}
+      {data && data.totalPages > 1 && (
+        <div className="flex items-center justify-between p-2 text-xs">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setChosen({ listKey, page: page - 1 })}
+          >
+            Previous
+          </Button>
+          {page}/{data.totalPages}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= data.totalPages}
+            onClick={() => setChosen({ listKey, page: page + 1 })}
+          >
+            Next
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
