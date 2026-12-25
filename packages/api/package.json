@@ -12,6 +12,10 @@
       "types": "./src/lib/outbound.ts",
       "default": "./src/lib/outbound.ts"
     },
+    "./lib/rate-limit": {
+      "types": "./src/lib/rate-limit.ts",
+      "default": "./src/lib/rate-limit.ts"
+    },
     "./jobs/enqueue": {
       "types": "./src/jobs/enqueue.ts",
       "default": "./src/jobs/enqueue.ts"

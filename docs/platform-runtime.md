@@ -30,6 +30,33 @@ a Redis failure and hidden from the caller.
 
 Each server process opens one connection for this client.
 
+## Rate limits
+
+Limits follow the account, because a whole college can share one address. Limits
+per address exist only to stop floods. Each limit allows its full amount at once
+and then refills evenly.
+
+| What                                | Limit                  | Counted per         |
+| ----------------------------------- | ---------------------- | ------------------- |
+| Any API procedure                   | 600 per minute         | user                |
+| Any API procedure, signed out       | 6,000 per minute       | address             |
+| Sign-in                             | 10 per 5 minutes       | account and address |
+| Sign-in                             | 50 per 15 minutes      | account             |
+| Sign-in                             | 1,200 per 5 minutes    | address             |
+| Password reset email                | 3 per 15 minutes       | account             |
+| Uploads, AI, search, code execution | see `PROCEDURE_LIMITS` | user                |
+
+- Procedure limits live in `packages/api/src/lib/rate-limit.ts`, sign-in limits
+  in `packages/auth/src/rate-limit.ts`.
+- A batched request is charged once per call inside it.
+- A refused call returns 429 with the wait in the message, in
+  `error.data.retryAfterSeconds`, and in the `Retry-After` header when the
+  response is not streamed.
+- Counters live in Redis and are shared by every server process. Without Redis
+  each process counts on its own.
+- The caller's address comes from `resolveClientIp`, which ignores anything the
+  caller could have added to the forwarding headers.
+
 ## Cached reads
 
 Only reads that are both expensive and shared are cached, at the moment the
@@ -110,7 +137,7 @@ runs. Reports are not queued, because they take well under a second.
 
 | State                                     | With several servers                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
-| Cache, jobs                               | Shared through Redis. Without Redis each server has its own.                   |
+| Rate limits, cache, jobs                  | Shared through Redis. Without Redis each server has its own.                   |
 | Sessions, sign-in state                   | In the database and in signed cookies                                          |
 | Circuit breakers, loads in progress       | Per server on purpose. The worst case is one extra attempt per server.         |
 | Database, storage, Redis and push clients | One set per server. Count database connections before adding servers.          |

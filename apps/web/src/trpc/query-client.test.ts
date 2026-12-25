@@ -1,13 +1,14 @@
 import { TRPCClientError } from "@trpc/client";
-import { describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createQueryClient } from "./query-client";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
-function trpcError(code: string, httpStatus: number) {
-  return new TRPCClientError(code, {
-    result: { error: { message: code, code: -1, data: { code, httpStatus } } },
+function trpcError(code: string, httpStatus: number, message = code) {
+  return new TRPCClientError(message, {
+    result: { error: { message, code: -1, data: { code, httpStatus } } },
   });
 }
 
@@ -45,5 +46,29 @@ describe("createQueryClient", () => {
     await failQuery(onUnauthorized, trpcError("FORBIDDEN", 403));
     await failMutation(onUnauthorized, new Error("network"));
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  describe("when calls are rate limited", () => {
+    beforeEach(() => {
+      vi.stubGlobal("window", {});
+      vi.mocked(toast.error).mockClear();
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("shows the wait once for a whole page of calls and does not retry", async () => {
+      const message = "Too many requests. Please try again in 12 seconds.";
+      const queryFn = vi.fn(() =>
+        Promise.reject(trpcError("TOO_MANY_REQUESTS", 429, message)),
+      );
+      const client = createQueryClient();
+      await client
+        .fetchQuery({ queryKey: ["q"], queryFn })
+        .catch(() => undefined);
+
+      expect(queryFn).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledWith(message, {
+        id: "rate-limited",
+      });
+    });
   });
 });
