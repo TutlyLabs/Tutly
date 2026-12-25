@@ -140,6 +140,27 @@ describe("a bad release rolls back", () => {
     expectRolledBack(sim, await failure(deploy(sim.world, plan())));
   });
 
+  it("to an image that reports a placeholder instead of its revision", async () => {
+    const before = { ok: true, reachable: true, version: "old" };
+    const previous = { digest: OLD.digest, version: "revision-from-the-label" };
+    for (const behaviour of [{ broken: true }, { neverHealthy: true }]) {
+      const sim = createWorld({ behaviour });
+      expectRolledBack(sim, await failure(deploy(sim.world, plan({ previous, before }))));
+    }
+  });
+
+  it("to an image without a health check at all", async () => {
+    const before = { ok: false, reachable: true };
+    const previous = { digest: OLD.digest, version: "revision-from-the-label" };
+    const sim = createWorld({ behaviour: { broken: true } });
+    const probe = sim.world.probe;
+    sim.world.probe = async () => {
+      const sample = await probe();
+      return sample.version === "old" ? before : sample;
+    };
+    expectRolledBack(sim, await failure(deploy(sim.world, plan({ previous, before }))));
+  });
+
   it("when the previous image predates the version endpoint", async () => {
     const sim = createWorld({ behaviour: { broken: true } });
     const error = await failure(deploy(sim.world, plan({ previous: { digest: OLD.digest } })));

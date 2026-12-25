@@ -8,7 +8,7 @@ Pushing a `web@x.y.z` tag builds an image and deploys it in these steps:
 4. **Verify.** Waits until `/api/health/ready` reports the new version, runs the smoke tests again, then watches for a minute.
 5. **Record or roll back.** A good image becomes `known-good`. A bad one is replaced by the previous image, and the run fails.
 
-Steps 4 and 5 need the repository variable `DEPLOY_VERIFY_URL`, the public URL of the app. Without it, the workflow deploys and warns that nothing was verified. The secret `DEPLOY_PROBE_TOKEN` is optional and sent as an `x-deploy-probe` header, for an edge that filters traffic.
+Steps 4 and 5 need the repository variable `DEPLOY_VERIFY_URL`, the public URL of the app. Without it, the workflow deploys and warns that nothing was verified. The secret `DEPLOY_PROBE_TOKEN` is optional and sent as an `x-deploy-probe` header, for an edge that filters traffic. Run **Check Production** to test both without deploying.
 
 ## Changing the schema safely
 

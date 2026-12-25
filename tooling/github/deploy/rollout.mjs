@@ -74,35 +74,52 @@ async function soak(world, options, version) {
   }
 }
 
-async function rollBack(world, options, previous, touched) {
+/**
+ * An older image may report no version, or a placeholder, so trust what the app
+ * said before the deploy as much as the image label.
+ */
+function isPrevious({ previous, before, next }) {
+  const known = [previous.version, before?.version].filter(Boolean);
+  if (before && !before.version) {
+    return (sample) => sample.reachable && sample.version !== next.version;
+  }
+  if (known.length === 0) return (sample) => sample.reachable;
+  return (sample) => sample.ok && known.includes(sample.version);
+}
+
+async function rollBack(world, options, release, touched) {
   const { registry, log } = world;
+  const { previous } = release;
+  const wentBack = isPrevious(release);
   await registry.promote(previous.digest);
 
   const replicas = world.triggers.filter((trigger) => touched.has(trigger));
   const current = await world.probe();
   // The host keeps the old container when the new one never became healthy.
-  if (replicas.length <= 1 && previous.version && serves(current, previous.version)) {
-    log(`Still serving ${previous.version}; restored the image tag, nothing to redeploy`);
+  if (replicas.length <= 1 && current.ok && wentBack(current)) {
+    log(`Still serving ${current.version}; restored the image tag, nothing to redeploy`);
     return;
   }
   for (const trigger of replicas) await trigger();
   await watch(
     world,
     options,
-    previous.version
-      ? settledOn(previous.version, options.confirmations)
-      : (samples) =>
-          samples.length >= options.confirmations &&
-          samples.slice(-options.confirmations).every((sample) => sample.reachable),
+    (samples) =>
+      samples.length >= options.confirmations &&
+      samples.slice(-options.confirmations).every(wentBack),
     "the previous version",
   );
 }
 
 /**
  * world: { registry: { promote(digest), markGood(digest) }, triggers, probe,
- * smoke, clock, log }. `probe` resolves to { ok, reachable, version }.
+ * smoke, clock, log }. `probe` resolves to { ok, reachable, version }, and
+ * `before` is what it said just before the deploy.
  */
-export async function deploy(world, { next, previous, rollbackSafe, options: overrides }) {
+export async function deploy(
+  world,
+  { next, previous, before, rollbackSafe, options: overrides },
+) {
   const options = { ...DEFAULTS, ...overrides };
   const { registry, smoke, log } = world;
   const touched = new Set();
@@ -126,7 +143,7 @@ export async function deploy(world, { next, previous, rollbackSafe, options: ove
     }
     log(`Rolling back to ${previous.version ?? previous.digest}`);
     try {
-      await rollBack(world, options, previous, touched);
+      await rollBack(world, options, { previous, before, next }, touched);
     } catch (rollbackError) {
       throw new DeployError(
         `${error.message}. ROLLBACK ALSO FAILED: ${rollbackError.message}. The image tag points at the previous version; act now.`,

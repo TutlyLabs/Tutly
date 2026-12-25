@@ -76,7 +76,7 @@ beforeEach(async () => {
     app.probes.push(req.headers["x-deploy-probe"]);
     if (app.blocked) return send(403, "<html>Access denied</html>");
     if (req.url === "/api/health/ready") {
-      return send(200, JSON.stringify({ status: "ok", version: app.version }));
+      return send(200, JSON.stringify({ status: "ok", version: app.reports?.[app.version] ?? app.version }));
     }
     if (req.url === "/sign-in") return send(200, "<html></html>");
     if (req.url === "/api/auth/get-session") return send(200, "null");
@@ -131,6 +131,15 @@ describe("deploy command", () => {
     assert.equal(error.rolledBack, true);
     assert.equal(app.version, "rev-a");
     assert.equal(app.deploys, 2);
+    assert.equal((await tags()).latest, A);
+  });
+
+  it("rolls back to a release that was built without a version", async () => {
+    app.breakApi = true;
+    app.reports = { "rev-a": "dev" };
+    app.version = "rev-a";
+    const { error } = await run();
+    assert.equal(error.rolledBack, true);
     assert.equal((await tags()).latest, A);
   });
 

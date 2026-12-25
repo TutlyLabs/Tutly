@@ -88,7 +88,7 @@ export async function main(env, { compare = compareReleases, log = console.log, 
 
   await deploy(
     { registry, triggers, probe, smoke: createSmoke({ baseUrl, probeToken, log }), clock, log },
-    { next, previous, rollbackSafe, options },
+    { next, previous, before, rollbackSafe, options },
   );
   return "verified";
 }
