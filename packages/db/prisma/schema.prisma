@@ -51,7 +51,8 @@ model Organization {
   users   User[]
   domains OrganizationDomain[]
 
-  holidays Holidays[]
+  holidays      Holidays[]
+  leagueMembers LeagueMember[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -157,8 +158,9 @@ model User {
 
   apikeys Apikey[]
 
-  pointEvents PointEvent[]
-  studyDays   StudyDay[]
+  pointEvents       PointEvent[]
+  studyDays         StudyDay[]
+  leagueMemberships LeagueMember[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -228,9 +230,12 @@ model Profile {
   // Additional Metadata for Future Extensions
   metadata Json? @default("{}")
 
+  // Rankings. Never send the nickname beside the name to anyone but staff.
+  hiddenFromRankings Boolean @default(false)
+  nickname           String?
   // Weekly pace, [{ fromWeek, pace }], so that past weeks keep the pace they
   // were judged by. Written only by `choosePace`.
-  paces Json @default("[]")
+  paces              Json    @default("[]")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1549,6 +1554,7 @@ model PointEvent {
   @@unique([userId, kind, refId, revision])
   @@index([kind, refId])
   @@index([userId, day])
+  @@index([courseId, userId, points])
 }
 
 /// Study time of one student on one day. Everything else that makes a day active
@@ -1567,4 +1573,25 @@ model StudyDay {
   lastOpenAt    DateTime?
 
   @@id([userId, day])
+}
+
+/// A student in one week of their college's league. Everyone with the same college,
+/// week and `group` competes; which tiers are open follows from the week before.
+model LeagueMember {
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekKey        String       @db.VarChar(10)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  group          Int
+  tier           Int          @default(1)
+
+  // Set when the week is closed.
+  finalPoints  Int?
+  finalPlace   Int?
+  movedUp      Boolean   @default(false)
+  resultSeenAt DateTime?
+
+  @@id([userId, weekKey])
+  @@index([organizationId, weekKey, group])
 }

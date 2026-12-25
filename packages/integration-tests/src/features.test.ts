@@ -6,6 +6,7 @@ import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { expectDenied } from "./harness/expect";
 import { createClassroom, createCourse, createUser } from "./harness/factories";
+import { useFeatureSwitches } from "./harness/feature-switches";
 import { as } from "./harness/session";
 
 const feature = "engagement.league";
@@ -16,7 +17,10 @@ let student: Api;
 let instructor: Api;
 let superAdmin: Api;
 
+useFeatureSwitches("alone");
+
 beforeAll(async () => {
+  await db.featureFlag.deleteMany({ where: { key: feature } });
   [room, elsewhere] = await Promise.all([createClassroom(), createClassroom()]);
   [student, instructor, superAdmin] = await Promise.all([
     as(room.student),

@@ -22,6 +22,7 @@ import { geminiRouter } from "./routers/gemini";
 import { leaderboardRouter } from "./routers/getLeaderboard";
 import { glimpseRouter } from "./routers/glimpse";
 import { holidaysRouter } from "./routers/holidays";
+import { leagueRouter } from "./routers/league";
 import { menuRouter } from "./routers/menu";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
@@ -71,6 +72,7 @@ export const appRouter = createTRPCRouter({
   glimpse: glimpseRouter,
   leaderboard: leaderboardRouter,
   holidays: holidaysRouter,
+  league: leagueRouter,
   notes: notesRouter,
   notifications: notificationsRouter,
   oauth: oauthRouter,

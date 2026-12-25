@@ -82,7 +82,7 @@ create one file with `defineJob(...)`, add it to `registry.ts`, and start it wit
 | `coding-scores.refresh`       | Fetches a new coding score while the old one is still shown                              |
 | `chat.notify`                 | Creates in-app notifications for a chat message                                          |
 | `engagement.count-past`       | Counts what students earned before points were switched on                               |
-| `engagement.daily`            | Repairs points that a lost act left behind                                               |
+| `engagement.daily`            | Closes league weeks, repairs what a lost act left behind                                 |
 | `assignments.read-test-names` | Reads the names of visible tests from templates saved before they were kept, every night |
 
 - **Where jobs run.** Every web server process also runs a worker, so there is

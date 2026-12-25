@@ -77,7 +77,8 @@ that is set or moved later never takes points away.
 Write awards only through `settle`, inside `withStudents`. That lock is what
 makes limits such as "five days a week" hold when several acts arrive at once.
 
-What a student has earned is the sum of their rows.
+What a student has earned is the sum of their rows. Anything that follows from
+points belongs in `afterEarning`, which runs after every act that changed some.
 
 ## Study
 
@@ -108,6 +109,21 @@ and the streak.
 A streak ends when a week closes below the pace. Holidays, days outside a course
 and finished weeks without a class in any of the student's courses do not count
 against it.
+
+## Leagues
+
+- One league per college and week. A student joins with the first points of the
+  week. A group that outgrows 30 people splits into a stronger and a weaker half.
+- Points are read live. Only `closeWeeks` stores a result, and it counts only what
+  was recorded within 15 minutes after the week, however late it runs. Running it
+  again is safe.
+- Until the finished week can be closed, it is still the one shown.
+- Fewer than five players see their own points only. From ten, the top places move
+  up. Nobody moves down. Tiers start again in January and July.
+- `WAYS_TO_EARN` says what counts at once. Do not promise attendance: it is often
+  uploaded after the week is over.
+- A nickname hides the account. Never return a user id beside one.
+- Mentor groups and the course board count the points of that course only.
 
 ## Days and weeks
 

@@ -11,8 +11,11 @@ import { appRouter, createCaller } from "../root";
 vi.mock("@tutly/db", () => ({ db: {} }));
 
 const procedures = Object.keys(appRouter._def.procedures).filter((path) =>
-  path.startsWith("engagement."),
+  /^(engagement|league)\./.test(path),
 );
+/** One's own settings can be changed at any time. */
+const UNGATED = ["engagement.settings", "engagement.updateSettings"];
+const gated = procedures.filter((path) => !UNGATED.includes(path));
 
 /** What the checks in front of a handler answer; a handler may say anything. */
 const REFUSED =
@@ -114,32 +117,30 @@ function setup(world: World = {}) {
 
 describe("every engagement procedure", () => {
   it("is covered here", () => {
-    expect(procedures).toContain("engagement.points");
+    expect(procedures.length).toBeGreaterThan(UNGATED.length);
+    for (const path of UNGATED) expect(procedures).toContain(path);
   });
 
   it.each(procedures)("%s needs an account", async (path) => {
     expect(await setup({ signedIn: false })(path)).toMatch(/^UNAUTHORIZED/);
   });
 
-  it.each(procedures)("%s is off until switched on", async (path) => {
+  it.each(gated)("%s is off until switched on", async (path) => {
     for (const released of [false, true]) {
       const call = setup({ role: "ADMIN", released });
       expect(await call(path)).toMatch(/not switched on/);
     }
   });
 
-  it.each(procedures)("%s is reachable once on", async (path) => {
+  it.each(gated)("%s is reachable once on", async (path) => {
     expect(await setup({ role: "ADMIN", on: true })(path)).not.toMatch(REFUSED);
   });
 
-  it.each(procedures)(
-    "%s is closed to people outside the course",
-    async (path) => {
-      expect(await setup({ enrolled: false, on: true })(path)).toMatch(REFUSED);
-    },
-  );
+  it.each(gated)("%s is closed to people outside the course", async (path) => {
+    expect(await setup({ enrolled: false, on: true })(path)).toMatch(REFUSED);
+  });
 
-  it.each(["engagement.adjustPoints"])(
+  it.each(["engagement.adjustPoints", "league.audit"])(
     "%s refuses students and mentors",
     async (path) => {
       for (const role of ["STUDENT", "MENTOR"] as const)

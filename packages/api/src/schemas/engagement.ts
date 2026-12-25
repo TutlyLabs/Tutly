@@ -13,6 +13,27 @@ export const cursorInput = z.object({
 });
 export const nextCursorSchema = z.string().nullable();
 
+/** A person shown to classmates. */
+export const personSchema = z.object({
+  username: z.string(),
+  name: z.string(),
+  image: z.string().nullable(),
+});
+
+/**
+ * One line of a ranking. `name` is the nickname when there is one, so the
+ * account stays out of it; only staff receive `student`.
+ */
+export const rankRowSchema = z.object({
+  key: z.string(),
+  place: z.number().int(),
+  name: z.string(),
+  image: z.string().nullable(),
+  points: z.number().int(),
+  isMe: z.boolean(),
+  student: personSchema.nullable(),
+});
+
 export const weekDaySchema = z.object({
   day: daySchema,
   isActive: z.boolean(),
