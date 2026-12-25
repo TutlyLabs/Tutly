@@ -28,6 +28,7 @@ import {
 } from "@tutly/ui/dialog";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
+import { useUserImport } from "@/hooks/use-user-import";
 import { api } from "@/trpc/react";
 import { authClient } from "@/server/auth/client";
 
@@ -217,15 +218,7 @@ const UserPage = ({
     },
   });
 
-  const bulkUpsertMutation = api.users.bulkUpsert.useMutation({
-    onSuccess: () => {
-      toast.success("Users imported successfully");
-      return refreshUsers();
-    },
-    onError: (error) => {
-      toast.error(error.message || "Failed to import users");
-    },
-  });
+  const importUsers = useUserImport();
 
   const disableUserMutation = api.users.disableUser.useMutation();
 
@@ -319,11 +312,7 @@ const UserPage = ({
             ? (data) => deleteUserMutation.mutateAsync(data)
             : null
         }
-        onBulkImport={
-          shouldAllowActions
-            ? (data) => bulkUpsertMutation.mutateAsync(data)
-            : null
-        }
+        onBulkImport={shouldAllowActions ? importUsers : null}
         title="Users Management"
         actions={
           shouldAllowActions
