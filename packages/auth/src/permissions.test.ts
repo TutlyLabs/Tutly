@@ -142,6 +142,41 @@ const EXPECTED: {
     allowed: HIERARCHY,
   },
   {
+    name: "engagement:update",
+    request: { engagement: ["update"] },
+    allowed: HIERARCHY,
+  },
+  {
+    name: "engagement:adjust",
+    request: { engagement: ["adjust"] },
+    allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
+  },
+  {
+    name: "question:suggest",
+    request: { question: ["suggest"] },
+    allowed: HIERARCHY,
+  },
+  {
+    name: "question:review",
+    request: { question: ["review"] },
+    allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
+  },
+  {
+    name: "question:publish",
+    request: { question: ["publish"] },
+    allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
+  },
+  {
+    name: "mentorDesk:read",
+    request: { mentorDesk: ["read"] },
+    allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
+  },
+  {
+    name: "liveClass:host",
+    request: { liveClass: ["host"] },
+    allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
+  },
+  {
     name: "organization:create",
     request: { organization: ["create"] },
     allowed: ["SUPER_ADMIN"],
