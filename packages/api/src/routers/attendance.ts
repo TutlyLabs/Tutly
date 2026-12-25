@@ -31,6 +31,8 @@ import {
   permissionProcedure,
   protectedProcedure,
 } from "../trpc";
+import { attendanceClass, sendRecording } from "../lib/attendance-class";
+import { attendanceHistory } from "../lib/attendance-history";
 import {
   attendanceOverview,
   attendanceStudents,
@@ -45,6 +47,7 @@ import {
   uploadContext,
 } from "../lib/attendance-report";
 import {
+  attendanceClassSchema,
   attendanceOverviewSchema,
   attendanceStudentsSchema,
   placeNameSchema,
@@ -297,6 +300,22 @@ export const attendanceRouter = createTRPCRouter({
     .output(attendanceOverviewSchema)
     .query(({ ctx }) => attendanceOverview(ctx.db, ctx.session.user)),
 
+  /** One class: who uploaded, the numbers, and whether there is a recording. */
+  classHead: permissionProcedure("attendance", "list")
+    .input(z.object({ classId: classIdSchema }))
+    .output(attendanceClassSchema)
+    .query(async ({ ctx, input }) =>
+      attendanceClass(ctx.db, await getRosterScope(ctx, input.classId)),
+    ),
+
+  /** A mentor tells the own students. Nobody is told twice. */
+  sendRecording: permissionProcedure("notification", "notifyBulk")
+    .input(z.object({ classId: classIdSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const scope = await getRosterScope(ctx, input.classId);
+      return sendRecording(ctx.db, scope, ctx.session.user);
+    }),
+
   students: permissionProcedure("attendance", "list")
     .input(studentsInputSchema)
     .output(attendanceStudentsSchema)
@@ -429,7 +448,26 @@ export const attendanceRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       const scope = await getRosterScope(ctx, input.classId);
-      return getRosterPage(ctx.db, scope, input);
+      const page = await getRosterPage(ctx.db, scope, input);
+      const { startTime, createdAt } = await ctx.db.class.findUniqueOrThrow({
+        where: { id: input.classId },
+        select: { startTime: true, createdAt: true },
+      });
+      const histories = await attendanceHistory(ctx.db, {
+        courseId: scope.courseId,
+        usernames: page.items.map(({ username }) => username),
+        until: startTime ?? createdAt,
+      });
+      const historyOf = new Map(histories.map((row) => [row.username, row]));
+      return {
+        ...page,
+        items: page.items.map((row) => ({
+          ...row,
+          /** The last five classes up to this one, the oldest first. */
+          last: historyOf.get(row.username)?.last ?? [],
+          missedInARow: historyOf.get(row.username)?.missedInARow ?? 0,
+        })),
+      };
     }),
 
   /** Every student at once, for installed apps. */

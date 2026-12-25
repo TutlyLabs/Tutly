@@ -160,6 +160,32 @@ export const attendanceStudentsSchema = z.object({
   counts: z.record(studentFilterSchema, z.number().int()),
 });
 
+export const attendanceClassSchema = overviewClassSchema
+  .omit({ courseId: true, recorded: true, report: true })
+  .extend({
+    course: z.object({ id: z.string(), title: z.string() }),
+    students: z.number().int(),
+    /** Without it nobody is missing: the report is. */
+    isTaken: z.boolean(),
+    report: z
+      .object({
+        by: z.object({
+          username: z.string(),
+          name: z.string(),
+          image: z.string().nullable(),
+        }),
+        at: z.string(),
+        presentFrom: z.number().int(),
+        openNames: z.number().int(),
+      })
+      .nullable(),
+    hasRecording: z.boolean(),
+    /** Students who were not there and were not told about the recording. */
+    canSendTo: z.number().int(),
+    recordingSentAt: z.date().nullable(),
+  });
+
+export type AttendanceClass = z.infer<typeof attendanceClassSchema>;
 export type AttendanceOverview = z.infer<typeof attendanceOverviewSchema>;
 export type AttendanceStudents = z.infer<typeof attendanceStudentsSchema>;
 export type StudentFilter = z.infer<typeof studentFilterSchema>;

@@ -283,6 +283,37 @@ describe("correcting attendance without the files", () => {
     );
   });
 
+  it("suggests who an open name may be, for staff to confirm", async () => {
+    const { classmate, student, course } = room;
+    await db.user.update({
+      where: { id: classmate.id },
+      data: { name: "Meera Joshi" },
+    });
+    await save({
+      people: [person(student, join("Rohan", 0, 60))],
+      open: ["Meera", "Stranger"].map((name) => ({
+        name,
+        joins: [join(name, 0, 45)],
+      })),
+    });
+    const names = await instructor.attendances.openNames({
+      courseId: course.id,
+    });
+    expect(
+      Object.fromEntries(
+        names.map(({ name, suggestion }) => [name, suggestion]),
+      ),
+    ).toEqual({
+      Meera: {
+        username: classmate.username,
+        name: "Meera Joshi",
+        because: "NAME",
+      },
+      Stranger: null,
+    });
+    expect(await stored()).toEqual({ [student.username]: [true, 60] });
+  });
+
   it("changes from how many minutes on people are present", async () => {
     const setPresentFrom = (presentFrom: number) =>
       instructor.attendances.setPresentFrom({ classId, presentFrom });
