@@ -26,3 +26,11 @@ export function toLocalEvent(event: Event): Event {
     }),
   };
 }
+
+/** A class belongs to the day it starts on, even if it runs past midnight. */
+export function isOnDay(event: Event, day: Date) {
+  const cell = startOfDay(day);
+  const first = startOfDay(event.startDate);
+  const last = event.type === "Class" ? first : startOfDay(event.endDate);
+  return cell >= first && cell <= last;
+}

@@ -9,7 +9,7 @@ import {
   startOfWeek,
 } from "date-fns";
 
-import type { Event } from "./types";
+import { isOnDay, type Event } from "./types";
 
 interface MonthCalendarProps {
   month: Date;
@@ -44,15 +44,8 @@ export function MonthCalendar({
     days = [];
   }
 
-  // Improved function to get events for a day
-  const getEventsForDay = (day: Date) => {
-    return events.filter((event) => {
-      const normalizedDay = new Date(day).setHours(0, 0, 0, 0);
-      const eventStart = new Date(event.startDate).setHours(0, 0, 0, 0);
-      const eventEnd = new Date(event.endDate).setHours(23, 59, 59, 999);
-      return normalizedDay >= eventStart && normalizedDay <= eventEnd;
-    });
-  };
+  const getEventsForDay = (day: Date) =>
+    events.filter((event) => isOnDay(event, day));
 
   return (
     <div className={`${compact ? "text-xs" : "text-sm"}`}>
