@@ -105,7 +105,7 @@ export async function findSchemaDrift(db: object): Promise<string[]> {
     { findMany: (args: object) => Promise<unknown> }
   >;
   const drifted: string[] = [];
-  for (const model of Object.values(Prisma.ModelName)) {
+  for (const model of Object.keys(Prisma.ModelName)) {
     const delegate = delegates[model.charAt(0).toLowerCase() + model.slice(1)];
     try {
       // Matches no row but still names every column.
