@@ -140,16 +140,19 @@ describe("coursework in the browser", () => {
         `/assignments/evaluate?id=${room.assignment.id}&submissionId=${submission.id}`,
       );
       const row = page.getByRole("row", { name: room.student.username });
+      const edit = row.getByRole("button", { name: "Edit" });
       const mark = row.getByRole("spinbutton");
       const shown = (score: string) =>
         row.getByRole("cell", { name: score, exact: true });
 
       let previous = "";
       for (const score of ["8", "6", "7"]) {
-        await row.getByRole("button", { name: "Edit" }).click();
+        await edit.click();
         expect(await mark.inputValue()).toBe(previous);
         await mark.fill(score);
         await row.getByRole("button", { name: "Save" }).click();
+        // While editing, the typed value already counts as the cell's text.
+        await edit.waitFor();
         await shown(score).first().waitFor();
         previous = score;
       }
