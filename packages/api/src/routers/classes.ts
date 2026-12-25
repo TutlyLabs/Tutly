@@ -9,6 +9,7 @@ import {
   requireFolderForCourse,
   requireVideoLinkAccess,
 } from "../lib/authorization";
+import { isMeetingLink } from "../lib/meeting-link";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const classesRouter = createTRPCRouter({
@@ -69,7 +70,9 @@ export const classesRouter = createTRPCRouter({
           ? { connect: { id: input.videoId } }
           : {
               create: {
-                videoLink: input.videoLink ?? null,
+                videoLink: isMeetingLink(input, input.videoLink)
+                  ? null
+                  : (input.videoLink ?? null),
                 videoType: input.videoType,
               },
             },
@@ -189,6 +192,11 @@ export const classesRouter = createTRPCRouter({
         });
       }
 
+      const sendsMeetingLink = isMeetingLink(input, input.videoLink);
+      const keepsRecording =
+        sendsMeetingLink &&
+        !isMeetingLink(existingClass, existingClass.video.videoLink);
+
       // Update video — for HLS, the upload flow already created the new Video row
       // and we re-point Class.videoId to it. For other types, mutate existing Video in place.
       if (
@@ -200,11 +208,11 @@ export const classesRouter = createTRPCRouter({
           where: { id: input.classId },
           data: { video: { connect: { id: input.videoId } } },
         });
-      } else if (input.videoType !== "HLS") {
+      } else if (input.videoType !== "HLS" && !keepsRecording) {
         await ctx.db.video.update({
           where: { id: existingClass.video.id },
           data: {
-            videoLink: input.videoLink ?? null,
+            videoLink: sendsMeetingLink ? null : (input.videoLink ?? null),
             videoType: input.videoType,
           },
         });
@@ -362,7 +370,11 @@ export const classesRouter = createTRPCRouter({
         },
         include: {
           video: {
-            omit: { rawObjectKey: true, uploadedById: true, errorMessage: true },
+            omit: {
+              rawObjectKey: true,
+              uploadedById: true,
+              errorMessage: true,
+            },
           },
           Folder: true,
           attachments: {

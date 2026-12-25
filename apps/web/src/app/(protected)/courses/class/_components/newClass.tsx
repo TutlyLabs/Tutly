@@ -6,7 +6,13 @@ import { Plus, Video, Phone, Radio } from "lucide-react";
 import { MdOndemandVideo } from "react-icons/md";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { VideoUpload } from "@/components/VideoUpload";
+import {
+  canPlayLink,
+  recordingInput,
+  takesRecording,
+  toInstant,
+  type VideoSource,
+} from "@/lib/class-recording";
 import { Button } from "@tutly/ui/button";
 import {
   Dialog,
@@ -26,6 +32,8 @@ import {
   SelectValue,
 } from "@tutly/ui/select";
 import { api, type RouterOutputs } from "@/trpc/react";
+
+import { RecordingFields } from "./RecordingFields";
 
 type Folder = RouterOutputs["courses"]["foldersByCourseId"][number];
 
@@ -73,7 +81,7 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [classType, setClassType] = useState<"RECORDED" | "LIVE">("RECORDED");
   const [videoLink, setVideoLink] = useState("");
-  const [videoType, setVideoType] = useState("HLS");
+  const [videoType, setVideoType] = useState<VideoSource>("HLS");
   const [uploadedVideoId, setUploadedVideoId] = useState<string | null>(null);
   const [uploadActive, setUploadActive] = useState(false);
   const [liveProvider, setLiveProvider] = useState<"ZOOM" | "GOOGLE_MEET">(
@@ -106,6 +114,20 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
       router.replace(cleanUrl, { scroll: false });
     }
   }, [searchParams, router]);
+
+  const isLive = classType === "LIVE";
+  const recordingFields = (
+    <RecordingFields
+      isLive={isLive}
+      source={videoType}
+      onSourceChange={setVideoType}
+      link={videoLink}
+      onLinkChange={setVideoLink}
+      uploadedId={uploadedVideoId}
+      onUploadedChange={setUploadedVideoId}
+      onUploadActiveChange={setUploadActive}
+    />
+  );
 
   // Auto-extract Zoom meeting ID & passcode when URL changes
   const handleMeetingUrlChange = useCallback(
@@ -155,6 +177,18 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
         return;
       }
     }
+    if (uploadActive) {
+      toast.error(
+        "Please finish uploading the video before creating the class",
+      );
+      return;
+    }
+    if (isLive && videoLink.trim() && !canPlayLink(videoType, videoLink)) {
+      toast.error(
+        "Students cannot play this link. Use a Drive or YouTube link",
+      );
+      return;
+    }
     if (classType === "RECORDED" && videoType === "HLS" && !uploadedVideoId) {
       toast.error(
         "Please finish uploading the video before creating the class",
@@ -166,28 +200,21 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
     try {
       const result = await createClass.mutateAsync({
         classTitle,
-        videoLink:
-          classType === "LIVE"
-            ? meetingUrl
-            : videoType === "HLS"
-              ? null
-              : videoLink,
-        videoType:
-          classType === "LIVE"
-            ? "ZOOM"
-            : (videoType as "DRIVE" | "ZOOM" | "YOUTUBE" | "HLS"),
-        videoId:
-          classType === "RECORDED" && videoType === "HLS" && uploadedVideoId
-            ? uploadedVideoId
-            : undefined,
+        ...recordingInput({
+          isLive,
+          source: videoType,
+          link: videoLink,
+          uploadedId: uploadedVideoId,
+          hasUpload: false,
+        }),
         courseId,
         createdAt,
         folderId: selectedFolder !== "new" ? selectedFolder : undefined,
         folderName: selectedFolder === "new" ? folderName.trim() : undefined,
         classType,
         liveProvider: classType === "LIVE" ? liveProvider : null,
-        startTime: classType === "LIVE" && startTime ? startTime : null,
-        endTime: classType === "LIVE" && endTime ? endTime : null,
+        startTime: isLive && startTime ? toInstant(startTime) : null,
+        endTime: isLive && endTime ? toInstant(endTime) : null,
         meetingUrl: classType === "LIVE" ? meetingUrl : null,
         meetingId: classType === "LIVE" ? meetingId || null : null,
         meetingPasscode: classType === "LIVE" ? meetingPasscode || null : null,
@@ -274,37 +301,7 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
             onChange={(e) => setClassTitle(e.target.value)}
           />
 
-          {/* Recorded fields */}
-          {classType === "RECORDED" && (
-            <>
-              <Select value={videoType} onValueChange={setVideoType}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Video type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="HLS">Upload video (HLS)</SelectItem>
-                  <SelectItem value="DRIVE">Drive</SelectItem>
-                  <SelectItem value="YOUTUBE">YouTube</SelectItem>
-                  <SelectItem value="ZOOM">Zoom Recording</SelectItem>
-                </SelectContent>
-              </Select>
-              {videoType === "HLS" ? (
-                <VideoUpload
-                  videoId={uploadedVideoId}
-                  onUploaded={setUploadedVideoId}
-                  onCleared={() => setUploadedVideoId(null)}
-                  onActiveChange={setUploadActive}
-                />
-              ) : (
-                <Input
-                  type="text"
-                  placeholder="Video link"
-                  value={videoLink}
-                  onChange={(e) => setVideoLink(e.target.value)}
-                />
-              )}
-            </>
-          )}
+          {!isLive && recordingFields}
 
           {/* Live fields */}
           {classType === "LIVE" && (
@@ -398,6 +395,18 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
                   />
                 </div>
               </div>
+
+              {takesRecording({
+                startTime,
+                hasRecording: !!uploadedVideoId || !!videoLink,
+              }) && (
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground text-xs">
+                    Recording (optional)
+                  </Label>
+                  {recordingFields}
+                </div>
+              )}
             </>
           )}
 

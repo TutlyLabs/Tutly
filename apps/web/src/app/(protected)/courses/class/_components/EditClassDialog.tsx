@@ -5,7 +5,14 @@ import { toast } from "sonner";
 import { Plus, Video, Phone, Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import { VideoUpload } from "@/components/VideoUpload";
+import {
+  canPlayLink,
+  recordingInput,
+  storedRecording,
+  takesRecording,
+  toInstant,
+  type VideoSource,
+} from "@/lib/class-recording";
 import { Button } from "@tutly/ui/button";
 import {
   Dialog,
@@ -24,6 +31,8 @@ import {
   SelectValue,
 } from "@tutly/ui/select";
 import { api, type RouterOutputs } from "@/trpc/react";
+
+import { RecordingFields } from "./RecordingFields";
 
 type Folder = RouterOutputs["courses"]["foldersByCourseId"][number];
 
@@ -78,7 +87,7 @@ const EditClassDialog = ({
   );
   const [classType, setClassType] = useState<"RECORDED" | "LIVE">("RECORDED");
   const [videoLink, setVideoLink] = useState("");
-  const [videoType, setVideoType] = useState("DRIVE");
+  const [videoType, setVideoType] = useState<VideoSource>("DRIVE");
   const [uploadedVideoId, setUploadedVideoId] = useState<string | null>(null);
   const [uploadActive, setUploadActive] = useState(false);
   const [liveProvider, setLiveProvider] = useState<"ZOOM" | "GOOGLE_MEET">(
@@ -91,14 +100,22 @@ const EditClassDialog = ({
   const [endTime, setEndTime] = useState("");
 
   const router = useRouter();
-  const updateClass = api.classes.updateClass.useMutation();
+  const utils = api.useUtils();
+  const updateClass = api.classes.updateClass.useMutation({
+    onSuccess: () =>
+      utils.classes.getClassDetails.invalidate({ id: classDetails.id }),
+  });
   const getFolders = api.courses.foldersByCourseId.useQuery({ id: courseId });
 
   useEffect(() => {
     if (classDetails) {
       setClassTitle(classDetails.title ?? "");
-      setVideoLink(classDetails.video?.videoLink ?? "");
-      setVideoType(classDetails.video?.videoType ?? "DRIVE");
+      const recording = storedRecording(
+        classDetails.video,
+        classDetails.meetingUrl,
+      );
+      setVideoLink(recording.link);
+      setVideoType(recording.source);
       setUploadedVideoId(null);
       setCreatedAt(
         new Date(classDetails.createdAt).toISOString().split("T")[0],
@@ -121,6 +138,22 @@ const EditClassDialog = ({
   useEffect(() => {
     if (getFolders.data) setFolders(getFolders.data);
   }, [getFolders.data]);
+
+  const isLive = classType === "LIVE";
+  const hasUpload = classDetails.video?.videoType === "HLS";
+  const recordingFields = (
+    <RecordingFields
+      isLive={isLive}
+      source={videoType}
+      onSourceChange={setVideoType}
+      link={videoLink}
+      onLinkChange={setVideoLink}
+      uploadedId={uploadedVideoId}
+      onUploadedChange={setUploadedVideoId}
+      onUploadActiveChange={setUploadActive}
+      hasUpload={hasUpload}
+    />
+  );
 
   const handleMeetingUrlChange = useCallback(
     (url: string) => {
@@ -153,6 +186,20 @@ const EditClassDialog = ({
         return;
       }
     }
+    if (uploadActive) {
+      toast.error("Please finish uploading the video before saving");
+      return;
+    }
+    const stored = storedRecording(classDetails.video, classDetails.meetingUrl);
+    const isNewLink =
+      !!videoLink.trim() &&
+      (videoLink.trim() !== stored.link || videoType !== stored.source);
+    if (isLive && isNewLink && !canPlayLink(videoType, videoLink)) {
+      toast.error(
+        "Students cannot play this link. Use a Drive or YouTube link",
+      );
+      return;
+    }
     if (
       classType === "RECORDED" &&
       videoType === "HLS" &&
@@ -169,20 +216,13 @@ const EditClassDialog = ({
         classId: classDetails.id,
         courseId,
         classTitle: classTitle.trim(),
-        videoLink:
-          classType === "LIVE"
-            ? meetingUrl || null
-            : videoType === "HLS"
-              ? null
-              : videoLink || null,
-        videoType:
-          classType === "LIVE"
-            ? "ZOOM"
-            : (videoType as "DRIVE" | "ZOOM" | "YOUTUBE" | "HLS"),
-        videoId:
-          classType === "RECORDED" && videoType === "HLS" && uploadedVideoId
-            ? uploadedVideoId
-            : undefined,
+        ...recordingInput({
+          isLive,
+          source: videoType,
+          link: videoLink,
+          uploadedId: uploadedVideoId,
+          hasUpload,
+        }),
         createdAt,
         folderId:
           selectedFolder === "none"
@@ -193,8 +233,8 @@ const EditClassDialog = ({
         folderName: selectedFolder === "new" ? folderName.trim() : undefined,
         classType,
         liveProvider: classType === "LIVE" ? liveProvider : null,
-        startTime: classType === "LIVE" && startTime ? startTime : null,
-        endTime: classType === "LIVE" && endTime ? endTime : null,
+        startTime: isLive && startTime ? toInstant(startTime) : null,
+        endTime: isLive && endTime ? toInstant(endTime) : null,
         meetingUrl: classType === "LIVE" ? meetingUrl : null,
         meetingId: classType === "LIVE" ? meetingId || null : null,
         meetingPasscode: classType === "LIVE" ? meetingPasscode || null : null,
@@ -266,43 +306,7 @@ const EditClassDialog = ({
             onChange={(e) => setClassTitle(e.target.value)}
           />
 
-          {classType === "RECORDED" && (
-            <>
-              <Select value={videoType} onValueChange={setVideoType}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Video type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="HLS">Upload video (HLS)</SelectItem>
-                  <SelectItem value="DRIVE">Drive</SelectItem>
-                  <SelectItem value="YOUTUBE">YouTube</SelectItem>
-                  <SelectItem value="ZOOM">Zoom Recording</SelectItem>
-                </SelectContent>
-              </Select>
-              {videoType === "HLS" ? (
-                classDetails.video?.videoType === "HLS" && !uploadedVideoId ? (
-                  <p className="text-muted-foreground rounded-md border border-dashed px-3 py-2 text-xs">
-                    HLS video already uploaded. To replace it, pick a new file:
-                  </p>
-                ) : null
-              ) : null}
-              {videoType === "HLS" ? (
-                <VideoUpload
-                  videoId={uploadedVideoId}
-                  onUploaded={setUploadedVideoId}
-                  onCleared={() => setUploadedVideoId(null)}
-                  onActiveChange={setUploadActive}
-                />
-              ) : (
-                <Input
-                  type="text"
-                  placeholder="Video link"
-                  value={videoLink}
-                  onChange={(e) => setVideoLink(e.target.value)}
-                />
-              )}
-            </>
-          )}
+          {!isLive && recordingFields}
 
           {classType === "LIVE" && (
             <>
@@ -395,6 +399,18 @@ const EditClassDialog = ({
                   />
                 </div>
               </div>
+
+              {takesRecording({
+                startTime,
+                hasRecording: hasUpload || !!uploadedVideoId || !!videoLink,
+              }) && (
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground text-xs">
+                    Recording (optional)
+                  </Label>
+                  {recordingFields}
+                </div>
+              )}
             </>
           )}
 

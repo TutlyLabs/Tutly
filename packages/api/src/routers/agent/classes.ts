@@ -9,6 +9,7 @@ import {
   requireFolderForCourse,
   requireVideoLinkAccess,
 } from "../../lib/authorization";
+import { isMeetingLink } from "../../lib/meeting-link";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import {
   classTypeSchema,
@@ -176,6 +177,12 @@ export const agentClassesRouter = createTRPCRouter({
       }
 
       const videoType = input.video?.type ?? "YOUTUBE";
+      const videoLink = isMeetingLink(
+        { classType: input.classType, meetingUrl: input.live?.meetingUrl },
+        input.video?.link,
+      )
+        ? null
+        : (input.video?.link ?? null);
       if (videoType === "HLS" && !input.video?.videoId) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -256,7 +263,7 @@ export const agentClassesRouter = createTRPCRouter({
                 ? { connect: { id: input.video.videoId } }
                 : {
                     create: {
-                      videoLink: input.video?.link ?? null,
+                      videoLink,
                       videoType,
                     },
                   },
@@ -283,7 +290,7 @@ export const agentClassesRouter = createTRPCRouter({
         } else if (input.video && videoType !== "HLS") {
           await tx.video.update({
             where: { id: existing.videoId },
-            data: { videoLink: input.video.link ?? null, videoType },
+            data: { videoLink, videoType },
           });
         }
 
