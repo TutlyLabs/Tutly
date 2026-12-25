@@ -6,12 +6,12 @@ import type { Prisma, Role } from "@tutly/db/browser";
 import { db } from "@tutly/db";
 
 import type { TRPCContext } from "../trpc";
+import { recordAct } from "../lib/engagement/record-act";
 import {
   requireClassManageAccess,
   requireClassReadAccess,
   requireUsernameInOrganization,
 } from "../lib/authorization";
-import { recordAct } from "../lib/engagement/record-act";
 import {
   createTRPCRouter,
   permissionProcedure,

@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import type { pointCategory } from "@tutly/db/browser";
 
-import { requireSubmissionReviewAccess } from "../lib/authorization";
 import { recordAct } from "../lib/engagement/record-act";
+import { requireSubmissionReviewAccess } from "../lib/authorization";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const pointsRouter = createTRPCRouter({

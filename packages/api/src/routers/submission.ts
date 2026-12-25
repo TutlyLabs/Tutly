@@ -28,7 +28,6 @@ import {
   requireSubmissionReadAccess,
   requireSubmissionReviewAccess,
 } from "../lib/authorization";
-import { recordAct } from "../lib/engagement/record-act";
 import { enqueueTestRun } from "../lib/runner-client";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import {
@@ -49,6 +48,7 @@ import {
   workspaceArtifactBucket,
 } from "../lib/workspace-artifacts";
 import { defaultWorkspaceConfig } from "../lib/workspace-config";
+import { recordAct } from "../lib/engagement/record-act";
 import {
   createTRPCRouter,
   permissionProcedure,
