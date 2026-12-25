@@ -1,0 +1,24 @@
+name: Observability
+
+on:
+  pull_request:
+    paths:
+      - "ops/observability/**"
+      - ".github/workflows/observability.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  alerts:
+    name: alert rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Test alert rules
+        run: >-
+          docker run --rm -v "$PWD/ops/observability:/rules:ro"
+          --entrypoint promtool prom/prometheus:v3.5.0
+          test rules /rules/alerts.test.yaml

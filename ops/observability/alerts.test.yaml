@@ -1,0 +1,95 @@
+rule_files:
+  - alerts.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: healthy traffic stays quiet
+    interval: 1m
+    input_series:
+      - series: 'trpc_server_duration_seconds_bucket{job="tutly-web",procedure="a",le="0.25"}'
+        values: "0+99x60"
+      - series: 'trpc_server_duration_seconds_bucket{job="tutly-web",procedure="a",le="+Inf"}'
+        values: "0+100x60"
+      - series: 'trpc_server_duration_seconds_count{job="tutly-web",procedure="a"}'
+        values: "0+100x60"
+      - series: 'trpc_server_errors_total{job="tutly-web",procedure="a",fault="client",code="UNAUTHORIZED"}'
+        values: "0+50x60"
+      - series: 'process_memory_usage_bytes{job="tutly-web",instance="1"}'
+        values: "400000000x60"
+      - series: 'nodejs_eventloop_delay_p99_seconds{job="tutly-web",instance="1"}'
+        values: "0.03x60"
+    alert_rule_test:
+      - { eval_time: 45m, alertname: ApiLatencyHigh }
+      - { eval_time: 45m, alertname: ApiProcedureSlow }
+      - { eval_time: 45m, alertname: ApiErrorRateHigh }
+      - { eval_time: 45m, alertname: ApiProcedureFailing }
+      - { eval_time: 45m, alertname: WebNotReporting }
+      - { eval_time: 45m, alertname: EventLoopBlocked }
+      - { eval_time: 45m, alertname: WebMemoryHigh }
+
+  - name: slow traffic
+    interval: 1m
+    input_series:
+      - series: 'trpc_server_duration_seconds_bucket{job="tutly-web",procedure="a",le="2.5"}'
+        values: "0+50x60"
+      - series: 'trpc_server_duration_seconds_bucket{job="tutly-web",procedure="a",le="5"}'
+        values: "0+100x60"
+      - series: 'trpc_server_duration_seconds_bucket{job="tutly-web",procedure="a",le="+Inf"}'
+        values: "0+100x60"
+      - series: 'trpc_server_duration_seconds_count{job="tutly-web",procedure="a"}'
+        values: "0+100x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname=~"ApiLatencyHigh|ApiProcedureSlow", alertstate="firing"})
+        eval_time: 45m
+        exp_samples:
+          - value: 2
+
+  - name: a few slow calls on a quiet night do not page anyone
+    interval: 1m
+    input_series:
+      - series: 'trpc_server_duration_seconds_bucket{job="tutly-web",procedure="a",le="5"}'
+        values: "0+1x60"
+      - series: 'trpc_server_duration_seconds_bucket{job="tutly-web",procedure="a",le="+Inf"}'
+        values: "0+1x60"
+      - series: 'trpc_server_duration_seconds_count{job="tutly-web",procedure="a"}'
+        values: "0+1x60"
+    alert_rule_test:
+      - { eval_time: 45m, alertname: ApiLatencyHigh }
+      - { eval_time: 45m, alertname: ApiProcedureSlow }
+
+  - name: server faults
+    interval: 1m
+    input_series:
+      - series: 'trpc_server_duration_seconds_count{job="tutly-web",procedure="a"}'
+        values: "0+10x60"
+      - series: 'trpc_server_duration_seconds_count{job="tutly-web",procedure="b"}'
+        values: "0+90x60"
+      - series: 'trpc_server_errors_total{job="tutly-web",procedure="a",fault="server",code="INTERNAL_SERVER_ERROR"}'
+        values: "0+5x60"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname=~"ApiErrorRateHigh|ApiProcedureFailing", alertstate="firing"})
+        eval_time: 30m
+        exp_samples:
+          - value: 2
+      - expr: count(ALERTS{alertname="ApiProcedureFailing", procedure="b"}) or vector(0)
+        eval_time: 30m
+        exp_samples:
+          - value: 0
+
+  - name: nothing reporting, then a saturated replica
+    interval: 1m
+    input_series:
+      - series: 'process_memory_usage_bytes{job="tutly-web",instance="1"}'
+        values: "_x29 1500000000x30"
+      - series: 'nodejs_eventloop_delay_p99_seconds{job="tutly-web",instance="1"}'
+        values: "_x29 0.6x30"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="WebNotReporting", alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - value: 1
+      - expr: count(ALERTS{alertname=~"EventLoopBlocked|WebMemoryHigh", alertstate="firing"})
+        eval_time: 55m
+        exp_samples:
+          - value: 2
