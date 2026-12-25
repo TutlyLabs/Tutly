@@ -88,6 +88,37 @@ const safeUserSchema = z.object({
   isProfilePublic: z.boolean(),
 });
 
+const oldestEnrolment = [{ createdAt: "asc" as const }, { id: "asc" as const }];
+
+function matchesPerson(search: string | undefined) {
+  if (!search) return {};
+  const contains = { contains: search, mode: "insensitive" as const };
+  return {
+    OR: [{ name: contains }, { username: contains }, { email: contains }],
+  };
+}
+
+/** Turns the activity page's `lastSeen:operator:hours` filters into dates. */
+function lastSeenFilters(filters: string[] = []) {
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+  return filters.flatMap((filter) => {
+    const [, operator, value] = filter.split(":");
+    const hours = Number(value);
+    if (operator === "online") return { lastSeen: { gte: onlineSince() } };
+    if (operator === "never_seen") return { lastSeen: null };
+    if (!Number.isFinite(hours) || hours <= 0) return [];
+    if (operator === "seen_within_hours") {
+      return { lastSeen: { gte: hoursAgo(hours) } };
+    }
+    if (operator === "seen_before_hours") {
+      return { lastSeen: { lt: hoursAgo(hours) } };
+    }
+    return [];
+  });
+}
+
+const onlineSince = () => new Date(Date.now() - 2 * 60 * 1000);
+
 export const usersRouter = createTRPCRouter({
   hasCredentialAccount: protectedProcedure.query(async ({ ctx }) => {
     const account = await ctx.db.account.findFirst({
@@ -130,6 +161,7 @@ export const usersRouter = createTRPCRouter({
           name: true,
           email: true,
         },
+        orderBy: { username: "asc" },
       });
 
       return enrolledUsers;
@@ -652,98 +684,41 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      const searchTerm = search ?? "";
-      const filters = filter ?? [];
-      const onlineCutoff = new Date(Date.now() - 2 * 60 * 1000);
-
-      const activeFilters = filters
-        .map((f) => {
-          const [column, operator, value] = f.split(":");
-          return { column, operator, value };
-        })
-        .filter((f) => f.column && f.operator && f.value);
-
       const enrolledCourses = await ctx.db.enrolledUsers.findMany({
-        where: {
-          username: currentUser.username,
-          courseId: {
-            not: null,
-          },
-        },
-        select: {
-          courseId: true,
-        },
+        where: { username: currentUser.username, courseId: { not: null } },
+        select: { courseId: true },
       });
-
-      const courseIds = enrolledCourses
-        .map((enrolled) => enrolled.courseId)
-        .filter(Boolean);
-      const uniqueCourseIds = [...new Set(courseIds)];
-
-      const where: Record<string, any> = {
+      const enrolment = {
         courseId: {
-          in: uniqueCourseIds,
+          in: [
+            ...new Set(enrolledCourses.flatMap((row) => row.courseId ?? [])),
+          ],
         },
-        user: {
-          role: {
-            in: ["STUDENT", "MENTOR"],
-          },
-          organizationId: currentUser.organizationId ?? "",
-          AND: userTableFilters(filters),
-        },
+        ...(currentUser.role === "MENTOR" && {
+          mentorUsername: currentUser.username,
+        }),
       };
-
-      if (currentUser.role === "MENTOR") {
-        where.mentorUsername = currentUser.username;
-      }
-
-      if (searchTerm) {
-        where.user.OR = [
-          { name: { contains: searchTerm, mode: "insensitive" } },
-          { username: { contains: searchTerm, mode: "insensitive" } },
-          { email: { contains: searchTerm, mode: "insensitive" } },
-        ];
-      }
-
-      const parseHours = (raw: string | undefined) => {
-        const n = Number(raw);
-        return Number.isFinite(n) && n > 0 ? n : null;
+      const people = {
+        role: { in: ["STUDENT", "MENTOR"] },
+        organizationId: currentUser.organizationId ?? "",
+        enrolledUsers: { some: enrolment },
+        AND: userTableFilters(filter),
+        ...matchesPerson(search),
+      } satisfies Prisma.UserWhereInput;
+      const listed = {
+        ...people,
+        AND: [...people.AND, ...lastSeenFilters(filter)],
       };
-
-      activeFilters.forEach((filter) => {
-        const { column, operator, value } = filter;
-
-        if (typeof column === "string") {
-          switch (operator) {
-            case "online":
-              where.user.lastSeen = { gte: onlineCutoff };
-              break;
-            case "seen_within_hours": {
-              const hours = parseHours(value);
-              if (hours)
-                where.user.lastSeen = {
-                  gte: new Date(Date.now() - hours * 60 * 60 * 1000),
-                };
-              break;
-            }
-            case "seen_before_hours": {
-              const hours = parseHours(value);
-              if (hours)
-                where.user.lastSeen = {
-                  lt: new Date(Date.now() - hours * 60 * 60 * 1000),
-                };
-              break;
-            }
-            case "never_seen":
-              where.user.lastSeen = null;
-              break;
-          }
-        }
-      });
 
       const now = Date.now();
-      const h = (n: number) => new Date(now - n * 60 * 60 * 1000);
+      const seenSince = (hours: number) => ({
+        lastSeen: { gte: new Date(now - hours * 60 * 60 * 1000) },
+      });
+      const count = (lastSeen: Prisma.UserWhereInput) =>
+        ctx.db.user.count({ where: { ...people, ...lastSeen } });
+
       const [
+        rows,
         totalItems,
         activeCount,
         neverSeenCount,
@@ -751,77 +726,46 @@ export const usersRouter = createTRPCRouter({
         last24hCount,
         last7dCount,
       ] = await Promise.all([
-        ctx.db.enrolledUsers.count({ where }),
-        ctx.db.enrolledUsers.count({
-          where: {
-            ...where,
-            user: { ...where.user, lastSeen: { gte: onlineCutoff } },
+        ctx.db.user.findMany({
+          where: listed,
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+            mobile: true,
+            image: true,
+            role: true,
+            lastSeen: true,
+            createdAt: true,
+            updatedAt: true,
+            enrolledUsers: {
+              where: enrolment,
+              select: { courseId: true, mentorUsername: true },
+              orderBy: oldestEnrolment,
+            },
           },
+          orderBy: [
+            { lastSeen: { sort: "desc", nulls: "last" } },
+            { username: "asc" },
+          ],
+          skip: (page - 1) * limit,
+          take: limit,
         }),
-        ctx.db.enrolledUsers.count({
-          where: { ...where, user: { ...where.user, lastSeen: null } },
-        }),
-        ctx.db.enrolledUsers.count({
-          where: {
-            ...where,
-            user: { ...where.user, lastSeen: { gte: h(1) } },
-          },
-        }),
-        ctx.db.enrolledUsers.count({
-          where: {
-            ...where,
-            user: { ...where.user, lastSeen: { gte: h(24) } },
-          },
-        }),
-        ctx.db.enrolledUsers.count({
-          where: {
-            ...where,
-            user: { ...where.user, lastSeen: { gte: h(24 * 7) } },
-          },
-        }),
+        ctx.db.user.count({ where: listed }),
+        count({ lastSeen: { gte: onlineSince() } }),
+        count({ lastSeen: null }),
+        count(seenSince(1)),
+        count(seenSince(24)),
+        count(seenSince(24 * 7)),
       ]);
 
-      const enrolledUsers = await ctx.db.enrolledUsers.findMany({
-        where,
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              username: true,
-              email: true,
-              mobile: true,
-              image: true,
-              role: true,
-              lastSeen: true,
-              createdAt: true,
-              updatedAt: true,
-            },
-          },
-        },
-        orderBy: [
-          {
-            user: {
-              lastSeen: {
-                sort: "desc",
-                nulls: "last",
-              },
-            },
-          },
-        ],
-        skip: (page - 1) * limit,
-        take: limit,
-        distinct: ["username"],
-      });
-
-      const users = enrolledUsers.map((enrolled) => ({
-        ...enrolled.user,
-        courseId: enrolled.courseId,
-        mentorUsername: enrolled.mentorUsername,
-      }));
-
       return {
-        users,
+        users: rows.map(({ enrolledUsers: [first], ...user }) => ({
+          ...user,
+          courseId: first?.courseId ?? null,
+          mentorUsername: first?.mentorUsername ?? null,
+        })),
         totalItems,
         activeCount,
         neverSeenCount,
@@ -853,59 +797,26 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      const searchTerm = search ?? "";
-      const orderBy = userTableSort(sort, direction);
-      const columnFilters = userTableFilters(filter);
-
-      const courses = await ctx.db.course.findMany({
-        where:
-          currentUser.role === "INSTRUCTOR"
-            ? {
-                enrolledUsers: {
-                  some: {
-                    username: currentUser.username,
-                  },
-                },
-              }
-            : {
-                enrolledUsers: {
-                  some: {
-                    mentorUsername: currentUser.username,
-                  },
-                },
+      const isInstructor = currentUser.role === "INSTRUCTOR";
+      // Instructors see everyone in the organisation, enrolled or not.
+      const where = {
+        AND: userTableFilters(filter),
+        ...matchesPerson(search),
+        ...(isInstructor
+          ? {
+              role: { in: ["STUDENT", "MENTOR"] },
+              organizationId: currentUser.organizationId ?? "",
+            }
+          : {
+              enrolledUsers: {
+                some: { mentorUsername: currentUser.username },
               },
-        select: {
-          id: true,
-        },
-      });
+            }),
+      } satisfies Prisma.UserWhereInput;
 
-      const courseIds = courses.map((course) => course.id);
-
-      let allUsers;
-      let totalItems;
-
-      if (currentUser.role === "INSTRUCTOR") {
-        // For instructors: show all users in organization (enrolled or not)
-        const userWhere: Record<string, any> = {
-          role: {
-            in: ["STUDENT", "MENTOR"],
-          },
-          organizationId: currentUser.organizationId ?? "",
-          AND: columnFilters,
-        };
-
-        if (searchTerm) {
-          userWhere.OR = [
-            { name: { contains: searchTerm, mode: "insensitive" } },
-            { username: { contains: searchTerm, mode: "insensitive" } },
-            { email: { contains: searchTerm, mode: "insensitive" } },
-          ];
-        }
-
-        totalItems = await ctx.db.user.count({ where: userWhere });
-
-        const allOrgUsers = await ctx.db.user.findMany({
-          where: userWhere,
+      const [rows, totalItems] = await Promise.all([
+        ctx.db.user.findMany({
+          where,
           select: {
             id: true,
             name: true,
@@ -913,87 +824,31 @@ export const usersRouter = createTRPCRouter({
             email: true,
             role: true,
             disabledAt: true,
+            enrolledUsers: {
+              where: isInstructor
+                ? {
+                    course: {
+                      enrolledUsers: {
+                        some: { username: currentUser.username },
+                      },
+                    },
+                  }
+                : { mentorUsername: currentUser.username },
+              select: { courseId: true, mentorUsername: true },
+              orderBy: oldestEnrolment,
+            },
           },
-          orderBy,
+          orderBy: [userTableSort(sort, direction), { username: "asc" }],
           skip: (page - 1) * limit,
           take: limit,
-        });
-
-        // Get enrollment info for these users (to show which course/mentor they're assigned to)
-        const enrollmentMap = await ctx.db.enrolledUsers.findMany({
-          where: {
-            username: {
-              in: allOrgUsers.map((u) => u.username),
-            },
-            courseId: {
-              in: courseIds,
-            },
-          },
-          select: {
-            username: true,
-            courseId: true,
-            mentorUsername: true,
-          },
-        });
-
-        const enrollmentsByUsername = new Map(
-          enrollmentMap.map((e) => [e.username, e]),
-        );
-
-        allUsers = allOrgUsers.map((user) => {
-          const enrollment = enrollmentsByUsername.get(user.username);
-          return {
-            ...user,
-            courseId: enrollment?.courseId ?? null,
-            mentorUsername: enrollment?.mentorUsername ?? null,
-          };
-        });
-      } else {
-        // For mentors: show only their assigned mentees
-        const mentorWhere: Record<string, any> = {
-          mentorUsername: currentUser.username,
-          user: { AND: columnFilters },
-        };
-
-        if (searchTerm) {
-          mentorWhere.user = {
-            AND: columnFilters,
-            OR: [
-              { name: { contains: searchTerm, mode: "insensitive" } },
-              { username: { contains: searchTerm, mode: "insensitive" } },
-              { email: { contains: searchTerm, mode: "insensitive" } },
-            ],
-          };
-        }
-
-        totalItems = await ctx.db.enrolledUsers.count({ where: mentorWhere });
-
-        const mentorEnrolledUsers = await ctx.db.enrolledUsers.findMany({
-          where: mentorWhere,
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                username: true,
-                email: true,
-                role: true,
-                disabledAt: true,
-              },
-            },
-          },
-          orderBy: { user: orderBy },
-          skip: (page - 1) * limit,
-          take: limit,
-          distinct: ["username"],
-        });
-
-        allUsers = mentorEnrolledUsers.map((enrolled) => ({
-          ...enrolled.user,
-          courseId: enrolled.courseId,
-          mentorUsername: enrolled.mentorUsername,
-        }));
-      }
+        }),
+        ctx.db.user.count({ where }),
+      ]);
+      const allUsers = rows.map(({ enrolledUsers: [first], ...user }) => ({
+        ...user,
+        courseId: first?.courseId ?? null,
+        mentorUsername: first?.mentorUsername ?? null,
+      }));
 
       return {
         users: allUsers,
