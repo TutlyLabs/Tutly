@@ -65,3 +65,25 @@
 [data-look="new"] :is(.shadow-xs, .shadow-sm, .shadow) {
   --tw-shadow: 0 0 #0000;
 }
+
+/* These pages count on the height of today's top bar. */
+[data-look="new"] {
+  & .h-\[calc\(100vh-4rem\)\],
+  & .sm\:h-\[calc\(100vh-4rem\)\] {
+    height: calc(100dvh - 5rem - env(safe-area-inset-top));
+  }
+  & .h-\[calc\(100vh-7rem\)\] {
+    height: calc(100dvh - 9rem - env(safe-area-inset-top));
+  }
+
+  @media (max-width: 47.9375rem) {
+    & .h-\[calc\(100vh-4rem\)\],
+    & .h-\[calc\(100vh-3\.5rem\)\],
+    & .h-\[calc\(100vh-7rem\)\] {
+      height: calc(
+        100dvh - 7.75rem - env(safe-area-inset-top) -
+          env(safe-area-inset-bottom)
+      );
+    }
+  }
+}
