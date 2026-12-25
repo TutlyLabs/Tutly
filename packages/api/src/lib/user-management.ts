@@ -1,7 +1,10 @@
 import { TRPCError } from "@trpc/server";
 
+import type { Db } from "@tutly/db";
+
 import type { TRPCContext } from "../trpc";
 import { requireUserInOrganization } from "./authorization";
+import { counted, refuseWhileAttached } from "./deletions";
 
 const ADMIN_ROLES = new Set(["ADMIN", "SUPER_ADMIN"]);
 
@@ -26,6 +29,133 @@ export async function requireManageableUser(ctx: TRPCContext, userId: string) {
   const target = await requireUserInOrganization(ctx, userId);
   assertCanManageAccount(ctx.session!.user!, target);
   return target;
+}
+
+const errorCode = (error: unknown) => (error as { code?: string }).code;
+
+/** Deletes an account nobody would miss; anything with history is disabled. */
+export async function deleteUnusedAccount(db: Db, userId: string) {
+  const refuse = (...attached: (string | null)[]) =>
+    refuseWhileAttached(
+      "This account",
+      attached,
+      "Disable the account instead: the person can no longer sign in, and their records are kept.",
+    );
+
+  const [submissions, { _count: records }] = await Promise.all([
+    db.submission.count({ where: { enrolledUser: { user: { id: userId } } } }),
+    db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        _count: {
+          select: {
+            course: true,
+            enrolledUsers: true,
+            assignedMentees: true,
+            Attendence: true,
+            messagesSent: true,
+            uploadedFiles: true,
+          },
+        },
+      },
+    }),
+  ]);
+  refuse(
+    counted(records.course, "course"),
+    counted(records.enrolledUsers, "course enrolment"),
+    counted(records.assignedMentees, "assigned student"),
+    counted(submissions, "submission"),
+    counted(records.Attendence, "attendance record"),
+    counted(records.messagesSent, "chat message"),
+    counted(records.uploadedFiles, "uploaded file"),
+  );
+
+  try {
+    await db.user.delete({ where: { id: userId } });
+  } catch (error) {
+    if (errorCode(error) === "P2003") refuse("other records");
+    throw error;
+  }
+}
+
+interface AccountIdentity {
+  /** Set when the account already exists. */
+  id?: string;
+  username: string;
+  email: string;
+}
+
+const repeated = (values: string[]) => [
+  ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),
+];
+
+function named(label: string, values: string[]) {
+  if (values.length === 0) return null;
+  const more = values.length > 5 ? ` and ${values.length - 5} more` : "";
+  return `${label}: ${values.slice(0, 5).join(", ")}${more}.`;
+}
+
+/** Usernames and email addresses are unique across every organisation. */
+export async function requireFreeIdentities(db: Db, rows: AccountIdentity[]) {
+  const usernames = rows.map((row) => row.username);
+  const emails = rows.map((row) => row.email);
+  const holders = await db.user.findMany({
+    where: { OR: [{ username: { in: usernames } }, { email: { in: emails } }] },
+    select: { id: true, username: true, email: true },
+  });
+  const heldByAnother = (row: AccountIdentity, field: "username" | "email") =>
+    holders.some(
+      (holder) => holder[field] === row[field] && holder.id !== row.id,
+    );
+
+  const problems = [
+    named("Listed more than once", [
+      ...repeated(usernames),
+      ...repeated(emails),
+    ]),
+    named(
+      "Username already taken",
+      rows
+        .filter((row) => heldByAnother(row, "username"))
+        .map((r) => r.username),
+    ),
+    named(
+      "Email address already in use",
+      rows.filter((row) => heldByAnother(row, "email")).map((r) => r.email),
+    ),
+  ].filter((problem) => problem !== null);
+  if (problems.length > 0) {
+    throw new TRPCError({ code: "CONFLICT", message: problems.join(" ") });
+  }
+}
+
+/** Covers the moment between checking an identity and storing it. */
+export async function storingIdentity<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (errorCode(error) !== "P2002") throw error;
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "That username or email address was just taken. Try again.",
+    });
+  }
+}
+
+/** Sets the password, whether or not the person has one yet. */
+export async function saveCredentialPassword(
+  db: Pick<Db, "account">,
+  userId: string,
+  password: string,
+) {
+  const { count } = await db.account.updateMany({
+    where: { userId, providerId: "credential" },
+    data: { password },
+  });
+  if (count > 0) return;
+  await db.account.create({
+    data: { accountId: userId, userId, providerId: "credential", password },
+  });
 }
 
 const TEXT_COLUMNS = new Set(["name", "username", "email"]);
