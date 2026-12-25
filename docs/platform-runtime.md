@@ -62,3 +62,59 @@ Before caching something new, measure it. Session loading, feature flags and
 course lists take one to four indexed queries, so a cache would only replace one
 round trip with another. Caching the session would also delay disabling an
 account or changing a role.
+
+## Background jobs
+
+Slow work runs after the response, in `packages/api/src/jobs`. To add a job,
+create one file with `defineJob(...)`, add it to `registry.ts`, and start it with
+`enqueueAndForget(job, input, { key })`.
+
+| Job            | Does                                                          |
+| -------------- | ------------------------------------------------------------- |
+| `users.import` | Imports users in small steps and reports the rows that failed |
+| `email.send`   | Sends one email, at most two per second                       |
+| `chat.notify`  | Creates in-app notifications for a chat message               |
+
+- **Where jobs run.** Every web server process also runs a worker, so there is
+  nothing extra to deploy. To move the work away from request traffic, start a
+  second container from the same image that gets no web traffic, and set
+  `JOBS_WORKER=off` on the first one.
+- **Without a worker.** When there is no Redis, or no worker has reported in the
+  last 45 seconds, the job runs in the process that started it, one at a time.
+  Jobs that wait there are lost when the process stops.
+- **A job can run more than once,** after an error or when a server stops half
+  way. Make every write safe to repeat. Throw `PermanentJobError` when trying
+  again cannot help.
+- **Retries** wait 10, 20, 40 and 80 seconds by default.
+- **The same key** means the same job. Use one whenever a double click or a
+  retry could start the work twice.
+- **Secrets.** Set `sensitive: true` when the input holds a password, a link or a
+  token. It is then encrypted in Redis with a key derived from
+  `BETTER_AUTH_SECRET`.
+- **History** is kept for a day, and for a week after a failure, with at most
+  1,000 jobs each.
+- **Repeating jobs** set `repeat: { pattern: "0 2 * * *", timezone:
+"Asia/Kolkata" }`. Without Redis each process keeps its own timers.
+- **Long jobs** handle one page and then queue themselves again with the position
+  in the input. Put the day and the position in the key as well. A retry then
+  repeats one page only. Never wait for the next page inside a job.
+- **Shutdown.** The worker finishes what it can while the server drains. A job
+  that is cut off, also by a hard kill, is taken over by another worker after
+  about half a minute and runs again from the start. That is why every job must
+  be safe to run twice. After the third time it counts as failed.
+
+Two things already have their own queue and stay there: video processing and test
+runs. Reports are not queued, because they take well under a second.
+
+## Running several servers
+
+| State                                     | With several servers                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| Cache, jobs                               | Shared through Redis. Without Redis each server has its own.                   |
+| Sessions, sign-in state                   | In the database and in signed cookies                                          |
+| Circuit breakers, loads in progress       | Per server on purpose. The worst case is one extra attempt per server.         |
+| Database, storage, Redis and push clients | One set per server. Count database connections before adding servers.          |
+| Temporary folders for repository uploads  | Used and removed within one request                                            |
+| Import progress without Redis             | Only on the server that runs the import. Use Redis with more than one server.  |
+| Test runner                               | **Run one.** On start it takes over every running test, also another runner's. |
+| Video worker                              | **Run one.** Two would each report the same stuck video.                       |

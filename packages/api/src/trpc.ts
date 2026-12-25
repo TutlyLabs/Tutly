@@ -32,6 +32,8 @@ export interface TRPCContext {
   headers: Headers;
   /** How the caller authenticated, for auditing agent traffic. */
   authMethod: AuthMethod;
+  /** Set by background jobs only; nothing in a request can set it. */
+  internal?: true;
 }
 
 /** Session narrowed to an authenticated user, as seen inside protected procedures. */
