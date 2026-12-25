@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 
 import { useRefresh } from "@/hooks/use-refresh";
+import { hasName } from "@/lib/class-names";
 import { plural } from "@/lib/plural";
 import { capital, dayName } from "@/lib/when";
 import { api } from "@/trpc/react";
@@ -82,7 +83,9 @@ function Question({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Delete {name}?</DialogTitle>
+        <DialogTitle>
+          Delete {hasName(item.title) ? `“${name}”` : name.toLowerCase()}?
+        </DialogTitle>
         <DialogDescription>
           {facts && known.length === 0
             ? "Nothing else goes with it. This cannot be taken back."
@@ -99,7 +102,7 @@ function Question({
           disabled={!data || remove.isPending}
           onClick={() => remove.mutate({ classId: item.id })}
         >
-          Delete {name}
+          Delete class
         </Button>
         <Button variant="secondary" onClick={onClose}>
           Keep it

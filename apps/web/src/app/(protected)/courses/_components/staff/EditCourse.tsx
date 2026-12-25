@@ -9,7 +9,7 @@ import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { useHeading } from "@/components/shell/heading";
 import { useRefresh } from "@/hooks/use-refresh";
 import { plural } from "@/lib/plural";
-import { LOGO_CHOICES, logoImage } from "@/lib/subject";
+import { LOGO_CHOICES, logoImage, subjectOf } from "@/lib/subject";
 import { api } from "@/trpc/react";
 import {
   AlertDialog,
@@ -119,8 +119,8 @@ function Form({ course }: { course: CoursePage }) {
             title={<label htmlFor={`${id}-open`}>Open for students</label>}
             facts={
               students > 0
-                ? `${plural(students, "student")} can see classes and assignments`
-                : "Students can see classes and assignments"
+                ? `${plural(students, "student")} can see it`
+                : "Students can see it"
             }
           >
             <Switch
@@ -136,7 +136,7 @@ function Form({ course }: { course: CoursePage }) {
               </RowMark>
             }
             title={<label htmlFor={`${id}-over`}>Finished</label>}
-            facts="It moves to Older, and everybody can still look at it"
+            facts="Moves to Older, stays readable"
           >
             <Switch
               id={`${id}-over`}
@@ -179,11 +179,17 @@ function Logos({
   image: string | null;
   onChange: (image: string | null) => void;
 }) {
-  const choices = [
-    { name: "From the name", value: null },
-    ...LOGO_CHOICES.map(({ logo, name }) => ({ name, value: logoImage(logo) })),
-  ];
-  const known = choices.some(({ value }) => value === image) ? image : null;
+  const marks: { name: string; value: string | null }[] = LOGO_CHOICES.map(
+    ({ logo, name }) => ({ name, value: logoImage(logo) }),
+  );
+  const { logo } = subjectOf(title);
+  const fromName = marks.find(({ value }) => logo && value === logoImage(logo));
+  // What the name says stands in front only when it is none of the marks.
+  const choices = fromName
+    ? marks
+    : [{ name: "From the name", value: null }, ...marks];
+  const chosen =
+    choices.find(({ value }) => value === image) ?? fromName ?? choices[0];
   return (
     <fieldset className="mt-5">
       <legend className="text-sm font-medium">Logo</legend>
@@ -194,7 +200,7 @@ function Logos({
               type="radio"
               name="logo"
               aria-label={name}
-              checked={known === value}
+              checked={chosen?.value === value}
               onChange={() => onChange(value)}
               className="peer sr-only"
             />

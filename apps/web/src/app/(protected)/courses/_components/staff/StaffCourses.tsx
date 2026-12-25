@@ -77,6 +77,9 @@ export default function StaffCourses() {
       defaultValue={running.length > 0 ? "running" : "older"}
       className="mx-auto max-w-[73.5rem]"
     >
+      <h1 className="mb-3 text-[1.375rem] leading-tight font-[650] tracking-[-0.035em] md:hidden">
+        Courses
+      </h1>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <TabsList>
           <Tab value="running" label="Running" count={running.length} />
