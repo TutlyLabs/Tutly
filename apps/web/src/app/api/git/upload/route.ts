@@ -8,6 +8,8 @@ const logger = createLogger("web:api:git");
 
 export const dynamic = "force-dynamic";
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
 export async function POST(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
@@ -27,16 +29,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: "File is too large" }, { status: 413 });
+    }
+
+    const target = await db.attachment.findUnique({
+      where: { id: assignmentId },
+      select: { courseId: true },
+    });
+    if (!target?.courseId) {
+      return NextResponse.json(
+        { error: "Assignment not found" },
+        { status: 404 },
+      );
+    }
+
     // 1. Get Submission Repo Info
     const enrolledUser = await db.enrolledUsers.findFirst({
       where: {
         username: session.user.username,
-        courseId: (
-          await db.attachment.findUnique({
-            where: { id: assignmentId },
-            select: { courseId: true },
-          })
-        )?.courseId,
+        courseId: target.courseId,
       },
       include: {
         user: true,

@@ -1,5 +1,7 @@
 import { env } from "process";
 
+import { encodeRepoPath } from "./git-paths";
+
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 
@@ -258,7 +260,7 @@ export const giteaClient = {
     filepath: string = "",
     ref?: string,
   ) {
-    let url = `${GITEA_API_URL}/api/v1/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filepath.split("/").map(encodeURIComponent).join("/")}`;
+    let url = `${GITEA_API_URL}/api/v1/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodeRepoPath(filepath)}`;
     if (ref) {
       url += `?ref=${encodeURIComponent(ref)}`;
     }
@@ -357,10 +359,7 @@ export const giteaClient = {
       for (const file of files) {
         try {
           const cleanPath = file.path.replace(/^\/+/, "");
-          const encodedPath = cleanPath
-            .split("/")
-            .map(encodeURIComponent)
-            .join("/");
+          const encodedPath = encodeRepoPath(cleanPath);
           const url = `${GITEA_API_URL}/api/v1/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
 
           if (file.status === "deleted") {
