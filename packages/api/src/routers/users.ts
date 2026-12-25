@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 
-import type { Role } from "@tutly/db/browser";
+import type { Prisma, Role } from "@tutly/db/browser";
 
 import { requireCourseReadAccess } from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
