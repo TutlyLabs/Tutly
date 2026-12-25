@@ -45,10 +45,10 @@ RUN pnpm prisma generate
 
 WORKDIR /app
 ARG APP_VERSION=dev
-# Bake bundler version for cache-busting, and a build id so that a browser still
-# on the previous version reloads instead of requesting files that are gone.
+# Bake bundler version for cache-busting. A build id makes a browser on the
+# previous version reload; without a real one, keep the framework's own.
 RUN export NEXT_PUBLIC_SANDPACK_VERSION="$(cat ./apps/web/public/sandpack/version.txt 2>/dev/null || echo dev)" && \
-    export NEXT_DEPLOYMENT_ID="$(printf '%s' "$APP_VERSION" | cut -c1-12)" && \
+    if [ "$APP_VERSION" != dev ]; then export NEXT_DEPLOYMENT_ID="$(printf '%s' "$APP_VERSION" | cut -c1-12)"; fi && \
     pnpm turbo build
 RUN node apps/web/scripts/copy-vscode-assets.js
 

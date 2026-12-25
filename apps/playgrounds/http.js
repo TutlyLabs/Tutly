@@ -3,7 +3,16 @@ const path = require('path');
 const rateLimit = require('express-rate-limit');
 
 const app = express();
-const PORT = 8080;
+const PORT = Number(process.env.PORT) || 8080;
+
+const log = (level, msg, fields = {}) =>
+  console.log(JSON.stringify({ level, time: new Date().toISOString(), name: 'playgrounds', ...fields, msg }));
+
+let draining = false;
+app.get('/health/live', (_req, res) => res.json({ status: 'ok' }));
+app.get('/health/ready', (_req, res) =>
+  res.status(draining ? 503 : 200).json({ status: draining ? 'draining' : 'ok' }),
+);
 
 const limiter = rateLimit({
   windowMs: 60 * 1000,
@@ -32,14 +41,15 @@ app.get('/', (req, res) => {
   res.redirect('/preflight');
 });
 
-app.get('*', (req, res) => {
+app.use((req, res) => {
   res.redirect('/preflight');
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Tutly Playgrounds server running at http://localhost:${PORT}`);
-  console.log(`📂 Serving VSCode Web from vscode/assets`);
-  console.log(`📂 Serving extensions from vscode/assets/extensions`);
-  console.log(`\n👉 Visit: http://localhost:${PORT}/preflight`);
-  console.log(`   Playground: http://localhost:${PORT}/playground`);
+const server = app.listen(PORT, () => log('info', 'playgrounds listening', { port: PORT }));
+
+process.on('SIGTERM', () => {
+  if (draining) return;
+  draining = true;
+  log('info', 'shutting down');
+  setTimeout(() => server.close(() => process.exit(0)), Number(process.env.SHUTDOWN_DRAIN_MS ?? 5000));
 });
