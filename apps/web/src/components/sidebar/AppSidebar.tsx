@@ -98,11 +98,11 @@ export function AppSidebar({
   });
   const unreadCount = unreadData?.count ?? 0;
 
-  const { data: notifications = [] } =
-    api.notifications.getNotifications.useQuery(undefined, {
+  const { data: unreadNotifications } =
+    api.notifications.getUnreadCount.useQuery(undefined, {
       refetchInterval: 60_000,
     });
-  const unreadNotifCount = notifications.filter((n: any) => !n.readAt).length;
+  const unreadNotifCount = unreadNotifications?.count ?? 0;
 
   const sidebarItems = useMemo(
     () =>

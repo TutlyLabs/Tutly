@@ -88,3 +88,38 @@ describe("chat.deleteMessage", () => {
     expect(notificationDeleteMany).not.toHaveBeenCalled();
   });
 });
+
+describe("chat.getMembers", () => {
+  function membersDb(isMember: boolean) {
+    const findMany = vi.fn().mockResolvedValue([]);
+    return {
+      findMany,
+      db: {
+        groupMember: {
+          findUnique: vi.fn().mockResolvedValue(isMember ? { id: "gm-1" } : null),
+          findMany,
+        },
+      },
+    };
+  }
+
+  it("refuses people outside the group", async () => {
+    const { db, findMany } = membersDb(false);
+    await expect(
+      caller("user-2", db).getMembers({ groupId: MESSAGE.groupId }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it("reads one row past the page and continues after the cursor", async () => {
+    const { db, findMany } = membersDb(true);
+    await caller("user-1", db).getMembers({
+      groupId: MESSAGE.groupId,
+      cursor: "gm-9",
+      limit: 20,
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 21, cursor: { id: "gm-9" }, skip: 1 }),
+    );
+  });
+});

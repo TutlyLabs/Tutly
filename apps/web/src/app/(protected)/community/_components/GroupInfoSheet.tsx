@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useDebounce } from "@tutly/hooks";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@tutly/ui/sheet";
 import { Input } from "@tutly/ui/input";
 import { Button } from "@tutly/ui/button";
@@ -41,9 +43,17 @@ export function GroupInfoSheet({
 }) {
   const utils = api.useUtils();
   const { data: group, refetch } = api.chat.getGroupInfo.useQuery(
-    { groupId },
+    { groupId, compact: true },
     { enabled: open },
   );
+  const memberPages = api.chat.getMembers.useInfiniteQuery(
+    { groupId, limit: 50 },
+    {
+      enabled: open && !!group && group.type !== "DIRECT",
+      getNextPageParam: (page) => page.nextCursor,
+    },
+  );
+  const members = memberPages.data?.pages.flatMap((page) => page.items) ?? [];
 
   const [showAddMembers, setShowAddMembers] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -52,10 +62,16 @@ export function GroupInfoSheet({
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
 
-  const { data: searchResults = [] } = api.chat.searchUsers.useQuery(
-    { query: searchQuery, excludeGroupId: groupId },
-    { enabled: searchQuery.length >= 2 },
-  );
+  const debouncedSearch = useDebounce(searchQuery, 300);
+  const { data: searchResults = [], isFetching: isSearching } =
+    api.chat.searchUsers.useQuery(
+      { query: debouncedSearch, excludeGroupId: groupId },
+      {
+        enabled: debouncedSearch.length >= 2,
+        placeholderData:
+          debouncedSearch.length >= 2 ? keepPreviousData : undefined,
+      },
+    );
 
   const addMembers = api.chat.addMembers.useMutation({
     onSuccess: ({ added }) => {
@@ -64,6 +80,7 @@ export function GroupInfoSheet({
       setSearchQuery("");
       setSelectedIds([]);
       void refetch();
+      void utils.chat.getMembers.invalidate({ groupId });
       void utils.chat.getMyGroups.invalidate();
     },
     onError: () => toast.error("Failed to add members"),
@@ -92,6 +109,7 @@ export function GroupInfoSheet({
     onSuccess: () => {
       toast.success("Member removed");
       void refetch();
+      void utils.chat.getMembers.invalidate({ groupId });
       void utils.chat.getMyGroups.invalidate();
     },
     onError: () => toast.error("Failed to remove member"),
@@ -104,9 +122,7 @@ export function GroupInfoSheet({
     ? group.members.find((m: any) => m.userId !== currentUserId)
     : null;
 
-  const isAdmin = group.members.some(
-    (m: any) => m.userId === currentUserId && m.role === "ADMIN",
-  );
+  const isAdmin = group.memberRole === "ADMIN";
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -215,7 +231,7 @@ export function GroupInfoSheet({
                   </p>
                 )}
                 <p className="text-muted-foreground mt-1 text-xs">
-                  {group.members.length} members
+                  {group.memberCount} members
                 </p>
               </div>
             )}
@@ -319,11 +335,14 @@ export function GroupInfoSheet({
                   </div>
                 )}
 
-                {searchQuery.length >= 2 && searchResults.length === 0 && (
-                  <p className="text-muted-foreground py-2 text-center text-xs">
-                    No users found
-                  </p>
-                )}
+                {searchQuery.length >= 2 &&
+                  searchQuery === debouncedSearch &&
+                  !isSearching &&
+                  searchResults.length === 0 && (
+                    <p className="text-muted-foreground py-2 text-center text-xs">
+                      No users found
+                    </p>
+                  )}
 
                 {selectedIds.length > 0 && (
                   <Button
@@ -342,7 +361,7 @@ export function GroupInfoSheet({
               </div>
             )}
 
-            {group.members.map((m: any) => (
+            {members.map((m) => (
               <MemberRow
                 key={m.userId}
                 member={m}
@@ -359,6 +378,18 @@ export function GroupInfoSheet({
                 }}
               />
             ))}
+
+            {memberPages.hasNextPage && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full text-xs"
+                disabled={memberPages.isFetchingNextPage}
+                onClick={() => void memberPages.fetchNextPage()}
+              >
+                {memberPages.isFetchingNextPage ? "Loading…" : "Load more"}
+              </Button>
+            )}
 
             {/* Leave group button — only for CUSTOM groups */}
             {group.type === "CUSTOM" && (
