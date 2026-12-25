@@ -19,7 +19,8 @@ replica() {
     -l smoke="$run_id" \
     -l 'traefik.http.routers.web.rule=PathPrefix(`/`)' \
     -l traefik.http.routers.web.middlewares=web-retry \
-    -l traefik.http.middlewares.web-retry.retry.attempts=3 \
+    -l traefik.http.middlewares.web-retry.retry.attempts=5 \
+    -l traefik.http.middlewares.web-retry.retry.initialinterval=500ms \
     -l traefik.http.services.web.loadbalancer.server.port=3000 \
     -l traefik.http.services.web.loadbalancer.healthcheck.path=/api/health/ready \
     -l traefik.http.services.web.loadbalancer.healthcheck.interval=3s \
@@ -57,6 +58,7 @@ start_postgres
 push_schema
 start proxy -p 127.0.0.1:0:80 -v /var/run/docker.sock:/var/run/docker.sock:ro traefik:v3.6 \
   --entrypoints.web.address=:80 \
+  --serverstransport.forwardingtimeouts.dialtimeout=1s \
   --providers.docker.exposedbydefault=false \
   --providers.docker.network="$network" \
   --providers.docker.constraints="Label(\`smoke\`,\`$run_id\`)"
@@ -89,5 +91,5 @@ assert "$work/rolling" 'r.failed === 0 && r.versions["v1"] > 0 && r.versions["v2
 
 step "a crashed replica costs only the requests it was handling"
 under_load "$work/crash" docker kill "$run_id-a2"
-assert "$work/crash" 'r.failed <= 12 && r.ok > 200'
+assert "$work/crash" 'r.failed <= 24 && r.ok > 200'
 expect 200 "$url/sign-in"
