@@ -10,6 +10,7 @@ import {
   createClassroom,
   createCourse,
   createSubmission,
+  uid,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -231,6 +232,21 @@ describe("attendance", () => {
       "BAD_REQUEST",
     );
     expect(await stored()).toEqual({});
+  });
+
+  it("is stored once an unknown student in the file is corrected", async () => {
+    const file = (second: string) => [
+      { username: room.student.username, Duration: 60 },
+      { username: second, Duration: 50 },
+    ];
+    await expectError(upload(file(`UNKNOWN_${uid()}`)), "BAD_REQUEST");
+    expect(await stored()).toEqual({});
+
+    await upload(file(room.classmate.username));
+    expect(await stored()).toEqual({
+      [room.student.username]: [true, 60],
+      [room.classmate.username]: [true, 50],
+    });
   });
 
   it("can be reassigned to another enrolled student", async () => {
