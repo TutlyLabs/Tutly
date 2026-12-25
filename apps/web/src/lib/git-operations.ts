@@ -17,6 +17,9 @@ if (!GITEA_API_URL || !GITEA_ADMIN_TOKEN) {
   console.warn("GITEA_API_URL or GITEA_ADMIN_TOKEN is not set");
 }
 
+/** Stops a git command after this long without output. */
+const GIT_IDLE_TIMEOUT = { block: 60_000 };
+
 /**
  * Clears the working directory while preserving the .git folder
  * This ensures that file deletions are properly detected
@@ -104,7 +107,7 @@ export async function commitAndPushZip(
     const remoteUrl = getAuthenticatedGitUrl(owner, repo);
 
     // Clone repository
-    const git = simpleGit();
+    const git = simpleGit({ timeout: GIT_IDLE_TIMEOUT });
     await git.clone(remoteUrl, workDir, ["--depth", "1", "--branch", "main"]);
 
     // Read config for readonly check BEFORE clearing directory
@@ -138,7 +141,7 @@ export async function commitAndPushZip(
     // Extract zip over the cleaned repository
     await extractZip(zipBuffer, workDir);
 
-    const gitRepo = simpleGit(workDir);
+    const gitRepo = simpleGit(workDir, { timeout: GIT_IDLE_TIMEOUT });
 
     // Configure git author
     await gitRepo.addConfig("user.name", author.name, false, "local");

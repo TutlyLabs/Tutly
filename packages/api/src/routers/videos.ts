@@ -19,6 +19,7 @@ import {
   organizationUserFilter,
   requireCourseManageAccess,
 } from "../lib/authorization";
+import { createOutboundFetch } from "../lib/outbound";
 import { AWS_BUCKET_NAME, AWS_S3_URL, s3Client } from "../lib/s3";
 import { recordAct } from "../lib/engagement/record-act";
 import {
@@ -28,6 +29,11 @@ import {
 } from "../trpc";
 
 const logger = createLogger("api:videos");
+
+const fetch = createOutboundFetch({
+  service: "Video processing",
+  timeoutMs: 10_000,
+});
 
 const VIDEO_WORKER_URL = process.env.VIDEO_WORKER_URL;
 const VIDEO_WORKER_SECRET = process.env.VIDEO_WORKER_SECRET;
@@ -697,6 +703,8 @@ export const videosRouter = createTRPCRouter({
             })),
           },
         }),
+        // Joining the parts of a large video is slow on the storage side.
+        { requestTimeout: 120_000 },
       );
       return { success: true };
     }),

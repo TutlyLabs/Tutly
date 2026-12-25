@@ -14,6 +14,8 @@ import { env } from "./env.js";
 
 export const s3 = new S3Client({
   region: env.AWS_BUCKET_REGION,
+  // Idle time, not total time: raw uploads can take minutes to download.
+  requestHandler: { connectionTimeout: 5_000, socketTimeout: 120_000 },
   credentials: {
     accessKeyId: env.AWS_ACCESS_KEY,
     secretAccessKey: env.AWS_SECRET_KEY,

@@ -1,3 +1,7 @@
+import { createPlatformFetch } from "./client";
+
+const fetch = createPlatformFetch("LeetCode");
+
 const LEETCODE_API = "https://leetcode.com/graphql";
 
 type LeetCodeResponse = {
@@ -39,12 +43,8 @@ export async function isHandleValid(handle: string): Promise<boolean> {
     }
   `;
 
-  try {
-    const { data } = await makeRequest(query, { username: handle });
-    return data.matchedUser !== null;
-  } catch {
-    return false;
-  }
+  const { data } = await makeRequest(query, { username: handle });
+  return data.matchedUser !== null;
 }
 
 export async function getScore(handle: string) {

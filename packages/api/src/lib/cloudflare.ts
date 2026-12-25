@@ -5,6 +5,10 @@
  * and manage custom domains (CNAME verification).
  */
 
+import { createOutboundFetch } from "./outbound";
+
+const fetch = createOutboundFetch({ service: "DNS", timeoutMs: 10_000 });
+
 const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || "";
 const CLOUDFLARE_ZONE_ID = process.env.CLOUDFLARE_ZONE_ID || "";
 const APP_SERVER_IP = process.env.APP_SERVER_IP || "";

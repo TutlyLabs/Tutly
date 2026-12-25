@@ -2,8 +2,9 @@ import { z } from "zod";
 
 import type { pointCategory } from "@tutly/db/browser";
 
-import { recordAct } from "../lib/engagement/record-act";
 import { requireSubmissionReviewAccess } from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
+import { withLock } from "../lib/idempotency";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const pointsRouter = createTRPCRouter({
@@ -23,47 +24,38 @@ export const pointsRouter = createTRPCRouter({
       const currentUser = ctx.session.user;
       await requireSubmissionReviewAccess(ctx, input.submissionId);
 
-      const points = await Promise.all(
-        input.marks.map(async (mark) => {
-          const existingPoint = await ctx.db.point.findFirst({
-            where: {
-              submissionId: input.submissionId,
-              category: mark.category,
-            },
-          });
-
-          await ctx.db.events.create({
-            data: {
-              eventCategory: "ASSIGNMENT_EVALUATION",
-              causedById: currentUser.id,
-              eventCategoryDataId: input.submissionId,
-            },
-          });
-
-          if (existingPoint) {
-            return await ctx.db.point.update({
-              where: {
-                id: existingPoint.id,
-              },
+      const { submissionId } = input;
+      const points = await withLock(
+        ctx.db,
+        ["points", submissionId],
+        async (tx) => {
+          const existing = await tx.point.findMany({ where: { submissionId } });
+          const points = [];
+          for (const { category, score } of input.marks) {
+            const current = existing.find((p) => p.category === category);
+            if (current?.score === score) {
+              points.push(current);
+              continue;
+            }
+            points.push(
+              await tx.point.upsert({
+                where: { submissionId_category: { submissionId, category } },
+                create: { submissionId, category, score },
+                update: { score },
+              }),
+            );
+            await tx.events.create({
               data: {
-                score: mark.score,
-              },
-            });
-          } else {
-            return await ctx.db.point.create({
-              data: {
-                submissionId: input.submissionId,
-                category: mark.category,
-                score: mark.score,
+                eventCategory: "ASSIGNMENT_EVALUATION",
+                causedById: currentUser.id,
+                eventCategoryDataId: submissionId,
               },
             });
           }
-        }),
+          return points;
+        },
       );
-      recordAct(ctx.db, {
-        type: "submission.marked",
-        submissionId: input.submissionId,
-      });
+      recordAct(ctx.db, { type: "submission.marked", submissionId });
       return points;
     }),
 });
