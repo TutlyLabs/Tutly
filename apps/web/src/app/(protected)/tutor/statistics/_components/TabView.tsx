@@ -2,16 +2,20 @@
 
 import { Search } from "lucide-react";
 import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import Image from "next/image";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 import Link from "next/link";
 
+import { useDebounce } from "@tutly/hooks";
+import { Pagination } from "@/components/table/Pagination";
+
 import { Card, CardContent } from "@tutly/ui/card";
 import { Input } from "@tutly/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 
-type Mentee = RouterOutputs["statistics"]["getAllMentees"][number];
+type Mentee = RouterOutputs["statistics"]["listMentees"]["items"][number];
 
 interface TabViewProps {
   mentorName: string;
@@ -31,36 +35,63 @@ export default function TabView({
     mentorName ? "students" : "mentors",
   );
 
+  const search = useDebounce(searchQuery.trim(), 300) || undefined;
+  const [mentorPage, setMentorPage] = useState(1);
+  const [menteePage, setMenteePage] = useState(1);
+  const [limit, setLimit] = useState(30);
+
   const { data: mentors, isLoading: mentorsLoading } =
-    api.statistics.getAllMentors.useQuery(
-      {
-        courseId,
-      },
+    api.statistics.listMentors.useQuery(
+      { courseId, search, page: mentorPage, limit },
       {
         enabled: userRole === "INSTRUCTOR",
+        placeholderData: keepPreviousData,
       },
     );
 
-  const { data: mentees } = api.statistics.getAllMentees.useQuery({
-    courseId,
-    mentorUsername: mentorName,
-  });
-
-  const filteredMentors = (mentors ?? []).filter((mentor) =>
-    mentor.username.toLowerCase().includes(searchQuery.toLowerCase()),
+  const { data: mentees } = api.statistics.listMentees.useQuery(
+    {
+      courseId,
+      mentorUsername: mentorName || undefined,
+      search,
+      page: menteePage,
+      limit,
+    },
+    { placeholderData: keepPreviousData },
   );
+
+  const handleSearch = (value: string) => {
+    setSearchQuery(value);
+    setMentorPage(1);
+    setMenteePage(1);
+  };
+
+  const pagination = (
+    list: { totalPages: number } | undefined,
+    page: number,
+    onPageChange: (page: number) => void,
+  ) =>
+    (list?.totalPages ?? 1) > 1 && (
+      <div className="mt-4">
+        <Pagination
+          currentPage={page}
+          totalPages={list?.totalPages ?? 1}
+          pageSize={limit}
+          onPageChange={onPageChange}
+          onPageSizeChange={(size) => {
+            setLimit(size);
+            setMentorPage(1);
+            setMenteePage(1);
+          }}
+        />
+      </div>
+    );
 
   // `mentorUsername` lives on the enrolment row, not the user; reading it off
   // the user meant this link never rendered.
   const menteeMentor = (mentee: Mentee) =>
     mentee.enrolledUsers.find((e) => e.courseId === courseId)?.mentorUsername ??
     null;
-
-  const filteredMentees = (mentees ?? []).filter(
-    (mentee) =>
-      mentee.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (mentee.mobile ?? "").toLowerCase().includes(searchQuery.toLowerCase()),
-  );
 
   const getHref = (type: "mentor" | "student", username: string) => {
     const params = new URLSearchParams({ id: courseId });
@@ -93,7 +124,7 @@ export default function TabView({
                 <Input
                   placeholder="Search by name, username or mobile..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => handleSearch(e.target.value)}
                   className="pl-10"
                 />
               </div>
@@ -103,7 +134,7 @@ export default function TabView({
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-lg font-medium">All Mentors</h3>
                 <p className="text-muted-foreground text-sm">
-                  {filteredMentors.length} mentors found
+                  {mentors?.total ?? 0} mentors found
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -121,7 +152,7 @@ export default function TabView({
                         </CardContent>
                       </Card>
                     ))
-                  : filteredMentors.map((mentor) => (
+                  : mentors?.items.map((mentor) => (
                       <Link
                         key={mentor.username}
                         href={getHref("mentor", mentor.username)}
@@ -186,13 +217,14 @@ export default function TabView({
                       </Link>
                     ))}
               </div>
+              {pagination(mentors, mentorPage, setMentorPage)}
             </TabsContent>
 
             <TabsContent value="students" className="mt-4">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-lg font-medium">All Students</h3>
                 <p className="text-muted-foreground text-sm">
-                  {filteredMentees.length} students found
+                  {mentees?.total ?? 0} students found
                 </p>
               </div>
               {mentorName && (
@@ -210,7 +242,7 @@ export default function TabView({
                 </div>
               )}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {filteredMentees.map((mentee) => (
+                {mentees?.items.map((mentee) => (
                   <Link
                     key={mentee.username}
                     href={getHref("student", mentee.username)}
@@ -288,6 +320,7 @@ export default function TabView({
                   </Link>
                 ))}
               </div>
+              {pagination(mentees, menteePage, setMenteePage)}
             </TabsContent>
           </Tabs>
         ) : (
@@ -298,7 +331,7 @@ export default function TabView({
                 <Input
                   placeholder="Search by name, username or mobile..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => handleSearch(e.target.value)}
                   className="pl-10"
                 />
               </div>
@@ -308,11 +341,11 @@ export default function TabView({
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-lg font-medium">My Students</h3>
                 <p className="text-muted-foreground text-sm">
-                  {filteredMentees.length} students found
+                  {mentees?.total ?? 0} students found
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {filteredMentees.map((mentee) => (
+                {mentees?.items.map((mentee) => (
                   <Link
                     key={mentee.username}
                     href={getHref("student", mentee.username)}
@@ -372,6 +405,7 @@ export default function TabView({
                   </Link>
                 ))}
               </div>
+              {pagination(mentees, menteePage, setMenteePage)}
             </div>
           </div>
         )}

@@ -4,9 +4,10 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import type { Role } from "@tutly/db/browser";
+import { Prisma } from "@tutly/db/client";
 
 import { isStaff, requireCourseReadAccess } from "../lib/authorization";
-import { getStudentSummary } from "../lib/points";
+import { getWorkTotals } from "../lib/points";
 import {
   assertCanManageAccount,
   publicProfileDetails,
@@ -1123,7 +1124,7 @@ export const usersRouter = createTRPCRouter({
           group by 1`;
         if (canViewPrivate) {
           const [work, attendance] = await Promise.all([
-            getStudentSummary(ctx.db, user.username),
+            getWorkTotals(ctx.db, Prisma.sql`e.username = ${user.username}`),
             ctx.db.attendance.groupBy({
               by: ["attended"],
               where: { username: user.username },

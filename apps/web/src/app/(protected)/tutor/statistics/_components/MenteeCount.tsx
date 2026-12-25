@@ -9,10 +9,10 @@ export default function MenteeCount({
   courseId: string;
   mentorUsername?: string;
 }) {
-  const { data: mentees } = api.statistics.getAllMentees.useQuery({
+  const { data } = api.statistics.countMentees.useQuery({
     courseId,
     mentorUsername,
   });
 
-  return <>{mentees?.length ?? 0}</>;
+  return <>{data?.count ?? 0}</>;
 }

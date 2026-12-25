@@ -1,12 +1,16 @@
 import day from "@tutly/utils/dayjs";
 
-import type { RouterOutputs } from "@/trpc/react";
+import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 
 type CohortReport = RouterOutputs["glimpse"]["getCohortReport"];
 
 export type CourseReport = CohortReport["courses"][number];
 export type MentorRow = CourseReport["mentorRows"][number];
 export type AssignmentRow = CourseReport["assignmentRows"][number];
+
+type AtRiskList = MentorRow["atRisk"]["idle"];
+type AtRiskStudent = AtRiskList["items"][number];
+export type RiskGroup = RouterInputs["glimpse"]["listFlaggedStudents"]["group"];
 
 const IST = "Asia/Kolkata";
 
@@ -109,7 +113,6 @@ function courseHeader(c: CourseReport, staleDays: number) {
 }
 
 function mentorBlock(
-  c: CourseReport,
   m: MentorRow,
   staleDays: number,
   recentDays: number,
@@ -145,48 +148,27 @@ function mentorBlock(
     lines.push(`✅ All mentees are active`);
   }
 
-  // Dedupe across the three buckets: never-in > never-submitted > idle.
-  const usernameSet = new Set(c.neverSignedInList.map((p) => p.username));
-  const neverSignedInMine = c.neverSignedInList.filter(
-    (p) => p.mentor === m.mentorUsername,
-  );
-  const neverSubmittedMine = c.neverSubmittedList.filter(
-    (p) => p.mentor === m.mentorUsername && !usernameSet.has(p.username),
-  );
-  neverSubmittedMine.forEach((p) => usernameSet.add(p.username));
-  const idleMine = c.idleList.filter(
-    (p) => p.mentor === m.mentorUsername && !usernameSet.has(p.username),
-  );
-
   const renderList = (
     title: string,
-    rows: { name: string | null; username: string }[],
-    suffix: (r: { name: string | null; username: string }) => string,
+    list: AtRiskList,
+    suffix: (r: AtRiskStudent) => string,
     limit = 5,
   ) => {
-    if (rows.length === 0) return;
+    if (list.total === 0) return;
     lines.push("");
-    lines.push(`_${title} (${rows.length})_`);
-    for (const r of rows.slice(0, limit)) {
+    lines.push(`_${title} (${list.total})_`);
+    for (const r of list.items.slice(0, limit)) {
       lines.push(`   • ${r.name ?? r.username} (@${r.username})${suffix(r)}`);
     }
-    if (rows.length > limit)
-      lines.push(`   • ...and ${rows.length - limit} more`);
+    if (list.total > limit)
+      lines.push(`   • ...and ${list.total - limit} more`);
   };
 
-  renderList("🔴 Never signed in", neverSignedInMine, () => "");
-  renderList("⏳ Never submitted", neverSubmittedMine, (r) => {
-    const lastSeen = c.neverSubmittedList.find(
-      (x) => x.username === r.username,
-    )?.lastSeen;
-    return lastSeen ? ` — last seen ${relativeIST(lastSeen)}` : "";
-  });
-  renderList(`⚠️ Idle >=${staleDays}d`, idleMine, (r) => {
-    const lastSeen = c.idleList.find(
-      (x) => x.username === r.username,
-    )?.lastSeen;
-    return lastSeen ? ` — last seen ${relativeIST(lastSeen)}` : "";
-  });
+  const lastSeen = (r: AtRiskStudent) =>
+    r.lastSeen ? ` — last seen ${relativeIST(r.lastSeen)}` : "";
+  renderList("🔴 Never signed in", m.atRisk.neverSignedIn, () => "");
+  renderList("⏳ Never submitted", m.atRisk.neverSubmitted, lastSeen);
+  renderList(`⚠️ Idle >=${staleDays}d`, m.atRisk.idle, lastSeen);
 
   return lines.join("\n");
 }
@@ -229,7 +211,7 @@ export function buildCourseSection({
     blocks.push("👥 *Mentor cohorts*");
     // Each mentor block is wrapped with --- so groups read cleanly in WhatsApp.
     const mentorChunks = course.mentorRows.map((m) =>
-      mentorBlock(course, m, staleDays, recentDays),
+      mentorBlock(m, staleDays, recentDays),
     );
     blocks.push(mentorChunks.join("\n\n---\n\n"));
   }
@@ -253,7 +235,7 @@ export function buildMentorSection({
 }): string {
   const blocks: string[] = [];
   blocks.push(`📚 *${course.title}* — mentor report`);
-  blocks.push(mentorBlock(course, mentor, staleDays, recentDays));
+  blocks.push(mentorBlock(mentor, staleDays, recentDays));
   return blocks.join("\n\n");
 }
 
