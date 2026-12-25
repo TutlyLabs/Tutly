@@ -39,6 +39,13 @@ const nextConfig: NextConfig = {
               headers: documentSecurityHeaders(),
             },
             {
+              // The profile pages carry noindex in the metadata and this header;
+              // there is no robots.txt disallow, so a crawler still fetches the
+              // page and sees the noindex instead of being blocked from it.
+              source: "/u/:path*",
+              headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+            },
+            {
               source: "/.well-known/apple-app-site-association",
               headers: [
                 { key: "Content-Type", value: "application/json" },

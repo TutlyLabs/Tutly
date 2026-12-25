@@ -5,10 +5,7 @@ import { z } from "zod";
 
 import type { Role } from "@tutly/db/browser";
 
-import {
-  isStaff,
-  requireCourseReadAccess,
-} from "../lib/authorization";
+import { isStaff, requireCourseReadAccess } from "../lib/authorization";
 import {
   assertCanManageAccount,
   publicProfileDetails,
@@ -1027,6 +1024,7 @@ export const usersRouter = createTRPCRouter({
           role: true,
           organizationId: true,
           isProfilePublic: true,
+          disabledAt: true,
           createdAt: true,
           profile: {
             select: {
@@ -1054,9 +1052,11 @@ export const usersRouter = createTRPCRouter({
         },
       });
 
-      if (!user) return null;
-      // No id here: a private profile must not hand out an internal user id.
-      if (!user.isProfilePublic) return { isPrivate: true as const };
+      // Unknown, private and disabled all answer the same way, so walking the
+      // usernames tells a signed-out visitor nothing. No id is returned.
+      if (!user || !user.isProfilePublic || user.disabledAt) {
+        return { isPrivate: true as const };
+      }
 
       // For instructors/mentors also fetch courses they teach/mentor + stats
       let taughtCourses: Array<{

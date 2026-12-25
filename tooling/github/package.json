@@ -1,4 +1,7 @@
 {
   "name": "@tutly/github",
-  "private": true
+  "private": true,
+  "scripts": {
+    "test": "node --test deploy/test/*.test.mjs"
+  }
 }

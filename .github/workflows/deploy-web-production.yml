@@ -5,9 +5,19 @@ on:
     tags:
       - "web@*"
   workflow_dispatch:
+    inputs:
+      allow_breaking_schema:
+        description: "Deploy a schema change the previous version cannot run on. Turns automatic rollback off."
+        type: boolean
+        default: false
+      force:
+        description: "Deploy even if the app is not answering now."
+        type: boolean
+        default: false
 
+# One at a time across all tags and rollbacks, so none verifies another's work.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: web-production
   cancel-in-progress: false
 
 permissions:
@@ -31,21 +41,63 @@ jobs:
           dockerfile: apps/web/Dockerfile
           tag-pattern: web@(.*)
           cache-scope: web
+          push-latest: "false"
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.GITHUB_TOKEN }}
 
-  deploy:
-    name: Deploy Web App to Production
+  smoke:
+    name: Smoke test the image
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run smoke tests
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/tutly-web:${{ github.sha }}
+        run: |
+          image="$(printf '%s' "$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          docker pull -q "$image"
+          for script in tooling/images/smoke-web*.sh; do bash "$script" "$image"; done
+
+  deploy:
+    name: Deploy Web App to Production
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     environment:
       name: production
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-
-      - name: Trigger Coolify deploy
-        uses: ./tooling/github/coolify-trigger
         with:
-          webhook: ${{ secrets.COOLIFY_WEBHOOK_WEB }}
+          fetch-depth: 0
+
+      - name: Deploy, verify, and roll back on failure
+        uses: ./tooling/github/deploy
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/tutly-web
+          image-tag: ${{ github.sha }}
+          webhooks: ${{ secrets.COOLIFY_WEBHOOK_WEB }}
           token: ${{ secrets.COOLIFY_TOKEN }}
+          verify-url: ${{ vars.DEPLOY_VERIFY_URL }}
+          probe-token: ${{ secrets.DEPLOY_PROBE_TOKEN }}
+          allow-breaking-schema: ${{ inputs.allow_breaking_schema || false }}
+          force: ${{ inputs.force || false }}
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
