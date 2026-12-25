@@ -24,11 +24,14 @@ if (command === "create") {
 } else {
   const digest = state.tags[rest[0].split(":").pop()];
   if (!digest) { console.error("ERROR: " + rest[0] + ": not found"); process.exit(1); }
-  if (rest[2].includes("Manifest")) console.log(digest);
-  else console.log(JSON.stringify({ config: { Labels: { "org.opencontainers.image.revision": state.revisions[digest] } } }));
+  if (rest[2] !== "{{json .}}") { console.log("Name: a report, not the field"); process.exit(0); }
+  const image = { config: { Labels: { "org.opencontainers.image.revision": state.revisions[digest] } } };
+  console.log(JSON.stringify({ manifest: { digest }, image: { "linux/amd64": image } }));
 }
 `;
 
+const A = `sha256:${"a".repeat(64)}`;
+const B = `sha256:${"b".repeat(64)}`;
 const options = { pollMs: 5, deadlineMs: 1_500, outageMs: 300, confirmations: 2, soakMs: 30 };
 const same = async () => ({ changed: false, safe: true, breaking: [] });
 
@@ -55,8 +58,8 @@ beforeEach(async () => {
   await writeFile(
     registry,
     JSON.stringify({
-      tags: { latest: "sha256:a", "known-good": "sha256:a", "2.0.0": "sha256:b" },
-      revisions: { "sha256:a": "rev-a", "sha256:b": "rev-b" },
+      tags: { latest: A, "known-good": A, "2.0.0": B },
+      revisions: { [A]: "rev-a", [B]: "rev-b" },
     }),
   );
 
@@ -114,9 +117,9 @@ describe("deploy command", () => {
     assert.equal(error, undefined);
     assert.equal(result, "verified");
     assert.deepEqual(await tags(), {
-      latest: "sha256:b",
-      "known-good": "sha256:b",
-      "2.0.0": "sha256:b",
+      latest: B,
+      "known-good": B,
+      "2.0.0": B,
     });
     assert.deepEqual(app.auth, ["Bearer token"]);
     assert.ok(app.probes.every((token) => token === "let-me-in"));
@@ -128,7 +131,7 @@ describe("deploy command", () => {
     assert.equal(error.rolledBack, true);
     assert.equal(app.version, "rev-a");
     assert.equal(app.deploys, 2);
-    assert.equal((await tags()).latest, "sha256:a");
+    assert.equal((await tags()).latest, A);
   });
 
   it("changes nothing when the health check cannot be reached", async () => {
@@ -136,7 +139,7 @@ describe("deploy command", () => {
     const { error } = await run();
     assert.match(error.message, /Nothing was deployed/);
     assert.equal(app.deploys, 0);
-    assert.equal((await tags()).latest, "sha256:a");
+    assert.equal((await tags()).latest, A);
   });
 
   it("refuses a breaking schema change unless told otherwise", async () => {

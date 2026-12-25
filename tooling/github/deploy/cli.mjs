@@ -2,7 +2,7 @@ import { appendFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 import { deploy, DeployError } from "./rollout.mjs";
-import { compareSchemas } from "./schema-diff.mjs";
+import { compareReleases } from "./schema-diff.mjs";
 import { clock, createProbe, createRegistry, createSmoke, createTrigger } from "./world.mjs";
 
 const LIVE_TAG = "latest";
@@ -22,19 +22,23 @@ async function checkSchema({ mode, next, previous, allowBreaking, compare, log }
   const older = mode === "rollback" ? next.version : previous.version;
   const newer = mode === "rollback" ? previous.version : next.version;
   const { changed, safe, breaking } = await compare(older, newer);
-  log(changed ? `Schema changed; ${safe ? "backward compatible" : "BREAKING"}` : "Schema unchanged");
+  log(
+    changed
+      ? `Database changed; ${safe ? "backward compatible" : "BREAKING"}`
+      : "Database unchanged",
+  );
   if (safe) return true;
 
   for (const statement of breaking) log(`  ${statement}`);
   if (!allowBreaking) {
     throw new DeployError(
-      "The older version cannot run on the newer schema. Split the change: add first, deploy, and remove in a later release. To go ahead without automatic rollback, run this workflow by hand with allow_breaking_schema.",
+      "The older version cannot run on what the newer one leaves in the database. Split the change over two releases; see docs/deploys.md. To go ahead without automatic rollback, run this workflow by hand with allow_breaking_schema.",
     );
   }
   return false;
 }
 
-export async function main(env, { compare = compareSchemas, log = console.log, options } = {}) {
+export async function main(env, { compare = compareReleases, log = console.log, options } = {}) {
   const mode = env.MODE === "rollback" ? "rollback" : "deploy";
   const token = required(env, "DEPLOY_TOKEN");
   const triggers = required(env, "DEPLOY_WEBHOOKS")

@@ -20,22 +20,24 @@ export function createRegistry({ image, liveTag, goodTag }) {
   return {
     /** { digest, version } for a tag, or null when the tag does not exist. */
     async resolve(tag) {
-      const ref = `${image}:${tag}`;
-      let digest;
+      let inspected;
       try {
-        digest = await docker(
-          "buildx", "imagetools", "inspect", ref, "--format", "{{.Manifest.Digest}}",
+        // Asking for one field prints a report instead, so take the whole JSON.
+        inspected = JSON.parse(
+          await docker("buildx", "imagetools", "inspect", `${image}:${tag}`, "--format", "{{json .}}"),
         );
       } catch (error) {
         if (NOT_FOUND.test(String(error.stderr))) return null;
         throw error;
       }
-      const config = JSON.parse(
-        await docker("buildx", "imagetools", "inspect", ref, "--format", "{{json .Image}}"),
-      );
-      const platform = config.config ? config : Object.values(config)[0];
-      const labels = platform?.config?.Labels ?? {};
-      return { digest, version: labels["org.opencontainers.image.revision"] };
+      const digest = inspected.manifest?.digest;
+      if (!/^sha256:[0-9a-f]{64}$/.test(digest ?? "")) {
+        throw new Error(`could not read the digest of ${tag}`);
+      }
+      // One config, or one per platform.
+      const configs = inspected.image ?? {};
+      const { config } = configs.config ? configs : (Object.values(configs)[0] ?? {});
+      return { digest, version: config?.Labels?.["org.opencontainers.image.revision"] };
     },
     promote: (digest) => point(liveTag, digest),
     markGood: (digest) => point(goodTag, digest),
