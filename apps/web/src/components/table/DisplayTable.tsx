@@ -544,13 +544,8 @@ export default function DisplayTable({
   };
 
   const handleBulkImport = async (data: any[]) => {
-    if (!onBulkImport) return;
-    try {
-      await onBulkImport(data);
-      toast.success("Bulk import successful");
-    } catch (error: any) {
-      toast.error(error.message || "An error occurred");
-    }
+    // The import reports its own progress and result.
+    await onBulkImport?.(data).catch(() => undefined);
   };
 
   const handleAction = async (action: IAction, row: any) => {
