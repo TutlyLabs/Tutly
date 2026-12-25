@@ -1,5 +1,7 @@
 "use client";
 
+import { createContext, useContext } from "react";
+
 import { lazy } from "@/lib/lazy";
 
 const loading = (
@@ -12,7 +14,16 @@ const loading = (
 );
 
 const RichTextEditor = lazy(() => import("./editor/RichTextEditor"), loading);
-const MarkdownPreview = lazy(() => import("./MarkdownPreview"), loading);
+
+const Source = createContext("");
+
+/** Takes about the same space as the formatted text that replaces it. */
+const PlainText = () => (
+  <div className="text-base break-words whitespace-pre-wrap">
+    {useContext(Source)}
+  </div>
+);
+const MarkdownPreview = lazy(() => import("./MarkdownPreview"), <PlainText />);
 
 interface ContentPreviewProps {
   content: string;
@@ -43,12 +54,14 @@ const ContentPreview = ({
   }
 
   return (
-    <MarkdownPreview
-      content={content}
-      className={className}
-      hideAnchors={hideAnchors}
-      fontSize={fontSize}
-    />
+    <Source.Provider value={content}>
+      <MarkdownPreview
+        content={content}
+        className={className}
+        hideAnchors={hideAnchors}
+        fontSize={fontSize}
+      />
+    </Source.Provider>
   );
 };
 

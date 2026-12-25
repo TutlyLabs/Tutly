@@ -26,6 +26,8 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { Pagination } from "@/components/table/Pagination";
 import { loadWithRetry } from "@/lib/load-with-retry";
+import { touchArea } from "@/lib/touch-area";
+import { cn } from "@tutly/utils";
 import { api } from "@/trpc/react";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
@@ -383,7 +385,10 @@ export default function AttendanceClient({
           variant="outline"
           size="sm"
           onClick={() => setShowOverallAttendance(!showOverallAttendance)}
-          className="gap-1 self-start text-xs sm:gap-2 sm:self-auto sm:text-sm"
+          className={cn(
+            "gap-1 self-start text-xs sm:gap-2 sm:self-auto sm:text-sm",
+            touchArea,
+          )}
         >
           {showOverallAttendance ? (
             <>
@@ -675,10 +680,10 @@ const AttendanceTable = ({
           onValueChange={setActiveTab}
           className="w-full overflow-x-auto pb-1 sm:w-auto"
         >
-          <TabsList className="bg-muted/40 inline-flex h-9 w-max items-center gap-1 rounded-lg p-1 sm:w-auto">
+          <TabsList className="bg-muted/40 inline-flex h-12 w-max items-center gap-1 rounded-lg p-1 sm:h-9 sm:w-auto">
             <TabsTrigger
               value="all"
-              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+              className="gap-1 text-xs max-sm:h-10 sm:gap-2 sm:text-sm"
             >
               All
               <span className="bg-muted rounded-full px-1.5 py-0.5 text-xs">
@@ -687,7 +692,7 @@ const AttendanceTable = ({
             </TabsTrigger>
             <TabsTrigger
               value="present"
-              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+              className="gap-1 text-xs max-sm:h-10 sm:gap-2 sm:text-sm"
             >
               <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 sm:h-2 sm:w-2" />
               Present
@@ -701,7 +706,7 @@ const AttendanceTable = ({
             </TabsTrigger>
             <TabsTrigger
               value="absent"
-              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+              className="gap-1 text-xs max-sm:h-10 sm:gap-2 sm:text-sm"
             >
               <div className="h-1.5 w-1.5 rounded-full bg-red-500 sm:h-2 sm:w-2" />
               Absent
@@ -720,7 +725,7 @@ const AttendanceTable = ({
             </TabsTrigger>
             <TabsTrigger
               value="short"
-              className="gap-1 text-xs sm:gap-2 sm:text-sm"
+              className="gap-1 text-xs max-sm:h-10 sm:gap-2 sm:text-sm"
             >
               <div className="h-1.5 w-1.5 rounded-full bg-yellow-500 sm:h-2 sm:w-2" />
               {"<"}60min
@@ -743,7 +748,7 @@ const AttendanceTable = ({
             placeholder="Search students…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-background h-9 pl-9 text-sm"
+            className="bg-background h-10 pl-9 text-sm sm:h-9"
           />
         </div>
       </div>
@@ -834,7 +839,7 @@ const AttendanceTable = ({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs"
+                    className={cn("h-7 px-2 text-xs", touchArea)}
                     onClick={() => handleStudentClick(student)}
                   >
                     View
@@ -843,7 +848,7 @@ const AttendanceTable = ({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 px-2 text-xs"
+                      className={cn("h-7 px-2 text-xs", touchArea)}
                       onClick={() => onEditRecord(student)}
                     >
                       Edit
@@ -858,7 +863,7 @@ const AttendanceTable = ({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2 text-xs"
+                            className={cn("h-7 px-2 text-xs", touchArea)}
                             onClick={() => setOpenEditName(index + 1)}
                           >
                             Edit
@@ -867,7 +872,7 @@ const AttendanceTable = ({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2 text-xs"
+                            className={cn("h-7 px-2 text-xs", touchArea)}
                             onClick={() => {
                               setOpenEditName(0);
                               handleEditUsername(student.username, username);

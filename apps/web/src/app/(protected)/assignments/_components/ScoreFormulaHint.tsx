@@ -11,7 +11,7 @@ export function ScoreFormulaHint() {
         <button
           type="button"
           aria-label="Scoring formula"
-          className="text-muted-foreground hover:text-foreground ml-1 inline-flex align-middle"
+          className="text-muted-foreground hover:text-foreground relative ml-1 inline-flex align-middle max-sm:after:absolute max-sm:after:-inset-3.5 max-sm:after:content-['']"
         >
           <Info className="h-3 w-3" />
         </button>
