@@ -18,6 +18,8 @@
         "NEXT_PUBLIC_APP_URL",
         "NEXT_PUBLIC_API_URL",
         "NEXT_PUBLIC_BUILD_TARGET",
+        "NEXT_PUBLIC_LOOK",
+        "NEXT_PUBLIC_PHOTO_BASE_URL",
         "NEXT_DEPLOYMENT_ID",
         "FRONTEND_URL",
         "BACKEND_URL",

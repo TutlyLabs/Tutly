@@ -1,21 +1,11 @@
 {
   "$schema": "https://turborepo.org/schema.json",
   "ui": "stream",
-  "globalDependencies": [
-    ".nvmrc",
-    "pnpm-lock.yaml",
-    "tooling/**"
-  ],
+  "globalDependencies": [".nvmrc", "pnpm-lock.yaml", "tooling/**"],
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.md",
-        "!**/__tests__/**"
-      ],
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!**/__tests__/**"],
       "outputs": [
         "dist/**",
         "build/**",
@@ -30,6 +20,8 @@
         "NEXT_PUBLIC_APP_URL",
         "NEXT_PUBLIC_API_URL",
         "NEXT_PUBLIC_BUILD_TARGET",
+        "NEXT_PUBLIC_LOOK",
+        "NEXT_PUBLIC_PHOTO_BASE_URL",
         "FRONTEND_URL",
         "BACKEND_URL",
         "VERCEL_URL",
@@ -54,44 +46,25 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "passThroughEnv": [
-        "*"
-      ]
+      "passThroughEnv": ["*"]
     },
     "format": {
-      "inputs": [
-        "$TURBO_DEFAULT$"
-      ],
-      "outputs": [
-        ".cache/.prettiercache"
-      ],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": [".cache/.prettiercache"],
       "outputLogs": "new-only"
     },
     "lint": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.md"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
     },
     "typecheck": {
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.md"
-      ],
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
     },
     "test": {
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.md"
-      ],
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
     },
     "clean": {

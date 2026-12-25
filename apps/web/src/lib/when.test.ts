@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+
+import { dayName, dueWords, timeOfDay } from "./when";
+
+// Thursday 17 December 2026, 7:30 pm in India
+const now = new Date("2026-12-17T14:00:00Z");
+const at = (iso: string) => new Date(iso);
+
+describe("dayName", () => {
+  it.each([
+    ["2026-12-17T18:00:00Z", "today"],
+    ["2026-12-17T18:31:00Z", "tomorrow"],
+    ["2026-12-16T18:00:00Z", "yesterday"],
+    ["2026-12-15T06:00:00Z", "Tuesday"],
+    ["2026-12-20T18:29:00Z", "Sunday"],
+    ["2026-12-10T06:00:00Z", "10 December"],
+    ["2027-01-04T06:00:00Z", "4 January 2027"],
+  ])("%s is %s", (iso, words) => {
+    expect(dayName(at(iso), now)).toBe(words);
+  });
+});
+
+it("writes the time in India", () => {
+  expect(timeOfDay(at("2026-12-20T18:29:00Z"))).toBe("11:59 pm");
+  expect(timeOfDay(at("2026-12-20T03:30:00Z"))).toBe("9:00 am");
+});
+
+describe("dueWords", () => {
+  it.each([
+    ["2026-12-18T12:30:00Z", ["Tomorrow", "6:00 pm", true]],
+    ["2026-12-20T18:29:00Z", ["Sunday", "11:59 pm", false]],
+    ["2026-12-14T12:30:00Z", ["Was due Monday", "3 days late", true]],
+    ["2026-12-16T12:30:00Z", ["Was due yesterday", "1 day late", true]],
+    ["2026-12-17T12:30:00Z", ["Was due today", "at 6:00 pm", true]],
+  ])("%s", (iso, [day, detail, urgent]) => {
+    expect(dueWords(at(iso as string), now)).toEqual({ day, detail, urgent });
+  });
+});

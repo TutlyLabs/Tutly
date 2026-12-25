@@ -1,0 +1,67 @@
+const ZONE = "Asia/Kolkata";
+const DAY = 24 * 60 * 60 * 1000;
+
+const format = (options: Intl.DateTimeFormatOptions) => {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ZONE,
+    ...options,
+  });
+  return (date: Date) => formatter.format(date);
+};
+
+const weekday = format({ weekday: "long" });
+const dayMonth = format({ day: "numeric", month: "long" });
+const dayMonthYear = format({ day: "numeric", month: "long", year: "numeric" });
+const year = format({ year: "numeric" });
+const clock = format({ hour: "numeric", minute: "2-digit", hour12: true });
+
+/** Whole calendar days in India between two moments. */
+function daysBetween(from: Date, to: Date) {
+  const midnight = (date: Date) => {
+    const shifted = date.getTime() + 5.5 * 60 * 60 * 1000;
+    return Math.floor(shifted / DAY);
+  };
+  return midnight(to) - midnight(from);
+}
+
+/** "today", "Tuesday" within a week, otherwise "10 December". */
+export function dayName(date: Date, now = new Date()) {
+  const days = daysBetween(now, date);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days === -1) return "yesterday";
+  if (Math.abs(days) < 7) return weekday(date);
+  return year(date) === year(now) ? dayMonth(date) : dayMonthYear(date);
+}
+
+/** "6:00 pm" */
+export const timeOfDay = (date: Date) => clock(date).toLowerCase();
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export interface Due {
+  day: string;
+  detail: string;
+  /** Within a day, or already missed. */
+  urgent: boolean;
+}
+
+export function dueWords(due: Date, now = new Date()): Due {
+  const left = due.getTime() - now.getTime();
+  if (left >= 0) {
+    return {
+      day: capital(dayName(due, now)),
+      detail: timeOfDay(due),
+      urgent: left < DAY,
+    };
+  }
+  const late = -daysBetween(now, due);
+  return {
+    day: `Was due ${dayName(due, now)}`,
+    detail:
+      late === 0
+        ? `at ${timeOfDay(due)}`
+        : `${late} ${late === 1 ? "day" : "days"} late`,
+    urgent: true,
+  };
+}
