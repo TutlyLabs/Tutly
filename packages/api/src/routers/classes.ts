@@ -13,6 +13,7 @@ import { forgetPositions } from "../lib/classroom/save-progress";
 import { deleteClassWithAttendance } from "../lib/deletions";
 import { parseIndiaTime } from "../lib/india-time";
 import { isMeetingLink } from "../lib/meeting-link";
+import { announce } from "../lib/notifications/announce";
 import { readTestNames, topicOfClass } from "../lib/test-names";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -140,6 +141,14 @@ export const classesRouter = createTRPCRouter({
           },
         });
       }
+
+      announce(ctx.db, {
+        type: "CLASS_CREATED",
+        objectId: createdClass.id,
+        courseId: input.courseId,
+        causedById: ctx.session.user.id,
+        datedAt: createdClass.createdAt,
+      });
 
       return createdClass;
     }),

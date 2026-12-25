@@ -20,6 +20,7 @@ import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
 import { toast } from "sonner";
+import { NotificationSettings } from "./_components/NotificationSettings";
 
 type NotificationEvent =
   | "CLASS_CREATED"
@@ -167,18 +168,21 @@ export default function NotificationsPage() {
             {notifications.length !== 1 ? "s" : ""}
           </p>
         </div>
-        {unreadCount > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => markAll.mutate()}
-            disabled={markAll.isPending}
-          >
-            <Check className="h-3.5 w-3.5" />
-            Mark all read
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => markAll.mutate()}
+              disabled={markAll.isPending}
+            >
+              <Check className="h-3.5 w-3.5" />
+              Mark all read
+            </Button>
+          )}
+          <NotificationSettings />
+        </div>
       </div>
 
       {/* List */}
@@ -215,10 +219,11 @@ export default function NotificationsPage() {
               image: string | null;
             } | null;
 
-            const content = (
+            return (
               <div
+                key={n.id}
                 className={cn(
-                  "bg-card flex items-start gap-3 rounded-xl border p-4 transition-all",
+                  "bg-card relative flex items-start gap-3 rounded-xl border p-4 transition-all",
                   isUnread
                     ? "border-primary/20 bg-primary/5 shadow-sm"
                     : "opacity-80 hover:opacity-100",
@@ -259,7 +264,7 @@ export default function NotificationsPage() {
                           )}
                           <Link
                             href={profilePath(sender.username)}
-                            className="text-foreground/70 text-xs font-medium hover:underline"
+                            className="text-foreground/70 relative z-10 text-xs font-medium hover:underline"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {sender.name}
@@ -275,7 +280,16 @@ export default function NotificationsPage() {
                             : "text-foreground/80",
                         )}
                       >
-                        {n.message ?? meta.label}
+                        {link ? (
+                          <Link
+                            href={link}
+                            className="after:absolute after:inset-0"
+                          >
+                            {n.message ?? meta.label}
+                          </Link>
+                        ) : (
+                          (n.message ?? meta.label)
+                        )}
                       </p>
                     </div>
                     <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
@@ -299,18 +313,6 @@ export default function NotificationsPage() {
                     {meta.label}
                   </span>
                 </div>
-              </div>
-            );
-
-            return (
-              <div key={n.id}>
-                {link ? (
-                  <Link href={link} className="block">
-                    {content}
-                  </Link>
-                ) : (
-                  content
-                )}
               </div>
             );
           })}

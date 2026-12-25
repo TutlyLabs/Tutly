@@ -11,6 +11,7 @@ import {
 } from "../lib/authorization";
 import { requireDeletableAssignment } from "../lib/deletions";
 import { parseDueDate } from "../lib/india-time";
+import { announce } from "../lib/notifications/announce";
 import { sandpackTemplateSchema } from "../lib/sandpack-template-schema";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import { testNamesOf } from "../lib/test-names";
@@ -59,7 +60,9 @@ export const attachmentsRouter = createTRPCRouter({
       }
       // The role grant alone does not say *which* course may be written to.
       if (input.courseId) await requireCourseManageAccess(ctx, input.courseId);
-      if (input.classId) await requireClassManageAccess(ctx, input.classId);
+      const cls = input.classId
+        ? await requireClassManageAccess(ctx, input.classId)
+        : null;
 
       const attachment = await ctx.db.attachment.create({
         data: {
@@ -95,6 +98,15 @@ export const attachmentsRouter = createTRPCRouter({
             },
           });
         }
+      }
+
+      if (input.attachmentType === "ASSIGNMENT") {
+        announce(ctx.db, {
+          type: "ASSIGNMENT_CREATED",
+          objectId: attachment.id,
+          courseId: input.courseId ?? cls?.courseId ?? null,
+          causedById: currentUser.id,
+        });
       }
 
       return attachment;

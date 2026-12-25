@@ -12,6 +12,7 @@ import {
 import { forgetPositions } from "../../lib/classroom/save-progress";
 import { deleteClassWithAttendance } from "../../lib/deletions";
 import { isMeetingLink } from "../../lib/meeting-link";
+import { announce } from "../../lib/notifications/announce";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import {
   classTypeSchema,
@@ -311,6 +312,16 @@ export const agentClassesRouter = createTRPCRouter({
           include: { video: true, Folder: true },
         });
       });
+
+      if (!isUpdate) {
+        announce(ctx.db, {
+          type: "CLASS_CREATED",
+          objectId: result.id,
+          courseId: result.courseId,
+          causedById: ctx.session.user.id,
+          datedAt: result.createdAt,
+        });
+      }
 
       return {
         dryRun: false as const,

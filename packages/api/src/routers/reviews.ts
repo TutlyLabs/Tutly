@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { recordAct } from "../lib/engagement/record-act";
+import { announce } from "../lib/notifications/announce";
 import { requireSubmissionReviewAccess } from "../lib/workspace-access";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
@@ -92,6 +93,12 @@ export const reviewsRouter = createTRPCRouter({
               reviewId: review.id,
             } as never,
           },
+        });
+        announce(ctx.db, {
+          type: "ASSIGNMENT_REVIEWED",
+          objectId: submission.id,
+          courseId: submission.enrolledUser.courseId,
+          causedById: ctx.session.user.id,
         });
       }
 

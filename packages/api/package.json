@@ -52,6 +52,14 @@
       "types": "./src/lib/drafts.ts",
       "default": "./src/lib/drafts.ts"
     },
+    "./lib/notifications/deliver": {
+      "types": "./src/lib/notifications/deliver.ts",
+      "default": "./src/lib/notifications/deliver.ts"
+    },
+    "./lib/notifications/group": {
+      "types": "./src/lib/notifications/group.ts",
+      "default": "./src/lib/notifications/group.ts"
+    },
     "./lib/engagement/*": {
       "types": "./src/lib/engagement/*.ts",
       "default": "./src/lib/engagement/*.ts"
