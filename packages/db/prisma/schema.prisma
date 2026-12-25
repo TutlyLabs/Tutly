@@ -167,6 +167,7 @@ model User {
   paces              StudentPace[]
   activityDays       ActivityDay[]
   classStudy         ClassStudy[]
+  playgroundDrafts   PlaygroundDraft[]
   pointEvents        PointEvent[]        @relation("PointEventStudent")
   pointEventsMade    PointEvent[]        @relation("PointEventActor")
   leagueMemberships  LeagueMember[]
@@ -823,6 +824,8 @@ model Attachment {
   reviews         SubmissionReview[]
 
   showcaseBlocked Boolean @default(false)
+
+  drafts PlaygroundDraft[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1722,6 +1725,31 @@ model ClassStudy {
 
   @@unique([userId, classId])
   @@index([classId])
+}
+
+/// Playground code that has not been handed in, so that nobody loses work.
+model PlaygroundDraft {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "assignment:<id>", or "free:<template>" for practice without a course.
+  key          String
+  // SetNull: deleting an assignment must not delete what students wrote for it.
+  assignmentId String?
+  assignment   Attachment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+
+  files     Json
+  sizeBytes Int
+  // Goes up with every change, so an old tab cannot overwrite newer work.
+  version   Int  @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@index([assignmentId])
+  @@index([updatedAt])
 }
 
 model LeagueGroup {

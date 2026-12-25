@@ -34,6 +34,8 @@ export type Act =
       courseId: string;
       /** Set when the text belongs to a class. */
       classId?: string;
+      /** Set for code. */
+      assignmentId?: string;
       changed: number;
     }
   /** The class page is visible and in use; the server measures the time. */
