@@ -1,5 +1,35 @@
 # web
 
+## 4.10.0
+
+### Minor Changes
+
+- [#198](https://github.com/TutlyLabs/Tutly/pull/198) [`b32a766`](https://github.com/TutlyLabs/Tutly/commit/b32a766f8b61c4b631098abfaedc64ddb56db060) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add separate liveness and readiness checks to the web app and both workers, and finish open requests and running jobs before stopping. The video worker image starts again. A browser still on the previous version reloads after a release instead of failing to load files.
+
+### Patch Changes
+
+- [#242](https://github.com/TutlyLabs/Tutly/pull/242) [`28daeef`](https://github.com/TutlyLabs/Tutly/commit/28daeefc41fb5494b86bd35dae5ae35727aaba72) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The assignment lists no longer say "Under review" for work that has been marked.
+
+- [#220](https://github.com/TutlyLabs/Tutly/pull/220) [`be69f2c`](https://github.com/TutlyLabs/Tutly/commit/be69f2c687ae498c3b1a23649664afe086354dcb) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Open course statistics faster in large courses.
+
+- [#240](https://github.com/TutlyLabs/Tutly/pull/240) [`2dbcbe3`](https://github.com/TutlyLabs/Tutly/commit/2dbcbe398eb9147fa037a7eb9933e731f9ada697) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Certificates no longer carry a fixed instructor signature and now name the college. Downloading a certificate works again.
+
+- [#241](https://github.com/TutlyLabs/Tutly/pull/241) [`00741c9`](https://github.com/TutlyLabs/Tutly/commit/00741c976d7d9d9bbd4f93d4ce3c0f3e34dedf10) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Class notes are safe when you come back to a class, you can write the first note of a class, and a live class shows its recording after it has ended.
+
+- [#213](https://github.com/TutlyLabs/Tutly/pull/213) [`c510eae`](https://github.com/TutlyLabs/Tutly/commit/c510eaeaa980c84154449ecb7cf9b02366db9550) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Double clicks and retries no longer create duplicate submissions, test runs, scores or chat messages, and the submission limit holds when two requests arrive together.
+
+- [#206](https://github.com/TutlyLabs/Tutly/pull/206) [`9e7b99c`](https://github.com/TutlyLabs/Tutly/commit/9e7b99cf83d18d8f9eb9dfd96744b5b3445cc1b0) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Stop requests from hanging when an outside service is slow or down.
+
+- [#239](https://github.com/TutlyLabs/Tutly/pull/239) [`9b94ce1`](https://github.com/TutlyLabs/Tutly/commit/9b94ce17f2780a4b1c3481350ec3fc9fc91b0837) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Downloading a report as a PDF works again.
+
+- [#227](https://github.com/TutlyLabs/Tutly/pull/227) [`71e8978`](https://github.com/TutlyLabs/Tutly/commit/71e89788fb7e9bc5ef40ce5e7e3c5228634359e1) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add HSTS, framing, nosniff, referrer and permissions headers, and a report-only content security policy.
+
+- [#193](https://github.com/TutlyLabs/Tutly/pull/193) [`a0a1b18`](https://github.com/TutlyLabs/Tutly/commit/a0a1b180ed9acee6493130d9df3155db5a40f302) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Every server log line is now JSON with a request id that follows a request from the web app to the workers, plus user and organization ids. Emails, tokens, passwords, request bodies and query arguments are redacted.
+
+- [#243](https://github.com/TutlyLabs/Tutly/pull/243) [`c14ebb8`](https://github.com/TutlyLabs/Tutly/commit/c14ebb8e3a5de5624595d0744730832e4062955e) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The users table shows a change as soon as it is saved, without reloading the page.
+
+- [#244](https://github.com/TutlyLabs/Tutly/pull/244) [`3c506ee`](https://github.com/TutlyLabs/Tutly/commit/3c506eeb45baad0804e119d6db633e0106305a87) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Changing the volume no longer restarts a YouTube class video.
+
 ## 4.9.3
 
 ### Patch Changes

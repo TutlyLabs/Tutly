@@ -1,5 +1,13 @@
 # runner-orchestrator
 
+## 0.4.1
+
+### Patch Changes
+
+- [#198](https://github.com/TutlyLabs/Tutly/pull/198) [`b32a766`](https://github.com/TutlyLabs/Tutly/commit/b32a766f8b61c4b631098abfaedc64ddb56db060) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Add separate liveness and readiness checks to the web app and both workers, and finish open requests and running jobs before stopping. The video worker image starts again. A browser still on the previous version reloads after a release instead of failing to load files.
+
+- [#193](https://github.com/TutlyLabs/Tutly/pull/193) [`a0a1b18`](https://github.com/TutlyLabs/Tutly/commit/a0a1b180ed9acee6493130d9df3155db5a40f302) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Every server log line is now JSON with a request id that follows a request from the web app to the workers, plus user and organization ids. Emails, tokens, passwords, request bodies and query arguments are redacted.
+
 ## 0.4.0
 
 ### Minor Changes
