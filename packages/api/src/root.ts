@@ -28,6 +28,7 @@ import { glimpseRouter } from "./routers/glimpse";
 import { holidaysRouter } from "./routers/holidays";
 import { leagueRouter } from "./routers/league";
 import { liveRouter } from "./routers/live";
+import { lookRouter } from "./routers/look";
 import { mentorDeskRouter } from "./routers/mentorDesk";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
@@ -101,6 +102,7 @@ export const appRouter = createTRPCRouter({
   features: featuresRouter,
   league: leagueRouter,
   live: liveRouter,
+  look: lookRouter,
   mentorDesk: mentorDeskRouter,
   recap: recapRouter,
   today: todayRouter,

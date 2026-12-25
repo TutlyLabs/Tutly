@@ -21,6 +21,7 @@ export const ENGAGEMENT_FEATURES = [
   "engagement.mentorDesk",
   "engagement.courseHealth",
   "engagement.badges",
+  "engagement.looks",
   "engagement.profilePins",
   "engagement.certificates",
 ] as const;

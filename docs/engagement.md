@@ -69,6 +69,29 @@ requests correcting the same award at once cannot both succeed.
 is the same the stored value stays, even if the value in `POINTS` has changed
 since. A new basis adds a correction.
 
+## Badges
+
+`BadgeAward` is one badge of one student in one scope: once, per course or per
+term. `BadgeEvidence` is each thing it rests on.
+
+- To count something, insert its evidence, then set `count` and `step` from the
+  evidence that is not taken back. The pair of award and `refId` is unique, so
+  doing it again changes nothing. Rules that count days or weeks add one row of
+  evidence per step instead of one per day.
+- Step 0 is progress. `earnedAt` is set at step 1.
+- `count` and `step` go down only when evidence is taken back. A later, worse
+  mark changes nothing.
+- To take something back, set `revokedAt`, the reason and who did it, and clear
+  `slotKey`. Never delete the row: it is what stops the rule from counting the
+  same thing again, and the student can read the reason.
+- For badges given by hand, use a new id as `refId` and put the limit in
+  `slotKey`, such as one pick per assignment and mentor. The database then
+  enforces it, and taking a badge back frees the slot.
+- `facts` are copies for the back of the badge. Do not put marks in them.
+
+Badges earn no points. A look is kept once unlocked, unless `expiresAt` says it
+was only for a while.
+
 ## Days and weeks
 
 Days are India days, stored as `YYYY-MM-DD`. A week is named after its Monday.

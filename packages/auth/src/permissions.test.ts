@@ -152,6 +152,11 @@ const EXPECTED: {
     allowed: ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
   },
   {
+    name: "achievement:give",
+    request: { achievement: ["give"] },
+    allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],
+  },
+  {
     name: "mentorDesk:read",
     request: { mentorDesk: ["read"] },
     allowed: ["MENTOR", "INSTRUCTOR", "ADMIN", "SUPER_ADMIN"],

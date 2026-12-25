@@ -10,12 +10,48 @@ import {
   submissionIdSchema,
   usernameSchema,
 } from "../schemas/common";
-import { okSchema } from "../schemas/engagement";
+import {
+  cursorInput,
+  nextCursorSchema,
+  okSchema,
+  personSchema,
+} from "../schemas/engagement";
 import { createTRPCRouter, publicProcedure } from "../trpc";
 
 const BADGES = "engagement.badges";
 const PINS = "engagement.profilePins";
 const CERTIFICATES = "engagement.certificates";
+
+/** `scopeKey` is empty for a badge a student can have only once. */
+const badgeRef = z.object({ key: idSchema, scopeKey: z.string().default("") });
+
+const badgeSchema = z.object({
+  key: z.string(),
+  scopeKey: z.string(),
+  courseTitle: z.string().nullable(),
+  count: z.number().int(),
+  /** 0 while the badge is not earned. */
+  step: z.number().int(),
+  nextStepAt: z.number().int().nullable(),
+  earnedAt: z.date().nullable(),
+  isNew: z.boolean(),
+  /** As counted on the day it was earned. */
+  rarity: z
+    .object({ holders: z.number().int(), eligible: z.number().int() })
+    .nullable(),
+  position: z.number().int().nullable(),
+  isBackPublic: z.boolean(),
+});
+
+const evidenceSchema = z.object({
+  id: z.string(),
+  at: z.date(),
+  facts: z.record(z.string(), z.string()),
+  sentence: z.string().nullable(),
+  givenBy: z.string().nullable(),
+  fromPast: z.boolean(),
+  takenBackReason: z.string().nullable(),
+});
 
 const pinSchema = z.object({
   submissionId: submissionIdSchema,
@@ -54,21 +90,88 @@ export const achievementsRouter = createTRPCRouter({
 
   badges: memberProcedure("achievement", "read", BADGES)
     .output(
-      z.array(
-        z.object({
-          key: z.string(),
-          earnedAt: z.date().nullable(),
-          isNew: z.boolean(),
-          /** 0 to 1, for the badges closest to being earned. */
-          progress: z.number().min(0).max(1).nullable(),
-        }),
-      ),
+      z.object({
+        items: z.array(badgeSchema),
+        /** Hidden badges the student has not found. */
+        hidden: z.number().int(),
+      }),
     )
     .query(notBuilt),
 
-  markBadgesSeen: memberProcedure("achievement", "update", BADGES)
+  /** The back of one badge, newest first. */
+  badge: memberProcedure("achievement", "read", BADGES)
+    .input(badgeRef)
+    .output(badgeSchema.extend({ evidence: z.array(evidenceSchema) }))
+    .query(notBuilt),
+
+  /** Badges shown on the profile, in this order. */
+  chooseBadges: memberProcedure("achievement", "update", BADGES)
+    .input(
+      z.object({
+        badges: z
+          .array(badgeRef.extend({ isBackPublic: z.boolean().default(false) }))
+          .max(6),
+      }),
+    )
     .output(okSchema)
     .mutation(notBuilt),
+
+  /** What to celebrate next; at most one a day, the rest wait. */
+  nextMoment: memberProcedure("achievement", "read", BADGES)
+    .output(
+      z
+        .object({
+          kind: z.enum(["BADGE", "LEVEL", "LOOK"]),
+          size: z.enum(["SMALL", "MEDIUM", "LARGE"]),
+          key: z.string(),
+          scopeKey: z.string(),
+          step: z.number().int(),
+          waiting: z.number().int(),
+        })
+        .nullable(),
+    )
+    .query(notBuilt),
+
+  markSeen: memberProcedure("achievement", "update", BADGES)
+    .input(badgeRef.extend({ kind: z.enum(["BADGE", "LEVEL", "LOOK"]) }))
+    .output(okSchema)
+    .mutation(notBuilt),
+
+  /** By the student's mentor or course staff. Earns no points. */
+  giveBadge: courseProcedure("achievement", "give", BADGES)
+    .input(
+      z.object({
+        username: usernameSchema,
+        badge: z.enum(["MENTORS_PICK", "THANK_YOU"]),
+        submissionId: submissionIdSchema.optional(),
+        sentence: z.string().trim().min(20).max(300),
+      }),
+    )
+    .output(z.object({ evidenceId: z.string() }))
+    .mutation(notBuilt),
+
+  /** The student sees the reason. The record stays. */
+  takeBack: courseProcedure("achievement", "give", BADGES)
+    .input(
+      z.object({
+        evidenceId: idSchema,
+        reason: z.string().trim().min(5).max(300),
+      }),
+    )
+    .output(okSchema)
+    .mutation(notBuilt),
+
+  given: courseProcedure("achievement", "audit", BADGES, "manage")
+    .input(cursorInput)
+    .output(
+      z.object({
+        items: z.array(
+          evidenceSchema.extend({ student: personSchema, badge: z.string() }),
+        ),
+        nextCursor: nextCursorSchema,
+      }),
+    )
+    .query(notBuilt),
 
   pins: memberProcedure("achievement", "read", PINS)
     .output(z.array(pinSchema))

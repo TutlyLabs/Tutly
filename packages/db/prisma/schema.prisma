@@ -57,6 +57,7 @@ model Organization {
   leagueGroups   LeagueGroup[]
   certificates   IssuedCertificate[]
   contentReports ContentReport[]
+  badgeStats     BadgeStat[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -171,7 +172,7 @@ model User {
   leagueMemberships  LeagueMember[]
   groupWeeks         MentorGroupWeek[]   @relation("MentorGroupStudent")
   groupWeeksMentored MentorGroupWeek[]   @relation("MentorGroupMentor")
-  contentReports     ContentReport[]
+  contentReports     ContentReport[]     @relation("ReportReporter")
   acceptedDoubts     Doubt[]             @relation("DoubtAcceptedBy")
   doubtVotes         DoubtVote[]
   livePolls          LivePoll[]
@@ -184,6 +185,11 @@ model User {
   contactsMade       MentorContact[]     @relation("MentorContactMentor")
   contactsReceived   MentorContact[]     @relation("MentorContactStudent")
   badges             BadgeAward[]
+  badgesGiven        BadgeEvidence[]     @relation("BadgeGiver")
+  badgesRevoked      BadgeEvidence[]     @relation("BadgeRevoker")
+  look               StudentLook?
+  lookUnlocks        LookUnlock[]
+  reportsResolved    ContentReport[]     @relation("ReportResolver")
   certificates       IssuedCertificate[]
 
   oauthapplications OauthApplication[]
@@ -486,6 +492,7 @@ model Course {
   mentorContacts   MentorContact[]
   groupWeeks       MentorGroupWeek[]
   healthReports    CourseHealthReport[]
+  badges           BadgeAward[]
   certificateRules CertificateRule[]
   certificates     IssuedCertificate[]
 
@@ -1600,6 +1607,9 @@ model EngagementSettings {
   nickname           String?
   // Minutes after midnight in India; empty means no reminder.
   reminderMinute     Int?
+  // For showing one celebration a day, and a new level once.
+  levelSeen          Int     @default(1)
+  lastMomentDay      String? @db.VarChar(10)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1750,6 +1760,8 @@ model LeagueMember {
   userId  String
   user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   weekKey String      @db.VarChar(10)
+  // The student's own tier; a small college has one group with several tiers.
+  tier    Int         @default(1)
 
   finalPoints  Int?
   finalPlace   Int?
@@ -1784,19 +1796,29 @@ enum ContentReportKind {
   DOUBT
   RESPONSE
   MESSAGE
+  CLASS
+  ASSIGNMENT
+}
+
+enum ReportOutcome {
+  CONFIRMED
+  DISMISSED
 }
 
 model ContentReport {
   id             String        @id @default(uuid())
   reporterId     String
-  reporter       User          @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reporter       User          @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
-  kind       ContentReportKind
-  refId      String
-  reason     String?
-  resolvedAt DateTime?
+  kind         ContentReportKind
+  refId        String
+  reason       String?
+  outcome      ReportOutcome?
+  resolvedAt   DateTime?
+  resolvedById String?
+  resolvedBy   User?             @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
 
@@ -2056,17 +2078,136 @@ model CourseHealthReport {
   @@unique([courseId, day])
 }
 
+/// A badge a student has, or is on the way to: step 0 is not earned yet.
 model BadgeAward {
-  id       String    @id @default(uuid())
+  id       String  @id @default(uuid())
   userId   String
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   badgeKey String
-  refId    String?
-  seenAt   DateTime?
+  // "" for one per student, or "course:<id>" or "term:<key>".
+  scopeKey String  @default("")
+  courseId String?
+  course   Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  // What the rule has counted, and the step that reaches.
+  count    Int       @default(0)
+  step     Int       @default(0)
+  earnedAt DateTime?
+  lastAt   DateTime?
+  seenStep Int       @default(0)
+
+  // How rare it was that day; never recalculated.
+  holdersAtEarn  Int?
+  eligibleAtEarn Int?
+
+  // Chosen by the student for the profile.
+  position     Int?
+  isBackPublic Boolean @default(false)
+
+  evidence BadgeEvidence[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, badgeKey, scopeKey])
+  @@index([badgeKey, step])
+}
+
+/// One thing a badge rests on: a piece of work, a week, or a person's words.
+/// Taking it back keeps the row, so the same thing is not counted again.
+model BadgeEvidence {
+  id      String     @id @default(uuid())
+  awardId String
+  award   BadgeAward @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  refId   String
+  // For what only one student may get, e.g. one pick per assignment and group.
+  // Cleared when taken back, so it can go to someone else.
+  slotKey String?    @unique
+
+  at       DateTime
+  fromPast Boolean  @default(false)
+  // Copies for the back of the badge, which outlive the assignment.
+  facts    Json     @default("{}")
+
+  givenById String?
+  givenBy   User?   @relation("BadgeGiver", fields: [givenById], references: [id], onDelete: SetNull)
+  note      String?
+
+  revokedAt     DateTime?
+  revokedReason String?
+  revokedById   String?
+  revokedBy     User?     @relation("BadgeRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
 
-  @@unique([userId, badgeKey])
+  @@unique([awardId, refId])
+  @@index([refId])
+  @@index([givenById, at])
+}
+
+/// How many students could earn a badge step and how many did, counted nightly.
+model BadgeStat {
+  id             String        @id @default(uuid())
+  badgeKey       String
+  step           Int           @default(1)
+  // "org:<id>" or "all".
+  scopeKey       String
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  holders  Int
+  eligible Int
+  day      String @db.VarChar(10)
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([badgeKey, step, scopeKey])
+}
+
+enum AvatarStyle {
+  PHOTO
+  LETTER
+  MARK
+}
+
+/// How a student chose to look. Empty means the default for the account.
+model StudentLook {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  avatarStyle AvatarStyle?
+  letter      String?
+  script      String?
+  colour      String?
+  pattern     String?
+  shape       String?
+
+  frame       String?
+  cover       String?
+  editorTheme String?
+  accent      String?
+  cardStyle   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A look a student may use. Kept even if the rule behind it changes.
+model LookUnlock {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemKey   String
+  // e.g. "badge:second-draft:3" or "level:7".
+  source    String
+  // Set for looks worn for a week; empty means for good.
+  expiresAt DateTime?
+  seenAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, itemKey])
 }
 
 /// Rules never change in place: students keep the version they enrolled under.

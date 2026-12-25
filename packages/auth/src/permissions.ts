@@ -128,7 +128,7 @@ export const statement = {
   recap: ["read", "rate", "draft", "publish"],
   mentorDesk: ["read", "update"],
   courseHealth: ["read"],
-  achievement: ["read", "update"],
+  achievement: ["read", "update", "give", "audit"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -256,6 +256,7 @@ const MENTOR_GRANTS = {
   notification: [...STUDENT_GRANTS.notification, "create", "notifyBulk"],
   doubt: [...STUDENT_GRANTS.doubt, "moderate"],
   mentorDesk: ["read", "update"],
+  achievement: [...STUDENT_GRANTS.achievement, "give"],
 } satisfies Grants;
 
 const INSTRUCTOR_GRANTS = {
@@ -323,6 +324,7 @@ const INSTRUCTOR_GRANTS = {
   transcript: [...MENTOR_GRANTS.transcript, "update"],
   liveClass: [...MENTOR_GRANTS.liveClass, "host"],
   recap: [...MENTOR_GRANTS.recap, "draft", "publish"],
+  achievement: [...MENTOR_GRANTS.achievement, "audit"],
   courseHealth: ["read"],
 } satisfies Grants;
 
