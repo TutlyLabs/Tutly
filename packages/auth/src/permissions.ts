@@ -110,6 +110,8 @@ export const statement = {
   featureFlag: ["read", "update"],
   // A key inherits its owner's role, so issuing one stays INSTRUCTOR+.
   apiKey: ["create", "read", "list", "delete"],
+
+  engagement: ["read", "update", "adjust"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -206,6 +208,7 @@ const STUDENT_GRANTS = {
   portSession: ["create", "read", "list", "close"],
   integration: ["read", "update", "delete"],
   featureFlag: ["read"],
+  engagement: ["read", "update"],
 } satisfies Grants;
 
 const MENTOR_GRANTS = {
@@ -291,6 +294,7 @@ const INSTRUCTOR_GRANTS = {
   ai: ["read", "execute"],
   featureFlag: [...MENTOR_GRANTS.featureFlag, "update"],
   apiKey: ["create", "read", "list", "delete"],
+  engagement: [...MENTOR_GRANTS.engagement, "adjust"],
 } satisfies Grants;
 
 // ADMIN adds nothing over INSTRUCTOR yet; it exists so the hierarchy is total.
