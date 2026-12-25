@@ -180,7 +180,7 @@ function Choices({ settings }: { settings: Settings }) {
 
       <div className="space-y-5">
         <ProfileLink handle={settings.handle} audience={settings.audience} />
-        <fieldset className="space-y-2">
+        <fieldset className="sm:space-y-2">
           <legend className="text-foreground mb-2 text-sm font-medium">
             What others can see
           </legend>
@@ -203,7 +203,7 @@ function Choices({ settings }: { settings: Settings }) {
                 />
                 <label
                   htmlFor={`${id}-${value}`}
-                  className="text-foreground cursor-pointer text-sm"
+                  className="text-foreground flex-1 cursor-pointer py-2.5 text-sm sm:py-0"
                 >
                   {label}
                   {isForced && (
