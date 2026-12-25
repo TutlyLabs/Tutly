@@ -142,6 +142,21 @@ describe("a report from a player", () => {
     expect((await stored()).watchedRanges).toBeNull();
   });
 
+  it("keeps its time when the class is opened again", async () => {
+    const { api, cls, save, stored } = await scene();
+    const opened = await stored();
+    tick(MINUTE);
+    await api.classPage.open({ classId: cls.id });
+    expect(await stored()).toEqual({ ...opened, updatedAt: new Date() });
+    await save(60, [[0, 60]]);
+    const before = await stored();
+    tick(MINUTE);
+    expect(await api.classPage.open({ classId: cls.id })).toEqual({
+      openedAt: opened.createdAt,
+    });
+    expect(await stored()).toEqual(before);
+  });
+
   it("is refused for a video of another course", async () => {
     const { videoId, room } = await scene();
     const elsewhere = await createOrganization();

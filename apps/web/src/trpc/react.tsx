@@ -32,9 +32,33 @@ export const api: ReturnType<typeof createTRPCReact<AppRouter>> =
 export type RouterInputs = inferRouterInputs<AppRouter>;
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
+const apiUrl = () => `${getPreviewUrl().replace(/\/$/, "")}/api/trpc`;
+
+function requestHeaders() {
+  const headers = new Headers();
+  headers.set("x-trpc-source", "nextjs-react");
+  const token = getBearerToken();
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  return headers;
+}
+
+/** Outlives the page, which an ordinary mutation does not. */
+export async function saveWhileLeaving(
+  input: RouterInputs["videos"]["saveProgress"],
+) {
+  const headers = requestHeaders();
+  headers.set("content-type", "application/json");
+  const response = await fetch(`${apiUrl()}/videos.saveProgress`, {
+    method: "POST",
+    keepalive: true,
+    headers,
+    body: SuperJSON.stringify(input),
+  });
+  if (!response.ok) throw new Error("The place in the video was not saved");
+}
+
 export function TRPCReactProvider(props: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
-  const baseUrl = getPreviewUrl();
 
   const [trpcClient] = useState(() =>
     api.createClient({
@@ -46,14 +70,8 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
         }),
         httpBatchStreamLink({
           transformer: SuperJSON,
-          url: `${baseUrl.replace(/\/$/, "")}/api/trpc`,
-          headers: () => {
-            const headers = new Headers();
-            headers.set("x-trpc-source", "nextjs-react");
-            const token = getBearerToken();
-            if (token) headers.set("authorization", `Bearer ${token}`);
-            return headers;
-          },
+          url: apiUrl(),
+          headers: requestHeaders,
         }),
       ],
     }),

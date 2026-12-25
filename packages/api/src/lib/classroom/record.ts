@@ -9,15 +9,24 @@ export const rowOf = (userId: string, videoId: string) => ({
 /**
  * A progress row means that the student opened the class: `createdAt` is the
  * first visit, `updatedAt` the latest. Most videos are embeds that tell no more.
+ * Once a player has sent a position, `updatedAt` is its latest report, so that
+ * the browser can tell whether one of its own never arrived.
  */
-export async function markOpened(db: Db, userId: string, videoId: string) {
-  const { createdAt } = await db.videoProgress.upsert({
-    where: rowOf(userId, videoId),
-    create: { userId, videoId, positionSec: 0 },
-    update: { updatedAt: new Date() },
-    select: { createdAt: true },
-  });
-  return createdAt;
+export async function markOpened(
+  db: Db,
+  userId: string,
+  videoId: string,
+  now = new Date(),
+) {
+  const [row] = await db.$queryRaw<{ createdAt: Date }[]>`
+    insert into "VideoProgress" as p
+      (id, "userId", "videoId", "positionSec", "createdAt", "updatedAt")
+    values
+      (gen_random_uuid()::text, ${userId}, ${videoId}, 0, ${now}, ${now})
+    on conflict ("userId", "videoId") do update set "updatedAt" =
+      case when p."positionSec" > 0 then p."updatedAt" else ${now} end
+    returning "createdAt"`;
+  return row!.createdAt;
 }
 
 /** The student's own word, so nothing may be awarded for it. */

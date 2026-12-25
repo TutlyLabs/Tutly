@@ -27,8 +27,13 @@ import {
   TooltipTrigger,
 } from "@tutly/ui/tooltip";
 
+import { useWatchProgress } from "@/hooks/use-watch-progress";
+
 interface VideoPlayerProps {
+  /** YouTube's or Drive's own id. */
   videoId: string;
+  /** Ours, to save the place in the video. */
+  progressId?: string;
   videoType: "YOUTUBE" | "DRIVE";
 }
 
@@ -41,6 +46,7 @@ interface YouTubePlayer {
   playVideo: () => void;
   pauseVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  cueVideoById: (video: { videoId: string; startSeconds: number }) => void;
   setPlaybackRate: (rate: number) => void;
   destroy: () => void;
 }
@@ -86,7 +92,7 @@ interface YouTubePlayerConfig {
   };
 }
 
-const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
+const VideoPlayer = ({ videoId, progressId, videoType }: VideoPlayerProps) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -102,6 +108,15 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const [player, setPlayer] = useState<YouTubePlayer | null>(null);
   const driveVideoRef = useRef<HTMLIFrameElement | null>(null);
+  const [hasStarted, setHasStarted] = useState(false);
+  const { startAtSec, update, flush } = useWatchProgress(
+    videoType === "YOUTUBE" ? progressId : undefined,
+    videoId,
+  );
+  // A replaced recording can be shorter than the place in the old one.
+  const isPastEnd = duration > 0 && (startAtSec ?? 0) >= duration;
+  const resumeAtSec = isPastEnd ? 0 : (startAtSec ?? 0);
+  const shownTime = hasStarted ? currentTime : resumeAtSec;
 
   useEffect(() => {
     let ytPlayer: YouTubePlayer | undefined;
@@ -142,6 +157,7 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
             setIsBuffering(event.data === window.YT.PlayerState.BUFFERING);
 
             if (event.data === window.YT.PlayerState.PLAYING) {
+              setHasStarted(true);
               setDuration(event.target.getDuration());
             }
           },
@@ -211,7 +227,7 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
 
   const seek = (seconds: number) => {
     if (videoType === "YOUTUBE" && player) {
-      const newTime = currentTime + seconds;
+      const newTime = shownTime + seconds;
       player.seekTo(newTime, true);
       setCurrentTime(newTime);
     }
@@ -266,14 +282,28 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
   };
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (player && isPlaying && videoType === "YOUTUBE") {
-        setCurrentTime(player.getCurrentTime());
-      }
-    }, 100);
+    if (!player || !resumeAtSec || hasStarted) return;
+    // Unlike `seekTo`, this does not start the video.
+    player.cueVideoById({ videoId, startSeconds: resumeAtSec });
+  }, [player, resumeAtSec, hasStarted, videoId]);
 
+  const isRunning = isPlaying || isBuffering;
+  useEffect(() => {
+    if (!player || !hasStarted) return;
+    const follow = () => {
+      const positionSec = player.getCurrentTime();
+      setCurrentTime(positionSec);
+      update({
+        positionSec,
+        durationSec: player.getDuration(),
+        isPlaying: isRunning,
+      });
+    };
+    follow();
+    if (!isRunning) return flush();
+    const interval = setInterval(follow, 100);
     return () => clearInterval(interval);
-  }, [player, isPlaying, videoType]);
+  }, [player, hasStarted, isRunning, update, flush]);
 
   return (
     <div
@@ -297,7 +327,7 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
       {videoType === "YOUTUBE" && (
         <div className="absolute right-0 bottom-0 left-0 bg-gradient-to-t from-black/80 to-transparent p-4 opacity-0 transition-opacity group-hover:opacity-100">
           <Slider
-            value={[currentTime]}
+            value={[shownTime]}
             min={0}
             max={duration}
             step={0.1}
@@ -366,7 +396,7 @@ const VideoPlayer = ({ videoId, videoType }: VideoPlayerProps) => {
               </TooltipProvider>
 
               <span className="text-sm text-white">
-                {formatTime(currentTime)} / {formatTime(duration)}
+                {formatTime(shownTime)} / {formatTime(duration)}
               </span>
             </div>
 
