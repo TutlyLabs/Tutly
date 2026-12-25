@@ -26,16 +26,17 @@ type PlatformModule = {
   getScore: (handle: string) => Promise<PlatformScore>;
 };
 
-const PLATFORMS = {
-  github: "github",
-  codechef: "codechef",
-  codeforces: "codeforces",
-  hackerrank: "hackerrank",
-  interviewbit: "interviewbit",
-  leetcode: "leetcode",
-} as const;
+const PLATFORMS: Record<string, () => Promise<PlatformModule>> = {
+  github: () => import("./github"),
+  codechef: () => import("./codechef"),
+  codeforces: () => import("./codeforces"),
+  hackerrank: () => import("./hackerrank"),
+  interviewbit: () => import("./interviewbit"),
+  leetcode: () => import("./leetcode"),
+};
 
-type Platform = keyof typeof PLATFORMS;
+const loaderFor = (platform: string) =>
+  Object.keys(PLATFORMS).includes(platform) ? PLATFORMS[platform] : undefined;
 
 export async function validatePlatformHandles(
   handles: Record<string, string>,
@@ -43,14 +44,11 @@ export async function validatePlatformHandles(
   const validationPromises = Object.entries(handles).map(
     async ([platform, handle]) => {
       if (!handle) return { platform, status: "valid" as const };
-      if (!(platform in PLATFORMS)) {
-        return { platform, status: "invalid" as const };
-      }
-      const platformModule = (await import(
-        `./${platform as Platform}`
-      )) as PlatformModule;
+      const load = loaderFor(platform);
+      if (!load) return { platform, status: "invalid" as const };
       try {
-        const isValid = await platformModule.isHandleValid(handle);
+        const { isHandleValid } = await load();
+        const isValid = await isHandleValid(handle);
         return { platform, status: isValid ? "valid" : "invalid" } as const;
       } catch (error) {
         logger.warn({ err: error, platform }, "could not check handle");
@@ -84,13 +82,11 @@ export async function getPlatformScores(
 
   const scorePromises = Object.entries(handles).map(
     async ([platform, handle]) => {
-      if (!handle) return;
-      if (!(platform in PLATFORMS)) return;
+      const load = loaderFor(platform);
+      if (!handle || !load) return;
 
       try {
-        const { getScore } = (await import(
-          `./${platform as Platform}`
-        )) as PlatformModule;
+        const { getScore } = await load();
         const score = await getScore(handle);
         scores[platform] = score;
         scores.totalScore += parseInt(score.score);
