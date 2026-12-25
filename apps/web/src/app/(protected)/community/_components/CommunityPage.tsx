@@ -48,7 +48,7 @@ export function CommunityPage() {
   const activeGroup = groups.find((g) => g.id === activeGroupId) ?? null;
 
   return (
-    <div className="bg-card flex h-(--page-h) overflow-hidden sm:rounded-xl sm:border sm:shadow-sm">
+    <div className="bg-card flex h-full overflow-hidden">
       <div
         className={cn(
           "bg-background flex flex-col border-r",
