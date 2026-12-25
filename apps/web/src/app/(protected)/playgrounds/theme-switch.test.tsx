@@ -12,6 +12,13 @@ import { SandboxWrapper } from "./sandbox/_components/SandboxWrapper";
 const theme = vi.hoisted(() => ({ resolvedTheme: "light" }));
 
 vi.mock("next-themes", () => ({ useTheme: () => theme }));
+vi.mock("@/trpc/react", () => {
+  const get = {
+    query: () => Promise.resolve({ isOn: false, draft: null }),
+  };
+  const utils = { client: { drafts: { get } } };
+  return { api: { useUtils: () => utils } };
+});
 vi.mock("@/hooks/use-bundler-url", () => ({ useBundlerUrl: () => undefined }));
 vi.mock("./sandbox/_components/SandboxHeader", () => ({
   SandboxHeader: () => null,
