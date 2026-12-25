@@ -11,10 +11,9 @@ interface Props {
 }
 
 export default function CourseManageClient({ courseId, currentUser }: Props) {
-  const { data: usersData, isLoading } =
-    api.courses.getCourseManagementUsers.useQuery({
-      courseId,
-    });
+  const { data, isLoading } = api.courses.getCourseUserSummary.useQuery({
+    courseId,
+  });
 
   if (isLoading) {
     return (
@@ -49,13 +48,13 @@ export default function CourseManageClient({ courseId, currentUser }: Props) {
     );
   }
 
-  if (!usersData) {
+  if (!data) {
     return <div>Failed to load course management data or access denied.</div>;
   }
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4">
-      <UsersTable users={usersData} courseId={courseId} />
+      <UsersTable courseId={courseId} />
     </div>
   );
 }
