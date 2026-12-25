@@ -368,7 +368,7 @@ export default function AttendanceClient({
   const [maxInstructionDuration, setMaxInstructionDuration] = useState(0);
 
   return (
-    <div className="p-2 sm:p-4">
+    <div className="p-2 sm:p-4 md:pb-14">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
