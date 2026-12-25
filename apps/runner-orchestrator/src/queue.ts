@@ -3,6 +3,12 @@ import {
   resolveRequestId,
   runWithRequestContext,
 } from "@tutly/logger";
+import {
+  captureTrace,
+  observeQueue,
+  withJobTelemetry,
+  type TraceCarrier,
+} from "@tutly/telemetry/job";
 
 import { env } from "./env.js";
 import { processJob } from "./job.js";
@@ -10,10 +16,22 @@ import { logger } from "./logger.js";
 import { requeueOrFail } from "./recovery.js";
 import { ensureRunnerImage, exitForRestart } from "./workdir.js";
 
-type Job = { testRunId: string; enqueuedAt: number; requestId: string };
+type Job = {
+  testRunId: string;
+  enqueuedAt: number;
+  requestId: string;
+  trace: TraceCarrier;
+};
+
+const QUEUE_NAME = "test-runs";
 
 const pending: Job[] = [];
 const active = new Set<string>();
+
+observeQueue(QUEUE_NAME, () => ({
+  waiting: pending.length,
+  active: active.size,
+}));
 
 export function getQueueSnapshot() {
   return {
@@ -42,6 +60,7 @@ export function enqueue(testRunId: string) {
     testRunId,
     enqueuedAt: Date.now(),
     requestId: resolveRequestId(getRequestContext().requestId),
+    trace: captureTrace(),
   });
   logger.info({ testRunId, depth: pending.length }, "enqueued");
   void tick();
@@ -71,7 +90,13 @@ async function tick() {
       if (!job) break;
       active.add(job.testRunId);
       runWithRequestContext({ requestId: job.requestId }, () =>
-        runJob(job.testRunId),
+        withJobTelemetry(
+          { queue: QUEUE_NAME, trace: job.trace, enqueuedAt: job.enqueuedAt },
+          async ({ fail }) => {
+            const reason = await runJob(job.testRunId);
+            if (reason) fail(reason);
+          },
+        ),
       ).finally(() => {
         active.delete(job.testRunId);
         void tick();
@@ -82,7 +107,7 @@ async function tick() {
   }
 }
 
-async function runJob(testRunId: string) {
+async function runJob(testRunId: string): Promise<string | undefined> {
   if (env.USE_DOCKER) await ensureRunnerImage();
   const deadlineMs = env.JOB_TIMEOUT_MS + env.JOB_SETUP_BUDGET_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,7 +116,7 @@ async function runJob(testRunId: string) {
   });
   try {
     const result = await Promise.race([
-      processJob(testRunId).then(() => "done" as const),
+      processJob(testRunId).then((reason) => ({ reason })),
       deadline,
     ]);
     if (result === "deadline") {
@@ -99,9 +124,12 @@ async function runJob(testRunId: string) {
       await requeueOrFail({ id: testRunId }).catch(() => undefined);
       // A job stuck past its deadline can't be cancelled (blocked in fs/libuv).
       exitForRestart("job deadline exceeded");
+      return "deadline";
     }
+    return result.reason;
   } catch (err) {
     logger.error({ err, testRunId }, "job runner crashed");
+    return "error";
   } finally {
     clearTimeout(timer);
   }

@@ -58,5 +58,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 
 WORKDIR /app/packages/video-worker
 ENV NODE_ENV=production
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 # tsx resolves the generated database client, which is TypeScript.
 CMD ["node", "--import", "tsx", "dist/index.js"]

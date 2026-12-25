@@ -15,6 +15,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@tutly/db": "workspace:*",
     "@tutly/logger": "workspace:*",
+    "@tutly/telemetry": "workspace:*",
     "express": "^5.3.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"

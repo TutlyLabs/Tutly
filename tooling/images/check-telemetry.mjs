@@ -35,7 +35,12 @@ for (const row of await query(p95)) {
 }
 
 // Panels that stay empty until something breaks.
-const mayBeEmpty = new Set(["Server errors by procedure"]);
+const mayBeEmpty = new Set([
+  "Server errors by procedure",
+  "Jobs waiting and running",
+  "Job time, p95",
+  "Jobs by outcome",
+]);
 const dashboard = JSON.parse(readFileSync(new URL("dashboard.json", ops), "utf8"));
 for (const panel of dashboard.panels) {
   for (const { expr } of panel.targets) {

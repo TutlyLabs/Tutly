@@ -440,6 +440,9 @@ importers:
       '@tutly/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@tutly/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       express:
         specifier: ^5.3.0
         version: 5.3.0
@@ -1669,6 +1672,9 @@ importers:
       '@tutly/logger':
         specifier: workspace:*
         version: link:../logger
+      '@tutly/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
       bullmq:
         specifier: ^5.81.6
         version: 5.81.6

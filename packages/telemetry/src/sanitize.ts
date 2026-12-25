@@ -12,6 +12,8 @@ const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
   "http.response.status_code",
   "http.route",
   "http.status_code",
+  "job.outcome",
+  "messaging.destination.name",
   "method",
   "model",
   "next.route",
