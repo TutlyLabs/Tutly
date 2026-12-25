@@ -56,12 +56,12 @@ export function Segmented<T extends string>({
         onValueChange={(next) => onValueChange(next as T)}
         aria-label={label}
         orientation="horizontal"
-        className="bg-muted relative inline-flex h-9 items-center rounded-lg p-[3px]"
+        className="bg-muted relative inline-flex h-10 items-center rounded-full p-[3px]"
       >
         {thumb && (
           <span
             aria-hidden
-            className="bg-background dark:bg-input absolute top-[3px] bottom-[3px] left-0 rounded-[7px] shadow-sm transition-[transform,width] duration-200"
+            className="bg-background dark:bg-input absolute top-[3px] bottom-[3px] left-0 rounded-full shadow-sm transition-[transform,width] duration-200"
             style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }}
           />
         )}
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({
           <RadioGroup.Item
             key={option.value}
             value={option.value}
-            className="text-muted-foreground hover:text-foreground data-[state=checked]:text-foreground focus-visible:ring-ring relative z-10 flex h-full cursor-pointer items-center gap-1.5 rounded-[7px] px-3 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-2"
+            className="text-muted-foreground hover:text-foreground data-[state=checked]:text-foreground focus-visible:ring-ring relative z-10 flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-2"
           >
             {option.label}
             {option.count !== undefined && (

@@ -19,7 +19,7 @@ const badgeVariants = cva(
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         neutral: "bg-muted text-muted-foreground border-transparent",
-        info: "bg-primary-soft text-primary border-transparent",
+        info: "bg-secondary text-foreground border-transparent",
         success: "bg-success-soft text-success border-transparent",
         warning: "bg-warning-soft text-warning border-transparent",
         danger: "bg-destructive-soft text-destructive border-transparent",

@@ -37,7 +37,7 @@ export function SearchField({
             onValueChange("");
           }
         }}
-        className="border-input bg-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/30 dark:bg-well h-9 w-full rounded-lg border pr-9 pl-9 text-base outline-none focus-visible:ring-[3px] md:text-sm [&::-webkit-search-cancel-button]:hidden"
+        className="border-input bg-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/30 h-10 w-full rounded-full border pr-10 pl-10 text-base outline-none focus-visible:ring-[3px] md:text-sm [&::-webkit-search-cancel-button]:hidden"
         {...props}
       />
       {value && (
@@ -48,7 +48,7 @@ export function SearchField({
             onValueChange("");
             ref.current?.focus();
           }}
-          className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-1 right-1 grid size-7 cursor-pointer place-items-center rounded-md outline-none focus-visible:ring-2"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-1.5 right-1.5 grid size-7 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2"
         >
           <X className="size-4" />
         </button>

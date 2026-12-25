@@ -37,7 +37,7 @@ export function Meter({
       aria-valuemin={0}
       aria-valuemax={max}
       className={cn(
-        "bg-chart-rest h-1.5 w-full overflow-hidden rounded-full",
+        "bg-chart-rest h-2 w-full overflow-hidden rounded-full",
         trackClassName,
         className,
       )}
@@ -128,7 +128,7 @@ export function UnitMeter({
         >
           <span
             className={cn(
-              "bg-chart-1 block h-full w-full rounded-full",
+              "bg-foreground block h-full w-full rounded-full",
               barClassName,
             )}
             style={{

@@ -57,8 +57,10 @@ export function MoreSheet({
                         aria-current={current ? "page" : undefined}
                         onClick={() => onOpenChange(false)}
                         className={cn(
-                          "focus-visible:ring-ring flex h-12 items-center gap-2.5 rounded-xl px-3 text-sm font-medium outline-none focus-visible:ring-2",
-                          current ? "bg-primary-soft text-primary" : "bg-well",
+                          "focus-visible:ring-ring flex h-12 items-center gap-2.5 rounded-full px-4 text-sm font-medium outline-none focus-visible:ring-2",
+                          current
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-well",
                         )}
                       >
                         <link.icon className="size-5 shrink-0" />

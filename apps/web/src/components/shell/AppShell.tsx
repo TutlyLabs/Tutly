@@ -14,8 +14,6 @@ import {
 
 import { useIsMobile } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
-import { cn } from "@tutly/utils";
-
 import { CommandPalette } from "@/components/CommandPalette";
 import Notifications from "@/components/Notifications";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -34,7 +32,6 @@ import { AccountMenu } from "./AccountMenu";
 import { MoreSheet } from "./MoreSheet";
 import { NavPanel, OrgMark } from "./NavPanel";
 import { PageFrame } from "./PageFrame";
-import { SidePanelSlot } from "./side-panel-slot";
 import { TabBar } from "./TabBar";
 
 const STORAGE_KEY = "sidebarOpen";
@@ -65,7 +62,6 @@ export function AppShell({
   const [openHere, setOpenHere] = useState(false);
   const [searching, setSearching] = useState(false);
   const [more, setMore] = useState(false);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   const { assistant = false, integrations = false } = flags ?? {};
   const groups = useMemo(
@@ -124,7 +120,7 @@ export function AppShell({
   }, [toggle]);
 
   return (
-    <div className="bg-frame flex h-dvh w-full flex-col overflow-hidden">
+    <div className="bg-background flex h-dvh w-full flex-col overflow-hidden">
       <a
         href="#main-content"
         className="bg-primary text-primary-foreground sr-only z-[100] rounded-lg px-3 py-2 text-sm font-medium focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
@@ -149,10 +145,10 @@ export function AppShell({
                   <button
                     type="button"
                     aria-label="Your account"
-                    className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1.5 text-left outline-none focus-visible:ring-2 data-[wide=true]:flex-1"
+                    className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring flex min-w-0 cursor-pointer items-center gap-2.5 rounded-2xl p-1.5 text-left outline-none focus-visible:ring-2 data-[wide=true]:flex-1"
                     data-wide={!collapsed}
                   >
-                    <UserAvatar src={user.image} name={user.name} size={32} />
+                    <UserAvatar src={user.image} name={user.name} size={36} />
                     {!collapsed && (
                       <span className="min-w-0">
                         <span className="block truncate text-sm leading-5 font-medium">
@@ -172,7 +168,7 @@ export function AppShell({
 
         <div className="flex min-w-0 flex-1 flex-col">
           {isMobile && !hideHeader && (
-            <header className="bg-background flex shrink-0 items-center gap-1 border-b pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
+            <header className="bg-background flex shrink-0 items-center gap-1 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
               <Link
                 href="/dashboard"
                 aria-label={`${org.name}, home`}
@@ -197,30 +193,18 @@ export function AppShell({
                 <button
                   type="button"
                   aria-label="Your account"
-                  className="focus-visible:ring-ring ml-1 cursor-pointer rounded-full outline-none focus-visible:ring-2"
+                  className="focus-visible:ring-ring ml-1 cursor-pointer rounded-[10px] outline-none focus-visible:ring-2"
                 >
-                  <UserAvatar src={user.image} name={user.name} size={30} />
+                  <UserAvatar src={user.image} name={user.name} size={32} />
                 </button>
               </AccountMenu>
             </header>
           )}
 
-          <div
-            className={cn(
-              "flex min-h-0 flex-1",
-              !hideSidebar && "md:py-2 md:pr-2",
-            )}
-          >
-            <SidePanelSlot value={slot}>
-              <Suspense fallback={null}>
-                <PageFrame>{children}</PageFrame>
-              </Suspense>
-            </SidePanelSlot>
-            <aside
-              ref={setSlot}
-              aria-label="At a glance"
-              className="hidden w-[316px] shrink-0 scrollbar-none space-y-2 overflow-auto pl-2 empty:hidden xl:block"
-            />
+          <div className="flex min-h-0 flex-1">
+            <Suspense fallback={null}>
+              <PageFrame>{children}</PageFrame>
+            </Suspense>
           </div>
 
           {isMobile && !hideSidebar && (

@@ -45,7 +45,7 @@ export function PanelHeader({
   return (
     <header
       className={cn(
-        "flex min-h-8 items-start justify-between gap-3 px-5 pt-4 group-data-[variant=plain]/panel:px-0 group-data-[variant=plain]/panel:pt-0",
+        "flex min-h-8 items-start justify-between gap-3 px-6 pt-5 group-data-[variant=plain]/panel:px-0 group-data-[variant=plain]/panel:pt-0",
         className,
       )}
     >
@@ -76,7 +76,7 @@ export function PanelBody({
   return (
     <div
       className={cn(
-        "px-5 pt-3 pb-5 group-data-[variant=plain]/panel:px-0 group-data-[variant=plain]/panel:pb-0",
+        "px-6 pt-4 pb-6 group-data-[variant=plain]/panel:px-0 group-data-[variant=plain]/panel:pb-0",
         className,
       )}
       {...props}

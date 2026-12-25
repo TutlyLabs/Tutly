@@ -1,7 +1,7 @@
 import "@/styles/globals.css";
 
 import { type Metadata, type Viewport } from "next";
-import { JetBrains_Mono, Onest } from "next/font/google";
+import { Anek_Latin, JetBrains_Mono, Onest } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Suspense } from "react";
 
@@ -39,6 +39,14 @@ const onest = Onest({
   variable: "--font-onest",
 });
 
+/** Only the letter in a portrait uses this face. */
+const anek = Anek_Latin({
+  subsets: ["latin"],
+  weight: "800",
+  variable: "--font-anek",
+  preload: false,
+});
+
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains-mono",
@@ -51,7 +59,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${onest.variable} ${jetbrainsMono.variable}`}
+      className={`${onest.variable} ${jetbrainsMono.variable} ${anek.variable}`}
       suppressHydrationWarning
     >
       <head />

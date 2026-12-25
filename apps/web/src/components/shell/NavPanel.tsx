@@ -15,7 +15,7 @@ import { cn } from "@tutly/utils";
 import { activeUrl, type NavGroup, type NavLink } from "@/config/navigation";
 
 const rowClass =
-  "group/row text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring relative flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-2";
+  "group/row text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring relative flex h-10 w-full cursor-pointer items-center gap-3 rounded-full text-[15px] outline-none transition-colors focus-visible:ring-2";
 
 export function OrgMark({
   src,
@@ -31,7 +31,7 @@ export function OrgMark({
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white text-sm font-semibold text-[#10203b]",
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white text-sm font-semibold text-neutral-900 ring-1 ring-black/5",
         box,
       )}
     >
@@ -106,16 +106,16 @@ export function NavPanel({
             aria-label={collapsed ? link.title : undefined}
             className={cn(
               rowClass,
-              collapsed ? "justify-center px-0" : "px-2.5",
+              collapsed ? "justify-center px-0" : "px-3",
               current &&
-                "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
+                "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground font-semibold",
             )}
           >
-            <link.icon className="size-[18px] shrink-0" />
+            <link.icon className="size-[19px] shrink-0" />
             {!collapsed && <span className="truncate">{link.title}</span>}
             {badge > 0 &&
               (collapsed ? (
-                <span className="bg-destructive ring-frame absolute top-1.5 right-2 size-2 rounded-full ring-2" />
+                <span className="bg-destructive ring-background absolute top-1.5 right-2 size-2 rounded-full ring-2" />
               ) : (
                 <span
                   className={cn(
@@ -138,13 +138,13 @@ export function NavPanel({
         aria-label="Main"
         className={cn(
           "bg-sidebar flex h-full shrink-0 flex-col transition-[width] duration-200",
-          collapsed ? "w-[68px]" : "w-[236px]",
+          collapsed ? "w-[72px]" : "w-[232px]",
         )}
       >
         <div
           className={cn(
-            "flex h-[60px] shrink-0 items-center gap-2.5 pt-1",
-            collapsed ? "justify-center" : "pr-2 pl-3.5",
+            "flex h-[68px] shrink-0 items-center gap-2.5 pt-2",
+            collapsed ? "justify-center" : "pr-2 pl-5",
           )}
         >
           <Link
@@ -156,7 +156,7 @@ export function NavPanel({
             <OrgMark src={org.logo} name={org.name} />
             {!collapsed && (
               <span
-                className="line-clamp-2 min-w-0 text-[13px] leading-[17px] font-semibold"
+                className="line-clamp-2 min-w-0 text-[15px] leading-[18px] font-bold tracking-[-0.03em]"
                 title={org.name}
               >
                 {org.name}
@@ -168,14 +168,14 @@ export function NavPanel({
               type="button"
               onClick={onToggle}
               aria-label="Collapse navigation"
-              className="text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg outline-none focus-visible:ring-2"
+              className="text-muted-foreground hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-sidebar-ring grid size-8 shrink-0 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2"
             >
               <PanelLeft className="size-[18px]" />
             </button>
           )}
         </div>
 
-        <div className="px-3 pt-2">
+        <div className="px-3 pt-1.5">
           {collapsed && (
             <RailTip enabled label="Expand navigation">
               <button
@@ -195,9 +195,7 @@ export function NavPanel({
               aria-label="Search"
               className={cn(
                 rowClass,
-                collapsed
-                  ? "justify-center"
-                  : "border-sidebar-border bg-card/60 border px-2.5",
+                collapsed ? "justify-center" : "bg-well px-3",
               )}
             >
               <Search className="size-[18px] shrink-0" />
@@ -225,7 +223,7 @@ export function NavPanel({
               !group.title ||
               (folds[group.id] ?? (!group.folded || holdsActive));
             return (
-              <div key={group.id} className="pb-3">
+              <div key={group.id} className="pb-3.5">
                 {group.title &&
                   (collapsed ? (
                     <span className="bg-sidebar-border mx-3 mb-3 block h-px" />
@@ -236,7 +234,7 @@ export function NavPanel({
                       onClick={() =>
                         setFolds((state) => ({ ...state, [group.id]: !open }))
                       }
-                      className="text-muted-foreground hover:text-foreground focus-visible:ring-sidebar-ring flex h-7 w-full cursor-pointer items-center justify-between rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2"
+                      className="text-muted-foreground hover:text-foreground focus-visible:ring-sidebar-ring flex h-7 w-full cursor-pointer items-center justify-between rounded-full px-3 text-[13px] outline-none focus-visible:ring-2"
                     >
                       {group.title}
                       <ChevronDown
@@ -258,7 +256,7 @@ export function NavPanel({
 
         <div
           className={cn(
-            "border-sidebar-border flex shrink-0 items-center gap-1 border-t px-3 py-2.5",
+            "flex shrink-0 items-center gap-1 px-3 pt-2 pb-4",
             collapsed && "flex-col",
           )}
         >

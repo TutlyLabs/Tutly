@@ -55,10 +55,7 @@ export function EmptyState({
       )}
     >
       {illustration && (
-        <Illustration
-          name={illustration}
-          className={page ? "h-36 w-52" : "h-24 w-36"}
-        />
+        <Illustration name={illustration} className={page ? "w-52" : "w-36"} />
       )}
       <p
         className={cn(

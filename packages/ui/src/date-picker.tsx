@@ -1,14 +1,11 @@
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 
+import { cn } from "@tutly/utils";
+
 import { Button } from "./button";
 import { Calendar } from "./calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "./popover";
-import { cn } from "@tutly/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 interface DatePickerProps {
   date?: Date;

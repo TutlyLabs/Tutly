@@ -47,7 +47,7 @@ export function TabBar({
                 <span className="relative">
                   <tab.icon
                     className="size-[22px]"
-                    fill={current ? "var(--primary-soft)" : "none"}
+                    strokeWidth={current ? 2.25 : 1.75}
                   />
                   {(badges[tab.url] ?? 0) > 0 && (
                     <span className="bg-destructive ring-background absolute -top-0.5 -right-1 size-2 rounded-full ring-2" />

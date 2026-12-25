@@ -95,31 +95,31 @@ export function PageSkeleton({ className }: SkeletonProps) {
 
 export function AppShellSkeleton() {
   return (
-    <div aria-busy className="bg-frame flex h-dvh w-full overflow-hidden">
-      <div className="hidden w-[236px] shrink-0 flex-col px-3 md:flex">
-        <div className="flex h-[60px] items-center gap-2.5 pt-1 pl-0.5">
-          <Skeleton className="size-9 rounded-lg" />
+    <div aria-busy className="bg-background flex h-dvh w-full overflow-hidden">
+      <div className="hidden w-[232px] shrink-0 flex-col px-3 md:flex">
+        <div className="flex h-[68px] items-center gap-2.5 pt-2 pl-2">
+          <Skeleton className="size-9 rounded-[10px]" />
           <Skeleton className="h-3 w-28" />
         </div>
-        <Skeleton className="mt-2 h-9 rounded-lg" />
+        <Skeleton className="mt-1.5 h-10 rounded-full" />
         <div className="mt-3 space-y-0.5">
           {Array.from({ length: 9 }, (_, i) => (
-            <div key={i} className="flex h-9 items-center gap-3 px-2.5">
+            <div key={i} className="flex h-10 items-center gap-3 px-3">
               <Skeleton className="size-[18px] rounded" />
               <Skeleton className="h-3 w-24" />
             </div>
           ))}
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-        <div className="bg-background flex shrink-0 items-center gap-2 border-b px-4 pt-[env(safe-area-inset-top)] md:hidden">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="bg-background flex shrink-0 items-center gap-2 px-4 pt-[env(safe-area-inset-top)] md:hidden">
           <div className="flex h-14 flex-1 items-center gap-2">
             <Skeleton className="size-8 rounded-lg" />
             <Skeleton className="h-3 w-24" />
           </div>
-          <Skeleton className="size-[30px] rounded-full" />
+          <Skeleton className="size-8 rounded-[10px]" />
         </div>
-        <div className="bg-background min-h-0 flex-1 overflow-hidden px-4 pt-6 md:rounded-3xl md:px-8 md:pt-8">
+        <div className="bg-background min-h-0 flex-1 overflow-hidden px-4 pt-3 md:px-8 md:pt-6 lg:px-10">
           <PageSkeleton />
         </div>
         <div className="bg-background h-[calc(3.5rem+env(safe-area-inset-bottom))] shrink-0 border-t md:hidden" />
