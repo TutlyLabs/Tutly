@@ -2,11 +2,12 @@ import { env } from "process";
 
 import { createOutboundFetch } from "@tutly/api/lib/outbound";
 
+import { encodeRepoPath } from "./git-paths";
+
 const fetch = createOutboundFetch({
   service: "The code repository service",
   timeoutMs: 30_000,
 });
-import { encodeRepoPath } from "./git-paths";
 
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;

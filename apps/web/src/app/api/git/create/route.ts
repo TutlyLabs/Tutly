@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { env } from "process";
-import { ServiceUnavailableError } from "@tutly/api/lib/outbound";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { auth } from "@/server/auth";
@@ -405,9 +404,6 @@ readonly:
     return NextResponse.json({ error: "Invalid type" }, { status: 400 });
   } catch (error: any) {
     logger.error({ err: error }, "repo creation failed");
-    if (error instanceof ServiceUnavailableError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
-    }
     return NextResponse.json(
       { error: "Failed to create repository" },
       { status: 500 },

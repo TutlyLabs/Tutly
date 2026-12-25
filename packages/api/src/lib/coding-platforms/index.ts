@@ -5,8 +5,6 @@ const logger = createLogger("api:coding-platforms");
 export type ValidationResult = {
   valid: boolean;
   invalidFields: Array<string>;
-  /** Could not be checked, so they are accepted as they are. */
-  unavailableFields: Array<string>;
 };
 
 export type PlatformScore = {
@@ -52,21 +50,17 @@ export async function validatePlatformHandles(
         return { platform, status: isValid ? "valid" : "invalid" } as const;
       } catch (error) {
         logger.warn({ err: error, platform }, "could not check handle");
-        return { platform, status: "unavailable" as const };
+        return { platform, status: "invalid" as const };
       }
     },
   );
 
   const results = await Promise.all(validationPromises);
-  const fieldsWith = (status: (typeof results)[number]["status"]) =>
-    results.filter((r) => r.status === status).map((r) => r.platform);
-  const invalidFields = fieldsWith("invalid");
+  const invalidFields = results
+    .filter((r) => r.status === "invalid")
+    .map((r) => r.platform);
 
-  return {
-    valid: invalidFields.length === 0,
-    invalidFields,
-    unavailableFields: fieldsWith("unavailable"),
-  };
+  return { valid: invalidFields.length === 0, invalidFields };
 }
 
 export async function getPlatformScores(

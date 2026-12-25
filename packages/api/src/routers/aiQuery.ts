@@ -352,15 +352,6 @@ Based on the query results, provide a helpful, conversational response to the us
         };
       } catch (error) {
         logger.error({ err: error }, "combined ai query failed");
-        if (
-          error instanceof ServiceUnavailableError ||
-          (error instanceof Error && error.name === "TimeoutError")
-        ) {
-          return {
-            ok: false,
-            error: "The AI service is not responding. Please try again later.",
-          };
-        }
         return { ok: false, error: "Failed to execute AI query" };
       }
     }),
