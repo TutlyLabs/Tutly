@@ -52,9 +52,9 @@ describe("notes and bookmarks", () => {
   it("are replaced and removed in place", async () => {
     const note = {
       objectId: uid(),
-      category: "ASSIGNMENT",
+      category: "ASSIGNMENT" as const,
       tags: [],
-    } as const;
+    };
     const stored = () =>
       db.notes.findMany({ where: { objectId: note.objectId } });
 
