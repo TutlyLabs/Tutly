@@ -67,6 +67,8 @@ export async function createUser(
   return user;
 }
 
+export type TestUser = Awaited<ReturnType<typeof createUser>>;
+
 /** The creator is enrolled too, as `courses.createCourse` does. */
 export function createCourse(
   createdBy: Pick<User, "id" | "username">,

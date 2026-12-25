@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { Organization, User } from "@tutly/db";
+import type { Organization } from "@tutly/db";
 import { db } from "@tutly/db";
 
+import type { TestUser } from "./harness/factories";
 import { expectError } from "./harness/expect";
 import { createOrganization, createUser } from "./harness/factories";
 import { as, Browser } from "./harness/session";
@@ -12,7 +13,7 @@ const PASSWORD = "correct-horse-battery";
 const NEW_PASSWORD = "a-brand-new-password";
 
 let organization: Organization;
-let user: User;
+let user: TestUser;
 let browser: Browser;
 
 beforeAll(async () => {
