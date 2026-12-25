@@ -54,6 +54,27 @@ export const saveReportSchema = z
     message: "The report names nobody",
   });
 
+export const setPresentFromSchema = z.object({
+  classId: classIdSchema,
+  presentFrom: z.number().int().min(1).max(600),
+});
+
+export const setAttendedSchema = z.object({
+  classId: classIdSchema,
+  username: usernameSchema,
+  /** `null` takes an earlier answer back. */
+  attended: z.boolean().nullable(),
+});
+
+export const placeNameSchema = z.object({
+  courseId: courseIdSchema,
+  name: typedNameSchema,
+  /** `null`: not a student, so take the name off the list. */
+  username: usernameSchema.nullable(),
+  /** Only these classes. Needed for names such as "iPhone". */
+  classIds: z.array(classIdSchema).min(1).max(500).optional(),
+});
+
 /** What `Class.attendanceReport` holds. */
 export const attendanceReportSchema = z.object({
   by: z.string(),
@@ -142,5 +163,6 @@ export const attendanceStudentsSchema = z.object({
 export type AttendanceOverview = z.infer<typeof attendanceOverviewSchema>;
 export type AttendanceStudents = z.infer<typeof attendanceStudentsSchema>;
 export type StudentFilter = z.infer<typeof studentFilterSchema>;
+export type PlaceName = z.output<typeof placeNameSchema>;
 export type SaveReport = z.output<typeof saveReportSchema>;
 export type AttendanceReport = z.infer<typeof attendanceReportSchema>;
