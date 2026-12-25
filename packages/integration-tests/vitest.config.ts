@@ -22,6 +22,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    exclude: ["src/browser/**"],
     globalSetup: ["src/harness/global-setup.ts"],
     setupFiles: ["src/harness/setup.ts"],
     pool: "forks",

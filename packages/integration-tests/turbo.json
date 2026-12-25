@@ -5,6 +5,11 @@
       "dependsOn": ["^build"],
       "cache": false,
       "env": ["TEST_DATABASE_URL"]
+    },
+    "test:browser": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "env": ["TEST_DATABASE_URL"]
     }
   }
 }
