@@ -1,177 +1,217 @@
 import { z } from "zod";
 
-import { requireCourseReadAccess } from "../lib/authorization";
+import type { RankingScope } from "../lib/leaderboard";
+import type { TRPCContext } from "../trpc";
+import { requireCourseReadAccess, requireUser } from "../lib/authorization";
+import {
+  getLegacyTotals,
+  getRankingPage,
+  getStanding,
+} from "../lib/leaderboard";
+import {
+  courseIdSchema,
+  paginationSchema,
+  toPage,
+  usernameSchema,
+} from "../schemas/common";
 import {
   createTRPCRouter,
   mentorProcedure,
   permissionProcedure,
 } from "../trpc";
 
+/** The viewer's courses, oldest enrolment first, with their mentor in each. */
+async function getEnrolledCourses(ctx: TRPCContext) {
+  const currentUser = requireUser(ctx);
+  const enrolments = await ctx.db.enrolledUsers.findMany({
+    where: { username: currentUser.username, courseId: { not: null } },
+    select: {
+      mentorUsername: true,
+      course: { select: { id: true, title: true, isPublished: true } },
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+
+  const courses = new Map<
+    string,
+    {
+      id: string;
+      title: string;
+      isPublished: boolean;
+      mentorUsername: string | null;
+    }
+  >();
+  for (const { course, mentorUsername } of enrolments) {
+    if (!course) continue;
+    const known = courses.get(course.id);
+    if (!known) courses.set(course.id, { ...course, mentorUsername });
+    else known.mentorUsername ??= mentorUsername;
+  }
+  return [...courses.values()].filter(
+    (course) => currentUser.role === "INSTRUCTOR" || course.isPublished,
+  );
+}
+
+async function getCourseMentors(ctx: TRPCContext, courseIds: Array<string>) {
+  const currentUser = requireUser(ctx);
+  if (currentUser.role !== "INSTRUCTOR") return [];
+  const mentors = await ctx.db.enrolledUsers.findMany({
+    where: {
+      courseId: { in: courseIds },
+      user: { role: "MENTOR", organizationId: currentUser.organizationId },
+    },
+    select: {
+      courseId: true,
+      user: {
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          image: true,
+          mobile: true,
+        },
+      },
+    },
+    distinct: ["username", "courseId"],
+    orderBy: [{ username: "asc" }, { courseId: "asc" }],
+  });
+  return mentors.map(({ user, courseId }) => ({ ...user, courseId }));
+}
+
+/** The viewer's own mentor group in a course, or null without a mentor. */
+async function getGroupScope(
+  ctx: TRPCContext,
+  courseId: string,
+): Promise<(RankingScope & { mentorUsername: string }) | null> {
+  await requireCourseReadAccess(ctx, courseId);
+  const viewer = requireUser(ctx);
+  const enrolment = await ctx.db.enrolledUsers.findFirst({
+    where: {
+      username: viewer.username,
+      courseId,
+      mentorUsername: { not: null },
+    },
+    select: { mentorUsername: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  return enrolment?.mentorUsername
+    ? { courseId, mentorUsername: enrolment.mentorUsername, viewer }
+    : null;
+}
+
 export const leaderboardRouter = createTRPCRouter({
+  getFilters: permissionProcedure("leaderboard", "read").query(
+    async ({ ctx }) => {
+      const courses = await getEnrolledCourses(ctx);
+      const mentors = await getCourseMentors(
+        ctx,
+        courses.map((course) => course.id),
+      );
+      return { courses, mentors };
+    },
+  ),
+
+  getGroupRanking: permissionProcedure("leaderboard", "read")
+    .input(paginationSchema.extend({ courseId: courseIdSchema }))
+    .query(async ({ ctx, input }) => {
+      const { courseId, page, limit } = input;
+      const scope = await getGroupScope(ctx, courseId);
+      return {
+        courseId,
+        mentorUsername: scope?.mentorUsername ?? null,
+        ...(scope
+          ? await getRankingPage(ctx.db, scope, { page, limit })
+          : toPage([], 0, { page, limit })),
+      };
+    }),
+
+  getCourseRanking: mentorProcedure
+    .input(
+      paginationSchema.extend({
+        courseId: courseIdSchema,
+        mentorUsername: usernameSchema.optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const { courseId, page, limit } = input;
+      const currentUser = ctx.session.user;
+      await requireCourseReadAccess(ctx, courseId);
+      const mentorUsername =
+        currentUser.role === "MENTOR"
+          ? currentUser.username
+          : input.mentorUsername;
+      return {
+        courseId,
+        ...(await getRankingPage(
+          ctx.db,
+          { courseId, mentorUsername },
+          { page, limit },
+        )),
+      };
+    }),
+
+  getStanding: permissionProcedure("leaderboard", "read")
+    .input(z.object({ courseId: courseIdSchema, since: z.date() }))
+    .query(async ({ ctx, input }) => {
+      const scope = await getGroupScope(ctx, input.courseId);
+      if (!scope) return null;
+      return {
+        mentorUsername: scope.mentorUsername,
+        ...(await getStanding(
+          ctx.db,
+          scope,
+          ctx.session.user.username,
+          input.since,
+        )),
+      };
+    }),
+
+  /** Kept for installed apps; new clients use `getGroupRanking`. */
   getLeaderboardData: permissionProcedure("leaderboard", "read").query(
     async ({ ctx }) => {
       const currentUser = ctx.session.user;
+      const courses = await getEnrolledCourses(ctx);
+      const titles = new Map(courses.map((course) => [course.id, course]));
 
-      const mentor = await ctx.db.enrolledUsers.findMany({
-        where: {
-          username: currentUser.username,
-          user: {
-            organizationId: currentUser.organizationId,
-          },
-        },
-        select: {
-          mentorUsername: true,
-        },
-      });
-
-      // Without a tenancy scope the `mentorUsername: null` fallback matches
-      // every unassigned student in every tenant. An org-less user is only ever
-      // in scope with themselves, since two nulls are not the same tenant.
-      const orgScope = currentUser.organizationId
-        ? { user: { organizationId: currentUser.organizationId } }
-        : { username: currentUser.username };
-
-      const submissions = await ctx.db.submission.findMany({
-        where: {
-          enrolledUser: {
-            mentorUsername: mentor[0]?.mentorUsername ?? null,
-            ...orgScope,
-          },
-          status: "SUBMITTED",
-        },
-        select: {
-          id: true,
-          points: true,
-          assignment: {
-            select: {
-              class: {
-                select: {
-                  course: {
-                    select: {
-                      id: true,
-                      title: true,
-                      startDate: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-          submissionDate: true,
-          enrolledUser: {
-            select: {
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  username: true,
-                  image: true,
-                },
-              },
-              mentor: {
-                select: {
-                  username: true,
-                },
-              },
-            },
-          },
-        },
-      });
-
-      const totalPoints = submissions.map((submission) => {
-        const totalPoints = submission.points.reduce(
-          (acc: number, curr: { score: number | null }) =>
-            acc + (curr.score ?? 0),
-          0,
-        );
-        return {
-          id: submission.id,
-          totalPoints,
-          submissionDate: submission.submissionDate,
-          enrolledUser: {
-            user: submission.enrolledUser.user,
-            mentor: {
-              username:
-                submission.enrolledUser.mentor?.username ??
-                currentUser.username,
-            },
-          },
-          assignment: {
-            class: {
-              course: submission.assignment.class?.course ?? {
-                id: "",
-                title: "",
-                startDate: new Date(),
-              },
-            },
-          },
-        };
-      });
-
-      const sortedSubmissions = totalPoints.sort(
-        (a, b) => b.totalPoints - a.totalPoints,
+      const totals = await getLegacyTotals(
+        ctx.db,
+        courses.flatMap(({ id, mentorUsername }) =>
+          mentorUsername
+            ? [{ courseId: id, mentorUsername, viewer: currentUser }]
+            : [],
+        ),
       );
-
-      const courses = await ctx.db.course.findMany({
-        where: {
-          enrolledUsers: {
-            some: {
-              username: currentUser.username,
-            },
-          },
-        },
-        include: {
-          classes: true,
-          createdBy: {
-            select: {
-              id: true,
-              username: true,
-              name: true,
-              image: true,
-              email: true,
-              role: true,
-              createdAt: true,
-              updatedAt: true,
-            },
-          },
-          _count: {
-            select: {
-              classes: true,
-            },
-          },
-          courseAdmins: {
-            select: {
-              id: true,
-              username: true,
-              name: true,
-              image: true,
-              email: true,
-              role: true,
-              createdAt: true,
-              updatedAt: true,
-            },
-          },
-        },
-      });
-
-      courses.forEach((course) => {
-        course.classes.sort((a, b) => {
-          return Number(a.createdAt) - Number(b.createdAt);
-        });
-      });
-
-      const publishedCourses = courses.filter((course) => course.isPublished);
-      const enrolledCourses =
-        currentUser.role === "INSTRUCTOR" ? courses : publishedCourses;
 
       return {
         currentUser,
-        submissions: sortedSubmissions,
-        courses: enrolledCourses,
+        submissions: totals.map((row) => ({
+          id: row.id,
+          totalPoints: row.totalPoints,
+          submissionDate: row.submissionDate,
+          enrolledUser: {
+            user: {
+              id: row.userId,
+              name: row.name,
+              username: row.username,
+              image: row.image,
+            },
+            mentor: { username: row.mentorUsername ?? currentUser.username },
+          },
+          assignment: {
+            class: {
+              course: {
+                id: row.courseId,
+                title: titles.get(row.courseId)?.title ?? "",
+              },
+            },
+          },
+        })),
+        courses,
       };
     },
   ),
 
+  /** Kept for installed apps; new clients use `getCourseRanking`. */
   getTutorLeaderboardData: mentorProcedure
     .input(
       z.object({
@@ -190,141 +230,45 @@ export const leaderboardRouter = createTRPCRouter({
         await requireCourseReadAccess(ctx, course);
       }
 
-      const enrolledCourses = await ctx.db.enrolledUsers.findMany({
-        where: {
-          username: currentUser.username,
-          courseId: {
-            not: null,
-          },
-        },
-        include: {
-          course: {
-            select: {
-              id: true,
-              title: true,
-              isPublished: true,
-            },
-          },
-        },
-      });
+      const courses = await getEnrolledCourses(ctx);
+      const mentors = await getCourseMentors(
+        ctx,
+        courses.map(({ id }) => id),
+      );
 
-      const courses = enrolledCourses
-        .map((enrolled) => enrolled.course)
-        .filter(
-          (course): course is NonNullable<typeof course> => course !== null,
-        );
-
-      const courseIds = courses.map((course) => course.id);
-
-      const mentors =
-        currentUser.role === "INSTRUCTOR"
-          ? await ctx.db.enrolledUsers.findMany({
-              where: {
-                courseId: { in: courseIds },
-                user: {
-                  role: "MENTOR",
-                  organizationId: currentUser.organizationId,
-                },
-              },
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    username: true,
-                    name: true,
-                    image: true,
-                    mobile: true,
-                  },
-                },
-              },
-              distinct: ["username"],
-            })
-          : [];
-
-      const submissionsWhere = course
-        ? {
-            enrolledUser: {
+      const totals = course
+        ? await getLegacyTotals(ctx.db, [
+            {
               courseId: course,
-              ...(currentUser.role === "MENTOR"
-                ? { mentorUsername: currentUser.username }
-                : {}),
+              mentorUsername:
+                currentUser.role === "MENTOR"
+                  ? currentUser.username
+                  : undefined,
             },
-          }
-        : {};
-
-      const submissions = course
-        ? await ctx.db.submission.findMany({
-            where: { ...submissionsWhere, status: "SUBMITTED" },
-            include: {
-              points: true,
-              enrolledUser: {
-                select: {
-                  user: {
-                    select: {
-                      id: true,
-                      name: true,
-                      username: true,
-                      image: true,
-                    },
-                  },
-                  mentor: {
-                    select: {
-                      username: true,
-                    },
-                  },
-                },
-              },
-              assignment: {
-                select: {
-                  class: {
-                    select: {
-                      course: {
-                        select: {
-                          id: true,
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          })
+          ])
         : [];
 
-      const totalPoints = submissions.map((submission) => {
-        const totalPoints = submission.points.reduce(
-          (acc: number, curr: { score: number | null }) =>
-            acc + (curr.score ?? 0),
-          0,
-        );
-        return { ...submission, totalPoints };
-      });
-
-      const sortedSubmissions = totalPoints
-        .sort((a, b) => b.totalPoints - a.totalPoints)
-        .map((submission, index) => ({
-          ...submission,
-          rank: index + 1,
-        }));
-
-      const publishedCourses = courses.filter((course) => course.isPublished);
-      const accessibleCourses =
-        currentUser.role === "INSTRUCTOR" ? courses : publishedCourses;
-
-      const formattedMentors = mentors.map((mentor) => ({
-        id: mentor.user.id,
-        username: mentor.user.username,
-        name: mentor.user.name,
-        image: mentor.user.image,
-        mobile: mentor.user.mobile,
-        courseId: mentor.courseId,
-      }));
-
       return {
-        submissions: sortedSubmissions,
-        courses: accessibleCourses,
+        submissions: totals.map((row, index) => ({
+          id: row.id,
+          totalPoints: row.totalPoints,
+          rank: index + 1,
+          enrolledUser: {
+            user: {
+              id: row.userId,
+              name: row.name,
+              username: row.username,
+              image: row.image,
+            },
+            mentor: row.mentorUsername
+              ? { username: row.mentorUsername }
+              : null,
+          },
+          assignment: { class: { course: { id: row.courseId } } },
+        })),
+        courses,
         currentUser,
-        mentors: formattedMentors,
+        mentors,
         selectedCourse: course,
         selectedMentor: mentor,
       };

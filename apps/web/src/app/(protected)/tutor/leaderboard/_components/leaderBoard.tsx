@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { FaCrown } from "react-icons/fa6";
 import Image from "next/image";
+import { Pagination } from "@/components/table/Pagination";
 import { UserLink } from "@/components/UserLink";
+import { api } from "@/trpc/react";
+import type { RouterOutputs } from "@/trpc/react";
 
 import {
   Select,
@@ -15,70 +19,20 @@ import {
 import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { ListSkeleton } from "@/components/loader/Skeletons";
 import NoDataFound from "@/components/NoDataFound";
 import { cn } from "@tutly/utils";
 
-interface Submission {
-  id: string;
-  totalPoints: number;
-  enrolledUser: {
-    user: {
-      id: string;
-      name: string;
-      username: string;
-      image: string | null;
-    };
-    mentor: {
-      username: string;
-    } | null;
-  };
-  assignment: {
-    class: {
-      course: {
-        id: string;
-      } | null;
-    } | null;
-  };
-  points: Array<{ score: number | null }>;
-  rank: number;
-}
-
-interface Course {
-  id: string;
-  title: string;
-  isPublished: boolean;
-}
-
-interface Mentor {
-  id: string;
-  username: string;
-  name: string;
-  image: string | null;
-  mobile: string | null;
-  courseId: string | null;
-}
-
-interface CurrentUser {
-  id: string;
-  username: string;
-  role: string;
-  name?: string;
-  email?: string | null;
-  image?: string | null;
-  organizationId?: string | null;
-}
+type Filters = RouterOutputs["leaderboard"]["getFilters"];
 
 interface LeaderboardProps {
-  submissions: Submission[];
-  courses: Course[];
-  currentUser: CurrentUser;
-  mentors?: Mentor[];
-  selectedCourse?: string | null;
-  selectedMentor?: string | null;
+  courses: Filters["courses"];
+  currentUser: { username: string; role: string };
+  mentors: Filters["mentors"];
+  selectedCourse?: string;
 }
 
 const LeaderBoard = ({
-  submissions,
   courses,
   currentUser,
   mentors,
@@ -105,60 +59,18 @@ const LeaderBoard = ({
     }
   }, [selectedCourse, courses, handleCourseChange]);
 
-  const [leaderboardData, setLeaderboardData] = useState<
-    Array<{
-      userId: string;
-      totalPoints: number;
-      name: string;
-      username: string;
-      image: string | null;
-      rank: number;
-    }>
-  >([]);
-
-  useEffect(() => {
-    const filteredSubmissions = submissions.filter((submission) =>
-      currentUser.role === "INSTRUCTOR"
-        ? activeMentor
-          ? submission.enrolledUser.mentor?.username === activeMentor
-          : true
-        : true,
-    );
-
-    const leaderboardMap = new Map<
-      string,
-      {
-        userId: string;
-        totalPoints: number;
-        name: string;
-        username: string;
-        image: string | null;
-        rank: number;
-      }
-    >();
-
-    filteredSubmissions.forEach((submission) => {
-      const userId = submission.enrolledUser.user.id;
-      const totalPoints = submission.totalPoints;
-      if (leaderboardMap.has(userId)) {
-        leaderboardMap.get(userId)!.totalPoints += totalPoints;
-      } else {
-        leaderboardMap.set(userId, {
-          userId: userId,
-          totalPoints: totalPoints,
-          name: submission.enrolledUser.user.name,
-          username: submission.enrolledUser.user.username,
-          image: submission.enrolledUser.user.image,
-          rank: submission.rank,
-        });
-      }
-    });
-
-    const leaderboardArray = Array.from(leaderboardMap.values());
-    leaderboardArray.sort((a, b) => b.totalPoints - a.totalPoints);
-
-    setLeaderboardData(leaderboardArray);
-  }, [selectedCourse, submissions, activeMentor, currentUser.role]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+  const { data, isLoading } = api.leaderboard.getCourseRanking.useQuery(
+    {
+      courseId: selectedCourse ?? "",
+      mentorUsername: activeMentor ?? undefined,
+      page,
+      limit,
+    },
+    { enabled: !!selectedCourse, placeholderData: keepPreviousData },
+  );
+  const leaderboardData = data?.items ?? [];
 
   const visibleCourses = courses
     ?.filter((c) => c.isPublished)
@@ -205,9 +117,10 @@ const LeaderBoard = ({
         {currentUser.role === "INSTRUCTOR" && (
           <Select
             value={activeMentor || ""}
-            onValueChange={(value) =>
-              setActiveMentor(value === "all" ? null : value)
-            }
+            onValueChange={(value) => {
+              setActiveMentor(value === "all" ? null : value);
+              setPage(1);
+            }}
           >
             <SelectTrigger className="h-9 w-full sm:w-[200px]">
               <SelectValue placeholder="All mentors" />
@@ -215,7 +128,7 @@ const LeaderBoard = ({
             <SelectContent>
               <SelectItem value="all">All mentors</SelectItem>
               {mentors
-                ?.filter((mentor) => mentor.courseId == selectedCourse)
+                .filter((mentor) => mentor.courseId == selectedCourse)
                 .map((mentor) => (
                   <SelectItem key={mentor.id} value={mentor.username}>
                     {mentor.username}
@@ -226,53 +139,66 @@ const LeaderBoard = ({
         )}
       </div>
 
-      {leaderboardData.length === 0 ? (
+      {isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : leaderboardData.length === 0 ? (
         <div className="bg-card rounded-xl border p-8 shadow-sm">
           <NoDataFound message="No data yet — submissions will populate the board." />
         </div>
       ) : (
         <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border shadow-sm">
-          {leaderboardData
-            .filter((d) => d.totalPoints > 0)
-            .map((data, index) => (
-              <li
-                key={data.userId}
-                className={cn(
-                  "flex items-center gap-3 px-4 py-3",
-                  currentUser.username === data.username && "bg-amber-500/5",
-                )}
-              >
-                <div className="text-muted-foreground w-7 shrink-0 text-center text-sm font-semibold tabular-nums">
-                  {index + 1}
-                </div>
-                <UserLink username={data.username} className="shrink-0">
-                  <Image
-                    src={data.image || "/placeholder.jpg"}
-                    alt={data.name}
-                    width={36}
-                    height={36}
-                    className="bg-muted h-9 w-9 rounded-full object-cover transition-opacity hover:opacity-80"
-                  />
-                </UserLink>
-                <div className="min-w-0 flex-1">
-                  <UserLink username={data.username}>
-                    <p className="text-foreground truncate text-sm font-medium">
-                      {data.name}
-                    </p>
-                  </UserLink>
-                  <p className="text-muted-foreground truncate text-[11px]">
-                    @{data.username}
+          {leaderboardData.map((data) => (
+            <li
+              key={data.userId}
+              className={cn(
+                "flex items-center gap-3 px-4 py-3",
+                currentUser.username === data.username && "bg-amber-500/5",
+              )}
+            >
+              <div className="text-muted-foreground w-7 shrink-0 text-center text-sm font-semibold tabular-nums">
+                {data.rank}
+              </div>
+              <UserLink username={data.username} className="shrink-0">
+                <Image
+                  src={data.image || "/placeholder.jpg"}
+                  alt={data.name}
+                  width={36}
+                  height={36}
+                  className="bg-muted h-9 w-9 rounded-full object-cover transition-opacity hover:opacity-80"
+                />
+              </UserLink>
+              <div className="min-w-0 flex-1">
+                <UserLink username={data.username}>
+                  <p className="text-foreground truncate text-sm font-medium">
+                    {data.name}
                   </p>
-                </div>
-                <div className="text-foreground shrink-0 text-sm font-semibold tabular-nums">
-                  {data.totalPoints}{" "}
-                  <span className="text-muted-foreground text-[11px] font-normal">
-                    pts
-                  </span>
-                </div>
-              </li>
-            ))}
+                </UserLink>
+                <p className="text-muted-foreground truncate text-[11px]">
+                  @{data.username}
+                </p>
+              </div>
+              <div className="text-foreground shrink-0 text-sm font-semibold tabular-nums">
+                {data.totalPoints}{" "}
+                <span className="text-muted-foreground text-[11px] font-normal">
+                  pts
+                </span>
+              </div>
+            </li>
+          ))}
         </ul>
+      )}
+
+      {(data?.totalPages ?? 1) > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={data?.totalPages ?? 1}
+          pageSize={limit}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setLimit(size);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );
