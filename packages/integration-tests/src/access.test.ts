@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { User } from "@tutly/db";
 import { db } from "@tutly/db";
 
+import type { TestUser } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { expectDenied } from "./harness/expect";
 import {
@@ -317,25 +317,26 @@ describe.each(WRITES)("writing with $name", ({ allowed, call }) => {
 });
 
 describe("managing people", () => {
-  const OPERATIONS: Record<string, (api: Api, user: User) => Promise<unknown>> =
-    {
-      "users.updateUser": (api, user) =>
-        api.users.updateUser({
-          id: user.id,
-          name: "Changed",
-          username: user.username,
-          email: user.email!,
-          role: "STUDENT",
-        }),
-      "users.disableUser": (api, user) =>
-        api.users.disableUser({ id: user.id }),
-      "users.deleteUser": (api, user) => api.users.deleteUser({ id: user.id }),
-      "users.instructor_resetPassword": (api, user) =>
-        api.users.instructor_resetPassword({
-          email: user.email!,
-          newPassword: "a-brand-new-password",
-        }),
-    };
+  const OPERATIONS: Record<
+    string,
+    (api: Api, user: TestUser) => Promise<unknown>
+  > = {
+    "users.updateUser": (api, user) =>
+      api.users.updateUser({
+        id: user.id,
+        name: "Changed",
+        username: user.username,
+        email: user.email!,
+        role: "STUDENT",
+      }),
+    "users.disableUser": (api, user) => api.users.disableUser({ id: user.id }),
+    "users.deleteUser": (api, user) => api.users.deleteUser({ id: user.id }),
+    "users.instructor_resetPassword": (api, user) =>
+      api.users.instructor_resetPassword({
+        email: user.email!,
+        newPassword: "a-brand-new-password",
+      }),
+  };
 
   const storedUser = (id: string) =>
     db.user.findUnique({ where: { id }, include: { accounts: true } });

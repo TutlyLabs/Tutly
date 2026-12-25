@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { User } from "@tutly/db";
 import { db } from "@tutly/db";
 
-import type { Classroom } from "./harness/factories";
+import type { Classroom, TestUser } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { expectDenied } from "./harness/expect";
 import {
@@ -27,7 +26,7 @@ beforeEach(async () => {
   ]);
 });
 
-const createGroup = (...members: User[]) =>
+const createGroup = (...members: TestUser[]) =>
   mentor.chat.createGroup({
     name: "Study group",
     memberUserIds: members.map(({ id }) => id),
@@ -43,7 +42,7 @@ const texts = async (api: Api, groupId: string) =>
     .filter(({ type, deletedAt }) => type === "TEXT" && !deletedAt)
     .map(({ content }) => content);
 
-const notificationsFor = (user: User) =>
+const notificationsFor = (user: TestUser) =>
   db.notification.findMany({ where: { intendedForId: user.id } });
 
 describe("group chat", () => {
@@ -250,7 +249,7 @@ describe("course chat", () => {
 });
 
 describe("notifications", () => {
-  const notify = (user: User, message: string) =>
+  const notify = (user: TestUser, message: string) =>
     db.notification.create({
       data: { intendedForId: user.id, eventType: "CUSTOM_MESSAGE", message },
     });
