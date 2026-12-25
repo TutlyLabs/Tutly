@@ -499,6 +499,7 @@
 
   [data-look="new"] [data-slot="tabs-list"] {
     margin: -0.3125rem;
+    max-width: calc(100% + 0.625rem);
   }
   [data-look="new"] [data-slot="tabs-trigger"] {
     position: relative;

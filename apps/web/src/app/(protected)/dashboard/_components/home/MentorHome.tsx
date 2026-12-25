@@ -30,7 +30,9 @@ export default function MentorHome() {
       <StaffHomeSkeleton />
     );
   }
-  const group = groups.find(({ id }) => id === chosen) ?? groups[0];
+  // The newest course can still be empty, so the largest group comes first.
+  const [largest] = [...groups].sort((a, b) => b.students - a.students);
+  const group = groups.find(({ id }) => id === chosen) ?? largest;
   if (!group) {
     return (
       <div className="mx-auto max-w-[73.5rem]">

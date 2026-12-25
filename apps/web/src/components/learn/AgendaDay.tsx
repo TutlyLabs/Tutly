@@ -12,7 +12,7 @@ export function AgendaDay({
 }) {
   const { number, name, detail, isToday } = dayParts(day);
   return (
-    <li className="py-2.5 max-md:pt-3.5 max-md:pb-1.5 md:grid md:grid-cols-[8rem_minmax(0,1fr)] md:gap-4">
+    <li className="py-2.5 max-md:pt-3.5 max-md:pb-1.5 md:grid md:grid-cols-[8.75rem_minmax(0,1fr)] md:gap-4">
       <h3 className="flex items-baseline gap-2 md:h-17.5 md:items-center md:gap-3">
         <span
           className={cn(

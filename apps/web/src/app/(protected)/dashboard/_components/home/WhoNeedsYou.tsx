@@ -78,7 +78,7 @@ export function WhoNeedsYou({ courseId }: { courseId: string }) {
               </RowMark>
             }
             title="Nobody right now"
-            facts="Students who miss classes or stop handing in show up here"
+            facts="Missed classes and missing work show here"
           />
         )}
       </Rows>

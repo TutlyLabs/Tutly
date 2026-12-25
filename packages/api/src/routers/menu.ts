@@ -1,8 +1,18 @@
 import type { Prisma } from "@tutly/db/client";
 
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import { countWithoutAttendance } from "../lib/attendance-overview";
+import {
+  createTRPCRouter,
+  permissionProcedure,
+  protectedProcedure,
+} from "../trpc";
 
 export const menuRouter = createTRPCRouter({
+  /** What waits for an instructor. Mentors add no attendance. */
+  staff: permissionProcedure("attendance", "create").query(async ({ ctx }) => ({
+    withoutAttendance: await countWithoutAttendance(ctx.db, ctx.session.user),
+  })),
+
   /** What the menu of a student shows besides its links. */
   student: protectedProcedure.query(async ({ ctx }) => {
     const { username, organizationId } = ctx.session.user;
