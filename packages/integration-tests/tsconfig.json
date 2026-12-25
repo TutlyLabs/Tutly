@@ -9,7 +9,10 @@
     "noEmit": true,
     "declaration": false,
     "declarationMap": false,
-    "paths": { "@/*": ["../../apps/web/src/*"] }
+    "paths": {
+      "@/*": ["../../apps/web/src/*"],
+      "@video-worker/*": ["../video-worker/src/*"]
+    }
   },
   "include": ["src", "vitest.config.ts", "vitest.browser.config.ts"],
   "exclude": ["node_modules"]

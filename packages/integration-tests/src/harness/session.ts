@@ -43,6 +43,31 @@ export async function anonymous() {
 
 export type Api = Awaited<ReturnType<typeof as>>;
 
+interface HttpRoute {
+  GET: (request: NextRequest) => Response | Promise<Response>;
+  POST: (request: NextRequest) => Response | Promise<Response>;
+}
+
+/** A program that signs its calls with a key or token instead of cookies. */
+export const clientWithToken = (token: string) =>
+  createTRPCClient<AppRouter>({
+    links: [
+      httpLink({
+        url: `${ORIGIN}/api/trpc`,
+        transformer: superjson,
+        headers: { authorization: `Bearer ${token}` },
+        fetch: async (url, init) =>
+          trpcRoute[init?.method === "POST" ? "POST" : "GET"](
+            new NextRequest(String(url), {
+              method: init?.method,
+              headers: init?.headers as Record<string, string>,
+              body: init?.body as string | undefined,
+            }),
+          ),
+      }),
+    ],
+  });
+
 /** A browser: keeps cookies and talks to the web app's own route handlers. */
 export class Browser {
   private cookies = new Map<string, string>();
@@ -77,21 +102,28 @@ export class Browser {
       : this.auth("/sign-in/username", { username: identifier, password });
   }
 
+  /** Calls one of the web app's other route handlers. */
+  call(route: Partial<HttpRoute>, path: string, body?: object) {
+    return this.send(route, `${ORIGIN}${path}`, {
+      method: body ? "POST" : "GET",
+      body: body instanceof FormData ? body : body && JSON.stringify(body),
+    });
+  }
+
   private async send(
-    route: Record<
-      "GET" | "POST",
-      (request: NextRequest) => Response | Promise<Response>
-    >,
+    route: Partial<HttpRoute>,
     url: string,
-    init: { method?: string; body?: string },
+    init: { method?: string; body?: string | FormData },
   ) {
     const method = init.method === "POST" ? "POST" : "GET";
-    const response = await route[method](
+    const response = await route[method]!(
       new NextRequest(url, {
         method,
         body: init.body,
         headers: {
-          "content-type": "application/json",
+          ...(init.body instanceof FormData
+            ? {}
+            : { "content-type": "application/json" }),
           "x-real-ip": this.ip,
           origin: ORIGIN,
           cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "),

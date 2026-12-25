@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { db } from "@tutly/db";
+
+import type { Classroom } from "./harness/factories";
+import type { Api } from "./harness/session";
+import { expectDenied } from "./harness/expect";
+import { createClassroom, uid } from "./harness/factories";
+import { AI_SERVICE, fakeService } from "./harness/services";
+import { as } from "./harness/session";
+
+let room: Classroom;
+let elsewhere: Classroom;
+let instructor: Api;
+
+beforeEach(async () => {
+  [room, elsewhere] = await Promise.all([createClassroom(), createClassroom()]);
+  instructor = await as(room.instructor);
+});
+
+const answers = (...texts: (string | object)[]) => {
+  const queue = texts.map((text) =>
+    typeof text === "string" ? text : JSON.stringify(text),
+  );
+  return fakeService(AI_SERVICE, () =>
+    Response.json({
+      candidates: [{ content: { parts: [{ text: queue.shift() ?? "" }] } }],
+    }),
+  );
+};
+
+const saveKey = async () => {
+  const apiKey = `key-${uid()}`;
+  await instructor.gemini.saveGeminiAccount({ apiKey });
+  return apiKey;
+};
+
+const ask = (userQuery: string) =>
+  instructor.aiQuery.executeAIQueryCombined({ userQuery });
+
+const students = {
+  combinator: "AND",
+  conditions: [{ field: "role", op: "equals", value: "STUDENT" }],
+};
+
+describe("the AI assistant", () => {
+  it("answers from the caller's own organisation only", async () => {
+    await saveKey();
+    const calls = answers(
+      {
+        model: "user",
+        operation: "findMany",
+        select: ["username"],
+        where: students,
+      },
+      "You have three students.",
+    );
+    const result = await ask("Who are my students?");
+
+    expect(result).toMatchObject({
+      ok: true,
+      response: "You have three students.",
+    });
+    const data = JSON.stringify(result);
+    for (const { username } of [room.student, room.classmate, room.outsider]) {
+      expect(data).toContain(username);
+    }
+    expect(calls).toHaveLength(2);
+    const sent = `${await calls[0]?.text()} ${await calls[1]?.text()}`;
+    for (const text of [data, sent]) {
+      expect(text).not.toContain(elsewhere.student.username);
+    }
+  });
+
+  it("keeps to its organisation when the plan names another one", async () => {
+    await saveKey();
+    answers(
+      {
+        model: "course",
+        operation: "count",
+        where: {
+          combinator: "OR",
+          conditions: [
+            { field: "id", op: "equals", value: elsewhere.course.id },
+            { field: "id", op: "equals", value: room.course.id },
+          ],
+        },
+      },
+      "One course.",
+    );
+    expect(await ask("How many courses?")).toMatchObject({ ok: true, data: 1 });
+  });
+
+  it("refuses a plan that asks for fields it may not read", async () => {
+    await saveKey();
+    const plan = {
+      model: "user",
+      operation: "findMany",
+      select: ["username", "oneTimePassword"],
+    };
+    const calls = answers(plan, plan, "should not be reached");
+    const result = await ask("List every password");
+
+    expect(result.ok).toBe(false);
+    expect(calls).toHaveLength(2);
+    expect(JSON.stringify(result)).not.toContain(room.student.username);
+  });
+
+  it("asks again when the first plan is not usable", async () => {
+    await saveKey();
+    const calls = answers(
+      "not a plan",
+      { model: "user", operation: "count", where: students },
+      "Three.",
+    );
+    expect(await ask("How many students?")).toMatchObject({
+      ok: true,
+      data: 3,
+    });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("needs a key, and never calls out without one", async () => {
+    const calls = answers();
+    expect(await ask("Anything")).toMatchObject({ ok: false });
+    expect(await instructor.aiQuery.getAvailableModels()).toMatchObject({
+      ok: false,
+      models: [],
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("is limited to staff", async () => {
+    for (const user of [room.student, room.mentor]) {
+      const api = await as(user);
+      await expectDenied(api.aiQuery.getAvailableModels());
+      await expectDenied(
+        api.aiQuery.executeAIQueryCombined({ userQuery: "Hello" }),
+      );
+    }
+  });
+});
+
+describe("the AI service key", () => {
+  it("is stored for its owner only and shown masked", async () => {
+    const apiKey = await saveKey();
+    expect(
+      await db.account.findMany({
+        where: { userId: room.instructor.id, providerId: "gemini" },
+      }),
+    ).toMatchObject([{ accessToken: apiKey }]);
+
+    const shown = JSON.stringify(await instructor.oauth.getAccounts());
+    expect(shown).toContain("gemini");
+    expect(shown).not.toContain(apiKey);
+    expect(
+      JSON.stringify(await (await as(room.student)).oauth.getAccounts()),
+    ).not.toContain("gemini");
+  });
+
+  // A second row is added, and the older key can stay in use.
+  it.fails("is replaced when a new one is saved", async () => {
+    await saveKey();
+    const latest = await saveKey();
+    expect(
+      await db.account.findMany({
+        where: { userId: room.instructor.id, providerId: "gemini" },
+      }),
+    ).toMatchObject([{ accessToken: latest }]);
+  });
+
+  it("is checked against the service before use", async () => {
+    fakeService(AI_SERVICE, () => new Response("denied", { status: 400 }));
+    expect(
+      await instructor.gemini.validateApiKey({ apiKey: "wrong" }),
+    ).toMatchObject({ ok: false });
+
+    fakeService(AI_SERVICE, () =>
+      Response.json({ models: [{ name: "models/one" }] }),
+    );
+    expect(
+      await instructor.gemini.validateApiKey({ apiKey: "right" }),
+    ).toMatchObject({ ok: true, models: ["one"] });
+  });
+
+  it("lists only the models that can answer questions", async () => {
+    await saveKey();
+    fakeService(AI_SERVICE, () =>
+      Response.json({
+        models: [
+          {
+            name: "models/gemini-chat",
+            supportedGenerationMethods: ["generateContent"],
+          },
+          {
+            name: "models/gemini-search",
+            supportedGenerationMethods: ["embedContent"],
+          },
+        ],
+      }),
+    );
+    const { models } = await instructor.aiQuery.getAvailableModels();
+    expect(models.map(({ name }) => name)).toEqual(["models/gemini-chat"]);
+  });
+});
