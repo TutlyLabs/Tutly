@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { User } from "@tutly/db";
 import { db } from "@tutly/db";
 
-import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { expectDenied } from "./harness/expect";
 import {
