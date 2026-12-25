@@ -153,10 +153,11 @@ describe("submitting", () => {
     expect(await submissionsOf(room.assignment.id)).toHaveLength(0);
   });
 
-  it.fails("works for an enrolled student without a mentor", async () => {
+  it("works for an enrolled student without a mentor", async () => {
     const newcomer = await createUser(room.organization);
     await enroll(newcomer, room.course);
     await submitLink(await as(newcomer));
+    expect(await submissionsOf(room.assignment.id)).toHaveLength(1);
   });
 
   it("stores the files of an in-browser submission", async () => {
