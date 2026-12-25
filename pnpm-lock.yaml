@@ -837,6 +837,9 @@ importers:
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
+      undici:
+        specifier: ^7.30.1
+        version: 7.30.3
       use-debounce:
         specifier: ^10.1.1
         version: 10.1.1(react@19.3.1)

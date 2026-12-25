@@ -19,6 +19,12 @@ export function getDisk(): Disk {
       forcePathStyle: env.STORAGE_S3_FORCE_PATH_STYLE,
       visibility: "private",
       supportsACL: false,
+      // Without throwOnRequestTimeout the SDK only logs a warning.
+      requestHandler: {
+        connectionTimeout: 3_000,
+        requestTimeout: 10_000,
+        throwOnRequestTimeout: true,
+      },
     }),
   );
   return cached;
