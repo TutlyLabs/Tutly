@@ -28,9 +28,18 @@ import {
   requireSubmissionReadAccess,
   requireSubmissionReviewAccess,
 } from "../lib/authorization";
-import { submissionAccessInclude } from "../lib/workspace-access";
+import {
+  idempotencyKeySchema,
+  idempotentId,
+  withLock,
+} from "../lib/idempotency";
 import { enqueueTestRun } from "../lib/runner-client";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
+import {
+  createSubmissionWithinLimit,
+  queueTestRun,
+} from "../lib/submission-writes";
+import { submissionAccessInclude } from "../lib/workspace-access";
 import {
   assignmentIdSchema,
   courseIdSchema,
@@ -157,6 +166,7 @@ export const submissionRouter = createTRPCRouter({
             courseId: courseIdSchema,
           }),
         }),
+        idempotencyKey: idempotencyKeySchema,
         files: sandpackFilesSchema,
         mentorDetails: z.object({
           mentor: z.object({
@@ -167,6 +177,18 @@ export const submissionRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const { user } = ctx.session;
+
+      const submissionId = input.idempotencyKey
+        ? idempotentId(
+            user.id,
+            `submission:${input.assignmentDetails.id}`,
+            input.idempotencyKey,
+          )
+        : randomUUID();
+      const repeated = await ctx.db.submission.findUnique({
+        where: { id: submissionId },
+      });
+      if (repeated) return repeated;
 
       const submissions = await ctx.db.submission.findMany({
         where: {
@@ -246,61 +268,37 @@ export const submissionRouter = createTRPCRouter({
         });
       }
 
-      const submissionId = randomUUID();
       await writeSubmission(locator, submissionId, submittedFiles);
 
-      const submission = await ctx.db.submission.create({
-        data: {
-          id: submissionId,
-          attachmentId: input.assignmentDetails.id,
-          enrolledUserId: enrolledUser.id,
-          status: "SUBMITTED",
-        },
-      });
-
-      await ctx.db.events.create({
-        data: {
-          eventCategory: "ASSIGNMENT_SUBMISSION",
-          causedById: user.id,
-          eventCategoryDataId: submission.id,
-        },
-      });
-
-      const assignment = await ctx.db.attachment.findUnique({
-        where: { id: input.assignmentDetails.id },
-        select: { submissionMode: true },
-      });
-
-      if (assignment?.submissionMode === "SANDBOX") {
-        const run = await ctx.db.submissionTestRun.create({
+      const { submission, extra: run } = await createSubmissionWithinLimit(
+        ctx.db,
+        {
+          username: user.username,
           data: {
-            submissionId: submission.id,
-            assignmentId: input.assignmentDetails.id,
-            provider: "LOCAL",
+            id: submissionId,
+            attachmentId: input.assignmentDetails.id,
+            enrolledUserId: enrolledUser.id,
+          },
+        },
+        async (tx, created, assignment) => {
+          await tx.events.create({
+            data: {
+              eventCategory: "ASSIGNMENT_SUBMISSION",
+              causedById: user.id,
+              eventCategoryDataId: created.id,
+            },
+          });
+          if (assignment.submissionMode !== "SANDBOX") return null;
+          return queueTestRun(tx, {
+            submissionId: created.id,
+            assignmentId: created.attachmentId,
             trigger: "auto-submit",
-            status: "QUEUED",
-            attempt: 1,
-            triggeredByUserId: user.id,
-            outputSummary: { queued: true } as never,
-          },
-        });
+            userId: user.id,
+          });
+        },
+      );
 
-        await ctx.db.submissionReview.upsert({
-          where: { submissionId: submission.id },
-          create: {
-            submissionId: submission.id,
-            assignmentId: input.assignmentDetails.id,
-            status: "NEEDS_REVIEW",
-            testRunId: run.id,
-          },
-          update: {
-            status: "NEEDS_REVIEW",
-            testRunId: run.id,
-          },
-        });
-
-        void enqueueTestRun(run.id);
-      }
+      if (run) void enqueueTestRun(run.id);
 
       return submission;
     }),
@@ -368,6 +366,7 @@ export const submissionRouter = createTRPCRouter({
       z.object({
         assignmentId: z.string(),
         maxSubmissions: z.number(),
+        idempotencyKey: idempotencyKeySchema,
         externalLink: z
           .string()
           .url()
@@ -388,23 +387,6 @@ export const submissionRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const { user } = ctx.session;
-
-      const submissions = await ctx.db.submission.findMany({
-        where: {
-          attachmentId: input.assignmentId,
-          enrolledUser: {
-            username: user.username,
-          },
-          status: "SUBMITTED",
-        },
-      });
-
-      if (submissions.length >= input.maxSubmissions) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Maximum submission limit reached",
-        });
-      }
 
       const mentorDetails = await ctx.db.enrolledUsers.findFirst({
         where: {
@@ -446,14 +428,22 @@ export const submissionRouter = createTRPCRouter({
         });
       }
 
-      return await ctx.db.submission.create({
+      const { submission } = await createSubmissionWithinLimit(ctx.db, {
+        username: user.username,
         data: {
+          id: input.idempotencyKey
+            ? idempotentId(
+                user.id,
+                `submission:${input.assignmentId}`,
+                input.idempotencyKey,
+              )
+            : undefined,
           enrolledUserId: enrolledUser.id,
           attachmentId: input.assignmentId,
           submissionLink: input.externalLink,
-          status: "SUBMITTED",
         },
       });
+      return submission;
     }),
 
   getSubmissionForPlayground: protectedProcedure
@@ -560,37 +550,37 @@ export const submissionRouter = createTRPCRouter({
         });
       }
 
-      const workspaceSubmission =
-        (await ctx.db.submission.findFirst({
-          where: {
-            attachmentId: input.assignmentId,
-            enrolledUserId: enrollment.id,
-            status: "IN_PROGRESS",
-          },
-          include: {
-            artifacts: {
-              where: { isLatest: true },
-              orderBy: { createdAt: "desc" },
+      const include = {
+        artifacts: {
+          where: { isLatest: true },
+          orderBy: { createdAt: "desc" },
+        },
+      } as const;
+      const workspaceSubmission = await withLock(
+        ctx.db,
+        ["submission", user.username, input.assignmentId],
+        async (tx) =>
+          (await tx.submission.findFirst({
+            where: {
+              attachmentId: input.assignmentId,
+              enrolledUserId: enrollment.id,
+              status: "IN_PROGRESS",
             },
-          },
-        })) ??
-        (await ctx.db.submission.create({
-          data: {
-            attachmentId: input.assignmentId,
-            enrolledUserId: enrollment.id,
-            status: "IN_PROGRESS",
+            include,
+          })) ??
+          (await tx.submission.create({
             data: {
-              provider: input.provider,
-              startedAt: new Date().toISOString(),
-            } as never,
-          },
-          include: {
-            artifacts: {
-              where: { isLatest: true },
-              orderBy: { createdAt: "desc" },
+              attachmentId: input.assignmentId,
+              enrolledUserId: enrollment.id,
+              status: "IN_PROGRESS",
+              data: {
+                provider: input.provider,
+                startedAt: new Date().toISOString(),
+              } as never,
             },
-          },
-        }));
+            include,
+          })),
+      );
 
       const [config, testCases, starterArtifacts] = await Promise.all([
         ctx.db.assignmentConfig.findUnique({
@@ -825,65 +815,100 @@ export const submissionRouter = createTRPCRouter({
         };
       }
 
-      const submitted = await ctx.db.submission.update({
-        where: { id: workspaceSubmission.id },
-        data: {
-          status: "SUBMITTED",
-          submissionDate: new Date(),
-          data: {
-            ...(typeof workspaceSubmission.data === "object" &&
-            workspaceSubmission.data !== null &&
-            !Array.isArray(workspaceSubmission.data)
-              ? workspaceSubmission.data
-              : {}),
-            submittedAt: new Date().toISOString(),
-          } as never,
-        },
-      });
+      const target = workspaceSubmission;
+      const { submitted, hiddenCount } = await withLock(
+        ctx.db,
+        ["submission", ctx.session.user.username, target.attachmentId],
+        async (tx) => {
+          const [others, current] = await Promise.all([
+            tx.submission.count({
+              where: {
+                attachmentId: target.attachmentId,
+                enrolledUserId: target.enrolledUserId,
+                status: "SUBMITTED",
+                id: { not: target.id },
+              },
+            }),
+            tx.submission.findUniqueOrThrow({
+              where: { id: target.id },
+              select: { status: true, data: true },
+            }),
+          ]);
+          const isRepeat = current.status === "SUBMITTED";
+          if (!isRepeat && others >= maxSubmissions) {
+            throw new TRPCError({
+              code: "PRECONDITION_FAILED",
+              message: "Maximum submission limit reached",
+            });
+          }
 
-      await ctx.db.submissionReview.upsert({
-        where: { submissionId: submitted.id },
-        create: {
-          submissionId: submitted.id,
-          assignmentId: submitted.attachmentId,
-          status: "NEEDS_REVIEW",
-        },
-        update: {
-          status: "NEEDS_REVIEW",
-        },
-      });
+          const submitted = await tx.submission.update({
+            where: { id: target.id },
+            data: {
+              status: "SUBMITTED",
+              submissionDate: new Date(),
+              data: {
+                ...(typeof current.data === "object" &&
+                current.data !== null &&
+                !Array.isArray(current.data)
+                  ? current.data
+                  : {}),
+                submittedAt: new Date().toISOString(),
+              } as never,
+            },
+          });
 
-      const hiddenCount = await ctx.db.assignmentTestCase.count({
-        where: {
-          assignmentId: submitted.attachmentId,
-          visibility: "HIDDEN",
-        },
-      });
-      if (hiddenCount > 0) {
-        await ctx.db.submissionTestRun.create({
-          data: {
-            submissionId: submitted.id,
-            assignmentId: submitted.attachmentId,
-            provider: "SSH",
-            trigger: "official",
-            status: "QUEUED",
-            hiddenTotal: hiddenCount,
-            outputSummary: {
-              trustedRunnerRequired: true,
-              reason:
-                "Hidden tests stay server-side and are not sent to local workspaces.",
-            } as never,
-          },
-        });
-      }
+          await tx.submissionReview.upsert({
+            where: { submissionId: submitted.id },
+            create: {
+              submissionId: submitted.id,
+              assignmentId: submitted.attachmentId,
+              status: "NEEDS_REVIEW",
+            },
+            update: { status: "NEEDS_REVIEW" },
+          });
 
-      await ctx.db.events.create({
-        data: {
-          eventCategory: "ASSIGNMENT_SUBMISSION",
-          causedById: ctx.session.user.id,
-          eventCategoryDataId: submitted.id,
+          const [hiddenCount, waitingRuns] = await Promise.all([
+            tx.assignmentTestCase.count({
+              where: {
+                assignmentId: submitted.attachmentId,
+                visibility: "HIDDEN",
+              },
+            }),
+            tx.submissionTestRun.count({
+              where: { submissionId: submitted.id, status: "QUEUED" },
+            }),
+          ]);
+          if (hiddenCount > 0 && waitingRuns === 0) {
+            await tx.submissionTestRun.create({
+              data: {
+                submissionId: submitted.id,
+                assignmentId: submitted.attachmentId,
+                provider: "SSH",
+                trigger: "official",
+                status: "QUEUED",
+                hiddenTotal: hiddenCount,
+                outputSummary: {
+                  trustedRunnerRequired: true,
+                  reason:
+                    "Hidden tests stay server-side and are not sent to local workspaces.",
+                } as never,
+              },
+            });
+          }
+
+          if (!isRepeat) {
+            await tx.events.create({
+              data: {
+                eventCategory: "ASSIGNMENT_SUBMISSION",
+                causedById: ctx.session.user.id,
+                eventCategoryDataId: submitted.id,
+              },
+            });
+          }
+          return { submitted, hiddenCount };
         },
-      });
+      );
 
       return {
         submission: submitted,
