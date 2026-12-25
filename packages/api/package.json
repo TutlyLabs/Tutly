@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./lib/outbound": {
+      "types": "./src/lib/outbound.ts",
+      "default": "./src/lib/outbound.ts"
+    },
     "./lib/test-run-scoring": {
       "types": "./src/lib/test-run-scoring.ts",
       "default": "./src/lib/test-run-scoring.ts"

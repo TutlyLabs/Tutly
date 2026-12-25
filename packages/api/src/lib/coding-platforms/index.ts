@@ -5,6 +5,8 @@ const logger = createLogger("api:coding-platforms");
 export type ValidationResult = {
   valid: boolean;
   invalidFields: Array<string>;
+  /** Could not be checked, so they are accepted as they are. */
+  unavailableFields: Array<string>;
 };
 
 export type PlatformScore = {
@@ -40,24 +42,32 @@ export async function validatePlatformHandles(
 ): Promise<ValidationResult> {
   const validationPromises = Object.entries(handles).map(
     async ([platform, handle]) => {
-      if (!handle) return { platform, isValid: true };
-      if (!(platform in PLATFORMS)) return { platform, isValid: false };
+      if (!handle) return { platform, status: "valid" as const };
+      if (!(platform in PLATFORMS)) {
+        return { platform, status: "invalid" as const };
+      }
       const platformModule = (await import(
         `./${platform as Platform}`
       )) as PlatformModule;
-      const isValid = await platformModule.isHandleValid(handle);
-      return { platform, isValid };
+      try {
+        const isValid = await platformModule.isHandleValid(handle);
+        return { platform, status: isValid ? "valid" : "invalid" } as const;
+      } catch (error) {
+        logger.warn({ err: error, platform }, "could not check handle");
+        return { platform, status: "unavailable" as const };
+      }
     },
   );
 
   const results = await Promise.all(validationPromises);
-  const invalidHandles = results
-    .filter((result) => !result.isValid)
-    .map((result) => result.platform);
+  const fieldsWith = (status: (typeof results)[number]["status"]) =>
+    results.filter((r) => r.status === status).map((r) => r.platform);
+  const invalidFields = fieldsWith("invalid");
 
   return {
-    valid: invalidHandles.length === 0,
-    invalidFields: invalidHandles,
+    valid: invalidFields.length === 0,
+    invalidFields,
+    unavailableFields: fieldsWith("unavailable"),
   };
 }
 
@@ -85,7 +95,10 @@ export async function getPlatformScores(
         scores[platform] = score;
         scores.totalScore += parseInt(score.score);
       } catch (error) {
-        logger.error({ err: error, platform }, "failed to fetch platform score");
+        logger.error(
+          { err: error, platform },
+          "failed to fetch platform score",
+        );
         scores[platform] = null;
       }
     },

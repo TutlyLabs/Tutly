@@ -1,5 +1,12 @@
 import { env } from "process";
 
+import { createOutboundFetch } from "@tutly/api/lib/outbound";
+
+const fetch = createOutboundFetch({
+  service: "The code repository service",
+  timeoutMs: 30_000,
+});
+
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
 

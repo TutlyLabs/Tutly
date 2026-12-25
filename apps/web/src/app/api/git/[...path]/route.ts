@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { env } from "process";
+import {
+  createOutboundFetch,
+  ServiceUnavailableError,
+} from "@tutly/api/lib/outbound";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { auth } from "@/server/auth";
@@ -7,6 +11,12 @@ import { auth } from "@/server/auth";
 const logger = createLogger("web:api:git");
 
 export const dynamic = "force-dynamic";
+
+const fetch = createOutboundFetch({
+  service: "The code repository service",
+  timeoutMs: 120_000,
+  untilHeaders: true,
+});
 
 const GITEA_API_URL = env.GITEA_API_URL;
 const GITEA_ADMIN_TOKEN = env.GITEA_ADMIN_TOKEN;
@@ -259,6 +269,9 @@ async function handleGitRequest(
       { err: error, repoPath: targetRepoPath },
       "git proxy request failed",
     );
+    if (error instanceof ServiceUnavailableError) {
+      return new NextResponse(error.message, { status: 503 });
+    }
     return new NextResponse("Internal Server Error", { status: 500 });
   }
 }

@@ -30,6 +30,12 @@ export const supportsServerSideEncryption =
 
 export const s3Client = new S3Client({
   region: AWS_BUCKET_REGION,
+  // Without throwOnRequestTimeout the SDK only logs a warning.
+  requestHandler: {
+    connectionTimeout: 3_000,
+    requestTimeout: 10_000,
+    throwOnRequestTimeout: true,
+  },
   credentials: {
     accessKeyId: AWS_ACCESS_KEY,
     secretAccessKey: AWS_SECRET_KEY,

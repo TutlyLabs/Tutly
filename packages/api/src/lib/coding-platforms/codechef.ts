@@ -1,22 +1,22 @@
 import * as cheerio from "cheerio";
 
+import { createPlatformFetch } from "./client";
+
+const fetch = createPlatformFetch("CodeChef");
+
 const CODECHEF_API = "https://www.codechef.com/users/";
 
 type CheerioAPI = ReturnType<typeof cheerio.load>;
 
 const fetchProfile = async (handle: string): Promise<CheerioAPI> => {
-  const response = await fetch(`${CODECHEF_API}${handle}`);
+  const response = await fetch(`${CODECHEF_API}${encodeURIComponent(handle)}`);
   const html = await response.text();
   return cheerio.load(html);
 };
 
 export async function isHandleValid(handle: string): Promise<boolean> {
-  try {
-    const $ = await fetchProfile(handle);
-    return $(".user-profile-container").length > 0;
-  } catch {
-    return false;
-  }
+  const $ = await fetchProfile(handle);
+  return $(".user-profile-container").length > 0;
 }
 
 export async function getScore(handle: string) {
