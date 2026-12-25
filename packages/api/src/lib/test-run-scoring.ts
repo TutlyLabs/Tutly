@@ -1,6 +1,7 @@
 import type { Db } from "@tutly/db";
 
 import { invalidateCoursesOf } from "./cache-invalidation";
+import { recordAct } from "./engagement/record-act";
 
 export const DEFAULT_TEST_MAX_SCORE = 10;
 
@@ -243,6 +244,7 @@ export async function recordTestRunOutcome(
 
   await invalidateCoursesOf(db, { assignment: run.assignmentId });
 
+  recordAct(db, { type: "submission.marked", submissionId: run.submissionId });
   return {
     ok: true,
     idempotent: false,

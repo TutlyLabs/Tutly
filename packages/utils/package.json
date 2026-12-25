@@ -20,6 +20,10 @@
       "types": "./src/dayjs.ts",
       "default": "./src/dayjs.ts"
     },
+    "./engagement": {
+      "types": "./src/engagement/index.ts",
+      "default": "./src/engagement/index.ts"
+    },
     "./format": {
       "types": "./src/format.ts",
       "default": "./src/format.ts"
@@ -28,7 +32,8 @@
   "scripts": {
     "lint": "eslint \"src/**/*.ts*\" --max-warnings 0",
     "lint:fix": "eslint \"src/**/*.ts*\" --fix",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -39,6 +44,7 @@
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
     "eslint": "^9.39.5",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
   }
 }

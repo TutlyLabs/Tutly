@@ -13,7 +13,11 @@ import {
   resolveTargetUsername,
 } from "../lib/authorization";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
-import { templateColumns, withoutTemplateFiles } from "../lib/submission-rules";
+import {
+  SELF_REPORTED_TEST_TRIGGER,
+  templateColumns,
+  withoutTemplateFiles,
+} from "../lib/submission-rules";
 import {
   filterTemplateForStudent,
   mergeForAudience,
@@ -750,6 +754,7 @@ export const assignmentsRouter = createTRPCRouter({
             orderBy: { createdAt: "desc" },
           },
           testRuns: {
+            where: { trigger: { not: SELF_REPORTED_TEST_TRIGGER } },
             orderBy: { createdAt: "desc" },
             take: 5,
           },
@@ -1097,6 +1102,7 @@ export const assignmentsRouter = createTRPCRouter({
           points: { select: { id: true, category: true } },
           attachmentId: true,
           testRuns: {
+            where: { trigger: { not: SELF_REPORTED_TEST_TRIGGER } },
             orderBy: { createdAt: "desc" },
             take: 1,
             select: { status: true },

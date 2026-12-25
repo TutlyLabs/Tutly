@@ -15,6 +15,7 @@ import { Button } from "@tutly/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -28,7 +29,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
+import { indiaDay } from "@/lib/due-date";
 import { api } from "@/trpc/react";
+import { DueDateChoices } from "./DueDateChoices";
 
 const formSchema = z.object({
   title: z.string().min(1, {
@@ -101,9 +104,7 @@ const NewAttachmentPage = ({
       courseId: courseId ?? "",
       details: attachment?.details ?? "",
       detailsJson: attachment?.detailsJson ?? null,
-      dueDate: attachment?.dueDate
-        ? new Date(attachment.dueDate).toISOString().split("T")[0]
-        : "",
+      dueDate: attachment?.dueDate ? indiaDay(attachment.dueDate) : "",
       maxSubmissions: attachment?.maxSubmissions?.toString() ?? "1",
       setupCommand: "pnpm install",
       devCommand: "pnpm dev",
@@ -270,7 +271,7 @@ const NewAttachmentPage = ({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-3">
           <FormField
             name="title"
             control={form.control}
@@ -416,6 +417,15 @@ const NewAttachmentPage = ({
                     {...field}
                   />
                 </FormControl>
+                <DueDateChoices
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabled={isSubmitting}
+                />
+                <FormDescription className="text-xs">
+                  Students can still hand in after this day. Until it is over,
+                  they see how many tests passed, but not which ones failed.
+                </FormDescription>
                 <FormMessage className="font-bold text-red-700" />
               </FormItem>
             )}

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@tutly/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
+import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
 import type { RouterOutputs } from "@/trpc/react";
 import { extractDeviceLabel } from "@/utils/device";
@@ -29,10 +30,11 @@ export default function Sessions({
   currentSessionId,
 }: SessionsModalProps) {
   const router = useRouter();
+  const refresh = useRefresh();
   const { mutate: deleteSession } = api.users.deleteSession.useMutation({
     onSuccess: () => {
       toast.success("Session deleted successfully");
-      router.refresh();
+      refresh();
     },
     onError: (error) => {
       toast.error(error.message || "Failed to delete session");

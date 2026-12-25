@@ -14,6 +14,7 @@ import { FiRefreshCw, FiPlus, FiTerminal } from "react-icons/fi";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 
+import { useRefresh } from "@/hooks/use-refresh";
 import ContentPreview from "@/components/ContentPreview";
 import { UserLink } from "@/components/UserLink";
 import { Pagination } from "@/components/table/Pagination";
@@ -120,7 +121,7 @@ export default function AssignmentPage({
     currentUser && (currentUser.role === "INSTRUCTOR" || isCourseAdmin);
   const isSandboxConfigured =
     isSandboxSubmissionEnabled && assignment.sandboxTemplate !== null;
-  const router = useRouter();
+  const refresh = useRefresh();
   const searchParams = useSearchParams();
 
   const [searchQuery, setSearchQuery] = useState(
@@ -140,7 +141,7 @@ export default function AssignmentPage({
   const addPointsMutation = api.points.addPoints.useMutation({
     onSuccess: () => {
       toast.success("Scores saved successfully");
-      router.refresh();
+      refresh();
     },
     onError: () => {
       toast.error("Failed to save scores");
@@ -150,7 +151,7 @@ export default function AssignmentPage({
   const addFeedbackMutation = api.submissions.addOverallFeedback.useMutation({
     onSuccess: () => {
       toast.success("Feedback saved successfully");
-      router.refresh();
+      refresh();
     },
     onError: () => {
       toast.error("Failed to save feedback");
@@ -161,7 +162,7 @@ export default function AssignmentPage({
     {
       onSuccess: () => {
         toast.success("Submission deleted successfully");
-        router.refresh();
+        refresh();
       },
       onError: () => {
         toast.error("Failed to delete submission");
@@ -354,7 +355,7 @@ export default function AssignmentPage({
                     onCancel={() => setIsEditClassDialogOpen(false)}
                     onComplete={() => {
                       setIsEditClassDialogOpen(false);
-                      router.refresh();
+                      refresh();
                     }}
                   />
                 )}
@@ -469,13 +470,13 @@ const StudentAssignmentSubmission = ({
   setIsVideoModalOpen: (open: boolean) => void;
 }) => {
   const [externalLink, setExternalLink] = useState("");
-  const router = useRouter();
+  const refresh = useRefresh();
   const submissionKey = useIdempotencyKey();
   const submitExternalLinkMutation =
     api.submissions.submitExternalLink.useMutation({
       onSuccess: () => {
         toast.success("Assignment submitted successfully");
-        router.refresh();
+        refresh();
       },
       onError: (error) => {
         toast.error(`Error: ${error.message}`);

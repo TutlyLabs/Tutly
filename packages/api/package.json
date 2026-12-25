@@ -32,6 +32,10 @@
       "types": "./src/lib/template-policy.ts",
       "default": "./src/lib/template-policy.ts"
     },
+    "./lib/engagement/record-act": {
+      "types": "./src/lib/engagement/record-act.ts",
+      "default": "./src/lib/engagement/record-act.ts"
+    },
     "./schemas": {
       "types": "./src/schemas/common.ts",
       "default": "./src/schemas/common.ts"

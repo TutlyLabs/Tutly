@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@tutly/ui/button";
 import {
   Accordion,
@@ -9,6 +8,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@tutly/ui/accordion";
+import { useRefresh } from "@/hooks/use-refresh";
 import { authClient } from "@/server/auth/client";
 import type { Account } from "@tutly/db/browser";
 import Image from "next/image";
@@ -20,14 +20,14 @@ export const GithubIntegration = ({
 }) => {
   const [isUnlinking, setIsUnlinking] = useState(false);
   const [isLinking, setIsLinking] = useState(false);
-  const router = useRouter();
+  const refresh = useRefresh();
 
   const handleUnlink = async () => {
     setIsUnlinking(true);
     try {
       if (!github) return;
       await authClient.unlinkAccount({ accountId: github.id });
-      router.refresh();
+      refresh();
     } catch (error) {
       console.error("Failed to unlink account:", error);
     } finally {

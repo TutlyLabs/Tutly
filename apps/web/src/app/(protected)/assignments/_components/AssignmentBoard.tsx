@@ -39,6 +39,7 @@ import {
   Trophy,
   XCircle,
 } from "lucide-react";
+import { useRefresh } from "@/hooks/use-refresh";
 import NoDataFound from "@/components/NoDataFound";
 import NewAttachmentPage from "@/app/(protected)/courses/class/_components/LazyNewAssignments";
 import { evaluationLabel, isEvaluated } from "@/lib/evaluated";
@@ -146,6 +147,7 @@ function Dot() {
 
 export default function AssignmentBoard({ courses, assignments, userId }: any) {
   const router = useRouter();
+  const refresh = useRefresh();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuthSession();
@@ -443,7 +445,7 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
                 onCancel={() => setCreateOpen(false)}
                 onComplete={() => {
                   setCreateOpen(false);
-                  router.refresh();
+                  refresh();
                 }}
               />
             </ScrollArea>

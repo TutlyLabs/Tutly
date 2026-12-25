@@ -25,6 +25,7 @@ import {
   DialogTrigger,
 } from "@tutly/ui/dialog";
 import { Input } from "@tutly/ui/input";
+import { useRefresh } from "@/hooks/use-refresh";
 import { api, type RouterOutputs } from "@/trpc/react";
 
 type Folder = RouterOutputs["courses"]["foldersByCourseId"][number];
@@ -37,6 +38,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [folderToDelete, setFolderToDelete] = useState<Folder | null>(null);
   const router = useRouter();
+  const refresh = useRefresh();
   const searchParams = useSearchParams();
 
   const getFolders = api.courses.foldersByCourseId.useQuery({ id: courseId });
@@ -92,7 +94,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
       setDeleteDialogOpen(false);
       setFolderToDelete(null);
       await getFolders.refetch();
-      router.refresh();
+      refresh();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to delete folder",
