@@ -42,7 +42,7 @@ export async function main(env, { compare = compareSchemas, log = console.log, o
     .filter(Boolean)
     .map((webhook) => createTrigger(webhook, token));
   const registry = createRegistry({
-    image: required(env, "IMAGE"),
+    image: required(env, "IMAGE").toLowerCase(),
     liveTag: LIVE_TAG,
     goodTag: GOOD_TAG,
   });

@@ -13,6 +13,10 @@ const fs = require("node:fs");
 const file = process.env.FAKE_REGISTRY;
 const state = JSON.parse(fs.readFileSync(file, "utf8"));
 const [, , , , command, ...rest] = process.argv;
+if (/[A-Z]/.test(rest.find((arg) => arg.includes("/")))) {
+  console.error("invalid reference format: repository name must be lowercase");
+  process.exit(1);
+}
 if (command === "create") {
   const [, to, from] = rest;
   state.tags[to.split(":").pop()] = from.split("@")[1];
@@ -76,7 +80,7 @@ beforeEach(async () => {
     if (req.url.startsWith("/api/trpc/users.getPublicProfile")) {
       return app.breakApi && app.version === "rev-b"
         ? send(500, "INTERNAL_SERVER_ERROR")
-        : send(404, "NOT_FOUND");
+        : send(200, '{"result":{"data":{"json":null}}}');
     }
     return send(401, "UNAUTHORIZED");
   });
@@ -88,7 +92,7 @@ beforeEach(async () => {
   process.env.FAKE_REGISTRY = registry;
   env = {
     FAKE_REGISTRY: registry,
-    IMAGE: "registry.test/web",
+    IMAGE: "registry.test/TutlyLabs/web",
     IMAGE_TAG: "2.0.0",
     DEPLOY_WEBHOOKS: `${baseUrl}/hook`,
     DEPLOY_TOKEN: "token",

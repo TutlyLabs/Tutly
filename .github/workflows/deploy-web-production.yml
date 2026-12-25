@@ -45,9 +45,36 @@ jobs:
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.GITHUB_TOKEN }}
 
+  smoke:
+    name: Smoke test the image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run smoke tests
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/tutly-web:${{ github.sha }}
+        run: |
+          image="$(printf '%s' "$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          docker pull -q "$image"
+          for script in tooling/images/smoke-web*.sh; do bash "$script" "$image"; done
+
   deploy:
     name: Deploy Web App to Production
-    needs: build
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

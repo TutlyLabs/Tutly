@@ -94,8 +94,8 @@ export const SMOKE_TESTS = [
   {
     name: "API reaches the database",
     path: `/api/trpc/users.getPublicProfile?input=${trpcInput({ username: "deploy-smoke-test" })}`,
-    status: 404,
-    includes: "NOT_FOUND",
+    status: 200,
+    includes: '"result"',
   },
   { name: "API rejects anonymous calls", path: "/api/trpc/courses.getAllCourses", status: 401 },
 ];
