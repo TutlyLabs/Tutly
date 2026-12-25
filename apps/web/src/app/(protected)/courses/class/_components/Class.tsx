@@ -367,6 +367,7 @@ export default function Class({
     if (videoType === "HLS" && video) {
       return (
         <HlsVideoPlayer
+          key={video.id}
           videoId={video.id}
           initialStatus={video.status ?? null}
           initialPlaylistUrl={video.hlsPlaylistUrl ?? null}
@@ -391,6 +392,8 @@ export default function Class({
 
     return (
       <VideoPlayer
+        key={video?.id}
+        progressId={video?.id}
         videoId={videoId}
         videoType={videoType as "YOUTUBE" | "DRIVE"}
       />

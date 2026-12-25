@@ -39,6 +39,10 @@ vi.mock("@tutly/ui/dropdown-menu", () => ({
   DropdownMenuTrigger: () => null,
 }));
 
+vi.mock("@/hooks/use-watch-progress", () => ({
+  useWatchProgress: () => ({ update: vi.fn(), flush: vi.fn() }),
+}));
+
 import VideoPlayer from "./VideoPlayer";
 
 const built = vi.fn();
