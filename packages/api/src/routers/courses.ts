@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@tutly/db";
 
 import {
+  organizationUserFilter,
   requireCourseCreateAccess,
   requireCourseDeleteAccess,
   requireCourseManageAccess,
@@ -466,11 +467,10 @@ export const coursesRouter = createTRPCRouter({
           message: "Only instructors can manage courses",
         });
       }
+      await requireCourseManageAccess(ctx, input.courseId);
 
       return ctx.db.user.findMany({
-        where: {
-          organizationId: currentUser.organizationId,
-        },
+        where: organizationUserFilter(currentUser),
         select: {
           id: true,
           username: true,
