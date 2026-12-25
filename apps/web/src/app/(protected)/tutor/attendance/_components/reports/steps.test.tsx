@@ -170,7 +170,7 @@ describe("NamesStep", () => {
 
   it("asks once for many reports", () => {
     const text = show(["24DIT05007", "kabir"], [], 2);
-    expect(text).toContain("Settled once, it counts in all 2 reports.");
+    expect(text).toContain("Settled once, it counts in both reports.");
     expect(text).toContain("kabir in 2 reports");
     expect(text).toContain("Present, on average 1 of 3");
     expect(text).toContain("Save 2 classes");
