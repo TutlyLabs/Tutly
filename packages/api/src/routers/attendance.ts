@@ -7,7 +7,6 @@ import type { RosterRow, RosterScope } from "../lib/attendance";
 import type { TRPCContext } from "../trpc";
 import {
   getOverallAttendancePage,
-  getRosterPage,
   getRosterSummary,
   OVERALL_SORTS,
   readOverallAttendance,
@@ -15,22 +14,11 @@ import {
   ROSTER_FILTERS,
   ROSTER_SORTS,
 } from "../lib/attendance";
-import { createAttendanceOnce } from "../lib/attendance-writes";
 import {
-  requireClassManageAccess,
-  requireClassReadAccess,
-  requireCourseManageAccess,
-  requireCourseReadAccess,
-  requireUser,
-  requireUsernameInOrganization,
-} from "../lib/authorization";
-import { recordAct } from "../lib/engagement/record-act";
-import { classIdSchema, paginationSchema } from "../schemas/common";
-import {
-  createTRPCRouter,
-  permissionProcedure,
-  protectedProcedure,
-} from "../trpc";
+  attendanceClass,
+  classAttendancePage,
+  sendRecording,
+} from "../lib/attendance-class";
 import {
   attendanceOverview,
   attendanceStudents,
@@ -44,7 +32,18 @@ import {
   setPresentFrom,
   uploadContext,
 } from "../lib/attendance-report";
+import { createAttendanceOnce } from "../lib/attendance-writes";
 import {
+  requireClassManageAccess,
+  requireClassReadAccess,
+  requireCourseManageAccess,
+  requireCourseReadAccess,
+  requireUser,
+  requireUsernameInOrganization,
+} from "../lib/authorization";
+import { recordAct } from "../lib/engagement/record-act";
+import {
+  attendanceClassSchema,
   attendanceOverviewSchema,
   attendanceStudentsSchema,
   placeNameSchema,
@@ -54,6 +53,12 @@ import {
   studentsInputSchema,
   uploadContextSchema,
 } from "../schemas/attendance";
+import { classIdSchema, paginationSchema } from "../schemas/common";
+import {
+  createTRPCRouter,
+  permissionProcedure,
+  protectedProcedure,
+} from "../trpc";
 
 type StudentData = {
   Duration: number;
@@ -297,6 +302,22 @@ export const attendanceRouter = createTRPCRouter({
     .output(attendanceOverviewSchema)
     .query(({ ctx }) => attendanceOverview(ctx.db, ctx.session.user)),
 
+  /** One class: who uploaded, the numbers, and whether there is a recording. */
+  classHead: permissionProcedure("attendance", "list")
+    .input(z.object({ classId: classIdSchema }))
+    .output(attendanceClassSchema)
+    .query(async ({ ctx, input }) =>
+      attendanceClass(ctx.db, await getRosterScope(ctx, input.classId)),
+    ),
+
+  /** A mentor tells the own students. Nobody is told twice. */
+  sendRecording: permissionProcedure("notification", "notifyBulk")
+    .input(z.object({ classId: classIdSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const scope = await getRosterScope(ctx, input.classId);
+      return sendRecording(ctx.db, scope, ctx.session.user);
+    }),
+
   students: permissionProcedure("attendance", "list")
     .input(studentsInputSchema)
     .output(attendanceStudentsSchema)
@@ -424,12 +445,12 @@ export const attendanceRouter = createTRPCRouter({
         classId: classIdSchema,
         search: searchSchema,
         filter: z.enum(keysOf(ROSTER_FILTERS)).default("all"),
-        sort: z.enum(keysOf(ROSTER_SORTS)).default("username"),
+        sort: z.enum([...keysOf(ROSTER_SORTS), "missed"]).default("username"),
       }),
     )
     .query(async ({ ctx, input }) => {
       const scope = await getRosterScope(ctx, input.classId);
-      return getRosterPage(ctx.db, scope, input);
+      return classAttendancePage(ctx.db, scope, input);
     }),
 
   /** Every student at once, for installed apps. */

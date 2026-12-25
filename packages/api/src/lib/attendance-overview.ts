@@ -10,7 +10,7 @@ import type {
 import type { PaginationInput } from "../schemas/common";
 import type { History, HistoryScope } from "./attendance-history";
 import { toPage } from "../schemas/common";
-import { attendanceHistory } from "./attendance-history";
+import { attendanceHistory, IS_EARLY } from "./attendance-history";
 
 const NO_NAMES = { names: 0, classes: 0, first: [] };
 
@@ -44,6 +44,7 @@ interface ClassRow {
   title: string;
   heldAt: Date;
   hasTime: boolean;
+  isTaken: boolean;
   recorded: number;
   present: number;
   early: number;
@@ -77,11 +78,9 @@ export async function attendanceOverview(
         }
     )`;
   // As a join, this takes over a second while the tables have no statistics.
-  const isOwn = isMentor
-    ? Prisma.sql`(r.username, h."courseId") in (
-        select username, "courseId" from students
-      )`
-    : Prisma.sql`true`;
+  const isListed = Prisma.sql`(r.username, h."courseId") in (
+    select username, "courseId" from students
+  )`;
   const [counts, classes] = await Promise.all([
     db.$queryRaw<{ courseId: string; students: number }[]>`
       with ${students}
@@ -94,11 +93,10 @@ export async function attendanceOverview(
           k."classType" = 'LIVE' and k."startTime" is not null as "hasTime"
         from "Class" k where k."courseId" = any(${ids}::text[])
       ), counted as (
-        select r."classId", (count(*) filter (where ${isOwn}))::int as recorded,
-          (count(*) filter (where r.attended and ${isOwn}))::int as present,
-          (count(*) filter (
-            where not r.attended and r."attendedDuration" > 0 and ${isOwn}
-          ))::int as early
+        select r."classId",
+          (count(*) filter (where ${isListed}))::int as recorded,
+          (count(*) filter (where r.attended and ${isListed}))::int as present,
+          (count(*) filter (where ${IS_EARLY} and ${isListed}))::int as early
         from held h join "Attendance" r on r."classId" = h.id
         group by r."classId"
       )
@@ -106,6 +104,7 @@ export async function attendanceOverview(
         (row_number() over (
           partition by h."courseId" order by h."heldAt", h.id
         ))::int as number,
+        c."classId" is not null as "isTaken",
         coalesce(c.recorded, 0) as recorded, coalesce(c.present, 0) as present,
         coalesce(c.early, 0) as early, h.report->>'by' as by,
         h.report->>'at' as at, (h.report->>'presentFrom')::int as "presentFrom",

@@ -1,9 +1,19 @@
 import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
-import type { Join, SettledName } from "@tutly/utils/attendance";
+import type {
+  CoursePerson,
+  Join,
+  SettledName,
+  Suggestion,
+} from "@tutly/utils/attendance";
 import { Prisma } from "@tutly/db/client";
-import { isSharedName, mergeJoins, minutesOf } from "@tutly/utils/attendance";
+import {
+  isSharedName,
+  matchReport,
+  mergeJoins,
+  minutesOf,
+} from "@tutly/utils/attendance";
 
 import type {
   AttendanceReport,
@@ -312,31 +322,63 @@ export function setAttended(
   });
 }
 
-/** Classes of the course with names that nobody has placed yet. */
+interface OpenNameOfCourse {
+  name: string;
+  /** Anyone can have it, so it is placed for each class on its own. */
+  isShared: boolean;
+  classes: { id: string; title: string; heldAt: Date; minutes: number }[];
+}
+
+type SuggestedStudent = Suggestion & { name: string };
+
+/** For staff to confirm; a name is never placed by itself. */
+function suggestionsFor(
+  names: readonly string[],
+  people: readonly CoursePerson[],
+  settled: readonly SettledName[],
+) {
+  const nameOf = new Map(people.map(({ username, name }) => [username, name]));
+  const { placed, open } = matchReport(
+    names.map((name) => ({ name, minutes: 0 })),
+    people,
+    settled,
+  );
+  const found = new Map<string, SuggestedStudent>();
+  const add = (typed: string, { username, because }: Suggestion) => {
+    const name = nameOf.get(username);
+    if (name) found.set(typed, { username, name, because });
+  };
+  for (const { username, joins } of placed) {
+    for (const { name } of joins)
+      add(name, { username, because: "SETTLED_BEFORE" });
+  }
+  for (const { name, suggestion } of open)
+    if (suggestion) add(name, suggestion);
+  return found;
+}
+
+/** Names that nobody has placed yet, the most frequent ones first. */
 export async function openNames(db: Db, courseId: string) {
-  const classes = await db.class.findMany({
-    where: { courseId, attendanceReport: { not: Prisma.AnyNull } },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: {
-      id: true,
-      title: true,
-      startTime: true,
-      createdAt: true,
-      attendanceReport: true,
-    },
-  });
-  const names = new Map<
-    string,
-    {
-      name: string;
-      /** Anyone can have it, so it is placed for each class on its own. */
-      isShared: boolean;
-      classes: { id: string; title: string; heldAt: Date; minutes: number }[];
-    }
-  >();
+  const [people, classes] = await Promise.all([
+    peopleOf(db, courseId),
+    db.class.findMany({
+      where: { courseId, attendanceReport: { not: Prisma.AnyNull } },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        startTime: true,
+        createdAt: true,
+        attendanceReport: true,
+      },
+    }),
+  ]);
+  const names = new Map<string, OpenNameOfCourse>();
+  const settled: SettledName[] = [];
   for (const cls of classes) {
-    for (const { name, joins } of readReport(cls.attendanceReport)?.open ??
-      []) {
+    const report = readReport(cls.attendanceReport);
+    settled.push(...(report?.settled ?? []));
+    for (const { name, joins } of report?.open ?? []) {
       const key = name.toLowerCase();
       const known = names.get(key) ?? {
         name,
@@ -352,9 +394,18 @@ export async function openNames(db: Db, courseId: string) {
       names.set(key, known);
     }
   }
-  return [...names.values()].sort(
+  const open = [...names.values()].sort(
     (a, b) => b.classes.length - a.classes.length,
   );
+  const suggested = suggestionsFor(
+    open.map(({ name }) => name),
+    people,
+    settled,
+  );
+  return open.map((entry) => ({
+    ...entry,
+    suggestion: suggested.get(entry.name) ?? null,
+  }));
 }
 
 /**
@@ -418,9 +469,8 @@ export async function placeName(
   return { classIds: changed };
 }
 
-/** Everything the browser needs to read reports of a course by itself. */
-export async function uploadContext(db: Db, courseId: string) {
-  const [enrolled, course, classes] = await Promise.all([
+async function peopleOf(db: Db, courseId: string): Promise<CoursePerson[]> {
+  const [enrolled, course] = await Promise.all([
     db.enrolledUsers.findMany({
       where: { courseId },
       distinct: ["username"],
@@ -437,6 +487,26 @@ export async function uploadContext(db: Db, courseId: string) {
         courseAdmins: { select: { username: true, name: true, email: true } },
       },
     }),
+  ]);
+  const people = new Map(
+    [course.createdBy, ...course.courseAdmins].map((person) => [
+      person.username,
+      { ...person, isStaff: true },
+    ]),
+  );
+  for (const { user } of enrolled) {
+    const { role, ...person } = user;
+    const isStaff = role !== "STUDENT";
+    if (!people.has(person.username))
+      people.set(person.username, { ...person, isStaff });
+  }
+  return [...people.values()];
+}
+
+/** Everything the browser needs to read reports of a course by itself. */
+export async function uploadContext(db: Db, courseId: string) {
+  const [people, classes] = await Promise.all([
+    peopleOf(db, courseId),
     db.class.findMany({
       where: { courseId },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
@@ -453,19 +523,6 @@ export async function uploadContext(db: Db, courseId: string) {
     }),
   ]);
 
-  const people = new Map(
-    [course.createdBy, ...course.courseAdmins].map((person) => [
-      person.username,
-      { ...person, isStaff: true },
-    ]),
-  );
-  for (const { user } of enrolled) {
-    const { role, ...person } = user;
-    const isStaff = role !== "STUDENT";
-    if (!people.has(person.username))
-      people.set(person.username, { ...person, isStaff });
-  }
-
   const reports = classes.map((cls) => readReport(cls.attendanceReport));
   const latest = reports
     .filter((report) => report !== null)
@@ -474,7 +531,7 @@ export async function uploadContext(db: Db, courseId: string) {
     (report) => report?.settled ?? [],
   );
   return {
-    people: [...people.values()],
+    people,
     settled,
     /** The number used last, as a start. */
     presentFrom: latest?.presentFrom ?? DEFAULT_PRESENT_FROM,
