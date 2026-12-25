@@ -443,6 +443,8 @@ enum NotificationEvent {
   LEAGUE_RESULT
   RECAP_READY
   BADGE_EARNED
+  QUESTIONS_LOW
+  QUESTION_HIDDEN
 }
 
 model Notification {
@@ -1830,6 +1832,7 @@ model Question {
   reviewerId String?
   reviewer   User?     @relation("QuestionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   reviewedAt DateTime?
+  reviewNote String?
 
   courses     CourseQuestion[]
   setItems    QuestionSetItem[]
@@ -1892,6 +1895,8 @@ model QuestionSet {
 
   opensAt  DateTime?
   closesAt DateTime?
+  // Chosen by staff, so the planner leaves it alone.
+  pinned   Boolean   @default(false)
 
   items    QuestionSetItem[]
   attempts QuestionAttempt[]

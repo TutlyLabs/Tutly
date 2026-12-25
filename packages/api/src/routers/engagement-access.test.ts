@@ -37,6 +37,9 @@ const UNGATED = [
   "engagement.updateSettings",
   "questions.answer",
 ];
+/** What the checks in front of a handler answer; a handler may say anything. */
+const REFUSED =
+  /^UNAUTHORIZED|not switched on|do not have permission|(Course|Class) not found/;
 const gated = procedures.filter(
   (path) => !path.startsWith("features.") && !UNGATED.includes(path),
 );
@@ -107,7 +110,7 @@ function setup(world: World = {}) {
     authMethod: "session",
   });
 
-  const call = async (path: string, input: object = {}) => {
+  const attempt = async (path: string, input: object = {}) => {
     const [router = "", name = ""] = path.split(".");
     const run = (
       api as unknown as Record<
@@ -118,11 +121,15 @@ function setup(world: World = {}) {
     try {
       await run?.({ courseId: "course-1", classId: "class-1", ...input });
     } catch (error) {
-      return error instanceof TRPCError ? error.code : String(error);
+      return error instanceof TRPCError
+        ? { code: error.code, text: `${error.code} ${error.message}` }
+        : { code: String(error), text: String(error) };
     }
-    return "OK";
+    return { code: "OK", text: "OK" };
   };
-  return { api, call, db };
+  const call = async (path: string, input?: object) =>
+    (await attempt(path, input)).code;
+  return { api, attempt, call, db };
 }
 
 describe("every engagement procedure", () => {
@@ -141,19 +148,19 @@ describe("every engagement procedure", () => {
 
   it.each(gated)("%s is off until switched on", async (path) => {
     for (const released of [false, true]) {
-      const { call } = setup({ role: "SUPER_ADMIN", released });
-      expect(await call(path)).toBe("FORBIDDEN");
+      const { attempt } = setup({ role: "SUPER_ADMIN", released });
+      expect((await attempt(path)).text).toMatch(/not switched on/);
     }
   });
 
   it.each(gated)("%s is reachable once on", async (path) => {
-    const { call } = setup({ role: "SUPER_ADMIN", on: true });
-    expect(await call(path)).toMatch(/^(NOT_IMPLEMENTED|BAD_REQUEST)$/);
+    const { attempt } = setup({ role: "SUPER_ADMIN", on: true });
+    expect((await attempt(path)).text).not.toMatch(REFUSED);
   });
 
   it.each(gated)("%s is closed to people outside the course", async (path) => {
-    const { call } = setup({ enrolled: false, on: true });
-    expect(await call(path)).toMatch(/^(NOT_FOUND|FORBIDDEN)$/);
+    const { attempt } = setup({ enrolled: false, on: true });
+    expect((await attempt(path)).text).toMatch(REFUSED);
   });
 });
 
@@ -178,10 +185,13 @@ describe("staff-only procedures", () => {
   });
 
   it("let a mentor review questions but not publish them", async () => {
-    const { call } = setup({ role: "MENTOR", on: true });
-    const review = { questionId: "q", decision: "RECOMMEND" };
-    expect(await call("questions.review", review)).toBe("NOT_IMPLEMENTED");
-    expect(await call("questions.publish")).toBe("FORBIDDEN");
+    const { attempt } = setup({ role: "MENTOR", on: true });
+    const review = await attempt("questions.review", {
+      questionId: "q",
+      decision: "RECOMMEND",
+    });
+    expect(review.text).not.toMatch(REFUSED);
+    expect((await attempt("questions.publish")).text).toMatch(REFUSED);
   });
 });
 

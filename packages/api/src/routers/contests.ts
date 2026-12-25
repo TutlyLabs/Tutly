@@ -9,7 +9,7 @@ import {
 } from "../lib/engagement/procedures";
 import { idSchema } from "../schemas/common";
 import { okSchema, rankRowSchema } from "../schemas/engagement";
-import { setSchema } from "../schemas/questions";
+import { choiceSchema, setSchema } from "../schemas/questions";
 import { createTRPCRouter } from "../trpc";
 
 const FEATURE = "engagement.contests";
@@ -41,6 +41,18 @@ export const contestsRouter = createTRPCRouter({
   enter: memberProcedure("contest", "enter", FEATURE)
     .input(z.object({ contestId: idSchema }))
     .output(entrySchema)
+    .mutation(notBuilt),
+
+  /** Can be changed until the entry ends, and never says what was right. */
+  answer: memberProcedure("contest", "enter", FEATURE)
+    .input(
+      z.object({
+        contestId: idSchema,
+        questionId: idSchema,
+        choice: choiceSchema,
+      }),
+    )
+    .output(okSchema)
     .mutation(notBuilt),
 
   finish: memberProcedure("contest", "enter", FEATURE)

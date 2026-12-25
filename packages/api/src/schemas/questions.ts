@@ -26,6 +26,8 @@ export const outcomeSchema = z.object({
   correct: z.boolean(),
   correctChoice: choiceSchema,
   explanation: z.string(),
+  /** Source and licence, for questions whose licence asks for it. */
+  credit: z.string().nullable(),
   points: z.number().int(),
   /** The class that taught it. */
   class: z.object({ id: z.string(), title: z.string() }).nullable(),
@@ -35,6 +37,8 @@ export const setSchema = z.object({
   setId: z.string(),
   courseId: z.string().nullable(),
   closesAt: z.date().nullable(),
+  /** A practice set starts with one question and grows up to this many. */
+  total: z.number().int(),
   questions: z.array(
     z.object({
       question: shownQuestionSchema,

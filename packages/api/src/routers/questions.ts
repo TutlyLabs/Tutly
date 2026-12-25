@@ -50,11 +50,16 @@ const bankQuestionSchema = shownQuestionSchema.extend({
   status: z.enum(QuestionStatus),
   source: z.enum(QuestionSource),
   licence: z.string().nullable(),
+  sourceNote: z.string().nullable(),
+  /** Belongs to no organisation, so every college may use it. */
+  isShared: z.boolean(),
   flags: z.array(z.string()),
   answer: choiceSchema,
   explanation: z.string(),
   classId: z.string().nullable(),
   author: personSchema.nullable(),
+  reviewer: personSchema.nullable(),
+  reviewNote: z.string().nullable(),
   answered: z.number().int(),
   correct: z.number().int(),
   updatedAt: z.date(),
@@ -74,8 +79,9 @@ export const questionsRouter = createTRPCRouter({
 
   /**
    * One attempt per question in a set; repeating it returns the first. Serves
-   * every kind of set, so the handler checks the course with
-   * `requireCourseFeature` once it knows the kind.
+   * every kind of set except contests, where the outcome must stay hidden. The
+   * handler checks the course with `requireCourseFeature` once it knows the
+   * kind.
    */
   answer: permissionProcedure("question", "answer")
     .input(
@@ -86,7 +92,10 @@ export const questionsRouter = createTRPCRouter({
         tookMs: z.number().int().min(0).optional(),
       }),
     )
-    .output(outcomeSchema)
+    .output(
+      /** `next` continues a practice set. */
+      outcomeSchema.extend({ next: shownQuestionSchema.nullable() }),
+    )
     .mutation(notBuilt),
 
   /** How others answered; `null` until it may be shown. */
@@ -218,21 +227,63 @@ export const questionsRouter = createTRPCRouter({
           question: bankQuestionSchema.nullable(),
           /** Someone has answered, so the day can no longer change. */
           isFixed: z.boolean(),
+          /** Chosen by staff rather than the planner. */
+          isPinned: z.boolean(),
         }),
       ),
     )
     .query(notBuilt),
 
+  /** `null` hands the day back to the planner. */
   schedule: courseProcedure("question", "publish", STUDIO, "manage")
-    .input(z.object({ day: daySchema, questionId: idSchema }))
+    .input(z.object({ day: daySchema, questionId: idSchema.nullable() }))
     .output(okSchema)
     .mutation(notBuilt),
 
+  /** Runs in the background; follow it with `draftStatus`. */
   draft: courseProcedure("question", "draft", STUDIO, "manage")
     .input(
       z.object({
         classId: classIdSchema,
         count: z.number().int().min(1).max(10).default(10),
+      }),
+    )
+    .output(z.object({ jobId: z.string() }))
+    .mutation(notBuilt),
+
+  /** A job of another course answers like one that does not exist. */
+  draftStatus: courseProcedure("question", "draft", STUDIO, "manage")
+    .input(z.object({ jobId: idSchema.optional() }))
+    .output(
+      z.object({
+        /** False without an AI key, when the screen hides the button. */
+        isConfigured: z.boolean(),
+        state: z.enum(["IDLE", "RUNNING", "DONE", "FAILED"]),
+        drafted: z.number().int(),
+      }),
+    )
+    .query(notBuilt),
+
+  /** Assignments whose code can become questions. */
+  reusable: courseProcedure("question", "draft", STUDIO, "manage")
+    .output(
+      z.array(
+        z.object({
+          assignmentId: z.string(),
+          title: z.string(),
+          classId: z.string().nullable(),
+          possible: z.number().int(),
+        }),
+      ),
+    )
+    .query(notBuilt),
+
+  /** Drafts from code staff already wrote, without AI. */
+  fromAssignment: courseProcedure("question", "draft", STUDIO, "manage")
+    .input(
+      z.object({
+        assignmentId: idSchema,
+        count: z.number().int().min(1).max(10).default(5),
       }),
     )
     .output(z.object({ drafted: z.number().int() }))
@@ -250,6 +301,8 @@ export const questionsRouter = createTRPCRouter({
     .output(
       z.object({
         valid: z.number().int(),
+        imported: z.number().int(),
+        duplicates: z.number().int(),
         problems: z.array(
           z.object({ line: z.number().int(), message: z.string() }),
         ),
