@@ -67,7 +67,7 @@ USER nextjs
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
-COPY --from=installer --chown=nextjs:nodejs /app/apps/web/scripts/start-server.mjs /app/apps/web/scripts/graceful-shutdown.mjs ./apps/web/scripts/
+COPY --from=installer --chown=nextjs:nodejs /app/apps/web/scripts/start-server.mjs /app/apps/web/scripts/graceful-shutdown.mjs /app/apps/web/scripts/require-secrets.mjs ./apps/web/scripts/
 
 ENV NODE_ENV=production
 # Docker sets HOSTNAME to the container id, which the server would bind to.
