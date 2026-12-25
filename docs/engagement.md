@@ -150,6 +150,9 @@ zone of the server or the browser.
 - The next class for a student is the first one that can be watched after the
   last one they attended, opened or handed in work for. `classesCtes` in
   `lib/classroom/classes.ts` is the only place that decides it.
+- `watchedRanges` is what the player proved: the parts that were played, no
+  faster than double speed by the server's own clock. It stays `null` for embeds
+  and for a video that was only opened. Read it with `parseRanges`.
 
 ## Deleting
 

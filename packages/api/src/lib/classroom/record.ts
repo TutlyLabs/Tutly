@@ -2,7 +2,7 @@ import type { Db } from "@tutly/db";
 
 import type { ClassRecord } from "../../schemas/classroom";
 
-const rowOf = (userId: string, videoId: string) => ({
+export const rowOf = (userId: string, videoId: string) => ({
   userId_videoId: { userId, videoId },
 });
 
