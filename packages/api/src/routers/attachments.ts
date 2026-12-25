@@ -196,6 +196,12 @@ export const attachmentsRouter = createTRPCRouter({
               enrolledUserId: enrolledUser?.id ?? "",
               status: "SUBMITTED",
             },
+            include: {
+              points: {
+                select: { category: true, score: true, maxScore: true },
+              },
+              review: { select: { status: true } },
+            },
           },
         },
         orderBy: {

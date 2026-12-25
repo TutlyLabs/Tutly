@@ -10,6 +10,7 @@ import {
   requireVideoLinkAccess,
 } from "../lib/authorization";
 import { deleteClassWithAttendance } from "../lib/deletions";
+import { parseIndiaTime } from "../lib/india-time";
 import { isMeetingLink } from "../lib/meeting-link";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -85,8 +86,8 @@ export const classesRouter = createTRPCRouter({
         // Live class fields
         classType: input.classType,
         liveProvider: input.liveProvider ?? null,
-        startTime: input.startTime ? new Date(input.startTime) : null,
-        endTime: input.endTime ? new Date(input.endTime) : null,
+        startTime: input.startTime ? parseIndiaTime(input.startTime) : null,
+        endTime: input.endTime ? parseIndiaTime(input.endTime) : null,
         meetingUrl: input.meetingUrl ?? null,
         meetingId: input.meetingId ?? null,
         meetingPasscode: input.meetingPasscode ?? null,
@@ -246,8 +247,8 @@ export const classesRouter = createTRPCRouter({
           // Live class fields
           classType: input.classType,
           liveProvider: input.liveProvider ?? null,
-          startTime: input.startTime ? new Date(input.startTime) : null,
-          endTime: input.endTime ? new Date(input.endTime) : null,
+          startTime: input.startTime ? parseIndiaTime(input.startTime) : null,
+          endTime: input.endTime ? parseIndiaTime(input.endTime) : null,
           meetingUrl: input.meetingUrl ?? null,
           meetingId: input.meetingId ?? null,
           meetingPasscode: input.meetingPasscode ?? null,
