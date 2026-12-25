@@ -104,7 +104,8 @@ Without either length there is no award.
   `Holidays.organizationId` and `courseId`), the row is deleted or the deletion
   is refused, so it can never spread to other colleges.
 
-## Kept out of `Class`
+## Kept out of `Class` and `Video`
 
-Existing queries send whole `Class` rows to students. Put anything they should
-not see, such as the attendance code, in `ClassLiveSession`.
+Existing queries send nearly whole `Class` and `Video` rows to students. Put
+anything they should not see elsewhere: the attendance code is in
+`ClassLiveSession`, and chapters waiting for approval are in `VideoTranscript`.

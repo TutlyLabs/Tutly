@@ -749,7 +749,6 @@ model Video {
 
   audioUrl      String?
   renditions    Json?
-  chapterDrafts Json?
   sourceVideoId String?
   sourceVideo   Video?  @relation("VideoReplacement", fields: [sourceVideoId], references: [id], onDelete: SetNull)
   replacements  Video[] @relation("VideoReplacement")
@@ -2029,11 +2028,13 @@ model VideoTranscript {
   video    Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
   language String
 
-  segments     Json?
-  status       TranscriptStatus @default(PENDING)
-  source       TranscriptSource @default(AUTOMATIC)
-  isVisible    Boolean          @default(true)
-  errorMessage String?
+  segments      Json?
+  // Waiting for staff to approve; approved chapters are in `Video.timeStamps`.
+  chapterDrafts Json?
+  status        TranscriptStatus @default(PENDING)
+  source        TranscriptSource @default(AUTOMATIC)
+  isVisible     Boolean          @default(true)
+  errorMessage  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
