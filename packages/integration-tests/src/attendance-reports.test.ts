@@ -224,6 +224,124 @@ describe("saving a meeting report", () => {
   });
 });
 
+describe("correcting attendance without the files", () => {
+  it("places an open name in every class that has it", async () => {
+    const second = await createClass(room.course);
+    const { student, classmate } = room;
+    const courseId = room.course.id;
+    for (const id of [classId, second.id])
+      await instructor.attendances.saveReport({
+        classId: id,
+        presentFrom: 40,
+        people: [person(student, join("Rohan", 0, 60))],
+        open: [
+          { name: "Sonu", joins: [join("Sonu", 0, 45)] },
+          { name: "iPhone", joins: [join("iPhone", 0, 30)] },
+        ],
+      });
+    const names = async () =>
+      (await instructor.attendances.openNames({ courseId })).map((open) => [
+        open.name,
+        open.isShared,
+        open.classes.length,
+      ]);
+    expect(await names()).toEqual([
+      ["Sonu", false, 2],
+      ["iPhone", true, 2],
+    ]);
+
+    const { username } = classmate;
+    const place = { courseId, username };
+    const placed = await instructor.attendances.placeName({
+      ...place,
+      name: "sonu",
+    });
+    expect(placed.classIds.sort()).toEqual([classId, second.id].sort());
+    expect(await stored()).toEqual({
+      [student.username]: [true, 60],
+      [username]: [true, 45],
+    });
+    expect(await names()).toEqual([["iPhone", true, 2]]);
+    expect((await context()).settled).toContainEqual({
+      name: "sonu",
+      username,
+    });
+
+    const iPhone = { ...place, name: "iPhone" };
+    await expectError(instructor.attendances.placeName(iPhone), "BAD_REQUEST");
+    await instructor.attendances.placeName({ ...iPhone, classIds: [classId] });
+    expect(await names()).toEqual([["iPhone", true, 1]]);
+    await instructor.attendances.placeName({ ...iPhone, username: null });
+    expect(await names()).toEqual([]);
+    await expectError(
+      instructor.attendances.placeName({
+        ...place,
+        name: "x",
+        username: room.outsider.username,
+      }),
+      "BAD_REQUEST",
+    );
+  });
+
+  it("changes from how many minutes on people are present", async () => {
+    const setPresentFrom = (presentFrom: number) =>
+      instructor.attendances.setPresentFrom({ classId, presentFrom });
+    await expectError(setPresentFrom(30), "CONFLICT");
+    await save({
+      people: [
+        person(room.student, join("Rohan", 0, 60)),
+        person(room.classmate, join("Meera", 0, 35)),
+      ],
+    });
+    expect((await setPresentFrom(30)).present).toBe(2);
+    expect((await setPresentFrom(61)).present).toBe(0);
+    expect((await context()).classes).toMatchObject([
+      { report: { presentFrom: 61 } },
+    ]);
+  });
+
+  it.each(["ADD", "REPLACE"] as const)(
+    "keeps what staff decided by hand through a later report (%s)",
+    async (ifUploaded) => {
+      const { student, classmate } = room;
+      const setAttended = (
+        user: { username: string },
+        attended: boolean | null,
+      ) =>
+        instructor.attendances.setAttended({
+          classId,
+          username: user.username,
+          attended,
+        });
+      await expectError(setAttended(classmate, true), "CONFLICT");
+
+      const report = { people: [person(student, join("Rohan", 0, 60))] };
+      await save(report);
+      await setAttended(classmate, true);
+      await setAttended(student, false);
+      const decided = {
+        [student.username]: [false, 60],
+        [classmate.username]: [true, null],
+      };
+      expect(await stored()).toEqual(decided);
+
+      await save({ ...report, ifUploaded }, 10);
+      expect(await stored()).toEqual(decided);
+      const row = await db.attendance.findFirst({
+        where: { classId, username: classmate.username },
+      });
+      expect(row?.data).toMatchObject([
+        { SetBy: room.instructor.username, Attended: true },
+      ]);
+
+      await setAttended(student, null);
+      await setAttended(classmate, null);
+      expect(await stored()).toEqual({ [student.username]: [true, 60] });
+      await expectError(setAttended(room.outsider, true), "BAD_REQUEST");
+    },
+  );
+});
+
 describe("who may see and save reports", () => {
   it("is staff of the course only", async () => {
     const elsewhere = await createOrganization();
@@ -240,9 +358,17 @@ describe("who may see and save reports", () => {
     ]) {
       const { attendances } = await as(user);
       await expectDenied(attendances.saveReport(report));
-      await expectDenied(
-        attendances.uploadContext({ courseId: room.course.id }),
-      );
+      const courseId = room.course.id;
+      const { username } = room.student;
+      const cls = { classId, presentFrom: 1, username, attended: true };
+      const calls = [
+        attendances.uploadContext({ courseId }),
+        attendances.openNames({ courseId }),
+        attendances.placeName({ courseId, name: "Rohan", username }),
+        attendances.setPresentFrom(cls),
+        attendances.setAttended(cls),
+      ];
+      await Promise.all(calls.map((call) => expectDenied(call)));
     }
     expect(await stored()).toEqual({});
   });

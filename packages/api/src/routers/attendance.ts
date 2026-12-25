@@ -35,11 +35,22 @@ import {
   attendanceOverview,
   attendanceStudents,
 } from "../lib/attendance-overview";
-import { saveReport, uploadContext } from "../lib/attendance-report";
+import {
+  openNames,
+  placeName,
+  requireStudentOf,
+  saveReport,
+  setAttended,
+  setPresentFrom,
+  uploadContext,
+} from "../lib/attendance-report";
 import {
   attendanceOverviewSchema,
   attendanceStudentsSchema,
+  placeNameSchema,
   saveReportSchema,
+  setAttendedSchema,
+  setPresentFromSchema,
   studentsInputSchema,
   uploadContextSchema,
 } from "../schemas/attendance";
@@ -207,6 +218,60 @@ export const attendanceRouter = createTRPCRouter({
         username,
       );
       recordAct(ctx.db, { type: "attendance.changed", classId: id });
+      return saved;
+    }),
+
+  /** Names of all reports of a course that nobody has placed yet. */
+  openNames: permissionProcedure("attendance", "create")
+    .input(uploadContextSchema)
+    .query(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      return openNames(ctx.db, input.courseId);
+    }),
+
+  placeName: permissionProcedure("attendance", "create")
+    .input(placeNameSchema)
+    .mutation(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      const placed = await placeName(ctx.db, input);
+      if (input.username !== null) {
+        const usernames = [input.username];
+        for (const classId of placed.classIds)
+          recordAct(ctx.db, { type: "attendance.changed", classId, usernames });
+      }
+      return placed;
+    }),
+
+  setPresentFrom: permissionProcedure("attendance", "create")
+    .input(setPresentFromSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { classId, presentFrom } = input;
+      await requireClassManageAccess(ctx, classId);
+      const { username } = ctx.session.user;
+      const saved = await setPresentFrom(
+        ctx.db,
+        classId,
+        presentFrom,
+        username,
+      );
+      recordAct(ctx.db, { type: "attendance.changed", classId });
+      return saved;
+    }),
+
+  /** "Was there after all", or was not. No later report changes it. */
+  setAttended: permissionProcedure("attendance", "create")
+    .input(setAttendedSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { classId, username, attended } = input;
+      const { courseId } = await requireClassManageAccess(ctx, classId);
+      await requireStudentOf(ctx.db, courseId!, username);
+      const by = ctx.session.user.username;
+      const saved = await setAttended(ctx.db, classId, username, attended, by);
+      recordAct(ctx.db, {
+        type: "attendance.changed",
+        classId,
+        usernames: [username],
+      });
       return saved;
     }),
 

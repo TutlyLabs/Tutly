@@ -1,11 +1,15 @@
 import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
-import type { Prisma } from "@tutly/db/browser";
 import type { Join, SettledName } from "@tutly/utils/attendance";
-import { mergeJoins, minutesOf } from "@tutly/utils/attendance";
+import { Prisma } from "@tutly/db/client";
+import { isSharedName, mergeJoins, minutesOf } from "@tutly/utils/attendance";
 
-import type { AttendanceReport, SaveReport } from "../schemas/attendance";
+import type {
+  AttendanceReport,
+  PlaceName,
+  SaveReport,
+} from "../schemas/attendance";
 import { attendanceReportSchema } from "../schemas/attendance";
 import { withLock } from "./idempotency";
 
@@ -41,8 +45,47 @@ function fromStored(data: readonly Prisma.JsonValue[]): Join[] {
   });
 }
 
+type Tx = Parameters<Parameters<typeof withLock>[2]>[0];
+type Data = readonly Prisma.JsonValue[];
+
+/** What staff decided by hand. It is stronger than any report. */
+const answerByHand = (data: Data = []) =>
+  data.filter(
+    (entry): entry is Prisma.JsonObject =>
+      typeof entry === "object" && entry !== null && "SetBy" in entry,
+  );
+
+/** Decides who is present, in one place for uploads and corrections. */
+const decide = (tx: Tx, classId: string, presentFrom: number) =>
+  tx.$executeRaw`
+    update "Attendance" a
+    set attended = coalesce(
+      (
+        select (entry ->> 'Attended')::boolean from unnest(a.data) entry
+        where entry ->> 'SetBy' is not null limit 1
+      ),
+      a."attendedDuration" >= ${presentFrom},
+      a.attended
+    )
+    where a."classId" = ${classId}`;
+
 const readReport = (value: unknown): AttendanceReport | null =>
   attendanceReportSchema.safeParse(value).data ?? null;
+
+async function reportOf(tx: Tx, classId: string) {
+  const { attendanceReport } = await tx.class.findUniqueOrThrow({
+    where: { id: classId },
+    select: { attendanceReport: true },
+  });
+  return readReport(attendanceReport);
+}
+
+const storeReport = (tx: Tx, classId: string, report: AttendanceReport) =>
+  tx.class.update({
+    where: { id: classId },
+    data: { attendanceReport: report },
+    select: { id: true },
+  });
 
 type OpenName = AttendanceReport["open"][number];
 
@@ -106,15 +149,33 @@ export function saveReport(
       joinsOf.set(username, mergeJoins(known, joins));
     }
 
-    const rows = [...joinsOf].map(([username, joins]) => ({
-      // The record stays the same one when a report is uploaded again.
-      id: rowOf.get(username)?.id,
-      createdAt: rowOf.get(username)?.createdAt,
-      classId,
-      username,
-      attendedDuration: minutesOf(joins),
-      data: joins.map(toStored),
-    }));
+    // A replaced report takes its minutes along, but not what staff decided.
+    const decided = existing.filter(
+      ({ username, data }) =>
+        !isAdding && !joinsOf.has(username) && answerByHand(data).length > 0,
+    );
+    const rows = [
+      ...[...joinsOf].map(([username, joins]) => ({
+        username,
+        attendedDuration: minutesOf(joins),
+        joins: joins.map(toStored),
+      })),
+      ...decided.map(({ username }) => ({
+        username,
+        attendedDuration: null,
+        joins: [],
+      })),
+    ].map(({ joins, ...row }) => {
+      const before = rowOf.get(row.username);
+      return {
+        ...row,
+        // The record stays the same one when a report is uploaded again.
+        id: before?.id,
+        createdAt: before?.createdAt,
+        classId,
+        data: [...joins, ...answerByHand(before?.data)],
+      };
+    });
     await tx.attendance.deleteMany({
       where: {
         classId,
@@ -122,17 +183,9 @@ export function saveReport(
       },
     });
     await tx.attendance.createMany({ data: rows });
-    // One line for the whole class, so also for rows of an earlier report.
-    await tx.$executeRaw`
-      update "Attendance"
-      set attended = "attendedDuration" >= ${report.presentFrom}
-      where "classId" = ${classId} and "attendedDuration" is not null`;
+    await decide(tx, classId, report.presentFrom);
 
-    const { attendanceReport } = await tx.class.findUniqueOrThrow({
-      where: { id: classId },
-      select: { attendanceReport: true },
-    });
-    const earlier = isAdding ? readReport(attendanceReport) : null;
+    const earlier = isAdding ? await reportOf(tx, classId) : null;
     const settled = [...(earlier?.settled ?? []), ...report.settled];
     const isSettled = new Set(settled.map(({ name }) => name.toLowerCase()));
     const open = mergeOpen([
@@ -149,11 +202,7 @@ export function saveReport(
       open,
       settled,
     };
-    await tx.class.update({
-      where: { id: classId },
-      data: { attendanceReport: stored },
-      select: { id: true },
-    });
+    await storeReport(tx, classId, stored);
 
     const [saved, present] = await Promise.all([
       tx.attendance.count({ where: { classId } }),
@@ -169,6 +218,204 @@ export function saveReport(
       })),
     };
   });
+}
+
+/** For classes from before reports were kept. */
+const emptyReport = (by: string, now: Date): AttendanceReport => ({
+  by,
+  at: now.toISOString(),
+  presentFrom: DEFAULT_PRESENT_FROM,
+  open: [],
+  settled: [],
+});
+
+/**
+ * One record makes a class look as if attendance was taken, and everyone else
+ * absent. So corrections wait for the report.
+ */
+async function requireUploaded(tx: Tx, classId: string) {
+  if ((await tx.attendance.count({ where: { classId } })) > 0) return;
+  throw new TRPCError({
+    code: "CONFLICT",
+    message: "This class has no attendance yet. Upload the report first.",
+  });
+}
+
+export async function requireStudentOf(
+  db: Db,
+  courseId: string,
+  username: string,
+) {
+  const enrolled = await db.enrolledUsers.count({
+    where: { courseId, username, user: { role: "STUDENT" } },
+  });
+  if (enrolled > 0) return;
+  throw new TRPCError({
+    code: "BAD_REQUEST",
+    message: "This student is not enrolled in the course",
+  });
+}
+
+/** Another number of minutes, without uploading the report again. */
+export function setPresentFrom(
+  db: Db,
+  classId: string,
+  presentFrom: number,
+  by: string,
+  now = new Date(),
+) {
+  return withLock(db, ["attendance", classId], async (tx) => {
+    await requireUploaded(tx, classId);
+    const report = (await reportOf(tx, classId)) ?? emptyReport(by, now);
+    await storeReport(tx, classId, { ...report, presentFrom });
+    await decide(tx, classId, presentFrom);
+    const present = await tx.attendance.count({
+      where: { classId, attended: true },
+    });
+    return { classId, presentFrom, present };
+  });
+}
+
+/** `attended: null` takes the answer back, and the minutes count again. */
+export function setAttended(
+  db: Db,
+  classId: string,
+  username: string,
+  attended: boolean | null,
+  by: string,
+  now = new Date(),
+) {
+  return withLock(db, ["attendance", classId], async (tx) => {
+    await requireUploaded(tx, classId);
+    const key = { username_classId: { username, classId } };
+    const row = await tx.attendance.findUnique({ where: key });
+    const joins = (row?.data ?? []).filter(
+      (entry) => answerByHand([entry]).length === 0,
+    ) as Prisma.InputJsonValue[];
+    if (attended === null && (row?.attendedDuration ?? null) === null) {
+      await tx.attendance.deleteMany({ where: { username, classId } });
+      return { classId, username, attended: false };
+    }
+    const answer = { SetBy: by, SetAt: now.toISOString(), Attended: attended };
+    const data = attended === null ? joins : [...joins, answer];
+    await tx.attendance.upsert({
+      where: key,
+      create: { username, classId, data },
+      update: { data },
+    });
+    const report = await reportOf(tx, classId);
+    await decide(tx, classId, report?.presentFrom ?? DEFAULT_PRESENT_FROM);
+    return tx.attendance.findUniqueOrThrow({
+      where: key,
+      select: { classId: true, username: true, attended: true },
+    });
+  });
+}
+
+/** Classes of the course with names that nobody has placed yet. */
+export async function openNames(db: Db, courseId: string) {
+  const classes = await db.class.findMany({
+    where: { courseId, attendanceReport: { not: Prisma.AnyNull } },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    select: {
+      id: true,
+      title: true,
+      startTime: true,
+      createdAt: true,
+      attendanceReport: true,
+    },
+  });
+  const names = new Map<
+    string,
+    {
+      name: string;
+      /** Anyone can have it, so it is placed for each class on its own. */
+      isShared: boolean;
+      classes: { id: string; title: string; heldAt: Date; minutes: number }[];
+    }
+  >();
+  for (const cls of classes) {
+    for (const { name, joins } of readReport(cls.attendanceReport)?.open ??
+      []) {
+      const key = name.toLowerCase();
+      const known = names.get(key) ?? {
+        name,
+        isShared: isSharedName(name),
+        classes: [],
+      };
+      known.classes.push({
+        id: cls.id,
+        title: cls.title,
+        heldAt: cls.startTime ?? cls.createdAt,
+        minutes: minutesOf(joins),
+      });
+      names.set(key, known);
+    }
+  }
+  return [...names.values()].sort(
+    (a, b) => b.classes.length - a.classes.length,
+  );
+}
+
+/**
+ * Places an open name in every class that has it, or takes it off the list
+ * when it is not a student. Returns the classes that changed.
+ */
+export async function placeName(
+  db: Db,
+  { courseId, name, username, classIds }: PlaceName,
+) {
+  if (username !== null && isSharedName(name) && !classIds) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Anyone can be "${name}". Choose the class it belongs to.`,
+    });
+  }
+  if (username !== null) await requireStudentOf(db, courseId, username);
+  const isIt = (open: { name: string }) =>
+    open.name.toLowerCase() === name.toLowerCase();
+  const candidates = await db.class.findMany({
+    where: {
+      courseId,
+      attendanceReport: { not: Prisma.AnyNull },
+      ...(classIds ? { id: { in: classIds } } : {}),
+    },
+    select: { id: true, attendanceReport: true },
+  });
+  const changed: string[] = [];
+  for (const { id: classId, attendanceReport } of candidates) {
+    if (!readReport(attendanceReport)?.open.some(isIt)) continue;
+    await withLock(db, ["attendance", classId], async (tx) => {
+      const report = await reportOf(tx, classId);
+      const open = report?.open.find(isIt);
+      if (!report || !open) return;
+      await storeReport(tx, classId, {
+        ...report,
+        open: report.open.filter((other) => !isIt(other)),
+        settled:
+          username === null
+            ? report.settled
+            : [...report.settled, { name, username }],
+      });
+      changed.push(classId);
+      if (username === null) return;
+
+      const key = { username_classId: { username, classId } };
+      const row = await tx.attendance.findUnique({ where: key });
+      const joins = mergeJoins(fromStored(row?.data ?? []), open.joins);
+      const record = {
+        attendedDuration: minutesOf(joins),
+        data: [...joins.map(toStored), ...answerByHand(row?.data)],
+      };
+      await tx.attendance.upsert({
+        where: key,
+        create: { username, classId, ...record },
+        update: record,
+      });
+      await decide(tx, classId, report.presentFrom);
+    });
+  }
+  return { classIds: changed };
 }
 
 /** Everything the browser needs to read reports of a course by itself. */
