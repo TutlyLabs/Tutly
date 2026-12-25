@@ -349,15 +349,25 @@ export const classesRouter = createTRPCRouter({
           id: input.id,
         },
         include: {
-          video: true,
+          video: {
+            omit: { rawObjectKey: true, uploadedById: true, errorMessage: true },
+          },
           Folder: true,
           attachments: {
-            include: {
-              submissions: {
-                where: {
-                  status: "SUBMITTED",
-                },
-              },
+            select: {
+              id: true,
+              title: true,
+              details: true,
+              detailsJson: true,
+              attachmentType: true,
+              link: true,
+              maxSubmissions: true,
+              classId: true,
+              courseId: true,
+              submissionMode: true,
+              dueDate: true,
+              createdAt: true,
+              updatedAt: true,
             },
           },
         },
