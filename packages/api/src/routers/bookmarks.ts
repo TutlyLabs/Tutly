@@ -6,6 +6,7 @@ import {
   requireRecordOwner,
   requireUserInOrganization,
 } from "../lib/authorization";
+import { paginationSchema, toPage } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const bookmarksRouter = createTRPCRouter({
@@ -71,12 +72,46 @@ export const bookmarksRouter = createTRPCRouter({
       });
     }),
 
+  listBookmarks: permissionProcedure("bookmark", "list")
+    .input(
+      paginationSchema.extend({
+        category: z.nativeEnum(BookMarkCategory).optional(),
+      }),
+    )
+    .query(async ({ ctx, input: { category, page, limit } }) => {
+      const own = { userId: ctx.session.user.id };
+      const [items, groups] = await Promise.all([
+        ctx.db.bookMarks.findMany({
+          where: { ...own, category },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        ctx.db.bookMarks.groupBy({
+          by: ["category"],
+          where: own,
+          _count: true,
+          orderBy: { category: "asc" },
+        }),
+      ]);
+      const total = groups
+        .filter((group) => !category || group.category === category)
+        .reduce((sum, group) => sum + group._count, 0);
+      return {
+        ...toPage(items, total, { page, limit }),
+        saved: groups.reduce((sum, group) => sum + group._count, 0),
+        categories: groups.map((group) => group.category),
+      };
+    }),
+
+  /** Kept for installed apps; new clients use `listBookmarks`. */
   getUserBookmarks: permissionProcedure("bookmark", "list").query(
     async ({ ctx }) => {
       return ctx.db.bookMarks.findMany({
         where: {
           userId: ctx.session.user.id,
         },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       });
     },
   ),

@@ -238,7 +238,12 @@ export const testRunsRouter = createTRPCRouter({
     }),
 
   getForSubmission: protectedProcedure
-    .input(z.object({ submissionId: z.string() }))
+    .input(
+      z.object({
+        submissionId: z.string(),
+        limit: z.number().int().min(1).max(50).default(20),
+      }),
+    )
     .query(async ({ ctx, input }) => {
       const submission = await requireSubmissionReadAccess(
         ctx,
@@ -252,6 +257,7 @@ export const testRunsRouter = createTRPCRouter({
           ...(!isOwner && { trigger: { not: SELF_REPORTED_TEST_TRIGGER } }),
         },
         orderBy: { createdAt: "desc" },
+        take: input.limit,
       });
 
       const projected = runs.map((run) =>

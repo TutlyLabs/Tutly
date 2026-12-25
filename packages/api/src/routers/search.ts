@@ -76,7 +76,14 @@ export const searchRouter = createTRPCRouter({
 
         let userCourseIds: { id: string }[] | null = null;
         const needsCourseIds = categories.some((cat) =>
-          ["all", "classes", "assignments", "doubts", "schedule"].includes(cat),
+          [
+            "all",
+            "classes",
+            "assignments",
+            "doubts",
+            "users",
+            "schedule",
+          ].includes(cat),
         );
 
         if (needsCourseIds) {
@@ -85,339 +92,369 @@ export const searchRouter = createTRPCRouter({
 
         const courseIds = userCourseIds?.map((c) => c.id) || [];
 
-        // Search Courses
-        if (categories.includes("all") || categories.includes("courses")) {
-          const coursesQuery: any = {
-            where: {
-              title: {
-                contains: query,
-                mode: "insensitive" as const,
-              },
-            },
-            take: limit,
-            select: {
-              id: true,
-              title: true,
-              image: true,
-              createdBy: {
-                select: {
-                  name: true,
-                  username: true,
+        const searches = [
+          async () => {
+            // Search Courses
+            if (categories.includes("all") || categories.includes("courses")) {
+              const coursesQuery: any = {
+                where: {
+                  title: {
+                    contains: query,
+                    mode: "insensitive" as const,
+                  },
                 },
-              },
-              _count: {
+                take: limit,
                 select: {
-                  classes: true,
-                  enrolledUsers: true,
+                  id: true,
+                  title: true,
+                  image: true,
+                  createdBy: {
+                    select: {
+                      name: true,
+                      username: true,
+                    },
+                  },
+                  _count: {
+                    select: {
+                      classes: true,
+                      enrolledUsers: true,
+                    },
+                  },
                 },
-              },
-            },
-            orderBy: {
-              updatedAt: "desc" as const,
-            },
-          };
+                orderBy: {
+                  updatedAt: "desc" as const,
+                },
+              };
 
-          // Filter by role
-          if (currentUser.role === "INSTRUCTOR") {
-            coursesQuery.where = {
-              ...coursesQuery.where,
-              OR: [
-                { createdById: currentUser.id },
-                {
+              // Filter by role
+              if (currentUser.role === "INSTRUCTOR") {
+                coursesQuery.where = {
+                  ...coursesQuery.where,
+                  OR: [
+                    { createdById: currentUser.id },
+                    {
+                      enrolledUsers: {
+                        some: {
+                          username: currentUser.username,
+                        },
+                      },
+                    },
+                  ],
+                };
+              } else if (currentUser.role === "MENTOR") {
+                coursesQuery.where = {
+                  ...coursesQuery.where,
+                  enrolledUsers: {
+                    some: {
+                      mentorUsername: currentUser.username,
+                    },
+                  },
+                };
+              } else {
+                coursesQuery.where = {
+                  ...coursesQuery.where,
                   enrolledUsers: {
                     some: {
                       username: currentUser.username,
                     },
                   },
-                },
-              ],
-            };
-          } else if (currentUser.role === "MENTOR") {
-            coursesQuery.where = {
-              ...coursesQuery.where,
-              enrolledUsers: {
-                some: {
-                  mentorUsername: currentUser.username,
-                },
-              },
-            };
-          } else {
-            coursesQuery.where = {
-              ...coursesQuery.where,
-              enrolledUsers: {
-                some: {
-                  username: currentUser.username,
-                },
-              },
-            };
-          }
+                };
+              }
 
-          results.courses = await ctx.db.course.findMany(coursesQuery);
-        }
-
-        // Search Classes
-        if (categories.includes("all") || categories.includes("classes")) {
-          if (courseIds.length > 0) {
-            results.classes = await ctx.db.class.findMany({
-              where: {
-                title: {
-                  contains: query,
-                  mode: "insensitive",
-                },
-                courseId: {
-                  in: courseIds,
-                },
-              },
-              take: limit,
-              select: {
-                id: true,
-                title: true,
-                courseId: true,
-                course: {
-                  select: {
-                    title: true,
-                  },
-                },
-                video: {
-                  select: {
-                    videoType: true,
-                  },
-                },
-                createdAt: true,
-              },
-              orderBy: {
-                createdAt: "desc",
-              },
-            });
-          }
-        }
-
-        // Search Assignments
-        if (categories.includes("all") || categories.includes("assignments")) {
-          if (courseIds.length > 0) {
-            results.assignments = await ctx.db.attachment.findMany({
-              where: {
-                title: {
-                  contains: query,
-                  mode: "insensitive",
-                },
-                attachmentType: "ASSIGNMENT",
-                courseId: {
-                  in: courseIds,
-                },
-              },
-              take: limit,
-              select: {
-                id: true,
-                title: true,
-                courseId: true,
-                course: {
-                  select: {
-                    title: true,
-                  },
-                },
-                dueDate: true,
-                submissionMode: true,
-                _count: {
-                  select: {
-                    submissions: {
-                      where: {
-                        status: "SUBMITTED",
-                      },
-                    },
-                  },
-                },
-              },
-              orderBy: {
-                createdAt: "desc",
-              },
-            });
-          }
-        }
-
-        // Search Doubts
-        if (categories.includes("all") || categories.includes("doubts")) {
-          if (courseIds.length > 0) {
-            results.doubts = await ctx.db.doubt.findMany({
-              where: {
-                OR: [
-                  {
+              results.courses = await ctx.db.course.findMany(coursesQuery);
+            }
+          },
+          async () => {
+            // Search Classes
+            if (categories.includes("all") || categories.includes("classes")) {
+              if (courseIds.length > 0) {
+                results.classes = await ctx.db.class.findMany({
+                  where: {
                     title: {
                       contains: query,
                       mode: "insensitive",
                     },
+                    courseId: {
+                      in: courseIds,
+                    },
                   },
-                  {
-                    description: {
+                  take: limit,
+                  select: {
+                    id: true,
+                    title: true,
+                    courseId: true,
+                    course: {
+                      select: {
+                        title: true,
+                      },
+                    },
+                    video: {
+                      select: {
+                        videoType: true,
+                      },
+                    },
+                    createdAt: true,
+                  },
+                  orderBy: {
+                    createdAt: "desc",
+                  },
+                });
+              }
+            }
+          },
+          async () => {
+            // Search Assignments
+            if (
+              categories.includes("all") ||
+              categories.includes("assignments")
+            ) {
+              if (courseIds.length > 0) {
+                results.assignments = await ctx.db.attachment.findMany({
+                  where: {
+                    title: {
                       contains: query,
                       mode: "insensitive",
                     },
+                    attachmentType: "ASSIGNMENT",
+                    OR: [
+                      { courseId: { in: courseIds } },
+                      {
+                        courseId: null,
+                        class: { courseId: { in: courseIds } },
+                      },
+                    ],
                   },
-                ],
-                courseId: {
-                  in: courseIds,
-                },
-              },
-              take: limit,
-              select: {
-                id: true,
-                title: true,
-                description: true,
-                courseId: true,
-                user: {
+                  take: limit,
                   select: {
-                    name: true,
-                    username: true,
-                    image: true,
-                  },
-                },
-                course: {
-                  select: {
+                    id: true,
                     title: true,
-                  },
-                },
-                _count: {
-                  select: {
-                    response: true,
-                  },
-                },
-                createdAt: true,
-              },
-              orderBy: {
-                createdAt: "desc",
-              },
-            });
-          }
-        }
-
-        // Search Users (only for instructors and mentors)
-        if (
-          (categories.includes("all") || categories.includes("users")) &&
-          (currentUser.role === "INSTRUCTOR" || currentUser.role === "MENTOR")
-        ) {
-          if (courseIds.length > 0) {
-            results.users = await ctx.db.user.findMany({
-              where: {
-                AND: [
-                  currentUser.role === "MENTOR"
-                    ? { role: "STUDENT" } // Mentors can only see students
-                    : { role: { in: ["STUDENT", "MENTOR"] } }, // Instructors can see students and mentors
-                  {
-                    enrolledUsers: {
-                      some: {
-                        courseId: {
-                          in: courseIds,
+                    courseId: true,
+                    course: {
+                      select: {
+                        title: true,
+                      },
+                    },
+                    dueDate: true,
+                    submissionMode: true,
+                    _count: {
+                      select: {
+                        submissions: {
+                          where: {
+                            status: "SUBMITTED",
+                          },
                         },
                       },
                     },
                   },
-                  {
+                  orderBy: {
+                    createdAt: "desc",
+                  },
+                });
+              }
+            }
+          },
+          async () => {
+            // Search Doubts
+            if (categories.includes("all") || categories.includes("doubts")) {
+              if (courseIds.length > 0) {
+                results.doubts = await ctx.db.doubt.findMany({
+                  where: {
                     OR: [
                       {
-                        name: {
+                        title: {
                           contains: query,
                           mode: "insensitive",
                         },
                       },
                       {
-                        username: {
-                          contains: query,
-                          mode: "insensitive",
-                        },
-                      },
-                      {
-                        email: {
+                        description: {
                           contains: query,
                           mode: "insensitive",
                         },
                       },
                     ],
+                    courseId: {
+                      in: courseIds,
+                    },
                   },
-                ],
-              },
-              take: limit,
-              select: {
-                id: true,
-                name: true,
-                username: true,
-                email: true,
-                image: true,
-                role: true,
-              },
-              orderBy: {
-                name: "asc",
-              },
-            });
-          }
-        }
-
-        // Search Schedule Events
-        if (categories.includes("all") || categories.includes("schedule")) {
-          if (courseIds.length > 0) {
-            results.schedule = await ctx.db.scheduleEvent.findMany({
-              where: {
-                title: {
-                  contains: query,
-                  mode: "insensitive",
-                },
-                courseId: {
-                  in: courseIds,
-                },
-              },
-              take: limit,
-              select: {
-                id: true,
-                title: true,
-                startTime: true,
-                endTime: true,
-                courseId: true,
-                course: {
+                  take: limit,
                   select: {
+                    id: true,
                     title: true,
+                    description: true,
+                    courseId: true,
+                    user: {
+                      select: {
+                        name: true,
+                        username: true,
+                        image: true,
+                      },
+                    },
+                    course: {
+                      select: {
+                        title: true,
+                      },
+                    },
+                    _count: {
+                      select: {
+                        response: true,
+                      },
+                    },
+                    createdAt: true,
+                  },
+                  orderBy: {
+                    createdAt: "desc",
+                  },
+                });
+              }
+            }
+          },
+          async () => {
+            // Search Users (only for instructors and mentors)
+            if (
+              (categories.includes("all") || categories.includes("users")) &&
+              (currentUser.role === "INSTRUCTOR" ||
+                currentUser.role === "MENTOR")
+            ) {
+              if (courseIds.length > 0) {
+                results.users = await ctx.db.user.findMany({
+                  where: {
+                    AND: [
+                      currentUser.role === "MENTOR"
+                        ? { role: "STUDENT" } // Mentors can only see students
+                        : { role: { in: ["STUDENT", "MENTOR"] } }, // Instructors can see students and mentors
+                      {
+                        enrolledUsers: {
+                          some: {
+                            courseId: {
+                              in: courseIds,
+                            },
+                          },
+                        },
+                      },
+                      {
+                        OR: [
+                          {
+                            name: {
+                              contains: query,
+                              mode: "insensitive",
+                            },
+                          },
+                          {
+                            username: {
+                              contains: query,
+                              mode: "insensitive",
+                            },
+                          },
+                          {
+                            email: {
+                              contains: query,
+                              mode: "insensitive",
+                            },
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                  take: limit,
+                  select: {
+                    id: true,
+                    name: true,
+                    username: true,
+                    email: true,
+                    image: true,
+                    role: true,
+                  },
+                  orderBy: {
+                    name: "asc",
+                  },
+                });
+              }
+            }
+          },
+          async () => {
+            // Search Schedule Events
+            if (categories.includes("all") || categories.includes("schedule")) {
+              if (courseIds.length > 0) {
+                results.schedule = await ctx.db.scheduleEvent.findMany({
+                  where: {
+                    title: {
+                      contains: query,
+                      mode: "insensitive",
+                    },
+                    courseId: {
+                      in: courseIds,
+                    },
+                  },
+                  take: limit,
+                  select: {
+                    id: true,
+                    title: true,
+                    startTime: true,
+                    endTime: true,
+                    courseId: true,
+                    course: {
+                      select: {
+                        title: true,
+                      },
+                    },
+                    isPublished: true,
+                  },
+                  orderBy: {
+                    startTime: "desc",
+                  },
+                });
+              }
+            }
+          },
+          async () => {
+            // Search Notifications
+            if (
+              categories.includes("all") ||
+              categories.includes("notifications")
+            ) {
+              results.notifications = await ctx.db.notification.findMany({
+                where: {
+                  intendedForId: currentUser.id,
+                  message: {
+                    contains: query,
+                    mode: "insensitive",
                   },
                 },
-                isPublished: true,
-              },
-              orderBy: {
-                startTime: "desc",
-              },
-            });
-          }
-        }
-
-        // Search Notifications
-        if (
-          categories.includes("all") ||
-          categories.includes("notifications")
-        ) {
-          results.notifications = await ctx.db.notification.findMany({
-            where: {
-              intendedForId: currentUser.id,
-              message: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-            take: limit,
-            select: {
-              id: true,
-              message: true,
-              eventType: true,
-              readAt: true,
-              customLink: true,
-              causedBy: {
+                take: limit,
                 select: {
-                  name: true,
-                  username: true,
-                  image: true,
+                  id: true,
+                  message: true,
+                  eventType: true,
+                  readAt: true,
+                  customLink: true,
+                  causedBy: {
+                    select: {
+                      name: true,
+                      username: true,
+                      image: true,
+                    },
+                  },
+                  createdAt: true,
                 },
-              },
-              createdAt: true,
-            },
-            orderBy: {
-              createdAt: "desc",
-            },
-          });
+                orderBy: {
+                  createdAt: "desc",
+                },
+              });
+            }
+          },
+        ];
+        // One failing category must not empty the others.
+        const outcomes = await Promise.allSettled(
+          searches.map((search) => search()),
+        );
+        for (const outcome of outcomes) {
+          if (outcome.status === "rejected") {
+            logger.error(
+              { err: outcome.reason as unknown, userId: currentUser.id },
+              "global search failed for one category",
+            );
+          }
         }
 
         return results;
