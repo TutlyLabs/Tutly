@@ -20,6 +20,7 @@ import {
   requireClassManageAccess,
   requireClassReadAccess,
   requireCourseManageAccess,
+  requireCourseReadAccess,
   requireUser,
   requireUsernameInOrganization,
 } from "../lib/authorization";
@@ -30,8 +31,18 @@ import {
   permissionProcedure,
   protectedProcedure,
 } from "../trpc";
+import {
+  attendanceOverview,
+  attendanceStudents,
+} from "../lib/attendance-overview";
 import { saveReport, uploadContext } from "../lib/attendance-report";
-import { saveReportSchema, uploadContextSchema } from "../schemas/attendance";
+import {
+  attendanceOverviewSchema,
+  attendanceStudentsSchema,
+  saveReportSchema,
+  studentsInputSchema,
+  uploadContextSchema,
+} from "../schemas/attendance";
 
 type StudentData = {
   Duration: number;
@@ -214,6 +225,25 @@ export const attendanceRouter = createTRPCRouter({
         },
       });
       return records;
+    }),
+
+  /** Every class of the viewer's courses, with what is still missing. */
+  overview: permissionProcedure("attendance", "list")
+    .output(attendanceOverviewSchema)
+    .query(({ ctx }) => attendanceOverview(ctx.db, ctx.session.user)),
+
+  students: permissionProcedure("attendance", "list")
+    .input(studentsInputSchema)
+    .output(attendanceStudentsSchema)
+    .query(async ({ ctx, input }) => {
+      await requireCourseReadAccess(ctx, input.courseId);
+      const { role, username } = ctx.session.user;
+      const scope = {
+        courseId: input.courseId,
+        search: input.search,
+        mentorUsername: role === "MENTOR" ? username : undefined,
+      };
+      return attendanceStudents(ctx.db, scope, input);
     }),
 
   deleteClassAttendance: permissionProcedure("attendance", "delete")

@@ -2,7 +2,12 @@ import { z } from "zod";
 
 import { withoutEmail } from "@tutly/utils/attendance";
 
-import { classIdSchema, courseIdSchema, usernameSchema } from "./common";
+import {
+  classIdSchema,
+  courseIdSchema,
+  paginationSchema,
+  usernameSchema,
+} from "./common";
 
 const momentSchema = z.iso.datetime({ offset: true }).nullable();
 
@@ -58,5 +63,84 @@ export const attendanceReportSchema = z.object({
   settled: z.array(settledNameSchema),
 });
 
+/** `EARLY`: in the report, but for too short. */
+export const attendanceMarkSchema = z.enum(["THERE", "EARLY", "AWAY"]);
+
+const overviewClassSchema = z.object({
+  id: z.string(),
+  courseId: z.string(),
+  /** Its place in the course, from 1. */
+  number: z.number().int(),
+  title: z.string(),
+  heldAt: z.date(),
+  hasTime: z.boolean(),
+  /** Students with a record. None and no `report`: nobody uploaded yet. */
+  recorded: z.number().int(),
+  present: z.number().int(),
+  early: z.number().int(),
+  report: z
+    .object({
+      by: z.string(),
+      at: z.string(),
+      presentFrom: z.number().int(),
+      openNames: z.number().int(),
+    })
+    .nullable(),
+});
+
+export const attendanceOverviewSchema = z.object({
+  courses: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      /** All numbers of a mentor are about their own students. */
+      students: z.number().int(),
+      classes: z.array(overviewClassSchema),
+    }),
+  ),
+  /** `null` for a mentor, who cannot place names. */
+  openNames: z
+    .object({
+      names: z.number().int(),
+      classes: z.number().int(),
+      first: z.array(z.string()).max(2),
+    })
+    .nullable(),
+});
+
+export const studentFilterSchema = z.enum(["all", "missedLast3", "atLeast75"]);
+
+export const studentsInputSchema = paginationSchema.extend({
+  courseId: courseIdSchema,
+  search: z.string().trim().max(100).optional(),
+  filter: studentFilterSchema.default("all"),
+});
+
+export const attendanceStudentsSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      username: z.string(),
+      name: z.string(),
+      image: z.string().nullable(),
+      attended: z.number().int(),
+      /** Classes that count for this student. Without any there is no share. */
+      held: z.number().int(),
+      /** At most five, the oldest first. */
+      last: z.array(attendanceMarkSchema).max(5),
+      missedInARow: z.number().int(),
+    }),
+  ),
+  total: z.number().int(),
+  page: z.number().int(),
+  limit: z.number().int(),
+  totalPages: z.number().int(),
+  /** With the search, for the tabs. */
+  counts: z.record(studentFilterSchema, z.number().int()),
+});
+
+export type AttendanceOverview = z.infer<typeof attendanceOverviewSchema>;
+export type AttendanceStudents = z.infer<typeof attendanceStudentsSchema>;
+export type StudentFilter = z.infer<typeof studentFilterSchema>;
 export type SaveReport = z.output<typeof saveReportSchema>;
 export type AttendanceReport = z.infer<typeof attendanceReportSchema>;
