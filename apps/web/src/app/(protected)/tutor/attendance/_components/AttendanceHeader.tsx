@@ -149,7 +149,7 @@ const columns: Column[] = [
 
 interface AttendanceHeaderProps {
   role: string;
-  pastpresentStudents: any[];
+  hasRecords: boolean;
   courses: any[];
   currentCourse: any;
   setCurrentCourse: (course: any) => void;
@@ -166,7 +166,7 @@ interface AttendanceHeaderProps {
 
 export default function AttendanceHeader({
   role,
-  pastpresentStudents,
+  hasRecords,
   courses,
   currentCourse,
   setCurrentCourse,
@@ -180,8 +180,10 @@ export default function AttendanceHeader({
   setMaxInstructionDuration,
   handleBulkUpload,
 }: AttendanceHeaderProps) {
+  const utils = api.useUtils();
   const deleteAttendance = api.attendances.deleteClassAttendance.useMutation({
     onSuccess: () => {
+      void utils.attendances.invalidate();
       toast.success("Attendance deleted successfully");
     },
     onError: () => {
@@ -326,7 +328,7 @@ export default function AttendanceHeader({
 
           {role === "INSTRUCTOR" && (
             <div className="mt-2 w-full lg:mt-0 lg:w-auto">
-              {pastpresentStudents.length === 0 ? (
+              {!hasRecords ? (
                 <div className="flex flex-col gap-3 md:flex-row md:justify-end">
                   <div className="order-3 flex w-full flex-col gap-3 sm:flex-row md:order-1 md:w-auto">
                     {fileData && selectedFile && (

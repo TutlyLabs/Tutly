@@ -142,8 +142,8 @@ export default function Class({
     objectId: classId,
   });
 
-  const { data: attendanceData } =
-    api.attendances.viewAttendanceByClassId.useQuery(
+  const { data: attendanceSummary } =
+    api.attendances.getClassAttendanceSummary.useQuery(
       { classId },
       { enabled: currentUser.role !== "STUDENT" },
     );
@@ -556,16 +556,15 @@ export default function Class({
                     />
                   )}
 
-                  {haveAdminAccess &&
-                    attendanceData?.attendance?.length === 0 && (
-                      <Badge
-                        variant="outline"
-                        className="bg-muted/40 h-7 gap-1 text-[11px]"
-                      >
-                        <FaClock className="h-3 w-3" />
-                        Not marked
-                      </Badge>
-                    )}
+                  {haveAdminAccess && attendanceSummary?.recorded === 0 && (
+                    <Badge
+                      variant="outline"
+                      className="bg-muted/40 h-7 gap-1 text-[11px]"
+                    >
+                      <FaClock className="h-3 w-3" />
+                      Not marked
+                    </Badge>
+                  )}
 
                   {!isLiveBannerShown && (
                     <Button
@@ -611,23 +610,22 @@ export default function Class({
                     </Link>
                   )}
 
-                  {haveAdminAccess &&
-                    attendanceData?.attendance?.length === 0 && (
-                      <Link
-                        href={`/tutor/attendance?courseId=${courseId}&classId=${classId}`}
-                        target="_blank"
+                  {haveAdminAccess && attendanceSummary?.recorded === 0 && (
+                    <Link
+                      href={`/tutor/attendance?courseId=${courseId}&classId=${classId}`}
+                      target="_blank"
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="hover:bg-accent h-8 w-8"
+                        aria-label="Upload attendance"
+                        title="Upload attendance"
                       >
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="hover:bg-accent h-8 w-8"
-                          aria-label="Upload attendance"
-                          title="Upload attendance"
-                        >
-                          <FaUpload className="h-4 w-4" />
-                        </Button>
-                      </Link>
-                    )}
+                        <FaUpload className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                  )}
 
                   {haveAdminAccess && (
                     <>
@@ -664,16 +662,7 @@ export default function Class({
                 <div className="mb-2 max-w-[710px] overflow-x-auto">
                   <AttendanceIndicator
                     classId={classId}
-                    attendance={attendanceData?.attendance || []}
-                    present={attendanceData?.present || 0}
-                    totalEnrolledStudents={
-                      attendanceData?.totalEnrolledStudents || 0
-                    }
-                    notAttendedStudents={
-                      attendanceData?.notAttendedStudents || []
-                    }
-                    role={currentUser.role}
-                    courseId={courseId}
+                    summary={attendanceSummary}
                   />
                 </div>
               )}

@@ -276,8 +276,7 @@ describe("attendance", () => {
       expect(await percentage(await as(room.mentor))).toBe(50);
     });
 
-    // A mentor's figure also counts classes of the student's other courses.
-    it.fails("for a mentor ignore other courses", async () => {
+    it("for a mentor ignore other courses", async () => {
       const second = await createClass(await createCourse(room.instructor));
       await upload([{ username: room.student.username, Duration: 60 }]);
       await db.attendance.create({
