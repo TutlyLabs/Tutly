@@ -1,3 +1,4 @@
+import { isStaff } from "../lib/authorization";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const scheduleRouter = createTRPCRouter({
@@ -25,7 +26,22 @@ export const scheduleRouter = createTRPCRouter({
       },
     });
 
-    const holidays = await ctx.db.holidays.findMany({});
+    const { organizationId } = currentUser;
+    const holidays = await ctx.db.holidays.findMany({
+      where: {
+        OR: [
+          { organizationId: null, courseId: null },
+          { courseId: { in: courses.map((course) => course.id) } },
+          ...(organizationId
+            ? [
+                isStaff(currentUser)
+                  ? { organizationId }
+                  : { organizationId, courseId: null },
+              ]
+            : []),
+        ],
+      },
+    });
 
     const assignments = courses.flatMap((course) =>
       course.classes.flatMap((classItem) =>
