@@ -42,6 +42,19 @@ jobs:
     needs: changeset
     # Still runs when only the changeset is missing.
     if: ${{ !cancelled() && needs.changeset.outputs.code == 'true' }}
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,6 +84,21 @@ jobs:
       - name: Build
         if: ${{ !cancelled() }}
         run: pnpm turbo run build $AFFECTED
+
+      # Here because the app is already built.
+      - name: Browser tests
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm turbo run build --filter=web
+          pnpm turbo run test:browser
+
+      - name: Upload browser traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-traces
+          path: packages/integration-tests/browser-artifacts
+          if-no-files-found: ignore
 
       - name: Build CLI
         if: ${{ !cancelled() }}

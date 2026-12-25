@@ -6,6 +6,8 @@ import type { TestUser } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { expectDenied } from "./harness/expect";
 import {
+  createAssignment,
+  createClass,
   createClassroom,
   createOrganization,
   createSubmission,
@@ -16,16 +18,72 @@ import { anonymous, as } from "./harness/session";
 
 async function createScene() {
   const room = await createClassroom();
-  const [submission, idleMentor, elsewhere] = await Promise.all([
-    createSubmission(room.enrollment, room.assignment),
-    createUser(room.organization, { role: "MENTOR" }),
-    createOrganization(),
+  const [submission, idleMentor, elsewhere, draft, heldClass, file] =
+    await Promise.all([
+      createSubmission(room.enrollment, room.assignment),
+      createUser(room.organization, { role: "MENTOR" }),
+      createOrganization(),
+      createAssignment(room.cls),
+      createClass(room.course),
+      db.file.create({
+        data: {
+          name: "notes.pdf",
+          internalName: `${uid()}.pdf`,
+          uploadedById: room.student.id,
+        },
+      }),
+    ]);
+  const [attendance, folder] = await Promise.all([
+    db.attendance.create({
+      data: {
+        classId: heldClass.id,
+        username: room.student.username,
+        attended: true,
+      },
+    }),
+    db.folder.create({
+      data: { title: "Week 1", Class: { connect: { id: heldClass.id } } },
+    }),
+    db.notes.create({
+      data: {
+        userId: room.student.id,
+        objectId: room.cls.id,
+        category: "CLASS",
+        description: "Private",
+      },
+    }),
+    db.bookMarks.create({
+      data: {
+        userId: room.student.id,
+        objectId: room.cls.id,
+        category: "CLASS",
+      },
+    }),
   ]);
-  const [otherOrgStudent, otherOrgMentor] = await Promise.all([
-    createUser(elsewhere),
-    createUser(elsewhere, { role: "MENTOR" }),
-  ]);
-  return { ...room, submission, idleMentor, otherOrgStudent, otherOrgMentor };
+  const [otherOrgStudent, otherOrgMentor, otherOrgInstructor, otherOrgAdmin] =
+    await Promise.all([
+      createUser(elsewhere),
+      createUser(elsewhere, { role: "MENTOR" }),
+      createUser(elsewhere, { role: "INSTRUCTOR" }),
+      createUser(elsewhere, { role: "ADMIN" }),
+    ]);
+  return {
+    ...room,
+    submission,
+    idleMentor,
+    otherOrgStudent,
+    otherOrgMentor,
+    otherOrgInstructor,
+    otherOrgAdmin,
+    /** An assignment nobody has submitted yet. */
+    draft,
+    /** A class in a folder, with the student's attendance. */
+    heldClass,
+    attendance,
+    folder,
+    /** A private file of the student. */
+    file,
+  };
 }
 
 type Scene = Awaited<ReturnType<typeof createScene>>;
@@ -40,6 +98,8 @@ const ACTORS = {
   outsider: "a student who is not enrolled",
   otherOrgStudent: "a student of another organisation",
   otherOrgMentor: "a mentor of another organisation",
+  otherOrgInstructor: "an instructor of another organisation",
+  otherOrgAdmin: "an admin of another organisation",
   visitor: "a visitor who is not signed in",
 } as const;
 
@@ -133,6 +193,110 @@ const READS: Rule[] = [
         courseId: course.id,
         studentUsername: student.username,
       }),
+  },
+  {
+    name: "statistics.studentHeatmapData",
+    allowed: ["instructor", "mentor", "student"],
+    call: (api, { course, student }) =>
+      api.statistics.studentHeatmapData({
+        courseId: course.id,
+        studentUsername: student.username,
+      }),
+  },
+  {
+    name: "statistics.getPiechartData for a mentor",
+    allowed: ["instructor", "mentor"],
+    call: (api, { course, mentor }) =>
+      api.statistics.getPiechartData({
+        courseId: course.id,
+        mentorUsername: mentor.username,
+      }),
+  },
+  {
+    name: "glimpse.getCohortReport",
+    allowed: MENTORS,
+    call: (api, { course }) =>
+      api.glimpse.getCohortReport({ courseId: course.id }),
+  },
+  {
+    name: "courses.foldersByCourseId",
+    allowed: MEMBERS,
+    call: (api, { course }) => api.courses.foldersByCourseId({ id: course.id }),
+  },
+  {
+    name: "classes.getLatestForCourse",
+    allowed: MEMBERS,
+    call: (api, { course }) =>
+      api.classes.getLatestForCourse({ courseId: course.id }),
+  },
+  {
+    name: "classes.getClassDeletionInfo",
+    allowed: STAFF,
+    call: (api, { cls }) =>
+      api.classes.getClassDeletionInfo({ classId: cls.id }),
+  },
+  {
+    name: "attachments.getUnlinkedAssignments",
+    allowed: STAFF,
+    call: (api, { course }) =>
+      api.attachments.getUnlinkedAssignments({ courseId: course.id }),
+  },
+  {
+    name: "assignments.getAssignmentDetailsForSubmission",
+    allowed: MEMBERS,
+    call: (api, { assignment }) =>
+      api.assignments.getAssignmentDetailsForSubmission({ id: assignment.id }),
+  },
+  {
+    name: "testRuns.getForSubmission",
+    allowed: ["instructor", "mentor", "student"],
+    call: (api, { submission }) =>
+      api.testRuns.getForSubmission({ submissionId: submission.id }),
+  },
+  {
+    name: "vscode.resolveConfig",
+    allowed: MEMBERS,
+    call: (api, { assignment }) =>
+      api.vscode.resolveConfig({ assignmentId: assignment.id, config: null }),
+  },
+  {
+    name: "notes.getNote",
+    allowed: ["instructor", "student"],
+    call: (api, { student, cls }) =>
+      api.notes.getNote({ userId: student.id, objectId: cls.id }),
+  },
+  {
+    name: "bookmarks.getBookmark",
+    allowed: ["instructor", "student"],
+    call: (api, { student, cls }) =>
+      api.bookmarks.getBookmark({ userId: student.id, objectId: cls.id }),
+  },
+  {
+    name: "fileupload.getDownloadUrl",
+    allowed: ["instructor", "student"],
+    call: (api, { file }) => api.fileupload.getDownloadUrl({ fileId: file.id }),
+  },
+  {
+    name: "agent.classes.list",
+    allowed: MEMBERS,
+    call: (api, { course }) => api.agent.classes.list({ courseId: course.id }),
+  },
+  {
+    name: "agent.classes.get",
+    allowed: MEMBERS,
+    call: (api, { cls }) => api.agent.classes.get({ classId: cls.id }),
+  },
+  {
+    name: "agent.assignments.list",
+    allowed: MEMBERS,
+    call: (api, { course }) =>
+      api.agent.assignments.list({ courseId: course.id }),
+  },
+  {
+    name: "agent.assignments.get",
+    allowed: MEMBERS,
+    call: (api, { assignment }) =>
+      api.agent.assignments.get({ assignmentId: assignment.id }),
   },
 ];
 
@@ -263,25 +427,188 @@ const WRITES: Rule[] = [
     call: (api, { submission }) =>
       api.submissions.deleteSubmission({ submissionId: submission.id }),
   },
+  {
+    name: "attachments.deleteAttachment",
+    allowed: STAFF,
+    call: (api, { draft }) =>
+      api.attachments.deleteAttachment({ id: draft.id }),
+  },
+  {
+    name: "attachments.linkAssignmentToClass",
+    allowed: STAFF,
+    call: (api, { course, draft, heldClass }) =>
+      api.attachments.linkAssignmentToClass({
+        attachmentId: draft.id,
+        classId: heldClass.id,
+        courseId: course.id,
+      }),
+  },
+  {
+    name: "attachments.updateAttachmentSandboxTemplate",
+    allowed: STAFF,
+    call: (api, { draft }) =>
+      api.attachments.updateAttachmentSandboxTemplate({
+        id: draft.id,
+        sandboxTemplate: { template: "react", files: { "/App.js": "run()" } },
+      }),
+  },
+  {
+    name: "assignments.updateWorkspaceConfig",
+    allowed: STAFF,
+    call: (api, { draft }) =>
+      api.assignments.updateWorkspaceConfig({
+        assignmentId: draft.id,
+        testCommand: "npm test",
+      }),
+  },
+  {
+    name: "attendances.updateAttendanceRecord",
+    allowed: STAFF,
+    call: (api, { attendance, classmate }) =>
+      api.attendances.updateAttendanceRecord({
+        id: attendance.id,
+        username: classmate.username,
+      }),
+  },
+  {
+    name: "attendances.deleteAttendanceRecord",
+    allowed: STAFF,
+    call: (api, { attendance }) =>
+      api.attendances.deleteAttendanceRecord({ id: attendance.id }),
+  },
+  {
+    name: "attendances.deleteClassAttendance",
+    allowed: STAFF,
+    call: (api, { heldClass }) =>
+      api.attendances.deleteClassAttendance({ classId: heldClass.id }),
+  },
+  {
+    name: "folders.updateFolder",
+    allowed: STAFF,
+    call: (api, { folder }) =>
+      api.folders.updateFolder({ id: folder.id, title: "Changed" }),
+  },
+  {
+    name: "reviews.updateReview",
+    allowed: ["instructor", "mentor"],
+    call: (api, { submission }) =>
+      api.reviews.updateReview({
+        submissionId: submission.id,
+        status: "REVIEWED",
+        manualScore: 7,
+      }),
+  },
+  {
+    name: "testRuns.enqueueOfficial",
+    allowed: STAFF,
+    call: (api, { submission }) =>
+      api.testRuns.enqueueOfficial({ submissionId: submission.id }),
+  },
+  {
+    name: "testRuns.rerunAllForAssignment",
+    allowed: STAFF,
+    call: (api, { assignment }) =>
+      api.testRuns.rerunAllForAssignment({ assignmentId: assignment.id }),
+  },
+  {
+    name: "submissions.saveSnapshot",
+    allowed: ["student"],
+    call: (api, { submission }) =>
+      api.submissions.saveSnapshot({
+        submissionId: submission.id,
+        artifact: { fileName: "work.zip" },
+      }),
+  },
+  {
+    name: "submissions.submitWorkspace",
+    allowed: ["student"],
+    call: (api, { submission }) =>
+      api.submissions.submitWorkspace({ submissionId: submission.id }),
+  },
+  {
+    name: "fileupload.archiveFile",
+    allowed: ["instructor", "student"],
+    call: (api, { file }) =>
+      api.fileupload.archiveFile({ fileId: file.id, reason: "Old" }),
+  },
+  {
+    name: "fileupload.markFileUploaded",
+    allowed: ["student"],
+    call: (api, { file }) =>
+      api.fileupload.markFileUploaded({ fileId: file.id }),
+  },
+  {
+    name: "agent.courses.upsert",
+    allowed: STAFF,
+    call: (api, { course }) =>
+      api.agent.courses.upsert({ courseId: course.id, title: "Changed" }),
+  },
+  {
+    name: "agent.courses.delete",
+    allowed: STAFF,
+    call: (api, { course }) =>
+      api.agent.courses.delete({ courseId: course.id }),
+  },
+  {
+    name: "agent.classes.upsert",
+    allowed: STAFF,
+    call: (api, { course, cls }) =>
+      api.agent.classes.upsert({
+        courseId: course.id,
+        classId: cls.id,
+        title: "Changed",
+      }),
+  },
+  {
+    name: "agent.classes.delete",
+    allowed: STAFF,
+    call: (api, { cls }) => api.agent.classes.delete({ classId: cls.id }),
+  },
+  {
+    name: "agent.assignments.upsert",
+    allowed: STAFF,
+    call: (api, { assignment }) =>
+      api.agent.assignments.upsert({
+        assignmentId: assignment.id,
+        title: "Changed",
+      }),
+  },
+  {
+    name: "agent.assignments.delete",
+    allowed: STAFF,
+    call: (api, { draft }) =>
+      api.agent.assignments.delete({ assignmentId: draft.id }),
+  },
+  {
+    name: "agent.attendance.clear",
+    allowed: STAFF,
+    call: (api, { heldClass }) =>
+      api.agent.attendance.clear({ classId: heldClass.id }),
+  },
 ];
 
 /** Everything a write above could change. */
-const storedState = ({ course, assignment, submission, cls }: Scene) =>
+const storedState = (scene: Scene) =>
   Promise.all([
     db.course.findUnique({
-      where: { id: course.id },
+      where: { id: scene.course.id },
       include: {
         enrolledUsers: { orderBy: { id: "asc" } },
-        classes: { orderBy: { id: "asc" } },
-        attachments: { orderBy: { id: "asc" } },
+        classes: {
+          orderBy: { id: "asc" },
+          include: { Attendence: true, Folder: true },
+        },
+        attachments: {
+          orderBy: { id: "asc" },
+          include: { workspaceConfig: true },
+        },
       },
     }),
-    db.attachment.findUnique({ where: { id: assignment.id } }),
     db.submission.findUnique({
-      where: { id: submission.id },
-      include: { points: true },
+      where: { id: scene.submission.id },
+      include: { points: true, review: true, testRuns: true, artifacts: true },
     }),
-    db.attendance.findMany({ where: { classId: cls.id } }),
+    db.file.findUnique({ where: { id: scene.file.id } }),
   ]);
 
 describe.each(READS)("reading with $name", ({ allowed, call }) => {
@@ -396,6 +723,53 @@ describe("managing people", () => {
       expect(await create("SUPER_ADMIN")).toMatchObject({ role });
     },
   );
+});
+
+describe("actions that need a staff role", () => {
+  const ACTIONS: Record<string, (api: Api) => Promise<unknown>> = {
+    "courses.createCourse": (api) =>
+      api.courses.createCourse({ title: "New", isPublished: false }),
+    "users.createUser": (api) =>
+      api.users.createUser({
+        name: "New",
+        username: `NEW_${uid()}`,
+        email: `${uid()}@example.test`,
+        password: "a-brand-new-password",
+        role: "STUDENT",
+      }),
+    "users.bulkUpsert": (api) =>
+      api.users.bulkUpsert([
+        {
+          name: "New",
+          username: `NEW_${uid()}`,
+          email: `${uid()}@example.test`,
+          role: "STUDENT",
+        },
+      ]),
+    "holidays.addHoliday": (api) =>
+      api.holidays.addHoliday({
+        reason: "Festival",
+        startDate: "2030-01-01",
+        endDate: "2030-01-02",
+      }),
+    "videos.requestUpload": (api) =>
+      api.videos.requestUpload({
+        fileName: "class.mp4",
+        fileSize: 1024,
+        mimeType: "video/mp4",
+      }),
+    "agent.courses.upsert": (api) => api.agent.courses.upsert({ title: "New" }),
+  };
+
+  it.each(Object.entries(ACTIONS))("%s", async (_name, call) => {
+    const organization = await createOrganization();
+    const api = async (role: "STUDENT" | "MENTOR" | "INSTRUCTOR") =>
+      as(await createUser(organization, { role }));
+    await expectDenied(call(await api("STUDENT")));
+    await expectDenied(call(await api("MENTOR")));
+    await expectDenied(call(await anonymous()));
+    await expect(call(await api("INSTRUCTOR"))).resolves.toBeDefined();
+  });
 });
 
 describe("platform administration", () => {

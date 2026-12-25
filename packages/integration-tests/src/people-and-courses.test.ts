@@ -8,6 +8,7 @@ import { expectDenied, expectError, expectHandled } from "./harness/expect";
 import {
   createClassroom,
   createOrganization,
+  createSubmission,
   createUser,
   enroll,
   uid,
@@ -299,6 +300,18 @@ describe("enrolment", () => {
 
     await instructor.courses.unenrollStudentFromCourse(target);
     expect(await db.enrolledUsers.count({ where: target })).toBe(0);
+  });
+
+  it.fails("handles unenrolling a student who has submitted work", async () => {
+    const busy = await createClassroom();
+    await createSubmission(busy.enrollment, busy.assignment);
+    const staff = await as(busy.instructor);
+    await expectHandled(
+      staff.courses.unenrollStudentFromCourse({
+        courseId: busy.course.id,
+        username: busy.student.username,
+      }),
+    );
   });
 
   it("does not enrol someone from another organisation", async () => {
