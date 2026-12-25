@@ -1,7 +1,6 @@
 "use client";
 
 import html2canvas from "html2canvas";
-import Image from "next/image";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { IoMdDownload } from "react-icons/io";
@@ -17,6 +16,8 @@ import {
 import { Button } from "@tutly/ui/button";
 import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
+
+import Certificate from "./Certificate";
 
 type CertificateData =
   RouterOutputs["certificates"]["getStudentCertificateData"];
@@ -78,43 +79,12 @@ export default function StudentCertificate({
     return (
       <ScrollArea className="w-full">
         <div className="mx-auto w-[800px]">
-          <div
+          <Certificate
             id={`certificate-${course.courseTitle}`}
-            className="relative h-[566px] w-[800px]"
-          >
-            <Image
-              src="/gold_template.png"
-              alt="Certificate"
-              fill
-              className="object-cover"
-              priority
-            />
-            <div className="absolute top-[40%] left-1/2 w-[70%] -translate-x-1/2 -translate-y-1/2 transform text-center text-3xl font-bold text-black uppercase">
-              {user.name}
-            </div>
-            <div className="absolute top-[55%] left-1/2 w-[75%] -translate-x-1/2 -translate-y-1/2 transform text-center text-lg leading-relaxed font-medium text-[#333]">
-              This certificate is awarded to{" "}
-              <span className="font-bold">{user.name}</span> for successfully
-              completing the{" "}
-              <span className="font-bold">{course.courseTitle}</span> Course. We
-              recognize their dedication and hard work in acquiring the skills
-              necessary for this course.
-            </div>
-            <div className="absolute top-[70%] left-16 flex flex-col items-center">
-              <Image
-                src="/signature.png"
-                alt="Signature"
-                width={160}
-                height={80}
-                className="h-auto w-40"
-              />
-              <p className="text-sm font-bold text-gray-600">Rajesh Thappeta</p>
-              <p className="text-xs text-gray-600">Course Instructor</p>
-            </div>
-            <div className="absolute top-[88%] left-1/2 -translate-x-1/2 transform text-center text-sm font-semibold text-[#555]">
-              Presented by <span className="text-blue-900">Tutly</span>
-            </div>
-          </div>
+            studentName={user.name}
+            courseTitle={course.courseTitle}
+            organizationName={user.organizationName}
+          />
         </div>
         <ScrollBar orientation="horizontal" />
       </ScrollArea>
