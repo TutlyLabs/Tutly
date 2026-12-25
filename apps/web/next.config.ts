@@ -60,6 +60,19 @@ const nextConfig: NextConfig = {
               ],
             },
             {
+              // Pictures from `public` only: a wider rule would also cover
+              // private files served by the API. They keep their name, so the
+              // browser asks again once a day, without waiting for the answer.
+              source:
+                "/:folder(integrations|orgs)?/:name([^/]+\\.(?:png|jpg|jpeg|svg|webp))",
+              headers: [
+                {
+                  key: "Cache-Control",
+                  value: "public, max-age=86400, stale-while-revalidate=604800",
+                },
+              ],
+            },
+            {
               source: "/sandpack/static/:path*",
               headers: [
                 {
