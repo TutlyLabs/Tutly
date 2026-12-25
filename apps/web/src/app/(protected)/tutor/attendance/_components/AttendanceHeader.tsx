@@ -159,6 +159,8 @@ interface AttendanceHeaderProps {
   fileData: any[];
   selectedFile: any;
   handleUpload: () => void;
+  /** The number of minutes used last in this course. */
+  presentFrom?: number;
   maxInstructionDuration: number;
   setMaxInstructionDuration: (duration: number) => void;
   handleBulkUpload: (data: any[]) => void;
@@ -176,6 +178,7 @@ export default function AttendanceHeader({
   fileData,
   selectedFile,
   handleUpload,
+  presentFrom,
   maxInstructionDuration,
   setMaxInstructionDuration,
   handleBulkUpload,
@@ -202,23 +205,10 @@ export default function AttendanceHeader({
   );
 
   useEffect(() => {
-    let maxDuration = 0;
-    const calculateMaxDuration = () => {
-      fileData?.forEach((student: any) => {
-        if (student.Duration > maxDuration) {
-          maxDuration = student.Duration;
-        }
-      });
-      const validDuration =
-        isNaN(maxDuration) || maxDuration < 40 ? 40 : Math.floor(maxDuration);
-      setClientMaxDuration(validDuration);
-      setMaxInstructionDuration(validDuration);
-    };
-
-    if (fileData) {
-      calculateMaxDuration();
-    }
-  }, [fileData, setMaxInstructionDuration]);
+    const minutes = Math.max(40, presentFrom ?? 40);
+    setClientMaxDuration(minutes);
+    setMaxInstructionDuration(minutes);
+  }, [fileData, presentFrom, setMaxInstructionDuration]);
 
   const handleClientUpload = async () => {
     const duration = isNaN(clientMaxDuration)

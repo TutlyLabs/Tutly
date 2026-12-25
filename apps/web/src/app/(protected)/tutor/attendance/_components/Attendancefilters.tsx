@@ -1,7 +1,7 @@
 "use client";
 
 import { LayoutGrid, List, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
@@ -31,23 +31,16 @@ import { cn } from "@tutly/utils";
 import { api } from "@/trpc/react";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
+import type { SettledName } from "@tutly/utils/attendance";
+import { matchReport } from "@tutly/utils/attendance";
 
 import AttendanceHeader from "./AttendanceHeader";
 import EditAttendanceDialog, {
   type EditableAttendanceRecord,
 } from "./EditAttendanceDialog";
+import OpenNames from "./OpenNames";
 import OverallAttendanceTable from "./OverallAttendanceTable";
-
-interface Student {
-  Name: string;
-  username: string;
-  JoinTime: string;
-  LeaveTime: string;
-  Duration: string;
-  UserEmail: string;
-  RecordingDisclaimerResponse: string;
-  InWaitingRoom: string;
-}
+import { clockTime, toReportLines } from "./report-lines";
 
 type Summary = RouterOutputs["attendances"]["getClassAttendanceSummary"];
 type RosterFilter = NonNullable<
@@ -163,9 +156,6 @@ export default function AttendanceClient({
 
         const modifiedData = data.map((row: any) => ({
           Name: row["Name (Original Name)"],
-          username: String(row["Name (Original Name)"])
-            .substring(0, 10)
-            .toUpperCase(),
           JoinTime: row["Join Time"],
           LeaveTime: row["Leave Time"],
           Duration: row["Duration (Minutes)"],
@@ -192,7 +182,6 @@ export default function AttendanceClient({
       setSelectedFile("input.file");
       const modifiedData = data.map((row: any) => ({
         Name: row.Name,
-        username: String(row.Name).substring(0, 10).toUpperCase(),
         JoinTime: row.JoinTime,
         LeaveTime: row.LeaveTime,
         Duration: row.Duration,
@@ -217,10 +206,32 @@ export default function AttendanceClient({
   const hasRecords = (summary?.recorded ?? 0) > 0;
 
   useEffect(() => setFileData([]), [currentClass?.id]);
+  const [chosen, setChosen] = useState<SettledName[]>([]);
+  useEffect(() => setChosen([]), [fileData]);
 
-  const postAttendance = api.attendances.postAttendance.useMutation({
-    onSuccess: () => {
-      toast.success("Attendance uploaded successfully");
+  // The file is read here, so that email addresses never leave the browser.
+  const { data: context } = api.attendances.uploadContext.useQuery(
+    { courseId: currentCourse?.id },
+    { enabled: !!currentCourse && !!selectedFile && role === "INSTRUCTOR" },
+  );
+  const report = useMemo(
+    () =>
+      matchReport(
+        toReportLines(Array.isArray(fileData) ? fileData : []),
+        context?.people ?? [],
+        context?.settled,
+        chosen,
+      ),
+    [fileData, context, chosen],
+  );
+
+  const saveReport = api.attendances.saveReport.useMutation({
+    onSuccess: ({ saved, open }) => {
+      toast.success(
+        open.length > 0
+          ? `Attendance saved for ${saved} students. ${open.length} names are still open.`
+          : `Attendance saved for ${saved} students.`,
+      );
       void utils.attendances.invalidate();
     },
     onError: (error) => {
@@ -228,145 +239,47 @@ export default function AttendanceClient({
     },
   });
 
-  const handleUpload = async () => {
+  const handleUpload = () => {
     if (!currentClass?.id) {
       toast.error("Please select a class first");
       return;
     }
-
-    toast.loading("uploading attendance...");
-
-    try {
-      await postAttendance.mutateAsync({
-        classId: currentClass.id,
-        data: presentStudents,
-        maxInstructionDuration: Number(maxInstructionDuration),
-      });
-      toast.dismiss();
-    } catch (e) {
-      toast.dismiss();
+    if (!context) {
+      toast.error("The students are still loading. Try again in a moment.");
+      return;
     }
+
+    const uploading = toast.loading("Uploading attendance...");
+    saveReport.mutate(
+      {
+        classId: currentClass.id,
+        presentFrom: Number(maxInstructionDuration),
+        people: report.placed.map(({ username, joins }) => ({
+          username,
+          joins,
+        })),
+        open: report.open.map(({ name, joins }) => ({ name, joins })),
+        settled: chosen,
+      },
+      { onSettled: () => toast.dismiss(uploading) },
+    );
   };
 
-  const aggregatedStudents = (Array.isArray(fileData) ? fileData : []).reduce(
-    (acc: any, student: Student) => {
-      if (!student?.username) return acc;
-
-      const username = student.username;
-      const duration = parseInt(String(student.Duration)) || 0;
-      const name = student.Name || "";
-
-      if (!acc[username]) {
-        acc[username] = {
-          Name: name,
-          Joins: [
-            {
-              JoinTime: student.JoinTime || "",
-              LeaveTime: student.LeaveTime || "",
-              ActualName: name,
-              Duration: duration,
-            },
-          ],
-          Duration: duration,
-          username: username,
-          attended: true,
-        };
-      } else {
-        acc[username].Joins.push({
-          JoinTime: student.JoinTime || "",
-          LeaveTime: student.LeaveTime || "",
-          ActualName: name,
-          Duration: duration,
-        });
-        acc[username].Duration += duration;
-      }
-      return acc;
-    },
-    {},
-  );
-
-  const sortedAggregatedStudents = Object.values(aggregatedStudents).sort(
-    (a: any, b: any) => {
-      const usernameA = String(a.username || "").toUpperCase();
-      const usernameB = String(b.username || "").toUpperCase();
-      return usernameA.localeCompare(usernameB);
-    },
-  );
-
-  const modifiedAggregatedStudents = sortedAggregatedStudents.map(
-    (student: any) => {
-      if (role === "MENTOR") {
-        const matchedUser = Array.isArray(users)
-          ? users.find((user: any) => user.username === student.username)
-          : null;
-        return {
-          ...student,
-          Present: student.attended,
-          username: student.username || "",
-          ActualName: matchedUser?.name || student.Name || "",
-        };
-      }
-
-      const matchedUser = Array.isArray(users)
-        ? users.find((user: any) => user.username === student.username)
-        : null;
-      if (matchedUser) {
-        return {
-          ...student,
-          Present: true,
-          username: matchedUser.username || student.username,
-          ActualName: matchedUser.name || student.Name,
-        };
-      } else {
-        return {
-          ...student,
-          Present: false,
-          username: student.username || "",
-          ActualName: student.Name || "",
-        };
-      }
-    },
-  );
-
-  const combinedStudents = modifiedAggregatedStudents.map((student: any) => ({
-    ...student,
-    Name: student.ActualName,
-    username: student.username,
+  const nameOf = (username: string) =>
+    context?.people.find((person) => person.username === username)?.name ??
+    username;
+  const presentStudents = report.placed.map((person) => ({
+    username: person.username,
+    ActualName: nameOf(person.username),
+    Name: nameOf(person.username),
+    Duration: person.minutes,
+    Joins: person.joins.map((join) => ({
+      ActualName: join.name,
+      JoinTime: join.from ?? "",
+      LeaveTime: join.to ?? "",
+      Duration: join.minutes,
+    })),
   }));
-  const presentStudents = combinedStudents.filter(
-    (student: any) => student.Present === true,
-  );
-  const absentStudents = combinedStudents.filter(
-    (student: any) => !student.Present,
-  );
-
-  const allStudents = [...presentStudents];
-  if (role === "MENTOR") {
-    const absentAssignedStudents = users
-      .filter(
-        (user: any) =>
-          !presentStudents.find((p: any) => p.username === user.username),
-      )
-      .map((user: any) => ({
-        ...user,
-        Present: false,
-        Duration: 0,
-        Joins: [],
-      }));
-    allStudents.push(...absentAssignedStudents);
-  } else {
-    allStudents.push(...absentStudents);
-  }
-
-  const [username, setUsername] = useState<string>("");
-  const [openEditName, setOpenEditName] = useState<number>(0);
-  const handleEditUsername = (from: any, to: any) => {
-    const newFileData = fileData.map((student: any) => ({
-      ...student,
-      username: student.username.replace(from, to),
-    }));
-    setFileData(newFileData);
-  };
 
   const [maxInstructionDuration, setMaxInstructionDuration] = useState(0);
 
@@ -421,24 +334,30 @@ export default function AttendanceClient({
             selectedFile={selectedFile}
             handleBulkUpload={handleBulkUpload}
             handleUpload={handleUpload}
+            presentFrom={context?.presentFrom}
             maxInstructionDuration={maxInstructionDuration}
             setMaxInstructionDuration={setMaxInstructionDuration}
           />
 
           {fileData && selectedFile && !hasRecords && (
-            <AttendanceTable
-              presentStudents={presentStudents}
-              users={users}
-              absentStudents={absentStudents}
-              handleStudentClick={handleStudentClick}
-              openEditName={openEditName}
-              setOpenEditName={setOpenEditName}
-              username={username}
-              setUsername={setUsername}
-              handleEditUsername={handleEditUsername}
-              maxInstructionDuration={maxInstructionDuration}
-              flag={false}
-            />
+            <>
+              <OpenNames
+                names={context ? report.open : []}
+                students={(context?.people ?? []).filter(
+                  ({ isStaff }) => !isStaff,
+                )}
+                onPlace={(name, username) =>
+                  setChosen((names) => [...names, { name, username }])
+                }
+              />
+              <AttendanceTable
+                presentStudents={presentStudents}
+                users={users}
+                handleStudentClick={handleStudentClick}
+                maxInstructionDuration={maxInstructionDuration}
+                flag={false}
+              />
+            </>
           )}
 
           {hasRecords && summary && (
@@ -495,24 +414,25 @@ export default function AttendanceClient({
                 </tr>
               </thead>
               <tbody>
-                {(selectedStudent?.Joins || selectedStudent?.data)?.map(
-                  (join: any, index: number) => (
+                {/* Older uploads kept the list one level deeper. */}
+                {(selectedStudent?.Joins || selectedStudent?.data)
+                  ?.flat()
+                  .map((join: any, index: number) => (
                     <tr key={index}>
                       <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
                         {join.ActualName}
                       </td>
                       <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
-                        {join.JoinTime}
+                        {clockTime(join.JoinTime)}
                       </td>
                       <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
-                        {join.LeaveTime}
+                        {clockTime(join.LeaveTime)}
                       </td>
                       <td className="border px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
                         {join.Duration}
                       </td>
                     </tr>
-                  ),
-                )}
+                  ))}
                 <tr className="bg-muted/30">
                   <td className="border px-2 py-1 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm">
                     Total Duration
@@ -570,7 +490,6 @@ function ClassRoster({
       <AttendanceTable
         presentStudents={rows}
         users={[]}
-        absentStudents={[]}
         handleStudentClick={handleStudentClick}
         onEditRecord={onEditRecord}
         flag={true}
@@ -610,13 +529,7 @@ function ClassRoster({
 const AttendanceTable = ({
   presentStudents,
   users,
-  absentStudents,
   handleStudentClick,
-  openEditName,
-  setOpenEditName,
-  username,
-  setUsername,
-  handleEditUsername,
   maxInstructionDuration,
   onEditRecord,
   flag,
@@ -766,9 +679,6 @@ const AttendanceTable = ({
               <TableHead className={onEditRecord ? "w-28" : "w-14 sm:w-16"}>
                 {onEditRecord ? "Actions" : "View"}
               </TableHead>
-              {absentStudents.length > 0 && (
-                <TableHead className="w-14 sm:w-16">Edit</TableHead>
-              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -784,16 +694,7 @@ const AttendanceTable = ({
                   {student.ActualName || student.user?.name}
                 </TableCell>
                 <TableCell className="hidden py-2 text-xs sm:table-cell sm:py-4 sm:text-sm">
-                  {openEditName === index + 1 ? (
-                    <Input
-                      type="text"
-                      onChange={(e) => setUsername(e.target.value)}
-                      defaultValue={student.username}
-                      className="text-xs sm:text-sm"
-                    />
-                  ) : (
-                    student.username
-                  )}
+                  {student.username}
                 </TableCell>
                 <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">
                   {student.Duration > 0 || student.attendedDuration > 0 ? (
@@ -827,7 +728,7 @@ const AttendanceTable = ({
                       ? student.data[0].JoinTime.split("T")[0]
                       : "-"
                     : student.Joins?.[0]?.JoinTime
-                      ? student.Joins[0].JoinTime.split(" ")[0]
+                      ? student.Joins[0].JoinTime.split("T")[0]
                       : "-"}
                 </TableCell>
                 <TableCell className="hidden py-2 text-xs sm:table-cell sm:py-4 sm:text-sm">
@@ -855,36 +756,6 @@ const AttendanceTable = ({
                     </Button>
                   )}
                 </TableCell>
-                {absentStudents.length > 0 && (
-                  <TableCell className="py-2 text-xs sm:py-4 sm:text-sm">
-                    {student.isUnknown && (
-                      <>
-                        {openEditName !== index + 1 ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn("h-7 px-2 text-xs", touchArea)}
-                            onClick={() => setOpenEditName(index + 1)}
-                          >
-                            Edit
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn("h-7 px-2 text-xs", touchArea)}
-                            onClick={() => {
-                              setOpenEditName(0);
-                              handleEditUsername(student.username, username);
-                            }}
-                          >
-                            Save
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </TableCell>
-                )}
               </TableRow>
             ))}
           </TableBody>

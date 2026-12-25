@@ -288,7 +288,7 @@ describe("coursework in the browser", () => {
       });
     });
 
-    it.fails("shows a name that matches no student", async () => {
+    it("shows a name that matches no student", async () => {
       let shown = 0;
       await visit(browser, "instructor-sees-unknown-name", async (page) => {
         await openAttendanceFile(page, [
