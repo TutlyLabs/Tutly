@@ -1,5 +1,7 @@
 import type { VideoStatus, VideoType } from "@tutly/db/browser";
 
+import type { VideoAbilities } from "../../schemas/classroom";
+
 export interface VideoFields {
   videoType: VideoType;
   videoLink: string | null;
@@ -66,3 +68,14 @@ const HAS_POSITION: readonly VideoType[] = ["HLS", "YOUTUBE"];
 
 export const reportsPosition = (video: VideoFields) =>
   HAS_POSITION.includes(video.videoType) && Boolean(playbackOf(video)?.src);
+
+export function abilitiesOf(
+  video: VideoFields & { duration: number | null },
+): VideoAbilities {
+  const canSeek = reportsPosition(video);
+  return {
+    resume: canSeek,
+    jumpToChapter: canSeek,
+    length: video.duration !== null && video.duration > 0,
+  };
+}
