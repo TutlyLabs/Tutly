@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
 import { Navigate } from "@/components/auth/Navigate";
@@ -9,9 +10,16 @@ import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@tutly/ui/sheet";
 import { useIsMobile } from "@tutly/hooks";
 import { PageLayout } from "@/components/PageLayout";
+import { useLook } from "@/lib/use-look";
 
 import ClassSidebar from "./_components/classSidebar";
-import Class from "./_components/Class";
+import { ClassSkeleton } from "./_components/student/ClassSkeleton";
+
+const Class = dynamic(() => import("./_components/Class"));
+const StudentClass = dynamic(
+  () => import("./_components/student/StudentClass"),
+  { loading: () => <ClassSkeleton /> },
+);
 
 export default function ClassPage() {
   const { user } = useAuthSession();
@@ -20,9 +28,16 @@ export default function ClassPage() {
   const classId = sp.get("classId");
   const isMobile = useIsMobile();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const look = useLook();
 
   if (!user) return <FullPageSpinnerSkeleton />;
   if (!id || !classId) return <Navigate to="/courses" />;
+
+  if (look === "new" && user.role === "STUDENT") {
+    return (
+      <StudentClass key={classId} user={user} courseId={id} classId={classId} />
+    );
+  }
 
   const isCourseAdmin = user.role === "INSTRUCTOR";
 

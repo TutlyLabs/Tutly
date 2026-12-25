@@ -35,6 +35,11 @@ it("counts the assignments a student still has to hand in", async () => {
   expect((await student.menu.student()).openWork).toBe(1);
 });
 
+it("counts work that is linked to the course only through its class", async () => {
+  await createAssignment(room.cls, { courseId: null });
+  expect((await student.menu.student()).openWork).toBe(2);
+});
+
 it("has nothing planned with recordings and undated work", async () => {
   expect(await planned()).toBe(false);
 });

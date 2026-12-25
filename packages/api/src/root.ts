@@ -34,6 +34,7 @@ import { scheduleRouter } from "./routers/schedule";
 import { searchRouter } from "./routers/search";
 import { serviceConnectionsRouter } from "./routers/serviceConnections";
 import { statisticsRouter } from "./routers/statistics";
+import { studentCourseRouter } from "./routers/studentCourse";
 import { submissionRouter } from "./routers/submission";
 import { superAdminRouter } from "./routers/superAdmin";
 import { testRunsRouter } from "./routers/testRuns";
@@ -58,6 +59,7 @@ export const appRouter = createTRPCRouter({
   courses: coursesRouter,
   dashboard: dashboardRouter,
   menu: menuRouter,
+  studentCourse: studentCourseRouter,
   deviceTokens: deviceTokensRouter,
   doubts: doubtsRouter,
   drive: driveRouter,

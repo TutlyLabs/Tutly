@@ -223,8 +223,14 @@ export function CalendarSkeleton({ className }: PageProps) {
 
 export function FullPageSpinnerSkeleton({ className }: PageProps) {
   return (
+    // In the new look every page draws its own outline. A general one would
+    // flash before it and match nothing.
     <div
-      className={cn("mx-auto flex w-full max-w-7xl flex-col gap-6", className)}
+      aria-busy
+      className={cn(
+        "look:invisible mx-auto flex w-full max-w-7xl flex-col gap-6",
+        className,
+      )}
     >
       <PageHeaderSkeleton />
       <StatGridSkeleton count={4} />
