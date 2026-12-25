@@ -38,7 +38,9 @@ export interface RosterScope {
 }
 
 export interface RosterRow {
+  /** Of the record. */
   id: string | null;
+  userId: string;
   username: string;
   name: string;
   image: string | null;
@@ -73,7 +75,7 @@ function rosterCte(scope: RosterScope, search?: string) {
   return Prisma.sql`
     roster as (
       select * from (
-        select r.id, u.username, u.name, u.image, u.email, own."mentorUsername",
+        select r.id, u.id as "userId", u.username, u.name, u.image, u.email, own."mentorUsername",
           coalesce(r.attended, false) as attended, r."attendedDuration",
           coalesce(r.data, '{}') as data, r."createdAt", r."updatedAt",
           case

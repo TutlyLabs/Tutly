@@ -90,8 +90,8 @@ export const attendanceMarkSchema = z.enum(["THERE", "EARLY", "AWAY"]);
 const overviewClassSchema = z.object({
   id: z.string(),
   courseId: z.string(),
-  /** Its place in the course, from 1. */
-  number: z.number().int(),
+  /** Empty for a class with a name between two numbered ones. */
+  number: z.number().int().nullable(),
   title: z.string(),
   heldAt: z.date(),
   hasTime: z.boolean(),
