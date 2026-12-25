@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { db } from "@tutly/db";
+
+import type { Classroom, TestUser } from "./harness/factories";
+import type { Api } from "./harness/session";
+import { DRIVE } from "./harness/course";
+import { expectDenied } from "./harness/expect";
+import { createClassroom } from "./harness/factories";
+import { fakeService } from "./harness/services";
+import { as } from "./harness/session";
+
+const YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+const intro = { at: 0, title: "Intro" };
+const stack = { at: 400, title: "The call stack" };
+
+let room: Classroom;
+let instructor: Api;
+beforeEach(async () => {
+  room = await createClassroom();
+  instructor = await as(room.instructor);
+});
+
+const chaptersFor = async (user: TestUser, id = room.cls.id) =>
+  (await (await as(user)).classes.getClassDetails({ id })).video.chapters;
+
+const save = (over: object = {}) =>
+  instructor.classes.updateClass({
+    classId: room.cls.id,
+    courseId: room.course.id,
+    classTitle: "Class",
+    videoLink: YOUTUBE,
+    videoType: "YOUTUBE",
+    ...over,
+  });
+
+describe("chapters of a class", () => {
+  it("are written by staff and read by everybody in the course", async () => {
+    const classId = room.cls.id;
+    expect(await chaptersFor(room.student)).toEqual([]);
+    await instructor.classPage.setChapters({
+      classId,
+      chapters: [stack, { at: 0, title: "  Intro " }, { at: 400, title: "x" }],
+    });
+    expect(await chaptersFor(room.student)).toEqual([intro, stack]);
+    expect(await chaptersFor(room.mentor)).toEqual([intro, stack]);
+
+    await instructor.classPage.setChapters({ classId, chapters: [] });
+    expect(await chaptersFor(room.student)).toEqual([]);
+  });
+
+  it("can be added while watching, by two people at once", async () => {
+    const classId = room.cls.id;
+    const add = (at: number, title: string) =>
+      instructor.classPage.addChapter({ classId, at, title });
+    await Promise.all([
+      add(400, "The call stack"),
+      add(0, "Start"),
+      add(9, "x"),
+    ]);
+    expect(await add(0, "Intro")).toEqual([
+      intro,
+      { at: 9, title: "x" },
+      stack,
+    ]);
+  });
+
+  it("come with a new class, and leave with the old video", async () => {
+    const { id } = await instructor.classes.createClass({
+      courseId: room.course.id,
+      classTitle: "The event loop",
+      videoLink: DRIVE,
+      videoType: "DRIVE",
+      chapters: [stack, intro],
+    });
+    expect(await chaptersFor(room.student, id)).toEqual([intro, stack]);
+
+    await save({ chapters: [intro] });
+    await save({ classTitle: "Another name" });
+    expect(await chaptersFor(room.student)).toEqual([intro]);
+    await save({ videoLink: `${YOUTUBE}_`, chapters: [stack] });
+    expect(await chaptersFor(room.student)).toEqual([stack]);
+    await save({ videoLink: DRIVE, videoType: "DRIVE" });
+    expect(await chaptersFor(room.student)).toEqual([]);
+  });
+
+  it("ignore what an older version may have stored", async () => {
+    await db.video.update({
+      where: { id: room.cls.videoId },
+      data: { timeStamps: { "0:00": "Intro" } },
+    });
+    expect(await chaptersFor(room.student)).toEqual([]);
+  });
+
+  it("can only be changed by those who run the course", async () => {
+    const other = await createClassroom();
+    for (const user of [room.student, room.mentor, other.instructor]) {
+      const { classPage } = await as(user);
+      const classId = room.cls.id;
+      await expectDenied(classPage.setChapters({ classId, chapters: [intro] }));
+      await expectDenied(classPage.addChapter({ classId, ...intro }));
+    }
+    expect(await chaptersFor(room.student)).toEqual([]);
+  });
+});
+
+describe("looking up a link", () => {
+  const lookUp = (link: string) => instructor.classPage.lookUpLink({ link });
+
+  it("finds the title of a YouTube video", async () => {
+    const calls = fakeService("https://www.youtube.com", () =>
+      Response.json({ title: "The event loop" }),
+    );
+    expect(await lookUp("youtu.be/dQw4w9WgXcQ?t=5")).toMatchObject({
+      link: { kind: "YOUTUBE", id: "dQw4w9WgXcQ" },
+      title: "The event loop",
+      access: "OPEN",
+    });
+    expect(new URL(calls[0]!.url).searchParams.get("url")).toBe(YOUTUBE);
+  });
+
+  it.each([
+    [200, "OPEN", "Class & 52"],
+    [302, "PRIVATE", null],
+    [404, "MISSING", null],
+    [500, "UNKNOWN", null],
+  ])("says who can open a file in Drive: %i", async (status, access, title) => {
+    fakeService(
+      "https://drive.google.com",
+      () =>
+        new Response("<title>Class &amp; 52.mp4 - Google Drive</title>", {
+          status,
+          headers: { location: "https://accounts.google.com/ServiceLogin" },
+        }),
+    );
+    expect(await lookUp(DRIVE)).toMatchObject({ access, title });
+  });
+
+  it("asks nobody about other pages, and works while a service is down", async () => {
+    expect(await lookUp("https://example.edu/a.mp4")).toEqual({
+      link: { kind: "OTHER", url: "https://example.edu/a.mp4" },
+      title: null,
+      access: "UNKNOWN",
+    });
+    expect(await lookUp("not a link")).toMatchObject({ link: null });
+    fakeService("https://www.youtube.com", () => {
+      throw new Error("offline");
+    });
+    expect(await lookUp(YOUTUBE)).toMatchObject({ access: "UNKNOWN" });
+  });
+
+  it("is for staff", async () => {
+    for (const user of [room.student, room.mentor])
+      await expectDenied((await as(user)).classPage.lookUpLink({ link: "x" }));
+  });
+});

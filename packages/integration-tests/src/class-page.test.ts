@@ -64,7 +64,7 @@ describe("the class page", () => {
       video: {
         type: "DRIVE",
         embedId: "1AbCdEfGhIjKlMn",
-        can: { resume: false, jumpToChapter: false, length: false },
+        can: { resume: false, jumpToChapter: true, length: false },
       },
     });
   });

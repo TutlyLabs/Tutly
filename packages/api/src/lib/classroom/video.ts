@@ -1,4 +1,5 @@
 import type { VideoStatus, VideoType } from "@tutly/db/browser";
+import { driveEmbed, recogniseLink } from "@tutly/utils/video-link";
 
 import type { VideoAbilities } from "../../schemas/classroom";
 
@@ -7,23 +8,6 @@ export interface VideoFields {
   videoLink: string | null;
   status: VideoStatus;
   hlsPlaylistUrl: string | null;
-}
-
-const YOUTUBE_ID =
-  /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:\S*&)?v=|(?:embed|v|e|live|shorts)\/))([\w-]{11})(?![\w-])/i;
-const DRIVE_ID =
-  /(?:drive|docs)\.google\.com\/\S*?(?:\/d\/|[?&]id=)([\w-]{10,})/i;
-
-/** Live classes keep their meeting link here, so only recordings count. */
-const ZOOM_RECORDING = /\/rec(?:ording)?\//i;
-
-function webAddress(link: string): string | null {
-  try {
-    const { protocol, href } = new URL(link);
-    return protocol === "https:" || protocol === "http:" ? href : null;
-  } catch {
-    return null;
-  }
 }
 
 export interface Playback {
@@ -40,30 +24,24 @@ export function playbackOf(video: VideoFields): Playback | null {
       ? { src: video.hlsPlaylistUrl, embedId: null, openUrl: null }
       : null;
   }
-  const link = video.videoLink?.trim() ?? "";
-  const pattern = { YOUTUBE: YOUTUBE_ID, DRIVE: DRIVE_ID, ZOOM: null }[
-    video.videoType
-  ];
-  const embedId = pattern?.exec(link)?.[1] ?? null;
-  if (embedId) {
-    return video.videoType === "DRIVE"
-      ? {
-          src: `https://drive.google.com/file/d/${embedId}/preview`,
-          embedId,
-          openUrl: `https://drive.google.com/file/d/${embedId}/view`,
-        }
-      : {
-          src: `https://www.youtube.com/embed/${embedId}`,
-          embedId,
-          openUrl: `https://www.youtube.com/watch?v=${embedId}`,
-        };
-  }
-  if (video.videoType === "ZOOM" && !ZOOM_RECORDING.test(link)) return null;
-  const openUrl = webAddress(link);
-  return openUrl ? { src: null, embedId: null, openUrl } : null;
+  const link = recogniseLink(video.videoLink);
+  // Live classes keep their meeting link here, so only recordings count.
+  if (!link || link.kind === "MEETING") return null;
+  if (video.videoType === "ZOOM" && link.kind !== "ZOOM_RECORDING") return null;
+  const { url: openUrl } = link;
+  if (link.kind !== video.videoType)
+    return { src: null, embedId: null, openUrl };
+  return {
+    src:
+      link.kind === "DRIVE"
+        ? driveEmbed(link)
+        : `https://www.youtube.com/embed/${link.id}`,
+    embedId: link.id,
+    openUrl,
+  };
 }
 
-/** The players that report a position and can jump to one. */
+/** The players that report a position. */
 const HAS_POSITION: readonly VideoType[] = ["HLS", "YOUTUBE"];
 
 export const reportsPosition = (video: VideoFields) =>
@@ -75,7 +53,8 @@ export function abilitiesOf(
   const canSeek = reportsPosition(video);
   return {
     resume: canSeek,
-    jumpToChapter: canSeek,
+    // Drive's player reports nothing, but it can be loaded at a second.
+    jumpToChapter: canSeek || Boolean(playbackOf(video)?.src),
     length: video.duration !== null && video.duration > 0,
   };
 }
