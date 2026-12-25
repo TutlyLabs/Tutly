@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 import NoDataFound from "@/components/NoDataFound";
 import NewAttachmentPage from "@/app/(protected)/courses/class/_components/NewAssignments";
-import { isEvaluated } from "@/lib/evaluated";
+import { evaluationLabel, isEvaluated } from "@/lib/evaluated";
 import { cn } from "@tutly/utils";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 
@@ -582,11 +582,6 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
                             );
                           }
 
-                          const total = submission.points.reduce(
-                            (sum: number, point: any) => sum + point.score,
-                            0,
-                          );
-
                           return (
                             <Badge
                               key={index}
@@ -599,7 +594,7 @@ export default function AssignmentBoard({ courses, assignments, userId }: any) {
                               }}
                             >
                               <Trophy className="h-3 w-3" />
-                              {isClickable ? `Score: ${total}` : "Submitted"}
+                              {evaluationLabel(submission)}
                             </Badge>
                           );
                         },

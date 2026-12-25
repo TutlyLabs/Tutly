@@ -17,7 +17,7 @@ vi.mock("@/app/(protected)/courses/class/_components/NewAssignments", () => ({
 
 import AssignmentBoard from "./AssignmentBoard";
 
-const mark = { id: "point-1", score: 8, category: "STYLING" };
+const mark = { id: "point-1", score: 8, maxScore: null, category: "OTHER" };
 
 function render(submissions: object[], { role = "STUDENT", search = "" } = {}) {
   page.role = role;
@@ -64,6 +64,17 @@ describe("a student's assignment", () => {
     expect(render([submission])).toContain("Under review");
   });
 
+  it("shows the result of each attempt", () => {
+    const board = render([
+      { points: [mark], review: null },
+      { points: [{ ...mark, score: 9 }], review: null },
+      { points: [], review: { status: "REVIEWED" } },
+    ]);
+    expect(board).toContain("Evaluated, 8/10");
+    expect(board).toContain("Evaluated, 9/10");
+    expect(board).toMatch(/Evaluated<\/span>/);
+  });
+
   it("is found by the filter that matches what the badge says", () => {
     const marked = [{ points: [mark], review: null }];
     expect(render(marked, { search: "filter=reviewed" })).toContain(
@@ -87,5 +98,6 @@ describe("the staff view", () => {
     );
     expect(board).toContain("2 evaluated");
     expect(board).toContain("1 under review");
+    expect(board).not.toContain("Evaluated,");
   });
 });

@@ -250,7 +250,7 @@ export const assignmentsRouter = createTRPCRouter({
           submissionDate: true,
           overallFeedback: true,
           points: {
-            select: { id: true, score: true, category: true },
+            select: { id: true, score: true, maxScore: true, category: true },
           },
           review: { select: { status: true } },
         };
