@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import type { Prisma } from "@tutly/db/browser";
+import { Prisma } from "@tutly/db/client";
 
 import type { RosterRow, RosterScope } from "../lib/attendance";
 import type { TRPCContext } from "../trpc";
@@ -19,6 +19,7 @@ import { createAttendanceOnce } from "../lib/attendance-writes";
 import {
   requireClassManageAccess,
   requireClassReadAccess,
+  requireCourseManageAccess,
   requireUser,
   requireUsernameInOrganization,
 } from "../lib/authorization";
@@ -29,6 +30,8 @@ import {
   permissionProcedure,
   protectedProcedure,
 } from "../trpc";
+import { saveReport, uploadContext } from "../lib/attendance-report";
+import { saveReportSchema, uploadContextSchema } from "../schemas/attendance";
 
 type StudentData = {
   Duration: number;
@@ -169,6 +172,33 @@ export const attendanceRouter = createTRPCRouter({
       return { attendance, attendanceUploaded };
     }),
 
+  /** For reading reports in the browser: people, settled names, classes. */
+  uploadContext: permissionProcedure("attendance", "create")
+    .input(uploadContextSchema)
+    .query(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      return uploadContext(ctx.db, input.courseId);
+    }),
+
+  /** One class at a time, so that one bad file never holds up the others. */
+  saveReport: permissionProcedure("attendance", "create")
+    .input(saveReportSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { id, courseId } = await requireClassManageAccess(
+        ctx,
+        input.classId,
+      );
+      const { username } = ctx.session.user;
+      const saved = await saveReport(
+        ctx.db,
+        { id, courseId: courseId! },
+        input,
+        username,
+      );
+      recordAct(ctx.db, { type: "attendance.changed", classId: id });
+      return saved;
+    }),
+
   getMyCourseAttendance: protectedProcedure
     .input(z.object({ courseId: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -195,11 +225,14 @@ export const attendanceRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await requireClassManageAccess(ctx, input.classId);
 
-      const attendance = await ctx.db.attendance.deleteMany({
-        where: {
-          classId: input.classId,
-        },
-      });
+      const [attendance] = await ctx.db.$transaction([
+        ctx.db.attendance.deleteMany({ where: { classId: input.classId } }),
+        ctx.db.class.update({
+          where: { id: input.classId },
+          data: { attendanceReport: Prisma.DbNull },
+          select: { id: true },
+        }),
+      ]);
 
       recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return attendance;
