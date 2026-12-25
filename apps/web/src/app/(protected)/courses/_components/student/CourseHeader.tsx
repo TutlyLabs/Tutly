@@ -16,7 +16,7 @@ export function CourseHeader({ outline }: { outline: Outline }) {
       <SubjectLogo
         course={course.title}
         size={56}
-        className="self-start md:self-center"
+        className="self-start max-md:!size-11 md:self-center"
       />
       <div className="min-w-0 flex-1">
         <h1 className="text-[1.375rem] leading-tight font-[650] tracking-[-0.035em] text-balance md:text-[1.625rem]">

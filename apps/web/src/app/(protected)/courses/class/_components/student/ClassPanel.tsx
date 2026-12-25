@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronRight, FileText, Link2, Video } from "lucide-react";
 
 import {
+  allClassesWords,
   classHref,
   classWords,
   markWords,
@@ -112,17 +113,21 @@ function Work({
   details: ClassDetails;
   outline: Outline;
 }) {
-  const work = [...outline.classes, ...outline.coming].find(
-    (item) => item.id === details.id,
-  )?.work;
+  const isIt = (item: { id: string }) => item.id === details.id;
+  const coming = outline.coming.find(isIt);
+  const work = (coming ?? outline.classes.find(isIt))?.work;
   const files = details.attachments.filter(
     (item) => item.attachmentType !== "ASSIGNMENT",
   );
   if (!work?.length && files.length === 0) {
     return (
       <p className="text-muted-foreground m-auto max-w-55 py-10 text-center">
-        <b className="text-foreground text-item block">Nothing to hand in</b>
-        This class has no assignment. Your notes stay with it.
+        <b className="text-foreground text-item block">
+          {coming ? "Nothing to hand in yet" : "Nothing to hand in"}
+        </b>
+        {coming
+          ? "An assignment for this class shows up here."
+          : "This class has no assignment. Your notes stay with it."}
       </p>
     );
   }
@@ -292,12 +297,13 @@ function kindOf({ attachmentType, link }: ClassDetails["attachments"][number]) {
 
 /** The folder of this class in teaching order, coming classes last. */
 function ClassList({
-  outline: { course, classes, coming },
+  outline,
   classId,
 }: {
   outline: Outline;
   classId: string;
 }) {
+  const { course, classes, coming } = outline;
   const everything = [...[...classes].reverse(), ...coming];
   const current = everything.find((item) => item.id === classId);
   const folder = current?.folder ?? null;
@@ -340,7 +346,7 @@ function ClassList({
         href={`/courses/detail?id=${course.id}`}
         className="text-muted-foreground text-small hover:text-foreground mt-auto inline-flex items-center gap-1 font-medium"
       >
-        All {everything.length} classes
+        {allClassesWords(outline)}
         <ChevronRight className="size-4" aria-hidden />
       </Link>
     </>

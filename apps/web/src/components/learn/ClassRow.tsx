@@ -15,6 +15,10 @@ export type OutlineWork = OutlineClass["work"][number];
 export const classHref = (courseId: string, classId: string) =>
   `/courses/class?id=${courseId}&classId=${classId}`;
 
+/** Counts the classes held so far, like the head of the course page. */
+export const allClassesWords = ({ classes }: Outline) =>
+  classes.length > 1 ? `All ${classes.length} classes` : "All classes";
+
 export const markWords = (score: number, maxScore: number | null) =>
   maxScore
     ? `${score} of ${maxScore}`
@@ -87,7 +91,7 @@ export function ClassRow({
               (attended.minutes
                 ? `You stayed ${attended.minutes} min`
                 : "You were there")}
-            {attended === false && !item.recorded && "Missed"}
+            {attended === false && "Missed"}
           </Parts>
         </span>
         {item.work.map((work) => (

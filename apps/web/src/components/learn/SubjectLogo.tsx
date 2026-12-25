@@ -12,7 +12,7 @@ export function SubjectLogo({
   className?: string;
 }) {
   const { logo, icon: Icon } = subjectOf(course);
-  const inner = Math.round(size * (size >= 40 ? 0.62 : 0.66));
+  const inner = size >= 40 ? 0.62 : 0.66;
   return (
     <span
       className={cn(
@@ -25,8 +25,10 @@ export function SubjectLogo({
         <img
           src={`/figures/logos/${logo}.svg`}
           alt=""
-          width={inner}
-          height={inner}
+          width={Math.round(size * inner)}
+          height={Math.round(size * inner)}
+          className="aspect-square h-auto"
+          style={{ width: `${inner * 100}%` }}
         />
       ) : (
         <Icon size={size * 0.5} aria-hidden />
