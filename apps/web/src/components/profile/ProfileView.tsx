@@ -163,12 +163,19 @@ const PLATFORM_ICONS: Record<
   },
 };
 
-export function ProfileView({ profile }: { profile: Profile }) {
+export function ProfileView({
+  profile,
+  asVisitor = false,
+}: {
+  profile: Profile;
+  /** Shows the page the way somebody without an account gets it. */
+  asVisitor?: boolean;
+}) {
   const { data: session } = useClientSession();
   const router = useRouter();
   const utils = api.useUtils();
   const isOwnProfile = profile.isSelf;
-  const isLoggedIn = !!session?.user;
+  const isLoggedIn = !asVisitor && !!session?.user;
   const personId = profile.id;
   const address = profile.handle ?? profile.username;
 
