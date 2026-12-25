@@ -40,7 +40,8 @@ export function dayName(date: Date, now = new Date()) {
 /** "6:00 pm" */
 export const timeOfDay = (date: Date) => clock(date).toLowerCase();
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capital = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 export interface Due {
   day: string;
