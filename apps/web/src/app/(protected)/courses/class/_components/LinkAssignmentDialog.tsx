@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   CalendarDays,
@@ -26,8 +27,10 @@ import {
 } from "@tutly/ui/dialog";
 import { Input } from "@tutly/ui/input";
 import { Skeleton } from "@tutly/ui/skeleton";
+import { useDebounce } from "@tutly/hooks";
 import { cn } from "@tutly/utils";
 import { useRefresh } from "@/hooks/use-refresh";
+import { Pagination } from "@/components/table/Pagination";
 import { api } from "@/trpc/react";
 
 const MODE_META: Record<
@@ -115,9 +118,12 @@ export default function LinkAssignmentDialog({
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const utils = api.useUtils();
-  const { data, isLoading } = api.attachments.getUnlinkedAssignments.useQuery(
-    { courseId },
-    { enabled: open },
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const debounced = useDebounce(search.trim(), 300);
+  const { data, isLoading } = api.attachments.listUnlinkedAssignments.useQuery(
+    { courseId, search: debounced || undefined, page, limit: pageSize },
+    { enabled: open, placeholderData: keepPreviousData },
   );
 
   const linkMutation = api.attachments.linkAssignmentToClass.useMutation({
@@ -133,17 +139,6 @@ export default function LinkAssignmentDialog({
       toast.error(error.message || "Failed to link assignment");
     },
   });
-
-  const filtered = useMemo(() => {
-    const list = data ?? [];
-    if (!search.trim()) return list;
-    const q = search.trim().toLowerCase();
-    return list.filter((a) =>
-      [a.title, a.course?.title].some((s) =>
-        (s ?? "").toLowerCase().includes(q),
-      ),
-    );
-  }, [data, search]);
 
   const handleLink = () => {
     if (!selectedId) return;
@@ -169,7 +164,10 @@ export default function LinkAssignmentDialog({
           <Search className="text-muted-foreground/70 absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search assignments..."
             className="pl-9"
           />
@@ -182,7 +180,7 @@ export default function LinkAssignmentDialog({
                 <Skeleton key={i} className="h-14 w-full rounded-lg" />
               ))}
             </div>
-          ) : filtered.length === 0 ? (
+          ) : !data?.total ? (
             <div className="text-muted-foreground py-12 text-center text-sm">
               No unlinked assignments found.
               <div className="mt-1 text-xs">
@@ -191,7 +189,7 @@ export default function LinkAssignmentDialog({
             </div>
           ) : (
             <ul className="divide-border divide-y">
-              {filtered.map((a) => {
+              {data.items.map((a) => {
                 const meta = getModeMeta(a.submissionMode);
                 const Icon = meta.Icon;
                 const isSelected = selectedId === a.id;
@@ -245,6 +243,19 @@ export default function LinkAssignmentDialog({
             </ul>
           )}
         </div>
+
+        {data && data.totalPages > 1 && (
+          <Pagination
+            currentPage={page}
+            totalPages={data.totalPages}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        )}
 
         <DialogFooter>
           <Button
