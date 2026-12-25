@@ -1,0 +1,202 @@
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { Organization } from "@tutly/db";
+import { db } from "@tutly/db";
+
+import type { TestUser } from "./harness/factories";
+import { expectError } from "./harness/expect";
+import { createOrganization, createUser } from "./harness/factories";
+import { as, Browser } from "./harness/session";
+import { outbox } from "./harness/stubs/resend";
+
+const PASSWORD = "correct-horse-battery";
+const NEW_PASSWORD = "a-brand-new-password";
+
+let organization: Organization;
+let user: TestUser;
+let browser: Browser;
+
+beforeAll(async () => {
+  organization = await createOrganization();
+});
+
+async function freshUser() {
+  user = await createUser(organization, { password: PASSWORD });
+  browser = new Browser();
+}
+
+const canSignIn = async (identifier: string, password: string) =>
+  (await new Browser().signIn(identifier, password)).ok;
+
+describe("sign-in", () => {
+  beforeAll(freshUser);
+
+  it.each([
+    ["username", () => user.username],
+    ["username in another case", () => user.username.toLowerCase()],
+    ["email", () => user.email!],
+  ])("accepts an existing account by %s", async (_label, identifier) => {
+    const visitor = new Browser();
+    expect((await visitor.signIn(identifier(), PASSWORD)).status).toBe(200);
+
+    const profile = await visitor.api.users.getUserProfile.query();
+    expect(profile?.id).toBe(user.id);
+  });
+
+  it("loads the role and organisation into the session", async () => {
+    await browser.signIn(user.username, PASSWORD);
+    const { currentUser } =
+      await browser.api.dashboard.getStudentDashboardData.query();
+    expect(currentUser).toMatchObject({
+      id: user.id,
+      role: "STUDENT",
+      organizationId: organization.id,
+    });
+  });
+
+  it("rejects a wrong password without creating a session", async () => {
+    const before = await db.session.count({ where: { userId: user.id } });
+    const visitor = new Browser();
+    expect((await visitor.signIn(user.username, "not-the-password")).ok).toBe(
+      false,
+    );
+    expect(await db.session.count({ where: { userId: user.id } })).toBe(before);
+    await expect(visitor.api.users.getUserProfile.query()).rejects.toThrow();
+  });
+
+  it("rejects an unknown account", async () => {
+    expect(await canSignIn("NOBODY_HERE", PASSWORD)).toBe(false);
+  });
+});
+
+describe("sign-out", () => {
+  beforeAll(freshUser);
+
+  it("ends the session", async () => {
+    await browser.signIn(user.username, PASSWORD);
+    expect(await db.session.count({ where: { userId: user.id } })).toBe(1);
+
+    expect((await browser.auth("/sign-out", {})).ok).toBe(true);
+
+    expect(await db.session.count({ where: { userId: user.id } })).toBe(0);
+    await expect(browser.api.users.getUserProfile.query()).rejects.toThrow();
+  });
+});
+
+describe("disabled account", () => {
+  beforeAll(freshUser);
+
+  it("loses its sessions, cannot come back, and can be re-enabled", async () => {
+    const instructor = await createUser(organization, { role: "INSTRUCTOR" });
+    await browser.signIn(user.username, PASSWORD);
+
+    await (await as(instructor)).users.disableUser({ id: user.id });
+    expect(
+      (await db.user.findUniqueOrThrow({ where: { id: user.id } })).disabledAt,
+    ).not.toBeNull();
+    await expect(browser.api.users.getUserProfile.query()).rejects.toThrow();
+
+    const returning = new Browser();
+    await returning.signIn(user.username, PASSWORD);
+    await expect(returning.api.users.getUserProfile.query()).rejects.toThrow();
+    expect(await db.session.count({ where: { userId: user.id } })).toBe(0);
+
+    await (await as(instructor)).users.disableUser({ id: user.id });
+    const restored = new Browser();
+    await restored.signIn(user.username, PASSWORD);
+    expect((await restored.api.users.getUserProfile.query())?.id).toBe(user.id);
+  });
+});
+
+describe("password change", () => {
+  beforeAll(freshUser);
+
+  it("needs the current password", async () => {
+    const api = await as(user);
+    const change = { password: NEW_PASSWORD, confirmPassword: NEW_PASSWORD };
+    await expect(api.users.changePassword(change)).rejects.toThrow();
+    await expect(
+      api.users.changePassword({ ...change, oldPassword: "not-the-password" }),
+    ).rejects.toThrow();
+    expect(await canSignIn(user.username, PASSWORD)).toBe(true);
+  });
+
+  it("needs a matching confirmation", async () => {
+    await expectError(
+      (await as(user)).users.changePassword({
+        oldPassword: PASSWORD,
+        password: NEW_PASSWORD,
+        confirmPassword: `${NEW_PASSWORD}-typo`,
+      }),
+      "BAD_REQUEST",
+    );
+  });
+
+  it("replaces the password", async () => {
+    await (
+      await as(user)
+    ).users.changePassword({
+      oldPassword: PASSWORD,
+      password: NEW_PASSWORD,
+      confirmPassword: NEW_PASSWORD,
+    });
+    expect(await canSignIn(user.username, PASSWORD)).toBe(false);
+    expect(await canSignIn(user.username, NEW_PASSWORD)).toBe(true);
+  });
+
+  it("sets a first password for an account that has none", async () => {
+    const passwordless = await createUser(organization);
+    await (
+      await as(passwordless)
+    ).users.changePassword({
+      password: NEW_PASSWORD,
+      confirmPassword: NEW_PASSWORD,
+    });
+    expect(await canSignIn(passwordless.username, NEW_PASSWORD)).toBe(true);
+  });
+});
+
+describe("password reset", () => {
+  beforeAll(freshUser);
+
+  it("works once, through the emailed link", async () => {
+    const response = await browser.auth("/request-password-reset", {
+      email: user.email,
+      redirectTo: "/reset-password",
+    });
+    expect(response.ok).toBe(true);
+
+    const email = outbox.find(({ to }) => to.includes(user.email!));
+    const token = /\/reset-password\/([^"?\s]+)/.exec(email?.body ?? "")?.[1];
+    expect(token).toBeTruthy();
+
+    const reset = { token, newPassword: NEW_PASSWORD };
+    expect((await browser.auth("/reset-password", reset)).ok).toBe(true);
+    expect(await canSignIn(user.username, PASSWORD)).toBe(false);
+    expect(await canSignIn(user.username, NEW_PASSWORD)).toBe(true);
+
+    expect((await browser.auth("/reset-password", reset)).ok).toBe(false);
+  });
+
+  it("sends nothing for an unknown address", async () => {
+    const before = outbox.length;
+    await browser.auth("/request-password-reset", {
+      email: "nobody@example.test",
+      redirectTo: "/reset-password",
+    });
+    expect(outbox).toHaveLength(before);
+  });
+
+  it("can be done by an instructor of the same organisation", async () => {
+    const instructor = await createUser(organization, { role: "INSTRUCTOR" });
+    const student = await createUser(organization, { password: PASSWORD });
+    await (
+      await as(instructor)
+    ).users.instructor_resetPassword({
+      email: student.email!,
+      newPassword: NEW_PASSWORD,
+    });
+    expect(await canSignIn(student.username, PASSWORD)).toBe(false);
+    expect(await canSignIn(student.username, NEW_PASSWORD)).toBe(true);
+  });
+});

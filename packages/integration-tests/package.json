@@ -1,0 +1,37 @@
+{
+  "name": "@tutly/integration-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix",
+    "test:integration": "vitest run",
+    "test:integration:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@trpc/client": "11.36.0",
+    "@trpc/server": "11.36.0",
+    "@tutly/api": "workspace:*",
+    "@tutly/auth": "workspace:*",
+    "@tutly/db": "workspace:*",
+    "@tutly/eslint-config": "workspace:*",
+    "@tutly/storage": "workspace:*",
+    "@tutly/typescript-config": "workspace:*",
+    "@types/pg": "^8.15.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "bcryptjs": "^3.0.3",
+    "eslint": "^9.39.5",
+    "flydrive": "^2.2.0",
+    "next": "^16.5.0",
+    "pg": "^8.16.3",
+    "prisma": "^7.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "superjson": "2.2.7",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
