@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { QuestionContent } from "@tutly/utils/papers";
+import type { ContentOf, QuestionContent } from "@tutly/utils/papers";
 import { db } from "@tutly/db";
 import { fingerprintOf } from "@tutly/utils/papers";
 import { readPasted } from "@tutly/utils/papers/import";
@@ -12,10 +12,7 @@ import { createClassroom, createUser } from "./harness/factories";
 import { createPaper, fromNow, QUESTIONS, seat } from "./harness/papers";
 import { as } from "./harness/session";
 
-const choice = (
-  text: string,
-  right = "1",
-): Extract<QuestionContent, { kind: "SINGLE_CHOICE" }> => ({
+const choice = (text: string, right = "1"): ContentOf<"SINGLE_CHOICE"> => ({
   kind: "SINGLE_CHOICE",
   text,
   body: {
