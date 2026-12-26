@@ -30,11 +30,14 @@ it("keeps tags that are only talked about", () => {
   expect(flat("One<br>Two")).toBe("<p>One<br>Two</p>");
 });
 
-it("turns rows of a table into lines, and ticks into text", () => {
+it("turns rows of a table into lines, and keeps ticks", () => {
   expect(flat("| Tag | Use |\n| --- | --- |\n| p | text |")).toBe(
     "<p>Tag | Use</p><p>p | text</p>",
   );
-  expect(flat("- [x] done\n- [ ] open")).toContain("[x] done");
+  expect(flat("- [x] done\n- [ ] **open**")).toBe(
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true">done</li><li data-type="taskItem" data-checked="false"><strong>open</strong></li></ul>',
+  );
+  expect(flat("- [x] done\n- a word")).toContain("[x] done");
 });
 
 it("keeps the size of a picture", () => {

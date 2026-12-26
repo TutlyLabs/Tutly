@@ -18,6 +18,14 @@ const reader = new Marked({
     html: ({ text }) =>
       /^<(br|img)\b[^>]*>\s*$/i.test(text) ? text : escape(text),
     checkbox: ({ checked }) => (checked ? "[x] " : "[ ] "),
+    list({ items }) {
+      if (!items.every(({ task }) => task)) return false;
+      const rows = items.map(({ checked, tokens }) => {
+        const text = this.parser.parse(tokens).replace(/\[[x ]\] /, "");
+        return `<li data-type="taskItem" data-checked="${Boolean(checked)}">${text}</li>`;
+      });
+      return `<ul data-type="taskList">${rows.join("")}</ul>`;
+    },
     table({ header, rows }) {
       return [header, ...rows]
         .map((row) =>
