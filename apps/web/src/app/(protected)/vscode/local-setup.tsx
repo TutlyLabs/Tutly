@@ -58,7 +58,7 @@ export function LocalSetup({
             </Button>
           }
         >
-          The code of this one is on your own disk, and a terminal opens it.
+          The code is on your computer. Open this page there.
         </EmptyPage>
       </div>
       <div className="mx-auto max-w-[40rem] px-6 pt-8 pb-12 max-md:hidden">

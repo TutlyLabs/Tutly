@@ -4,6 +4,7 @@ import {
   type SandpackFiles,
   type SandpackPredefinedTemplate,
   SandpackProvider,
+  useSandpack,
 } from "@codesandbox/sandpack-react";
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +20,7 @@ import { api } from "@/trpc/react";
 import { DraftProvider } from "./drafts/DraftProvider";
 import { DraftStatus } from "./drafts/DraftStatus";
 import { AssignmentFirst } from "./ide/AssignmentFirst";
+import { filesToOpen } from "./ide/filesToOpen";
 import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
 import { IDEProvider, useIDE } from "./ide/ideStore";
@@ -95,7 +97,11 @@ const Playground = ({
           options={{ bundlerURL: bundlerUrl }}
         >
           <IDEProvider>
-            <AutoOpenEntry startingFiles={startingFiles} template={template} />
+            <AutoOpenEntry
+              startingFiles={startingFiles}
+              template={template}
+              opensAll={isNew && assignmentId !== undefined}
+            />
             {isNew ? (
               <NewStudio
                 template={template}
@@ -191,14 +197,23 @@ function NewStudio({
 function AutoOpenEntry({
   startingFiles,
   template,
+  opensAll,
 }: {
   startingFiles: SandpackFiles;
   template: SandpackPredefinedTemplate;
+  opensAll: boolean;
 }) {
   const { openFile, state } = useIDE();
+  const { files } = useSandpack().sandpack;
 
   useEffect(() => {
     if (state.layout.type === "pane" && state.layout.tabs.length > 0) return;
+    if (opensAll) {
+      const all = filesToOpen(files);
+      // The one opened last is in front.
+      for (const path of [...all, ...all.slice(0, 1)]) openFile(path);
+      return;
+    }
     const preferred =
       template === "static"
         ? ["/index.html", "/index.js", "/styles.css"]

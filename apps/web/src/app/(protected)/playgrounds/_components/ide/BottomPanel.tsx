@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -25,6 +26,7 @@ import {
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
+import { PlainContext } from "./ideOptions";
 import { useIDE } from "./ideStore";
 import "./sandpack-overrides.css";
 
@@ -46,6 +48,7 @@ export default function BottomPanel({
   const { state, setBottomActive, toggleBottom, setBottomPosition } = useIDE();
   const collapsed = state.bottomPanel.collapsed;
   const position = state.bottomPanel.position;
+  const isPlain = useContext(PlainContext);
   const { sandpack } = useSandpack();
 
   const hasTestFiles = useMemo(
@@ -86,11 +89,19 @@ export default function BottomPanel({
   useEffect(() => {
     if (state.bottomPanel.active === "tests" && !hasTestFiles) {
       setBottomActive("console");
+      // Choosing it opens it, and there is nothing in it yet.
+      if (isPlain) toggleBottom();
     }
     if (state.bottomPanel.active === "problems") {
       setBottomActive("console");
     }
-  }, [state.bottomPanel.active, hasTestFiles, setBottomActive]);
+  }, [
+    state.bottomPanel.active,
+    hasTestFiles,
+    isPlain,
+    setBottomActive,
+    toggleBottom,
+  ]);
 
   const onClear = () => {
     if (state.bottomPanel.active === "console" && isStatic) {
@@ -152,20 +163,30 @@ export default function BottomPanel({
                 </button>
               </>
             )}
+          {!isPlain && (
+            <IconButton
+              tooltip={
+                position === "preview"
+                  ? "Move below editor"
+                  : "Move below preview"
+              }
+              onClick={() =>
+                setBottomPosition(position === "preview" ? "editor" : "preview")
+              }
+            >
+              <MoveHorizontal className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
           <IconButton
             tooltip={
-              position === "preview"
-                ? "Move below editor"
-                : "Move below preview"
+              isPlain
+                ? collapsed
+                  ? "Open the console"
+                  : "Close the console"
+                : collapsed
+                  ? "Expand Panel"
+                  : "Collapse Panel"
             }
-            onClick={() =>
-              setBottomPosition(position === "preview" ? "editor" : "preview")
-            }
-          >
-            <MoveHorizontal className="h-3.5 w-3.5" />
-          </IconButton>
-          <IconButton
-            tooltip={collapsed ? "Expand Panel" : "Collapse Panel"}
             shortcut="⌘J"
             onClick={toggleBottom}
           >

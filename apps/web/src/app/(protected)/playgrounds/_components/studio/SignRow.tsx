@@ -1,5 +1,7 @@
 import { Undo2 } from "lucide-react";
 
+import { cn } from "@tutly/utils";
+
 import { signsFor } from "./signs";
 
 const KEY =
@@ -34,7 +36,7 @@ export function SignRow({
           type="button"
           onPointerDown={stay}
           onClick={() => onSign(sign === "Tab" ? "  " : sign)}
-          className={KEY}
+          className={cn(KEY, sign === "Tab" && "min-w-13")}
         >
           {sign}
         </button>

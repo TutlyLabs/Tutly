@@ -17,6 +17,5 @@ export const HTML_STARTER: Record<string, string> = {
   margin: 2rem;
 }
 `,
-  "/index.js": `console.log("Welcome to Tutly Playgrounds");
-`,
+  "/index.js": "",
 };

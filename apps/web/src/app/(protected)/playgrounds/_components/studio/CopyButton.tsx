@@ -55,8 +55,13 @@ export function CopyButton({
 /** Whose it is, until there is something to lose. */
 export function SharedBy({ name, given }: { name: string; given: DraftFiles }) {
   const { files } = useSandpack().sandpack;
+  const { isPending, has } = useFeatures();
+  const canCopy = isPending || has("engagement.playgroundDrafts");
   const isChanged = Object.entries(given).some(
     ([path, code]) => files[path]?.code !== code,
   );
-  return isChanged ? "Make a copy to keep your changes" : `By ${name}`;
+  if (!isChanged) return `By ${name}`;
+  return canCopy
+    ? "Make a copy to keep your changes"
+    : "Your changes are not kept";
 }

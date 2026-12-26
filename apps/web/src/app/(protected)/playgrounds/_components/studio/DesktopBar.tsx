@@ -1,46 +1,42 @@
 "use client";
 
-import { Maximize, Settings2, WandSparkles } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 
 import { Button } from "@tutly/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@tutly/ui/dropdown-menu";
 
 import { type Studio, StudioBar } from "./StudioBar";
 
 const say = (event: string) => () =>
-  window.dispatchEvent(new CustomEvent(event));
+  void window.dispatchEvent(new CustomEvent(event));
 
-const toggleFullscreen = () =>
-  void (document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen());
-
-const TOOLS = [
-  {
-    label: "Tidy up the code",
-    icon: WandSparkles,
-    run: say("tutly:format-document"),
-  },
-  { label: "Settings", icon: Settings2, run: say("tutly:open-settings") },
-  { label: "Whole screen", icon: Maximize, run: toggleFullscreen },
-];
-
-export function DesktopBar({ studio }: { studio: Studio }) {
-  return (
-    <StudioBar studio={studio}>
-      {TOOLS.map(({ label, icon: Icon, run }) => (
+export const DesktopBar = ({ studio }: { studio: Studio }) => (
+  <StudioBar studio={studio}>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <Button
-          key={label}
           variant="ghost"
           size="icon"
-          aria-label={label}
-          title={label}
-          onClick={run}
+          aria-label="More"
           className="text-muted-foreground"
         >
-          <Icon className="size-4.5" />
+          <Ellipsis />
         </Button>
-      ))}
-      {studio.action && <div className="ml-2">{studio.action}</div>}
-    </StudioBar>
-  );
-}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={say("tutly:format-document")}>
+          Tidy up the code
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={say("tutly:open-settings")}>
+          Settings
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+    {studio.action && <div className="ml-2">{studio.action}</div>}
+  </StudioBar>
+);

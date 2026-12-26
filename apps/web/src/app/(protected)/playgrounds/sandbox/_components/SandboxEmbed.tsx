@@ -7,6 +7,7 @@ import {
 import { useEffect, useMemo } from "react";
 
 import { AssignmentFirst } from "@/app/(protected)/playgrounds/_components/ide/AssignmentFirst";
+import { filesToOpen } from "@/app/(protected)/playgrounds/_components/ide/filesToOpen";
 import IDEShell from "@/app/(protected)/playgrounds/_components/ide/IDEShell";
 import type { EditableScope } from "@/app/(protected)/playgrounds/_components/ide/ideOptions";
 import {
@@ -79,7 +80,10 @@ function SandboxEmbedInner({
 
   return (
     <>
-      <AutoOpenInitial />
+      <AutoOpenInitial
+        opensAll={studio !== undefined && Boolean(assignment)}
+        allowList={editableScope.allowList}
+      />
       {assignment && <AssignmentFirst />}
 
       <div className="bg-background relative h-full min-h-0 w-full overflow-hidden">
@@ -97,7 +101,13 @@ function SandboxEmbedInner({
   );
 }
 
-function AutoOpenInitial() {
+function AutoOpenInitial({
+  opensAll,
+  allowList,
+}: {
+  opensAll: boolean;
+  allowList?: string[] | null;
+}) {
   const { sandpack } = useSandpack();
   const { openFile, state } = useIDE();
   const instructorMode = useInstructorMode();
@@ -125,6 +135,15 @@ function AutoOpenInitial() {
       if (activeFromProps && sandpack.files[activeFromProps]) {
         openFile(activeFromProps);
       }
+      return;
+    }
+
+    const all = opensAll
+      ? filesToOpen(sandpack.files, (path) => allowList?.includes(path) ?? true)
+      : [];
+    if (all.length > 0) {
+      // The one opened last is in front.
+      for (const path of [...all, ...all.slice(0, 1)]) openFile(path);
       return;
     }
 

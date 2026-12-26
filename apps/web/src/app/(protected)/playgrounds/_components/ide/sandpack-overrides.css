@@ -29,11 +29,10 @@
 }
 
 /* Force Sandpack components to inherit our background color so the
-   loading screen doesn't flash a different shade. */
+   loading screen doesn't flash a different shade. A page without a colour of
+   its own stands on white, as in every browser. */
 .sp-wrapper,
 .sp-layout,
-.sp-preview-container,
-.sp-preview-iframe,
 .sp-tests,
 .sp-console-wrapper {
   background: transparent !important;

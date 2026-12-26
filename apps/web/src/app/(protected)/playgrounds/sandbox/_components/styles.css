@@ -37,12 +37,6 @@
   background: rgba(0, 0, 0, 1) !important;
   backdrop-filter: blur(12px) !important;
 }
-.sp-preview-container {
-  background: rgba(0, 0, 0, 0.95) !important;
-  backdrop-filter: blur(12px) !important;
-  border-radius: 8px !important;
-}
-
 .sp-tabs-scrollable-container {
   background: linear-gradient(
     -90deg,
