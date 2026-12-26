@@ -15,6 +15,9 @@ const KEPT_DAYS = 90;
 const AT_ONCE = 1_000;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
+/** Only what looks like this can be found in a text. */
+const canBeFound = (id: string) => new RegExp(`^${UUID}$`).test(id);
+
 type Remove = (key: string) => Promise<unknown>;
 
 const fromStorage: Remove = (key) =>
@@ -88,7 +91,8 @@ export async function removeDeletedFiles(
       ]),
     );
     for (const { id, internalName, fileType } of files) {
-      if (used.has(id.toLowerCase()) || used.has(storedId(internalName))) {
+      const names = [id.toLowerCase(), storedId(internalName)];
+      if (names.some((name) => !canBeFound(name) || used.has(name))) {
         kept++;
         continue;
       }

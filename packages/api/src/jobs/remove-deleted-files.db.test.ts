@@ -134,6 +134,17 @@ describe.skipIf(!url && !process.env.CI)("files that were deleted", () => {
     ]);
   });
 
+  it("stay when their name is one that no search would find", async () => {
+    await addFile("odd-id", { id: `old-${tag}` });
+    await addFile("odd-name", { internalName: `holiday-${tag}.png` });
+    remove.mockClear();
+    await removeDeletedFiles(db, { now, remove });
+    expect(remove).not.toHaveBeenCalled();
+    expect(await left()).toEqual(
+      expect.arrayContaining(["odd-id", "odd-name"]),
+    );
+  });
+
   it("stay in the list while the storage does not answer", async () => {
     await addFile("again");
     const down = () => Promise.reject(new Error("down"));
