@@ -34,6 +34,8 @@ const itemSchema = z.object({
   /** Work that is opened instead of run: elsewhere, or a file of the owner. */
   link: z.string().nullable(),
   fileId: z.string().nullable(),
+  /** What the code of a project needs to run, such as `static` or `react`. */
+  template: z.string().nullable().default(null),
   picture: z.string().nullable(),
   showsFeedback: z.boolean(),
 });
@@ -44,12 +46,15 @@ export function parseWork(value: unknown): WorkItem[] {
   return value.flatMap((item) => itemSchema.safeParse(item).data ?? []);
 }
 
+const skillNames = z.array(z.string()).catch([]);
+
 export const HAND_IN = {
   id: true,
   submissionLink: true,
   submissionDate: true,
   overallFeedback: true,
   feedbackSharedById: true,
+  skills: true,
   points: {
     select: {
       category: true,
@@ -213,10 +218,13 @@ export async function getWork(
       kind:
         fileKind?.kind ?? (item.link ? ("LINK" as const) : ("RUN" as const)),
       link: opened,
+      /** A plain web page. It starts at once, so it can stand in for a picture. */
+      isPage: item.template === "static",
       picture: picture ?? (isPicture ? opened : null),
       feedback: item.showsFeedback ? agreed : null,
       ...(handIn ? proofOf(handIn) : { reviewedAt: null, testsPassed: false }),
       madeAt: handIn?.submissionDate ?? null,
+      skills: skillNames.parse(handIn?.skills),
       assignment: showsCollege ? (handIn?.assignment.title ?? null) : null,
       course: showsCollege && handIn ? courseOf(handIn) : null,
       // Only the owner learns why others do not see it.

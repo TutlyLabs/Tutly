@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayCountsText, weekLine, type Streak } from "./words";
+import { dayCountsText, streakLabel, weekLine, type Streak } from "./words";
 
 /** `x` done, `.` open, `-` a holiday, from Monday 14 December. */
 const week = (
@@ -74,6 +74,15 @@ describe("the line about the week", () => {
     expect(say(".......", 3, { hasClasses: false })).toContain(
       "There is no class this week",
     );
+  });
+
+  it("explains the number in the top bar", () => {
+    expect(streakLabel({ run: 16, runWeeks: 5 })).toBe(
+      "16 active days, 5 weeks without a gap",
+    );
+    expect(streakLabel({ run: 3, runWeeks: 1 })).toBe("3 active days");
+    expect(streakLabel({ run: 1, runWeeks: 1 })).toBe("1 active day");
+    expect(streakLabel({ run: 0, runWeeks: 0 })).toBe("Your week");
   });
 
   it("counts the day once it is there", () => {

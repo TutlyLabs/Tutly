@@ -13,7 +13,7 @@ const LOGOS: [RegExp, string][] = [
   [/\bmern\b|\breact\b/i, "react"],
   [/\bnext[. ]?js\b/i, "nextjs"],
   [/\bnode(\.?js)?\b/i, "nodejs"],
-  [/\bspring\b/i, "spring"],
+  [/\bspring (boot|framework)\b/i, "spring"],
   [/\btypescript\b/i, "typescript"],
   [/\bjavascript\b|\bjs\b/i, "javascript"],
   [/\bjava\b/i, "java"],
@@ -65,18 +65,6 @@ export const LOGO_CHOICES = [
 
 const chosenLogo = (image: string | null | undefined) =>
   LOGO_CHOICES.find(({ logo }) => logoImage(logo) === image)?.logo;
-
-/** Playgrounds and coding platforms only help in such a course. */
-export function isAboutCode(courseTitle: string) {
-  const { logo, icon } = subjectOf(courseTitle);
-  return (
-    Boolean(logo) ||
-    [Binary, CodeXml, Database].includes(icon) ||
-    /\b(cod(e|ing)|program(s|ming|mer)?|software|app development)\b/i.test(
-      courseTitle,
-    )
-  );
-}
 
 /** What a course is about: chosen by staff, or as far as its title says it. */
 export function subjectOf(courseTitle: string, image?: string | null): Subject {

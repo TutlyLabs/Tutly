@@ -9,165 +9,118 @@
     <script type="module">
       import { loadSandpackClient } from "/sandpack-client.mjs";
 
-      const IN_PAGE_TIMEOUT_MS = 45_000;
-      window.__phase = "boot";
+      const TEST_FILE = /\.(test|spec)\.[tj]sx?$/;
+      const RESULTS = new Set(["test_end", "file_error", "total_test_end"]);
+      window.__phase = "ready";
 
-      function finalize(payload) {
-        if (window.__results) return;
-        window.__phase = "finalized";
-        window.__results = payload;
-      }
+      const until = (isDone, timeoutMs) =>
+        new Promise((resolve) => {
+          const start = Date.now();
+          const timer = setInterval(() => {
+            if (!isDone() && Date.now() - start < timeoutMs) return;
+            clearInterval(timer);
+            resolve();
+          }, 50);
+        });
 
-      const TEST_FILE_RE = /\.(test|spec)\.[tj]sx?$/;
-
-      try {
-        window.__phase = "fetching-manifest";
-        const manifest = await fetch("/manifest.json").then((r) => r.json());
-
-        const testFiles = Object.keys(manifest.files ?? {}).filter((p) =>
-          TEST_FILE_RE.test(p),
-        );
-        if (testFiles.length === 0) {
-          finalize({
-            testsByPath: {},
-            fileErrors: [],
-            noTestsInManifest: true,
-          });
-          throw new Error("__SHORT_CIRCUIT__");
+      /** Another origin than the bundler: its page cannot reach this one. */
+      window.runTests = async ({ manifest, bundlerUrl, key, timeoutMs }) => {
+        const files = manifest.files ?? {};
+        if (!Object.keys(files).some((path) => TEST_FILE.test(path))) {
+          return { testsByPath: {}, fileErrors: [], noTestsInManifest: true };
         }
-
-        window.__phase = "loading-client";
-        const iframe = document.getElementById("sandbox");
-        const client = await loadSandpackClient(
-          iframe,
-          {
-            files: manifest.files ?? {},
-            template: manifest.template ?? "vanilla",
-            ...(manifest.dependencies
-              ? { dependencies: manifest.dependencies }
-              : {}),
-            ...(manifest.customSetup
-              ? { customSetup: manifest.customSetup }
-              : {}),
-            ...(manifest.entry ? { entry: manifest.entry } : {}),
-          },
-          {
-            bundlerURL: `${window.location.origin}/sandpack/`,
-            showOpenInCodeSandbox: false,
-          },
-        );
-        window.__phase = "client-ready";
 
         const testsByPath = {};
         const fileErrors = [];
         const bundlerErrors = [];
+        let isBundled = false;
+        let hasCompileError = false;
+        let initialized = 0;
+        let isFinished = false;
+        let isTampered = false;
 
-        let bundlerDone = false;
-        let bundlerHadCompileError = false;
-        let testInitCount = 0;
+        window.__phase = "loading-client";
+        const client = await loadSandpackClient(
+          document.getElementById("sandbox"),
+          {
+            files,
+            template: manifest.template ?? "vanilla",
+            dependencies: manifest.dependencies,
+            customSetup: manifest.customSetup,
+            entry: manifest.entry,
+          },
+          { bundlerURL: bundlerUrl, showOpenInCodeSandbox: false },
+        );
 
-        const unsubscribe = client.listen((msg) => {
-          if (msg.type === "done") {
-            bundlerDone = true;
-            if (msg.compilatonError) bundlerHadCompileError = true;
-          } else if (msg.type === "action" && msg.action === "show-error") {
+        client.listen((message) => {
+          // Results count only from the bundler, never from the code it runs.
+          if (message.key !== key) {
+            if (message.type === "test" && RESULTS.has(message.event)) {
+              isTampered = true;
+            }
+            return;
+          }
+          if (message.type === "done") {
+            isBundled = true;
+            if (message.compilatonError) hasCompileError = true;
+          } else if (
+            message.type === "action" &&
+            message.action === "show-error"
+          ) {
             bundlerErrors.push({
-              path: msg.path ?? "(unknown)",
-              error: { message: msg.message ?? msg.title ?? "compile error" },
+              path: message.path ?? "(unknown)",
+              error: {
+                message: message.message ?? message.title ?? "compile error",
+              },
             });
-          } else if (msg.type === "test") {
-            if (msg.event === "initialize_tests") {
-              testInitCount += 1;
-            } else if (msg.event === "add_file") {
-              testsByPath[msg.path] ??= [];
-            } else if (msg.event === "remove_file") {
-              delete testsByPath[msg.path];
-            } else if (msg.event === "file_error") {
-              fileErrors.push({ path: msg.path, error: msg.error });
-            } else if (msg.event === "test_end") {
-              const path = msg.test.path;
-              testsByPath[path] ??= [];
-              const i = testsByPath[path].findIndex(
-                (t) =>
-                  t.name === msg.test.name &&
-                  JSON.stringify(t.blocks) === JSON.stringify(msg.test.blocks),
+          } else if (message.type === "test") {
+            const { event, path, error, test } = message;
+            if (event === "initialize_tests") initialized += 1;
+            else if (event === "add_file") testsByPath[path] ??= [];
+            else if (event === "remove_file") delete testsByPath[path];
+            else if (event === "file_error") fileErrors.push({ path, error });
+            else if (event === "total_test_end") isFinished = true;
+            else if (event === "test_end") {
+              const tests = (testsByPath[test.path] ??= []);
+              const same = tests.findIndex(
+                (other) =>
+                  other.name === test.name &&
+                  JSON.stringify(other.blocks) === JSON.stringify(test.blocks),
               );
-              if (i >= 0) testsByPath[path][i] = msg.test;
-              else testsByPath[path].push(msg.test);
-            } else if (msg.event === "total_test_end") {
-              unsubscribe();
-              finalize({ testsByPath, fileErrors });
+              if (same >= 0) tests[same] = test;
+              else tests.push(test);
             }
           }
         });
 
-        setTimeout(() => {
-          unsubscribe();
-          finalize({
-            testsByPath,
-            fileErrors: fileErrors.length ? fileErrors : bundlerErrors,
-            timedOut: true,
-          });
-        }, IN_PAGE_TIMEOUT_MS);
-
-        window.__phase = "waiting-for-bundler-done";
-        await new Promise((resolve) => {
-          if (bundlerDone) return resolve();
-          const start = Date.now();
-          const tick = setInterval(() => {
-            if (bundlerDone || Date.now() - start > 20_000) {
-              clearInterval(tick);
-              resolve();
-            }
-          }, 100);
-        });
-
-        // Compile error => test runner never starts; finalize fast.
-        if (bundlerHadCompileError || bundlerErrors.length) {
-          unsubscribe();
-          finalize({
+        window.__phase = "bundling";
+        await until(() => isBundled, 20_000);
+        // After a compile error the tests never start.
+        if (hasCompileError || bundlerErrors.length > 0) {
+          return {
             testsByPath: {},
             fileErrors: bundlerErrors.length
               ? bundlerErrors
-              : [
-                  {
-                    path: "(bundler)",
-                    error: {
-                      message:
-                        "bundler reported a compile error but did not provide details",
-                    },
-                  },
-                ],
-          });
-          throw new Error("__SHORT_CIRCUIT__");
+              : [{ path: "(bundler)", error: { message: "compile error" } }],
+            isTampered,
+          };
         }
 
-        // Sandpack emits initialize_tests twice; only the 2nd accepts run-all-tests.
-        window.__phase = "waiting-for-test-init";
-        await new Promise((resolve) => {
-          const start = Date.now();
-          const tick = setInterval(() => {
-            if (testInitCount >= 2 || Date.now() - start > 10_000) {
-              clearInterval(tick);
-              resolve();
-            }
-          }, 100);
-        });
-
-        window.__phase = "dispatching-run-all-tests";
+        // It says so twice; only after the second time it takes the order.
+        window.__phase = "waiting-for-tests";
+        await until(() => initialized >= 2, 10_000);
         client.dispatch({ type: "run-all-tests" });
-        window.__phase = "awaiting-results";
-      } catch (err) {
-        if (err && err.message === "__SHORT_CIRCUIT__") {
-          // already finalized
-        } else {
-          finalize({
-            testsByPath: {},
-            fileErrors: [],
-            bootError: String(err && err.stack ? err.stack : err),
-          });
-        }
-      }
+        window.__phase = "running-tests";
+        await until(() => isFinished, timeoutMs);
+        window.__phase = "finished";
+        return {
+          testsByPath,
+          fileErrors:
+            isFinished || fileErrors.length ? fileErrors : bundlerErrors,
+          timedOut: !isFinished,
+          isTampered,
+        };
+      };
     </script>
   </body>
 </html>

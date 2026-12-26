@@ -1,3 +1,4 @@
+export * from "./badges";
 export * from "./days";
 export * from "./features";
 export * from "./league";

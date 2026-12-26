@@ -7,6 +7,7 @@ import { Check, ChevronRight, Clock } from "lucide-react";
 import { markWords } from "@/components/learn/ClassRow";
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { WorkRow } from "@/components/learn/WorkRow";
+import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { dayName } from "@/lib/when";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -123,6 +124,7 @@ export default function StudentAssignments() {
     );
   return (
     <div className="mx-auto max-w-[73.5rem]">
+      <PhoneTitle>Assignments</PhoneTitle>
       {data.items.length === 0 ? (
         <EmptyPage thing="memo" title="No assignment yet">
           The first one comes with your first class. You see it here and on your
@@ -255,13 +257,13 @@ function Assignments({ own: { items, courses, average } }: { own: Own }) {
         <div>{tab === "all" ? all : one(tab)}</div>
       </div>
       <aside className="max-lg:mt-8">
-        <WhereYouStand courses={courses} average={average} />
+        <YourProgress courses={courses} average={average} />
       </aside>
     </div>
   );
 }
 
-function WhereYouStand({
+function YourProgress({
   courses,
   average,
 }: {
@@ -274,7 +276,7 @@ function WhereYouStand({
     { name: "Average mark", value: <OutOf value={average} of={10} /> },
   ];
   return (
-    <Panel title="Where you stand">
+    <Panel title="Your progress">
       {courses.length > 1 ? (
         <Facts
           items={[
