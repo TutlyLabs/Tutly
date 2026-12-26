@@ -39,7 +39,7 @@ import { authClient } from "@/server/auth/client";
 interface UserPageProps {
   data: Record<string, any>[];
   totalItems: number;
-  userRole?: "INSTRUCTOR" | "MENTOR";
+  userRole?: "INSTRUCTOR" | "MENTOR" | "ADMIN";
   isAdmin?: boolean;
 }
 

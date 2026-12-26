@@ -23,7 +23,7 @@ interface TabViewProps {
   mentorName: string;
   menteeName: string;
   courseId: string;
-  userRole: "INSTRUCTOR" | "MENTOR";
+  userRole: "INSTRUCTOR" | "MENTOR" | "ADMIN";
 }
 
 export default function TabView({
