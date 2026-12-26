@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, Pencil, Play } from "lucide-react";
 
+import { FileChip } from "@/components/notes/FileChip";
+import { VoiceChip } from "@/components/notes/VoiceChip";
 import { Marked } from "@/components/saved/Marked";
 import {
   placeHref,
@@ -14,6 +16,7 @@ import {
   type SavedItem,
 } from "@/components/saved/place";
 import { clickedSecond } from "@/components/tiptap-node/video-time-node/video-time-node-extension";
+import { noteFiles } from "@/lib/note-files";
 import { excerpt, notePictures, noteText } from "@/lib/note-text";
 import { plural } from "@/lib/plural";
 import { onDay } from "@/lib/when";
@@ -30,7 +33,8 @@ const ContentPreview = dynamic(() => import("@/components/ContentPreview"), {
   loading: () => <Skeleton className="h-24 rounded-xl" />,
 });
 
-const PICTURES = 3;
+/** Of each kind, then "+2". */
+const SHOWN = 3;
 
 /** The own text below the name makes it a note, the mark on the right shows the bookmark. */
 export function SavedRow({
@@ -121,7 +125,7 @@ type Note = NonNullable<SavedItem["note"]>;
 function Glimpse({ note, asked }: { note: Note; asked: string }) {
   const text = noteText(note);
   const pictures = notePictures(note.descriptionJson);
-  const more = pictures.length - PICTURES;
+  const files = noteFiles(note.descriptionJson);
   return (
     <>
       {text && (
@@ -131,7 +135,7 @@ function Glimpse({ note, asked }: { note: Note; asked: string }) {
       )}
       {pictures.length > 0 && (
         <p className="mt-2.5 flex flex-wrap items-center gap-2">
-          {pictures.slice(0, PICTURES).map((src) => (
+          {pictures.slice(0, SHOWN).map((src) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={src}
@@ -141,16 +145,34 @@ function Glimpse({ note, asked }: { note: Note; asked: string }) {
               className="bg-soft h-19 w-29 rounded-xl object-cover"
             />
           ))}
-          {more > 0 && (
-            <span className="text-muted-foreground text-small font-semibold">
-              +{more}
-            </span>
-          )}
+          <More of={pictures.length} />
         </p>
+      )}
+      {files.length > 0 && (
+        // Above the row, which opens the note.
+        <div className="relative z-10 mt-2.5 flex w-fit max-w-full flex-wrap items-center gap-2">
+          {files
+            .slice(0, SHOWN)
+            .map((file) =>
+              file.kind === "VOICE" ? (
+                <VoiceChip key={file.fileId} file={file} />
+              ) : (
+                <FileChip key={file.fileId} file={file} asked={asked} />
+              ),
+            )}
+          <More of={files.length} />
+        </div>
       )}
     </>
   );
 }
+
+const More = ({ of: count }: { of: number }) =>
+  count > SHOWN && (
+    <span className="text-muted-foreground text-small font-semibold">
+      +{count - SHOWN}
+    </span>
+  );
 
 function OpenNote({
   item,

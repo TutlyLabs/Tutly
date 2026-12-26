@@ -15,8 +15,9 @@ import {
 
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { MAX_FILE_SIZE, useFileUpload } from "@/components/useFileUpload";
+import { useFileAddress } from "@/hooks/use-file-address";
 import { fileKind, type FileKind } from "@/lib/file-kind";
-import { openExternalUrl } from "@/lib/native-files";
+import { openWhenKnown } from "@/lib/native-files";
 import { onDay } from "@/lib/when";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -214,14 +215,7 @@ function FileRow({
 }) {
   const utils = api.useUtils();
   const refresh = () => utils.drive.listFiles.invalidate();
-  const open = api.fileupload.getDownloadUrl.useMutation({
-    onSuccess: (answer) => {
-      const url = typeof answer === "string" ? answer : answer?.signedUrl;
-      if (url) void openExternalUrl(url);
-      else toast.failed("open the file");
-    },
-    onError: (error) => toast.failed("open the file", error),
-  });
+  const address = useFileAddress(id);
   const restore = api.drive.restoreFile.useMutation({
     onSuccess: refresh,
     onError: () => toast.failed("bring the file back"),
@@ -233,6 +227,10 @@ function FileRow({
     },
     onError: () => toast.failed("delete the file"),
   });
+  const open = () =>
+    openWhenKnown(address).catch((error: unknown) =>
+      toast.failed("open the file", error),
+    );
   const Icon = ICONS[fileKind(name)];
   return (
     <Row
@@ -245,8 +243,7 @@ function FileRow({
       title={
         <button
           type="button"
-          disabled={open.isPending}
-          onClick={() => open.mutate({ fileId: id })}
+          onClick={open}
           className="max-w-full cursor-pointer truncate underline-offset-4 after:absolute after:inset-0 hover:underline"
         >
           {name}
