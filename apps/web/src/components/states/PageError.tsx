@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Button } from "@tutly/ui/button";
 import { EmptyPage } from "@tutly/ui/empty-page";
 import { LoadError } from "@tutly/ui/empty-state";
+import { SaidHere } from "@tutly/ui/said-here";
 
 /**
  * Wrong address, deleted, or not for this person. One page for all three: the
@@ -37,7 +38,10 @@ export function PageError({
   return (
     <div className="mx-auto max-w-[73.5rem]">
       {REFUSED.includes(error?.data?.code ?? "") ? (
-        <NothingHere />
+        <>
+          <SaidHere />
+          <NothingHere />
+        </>
       ) : (
         <LoadError onRetry={onRetry} />
       )}
