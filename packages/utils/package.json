@@ -55,6 +55,10 @@
     "./playground-starter": {
       "types": "./src/playground-starter.ts",
       "default": "./src/playground-starter.ts"
+    },
+    "./title-of-code": {
+      "types": "./src/title-of-code.ts",
+      "default": "./src/title-of-code.ts"
     }
   },
   "scripts": {
