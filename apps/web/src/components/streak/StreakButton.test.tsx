@@ -191,14 +191,15 @@ describe("the streak in the top bar", () => {
 
   it("shows the number, and no zero before the first day", async () => {
     await show();
+    const label = () =>
+      document.querySelector("button")?.getAttribute("aria-label");
     expect(text()).toBe("4 days");
+    expect(label()).toBe("4 active days");
     server.run = 0;
     await act(() => client.invalidateQueries());
     await wait(10);
     expect(text()).toBe("");
-    expect(document.querySelector("button")?.getAttribute("aria-label")).toBe(
-      "Your week",
-    );
+    expect(label()).toBe("Your week");
   });
 
   it("says once when today starts to count", async () => {

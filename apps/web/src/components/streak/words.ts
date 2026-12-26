@@ -12,6 +12,10 @@ const inWords = (n: number) => NUMBERS[n] ?? String(n);
 export const daysText = (count: number) =>
   `${count} ${count === 1 ? "day" : "days"}`;
 
+/** Says what the number counts, because it can include an empty day. */
+export const streakLabel = ({ run }: Pick<Streak, "run">) =>
+  run > 0 ? `${run} active ${run === 1 ? "day" : "days"}` : "Your week";
+
 const weekdayOf = (day: string) => fullDate(startOfDay(day)).split(",")[0]!;
 
 function holidayText(days: Week["days"], pace: number, target: number) {

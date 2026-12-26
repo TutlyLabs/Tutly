@@ -13,9 +13,11 @@ import {
   SheetTrigger,
 } from "@tutly/ui/sheet";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@tutly/ui/tooltip";
+
 import { StreakPanel } from "./StreakPanel";
 import { useStreak } from "./use-streak";
-import { daysText } from "./words";
+import { streakLabel } from "./words";
 
 /** The panel is read first, so no choice in it starts with the focus. */
 const focusPanel = (event: Event) => {
@@ -30,11 +32,12 @@ export function StreakButton({ isStudent }: { isStudent: boolean }) {
   const [isOpen, setOpen] = useState(false);
   if (!streak) return null;
   const { run } = streak;
+  const label = streakLabel(streak);
 
   const button = (
     <button
       type="button"
-      aria-label={run > 0 ? `Your streak: ${daysText(run)}` : "Your week"}
+      aria-label={label}
       className="hover:bg-soft data-[state=open]:bg-soft relative flex h-10.5 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 font-semibold transition-colors duration-150 after:absolute after:-inset-0.5"
     >
       <Flame
@@ -71,7 +74,12 @@ export function StreakButton({ isStudent }: { isStudent: boolean }) {
     </Sheet>
   ) : (
     <Popover open={isOpen} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{button}</PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>{button}</PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
       <PopoverContent
         align="end"
         sideOffset={8}
