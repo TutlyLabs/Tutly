@@ -41,7 +41,7 @@ export function Facts({
           className="flex justify-between gap-3 py-1.5 text-[0.90625rem]"
         >
           <dt className="text-muted-foreground">{name}</dt>
-          <dd className="font-semibold">{value}</dd>
+          <dd className="shrink-0 font-semibold">{value}</dd>
         </div>
       ))}
     </dl>
