@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
 
 import { api } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
@@ -10,6 +9,7 @@ import { LoadError } from "@tutly/ui/empty-state";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 
 import { chatTime } from "./chats";
+import { PaneSearch } from "./Pane";
 import { plainText } from "./text";
 
 const SHORTEST = 2;
@@ -33,30 +33,12 @@ export function SearchMessages({
   );
   return (
     <>
-      <label className="border-line flex items-center gap-3 border-b px-4.5 py-2">
-        <Search
-          className="text-muted-foreground size-4.25 shrink-0"
-          aria-hidden
-        />
-        <input
-          autoFocus
-          type="search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => event.key === "Escape" && onClose()}
-          placeholder="Search this chat"
-          aria-label="Search this chat"
-          className="placeholder:text-muted-foreground h-9 min-w-0 flex-1 bg-transparent outline-none! [&::-webkit-search-cancel-button]:hidden"
-        />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close the search"
-          className="text-muted-foreground hover:text-foreground grid size-9 cursor-pointer place-items-center rounded-full"
-        >
-          <X className="size-4.5" aria-hidden />
-        </button>
-      </label>
+      <PaneSearch
+        label="Search this chat"
+        value={text}
+        onChange={setText}
+        onClose={onClose}
+      />
       <div className="min-h-0 flex-1 overflow-y-auto px-4.5 py-2">
         {isOn && isError && (
           <LoadError onRetry={() => void refetch()} className="my-3" />

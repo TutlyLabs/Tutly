@@ -6,6 +6,7 @@ export const NOTICE_KINDS = {
   assignments: ["ASSIGNMENT_CREATED"],
   marks: ["ASSIGNMENT_REVIEWED"],
   messages: ["DIRECT_MESSAGE", "CHAT_MENTION"],
+  college: ["COLLEGE_NOTICE"],
 } as const satisfies Record<string, readonly SendableEvent[]>;
 
 export type NoticeKind = keyof typeof NOTICE_KINDS;

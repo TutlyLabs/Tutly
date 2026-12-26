@@ -8,6 +8,8 @@ import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { ChatList, ChatListSkeleton } from "@/components/chat/ChatList";
 import { Conversation } from "@/components/chat/Conversation";
 import { NewMessage } from "@/components/chat/NewMessage";
+import { NoticesPane } from "@/components/college-notices/NoticesPane";
+import { NOTICES } from "@/components/college-notices/words";
 import { useIsPhone } from "@/hooks/use-is-phone";
 import { useLayoutOptions } from "@/hooks/use-layout-options";
 import { api } from "@/trpc/react";
@@ -30,13 +32,17 @@ export function Chats() {
   const { data, isError, refetch } = api.chat.list.useQuery(undefined, {
     refetchInterval: LIST_EVERY_MS,
   });
+  const chosen = data?.chats.find(({ id }) => id === asked);
+  const byDefault = isPhone === false && !chosen;
+  const showsNotices =
+    data?.notices != null &&
+    (asked === NOTICES || (byDefault && data.chats.length === 0));
   const active =
-    data?.chats.find(({ id }) => id === asked) ??
-    (isPhone === false ? data?.chats[0] : undefined);
+    chosen ?? (byDefault && !showsNotices ? data?.chats[0] : undefined);
   // An open chat has a phone for itself.
   useLayoutOptions({
     hideCrisp: isPhone ?? false,
-    hideSidebar: isPhone === true && active !== undefined,
+    hideSidebar: isPhone === true && (active !== undefined || showsNotices),
   });
 
   const open = (chatId: string) => {
@@ -53,8 +59,8 @@ export function Chats() {
     onSuccess: ({ groupId }) => openNew(groupId),
     onError: () => toast.failed("open the chat"),
   });
-  const write = ({ id }: ChatPerson) => {
-    if (!direct.isPending) direct.mutate({ targetUserId: id });
+  const writeTo = (targetUserId: string) => {
+    if (!direct.isPending) direct.mutate({ targetUserId });
   };
 
   // The top bar says it on a desktop.
@@ -84,7 +90,7 @@ export function Chats() {
       </div>
     );
   }
-  if (data.chats.length + data.mentors.length === 0) {
+  if (data.chats.length + data.mentors.length === 0 && !data.notices) {
     return (
       <div className="mx-auto max-w-[73.5rem]">
         {heading}
@@ -104,10 +110,19 @@ export function Chats() {
     <ChatList
       list={data}
       myId={user.id}
-      activeId={active?.id ?? null}
+      activeId={showsNotices ? NOTICES : (active?.id ?? null)}
       onOpen={open}
-      onWrite={write}
+      onWrite={({ id }: ChatPerson) => writeTo(id)}
       onNew={() => setWriting(true)}
+    />
+  );
+  const toList = () => router.replace(HOME, { scroll: false });
+  const notices = showsNotices && (
+    <NoticesPane
+      canWrite={data.notices?.canWrite ?? false}
+      isPhone={isPhone}
+      onBack={toList}
+      onAsk={writeTo}
     />
   );
   const conversation = active && (
@@ -116,7 +131,7 @@ export function Chats() {
       chat={active}
       user={user}
       isPhone={isPhone}
-      onBack={() => router.replace(HOME, { scroll: false })}
+      onBack={toList}
     />
   );
 
@@ -125,7 +140,7 @@ export function Chats() {
       <>
         {heading}
         {list}
-        {conversation}
+        {notices || conversation}
         {dialog}
       </>
     );
@@ -135,7 +150,7 @@ export function Chats() {
     <div className="mx-auto -mb-10 grid h-[calc(100%+2.5rem)] max-w-[73.5rem] grid-cols-[15rem_minmax(0,1fr)] gap-5 lg:grid-cols-[19.75rem_minmax(0,1fr)] lg:gap-6">
       {heading}
       {list}
-      {conversation}
+      {notices || conversation}
       {dialog}
     </div>
   );

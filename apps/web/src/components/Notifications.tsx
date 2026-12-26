@@ -12,6 +12,7 @@ import {
   Filter,
   Mail,
   MailOpen,
+  Megaphone,
   MessageSquare,
   RefreshCcw,
   Smartphone,
@@ -82,6 +83,7 @@ export const NOTIFICATION_HREF_MAP: Record<
     obj.groupId ? `/community?g=${obj.groupId}` : `/community`,
   DIRECT_MESSAGE: (obj: causedObjects) =>
     obj.groupId ? `/community?g=${obj.groupId}` : `/community`,
+  COLLEGE_NOTICE: () => `/community?g=notices`,
 };
 
 const DEFAULT_NOTIFICATION_CONFIG = {
@@ -192,6 +194,16 @@ const NOTIFICATION_TYPES: Record<
     bgColor: "bg-teal-500/10",
     getLink: (obj) => ({
       href: NOTIFICATION_HREF_MAP.DIRECT_MESSAGE(obj),
+      external: false,
+    }),
+  },
+  COLLEGE_NOTICE: {
+    label: "College notices",
+    icon: Megaphone,
+    color: "text-gray-500",
+    bgColor: "bg-gray-500/10",
+    getLink: (obj) => ({
+      href: NOTIFICATION_HREF_MAP.COLLEGE_NOTICE(obj),
       external: false,
     }),
   },

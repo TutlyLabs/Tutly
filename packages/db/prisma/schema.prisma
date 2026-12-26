@@ -266,6 +266,8 @@ enum GroupType {
   MENTOR
   DIRECT
   CUSTOM
+  /// Notices of a college. Only `lib/college-notices` may read them.
+  COLLEGE
 }
 
 enum MemberRole {
@@ -441,6 +443,7 @@ enum NotificationEvent {
   CUSTOM_MESSAGE
   CHAT_MENTION
   DIRECT_MESSAGE
+  COLLEGE_NOTICE
 }
 
 model Notification {
