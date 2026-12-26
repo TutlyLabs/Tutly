@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { minuteWords } from "@/components/plan/words";
 import { useHeading } from "@/components/shell/heading";
+import { choicesOf } from "@/lib/focus/task";
 import { doneOn, sumSince } from "@/lib/focus/timer";
 import { useTimer } from "@/lib/focus/use-focus";
 import { todayOf } from "@/lib/planner/entries";
@@ -94,7 +95,11 @@ export default function FocusPage() {
     <div className="mx-auto max-w-[73.5rem]">
       <div className="gap-4 md:grid md:grid-cols-[minmax(0,1fr)_19.5rem]">
         {showsChoice ? (
-          <Choose open={open} now={now} onStart={() => setChoosing(false)} />
+          <Choose
+            choices={choicesOf(open, entries)}
+            now={now}
+            onStart={() => setChoosing(false)}
+          />
         ) : (
           <Stage timer={timer} next={next} onOther={() => setChoosing(true)} />
         )}

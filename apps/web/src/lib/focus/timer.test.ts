@@ -156,7 +156,8 @@ describe("what was done", () => {
     const titles = doneOn(rows, "2026-12-26", at(25)).map((one) => one.title);
     expect(titles).toEqual(["Today"]);
     expect(doneOn(rows, "2026-12-26", at(5))).toEqual([]);
-    const sum = { minutes: 35, days: 2 };
-    expect(sumSince(rows, "2026-12-21", at(10))).toEqual(sum);
+    const sums = (minutes: number) => sumSince(rows, "2026-12-21", at(minutes));
+    expect(sums(10)).toEqual({ minutes: 25, days: 1 });
+    expect(sums(25)).toEqual({ minutes: 50, days: 2 });
   });
 });

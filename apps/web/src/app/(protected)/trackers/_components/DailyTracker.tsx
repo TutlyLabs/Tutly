@@ -12,6 +12,9 @@ import {
   monthWords,
 } from "@/components/track/Squares";
 import { countWords, stepOf, stepWords } from "@/components/track/words";
+import { FocusButton } from "@/components/focus/FocusButton";
+import { countsTime, taskOf } from "@/lib/focus/task";
+import { trackerKey } from "@/lib/planner/entries";
 import { usePlan } from "@/lib/planner/PlannerProvider";
 import {
   addAmount,
@@ -99,6 +102,7 @@ function TodayPanel({ tracked, today }: { tracked: Tracked; today: DayKey }) {
   const amount = days.get(today) ?? 0;
   const yesterday = days.get(addDays(today, -1)) ?? 0;
   const isDone = amount >= goal;
+  const hasTimer = countsTime(tracked);
   const add = (much: number, day = today) =>
     change(addAmount(tracker, much, day));
   return (
@@ -127,7 +131,7 @@ function TodayPanel({ tracked, today }: { tracked: Tracked; today: DayKey }) {
           </p>
         )}
       </div>
-      <div className="flex gap-2 max-md:w-full max-md:*:flex-1">
+      <div className="flex flex-wrap gap-2 max-md:w-full max-md:*:flex-1">
         {isYesNo ? (
           <Button
             variant={isDone ? "secondary" : "default"}
@@ -155,12 +159,22 @@ function TodayPanel({ tracked, today }: { tracked: Tracked; today: DayKey }) {
               }
             />
             <Button
-              variant={isDone ? "secondary" : "default"}
+              variant={isDone || hasTimer ? "secondary" : "default"}
               onClick={() => add(stepOf(tracked, today))}
             >
               <Plus />
               {stepWords(tracked, today)}
             </Button>
+            {hasTimer && (
+              <FocusButton
+                task={taskOf(
+                  { id: trackerKey(tracker.id), todo: null, tracked },
+                  title,
+                )}
+                label="Start"
+                className="max-md:basis-full"
+              />
+            )}
           </>
         )}
       </div>

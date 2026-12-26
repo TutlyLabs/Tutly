@@ -275,6 +275,9 @@ export interface DoneSession {
   minutes: number;
 }
 
+const isOver = (session: Started, now: Date) =>
+  !session.pausedAt && leftOf(session, now) <= 0;
+
 /** The sessions that are over, the last one first. */
 export const doneOn = (
   sessions: readonly FocusSession[],
@@ -284,10 +287,7 @@ export const doneOn = (
   sessions
     .filter(isStarted)
     .filter(
-      (session) =>
-        dayKeyOf(session.startedAt) === day &&
-        !session.pausedAt &&
-        leftOf(session, now) <= 0,
+      (session) => dayKeyOf(session.startedAt) === day && isOver(session, now),
     )
     .map(({ id, title, startedAt, lengthSec }) => ({
       id,
@@ -297,6 +297,7 @@ export const doneOn = (
     }))
     .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
 
+/** Like the list of the day, without the one that runs. */
 export function sumSince(
   sessions: readonly FocusSession[],
   from: DayKey,
@@ -306,7 +307,7 @@ export function sumSince(
   let minutes = 0;
   for (const session of sessions.filter(isStarted)) {
     const day = dayKeyOf(session.startedAt);
-    const worked = minutesOf(workedSec(session, now));
+    const worked = isOver(session, now) ? minutesOf(session.lengthSec) : 0;
     if (day < from || worked === 0) continue;
     minutes += worked;
     days.add(day);

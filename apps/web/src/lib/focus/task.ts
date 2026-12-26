@@ -7,8 +7,29 @@ import type { Task } from "./timer";
 export const countsTime = ({ tracker }: Tracked) =>
   tracker.kind === "AMOUNT" && tracker.unit === "minutes";
 
+const SHOWN = 5;
+
+/**
+ * What one can choose from: the first of the day, and always what is counted
+ * in minutes, also once its day is full.
+ */
+export function choicesOf(
+  open: readonly Entry[],
+  all: readonly Entry[],
+): Entry[] {
+  const first = open.slice(0, SHOWN);
+  const timed = all.filter(
+    (entry) =>
+      entry.tracked && countsTime(entry.tracked) && !first.includes(entry),
+  );
+  return [...first, ...timed];
+}
+
 /** What the timer runs for when it is started from a row. */
-export function taskOf({ id, todo, tracked }: Entry, title: string): Task {
+export function taskOf(
+  { id, todo, tracked }: Pick<Entry, "id" | "todo" | "tracked">,
+  title: string,
+): Task {
   const own = tracked && countsTime(tracked) ? tracked.tracker.id : null;
   return { forId: id, title, trackerId: own ?? todo?.trackerId ?? null };
 }
