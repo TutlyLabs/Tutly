@@ -29,7 +29,7 @@ export function chatName({
 }
 
 export const peopleWords = (count: number) =>
-  `${count} ${count === 1 ? "person" : "people"}`;
+  `${count.toLocaleString("en-IN")} ${count === 1 ? "person" : "people"}`;
 
 const BEGINNING = /^Mentor cohort created with (.+)\.$/;
 
