@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Ellipsis } from "lucide-react";
 
+import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { useFeatures } from "@/lib/use-feature";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -41,6 +42,9 @@ export function StaffLeague({
   if (isPending) return <Skeleton className="rounded-panel h-80" />;
   return (
     <div className="max-w-[52rem]">
+      <PhoneTitle>
+        {has("engagement.league") ? "League" : "Leaderboard"}
+      </PhoneTitle>
       {has("engagement.points") ? (
         <Tabs defaultValue="points">
           <TabsList className="mb-5">
@@ -168,7 +172,7 @@ function Board({
             .join(", ");
           return (
             text && (
-              <p className="text-muted-foreground text-small truncate">
+              <p className="text-muted-foreground text-small text-pretty">
                 {text}
               </p>
             )
