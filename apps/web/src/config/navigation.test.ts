@@ -55,8 +55,9 @@ describe("getNavigation", () => {
         .map(({ title }) => title);
     expect(names("STUDENT", true)).toContain("League");
     expect(names("INSTRUCTOR", true)).toEqual(["League"]);
-    expect(names("STUDENT", false)).toContain("Leaderboard");
-    expect(names("STUDENT", false)).not.toContain("League");
+    // Without one, students see nobody else's marks, and staff keep their page.
+    expect(names("STUDENT", false)).toEqual([]);
+    expect(names("INSTRUCTOR", false)).toEqual(["Leaderboard"]);
   });
 
   it("never shows staff pages to a learner", () => {
@@ -81,6 +82,18 @@ describe("getTabs", () => {
     const tabs = getTabs(getNavigation(role)).map((tab) => tab.url);
     expect(tabs).toHaveLength(4);
     expect(urls(role)).toEqual(expect.arrayContaining(tabs));
+  });
+
+  it("fills the place of the League where there is none", () => {
+    const tabs = (league: boolean) =>
+      getTabs(getNavigation("STUDENT", { league })).map(({ url }) => url);
+    expect(tabs(true).at(-1)).toBe("/leaderboard");
+    expect(tabs(false)).toEqual([
+      "/dashboard",
+      "/courses",
+      "/assignments",
+      "/community",
+    ]);
   });
 });
 
