@@ -1,3 +1,4 @@
+import type { NetworkMode } from "@tanstack/react-query";
 import {
   defaultShouldDehydrateQuery,
   MutationCache,
@@ -28,6 +29,10 @@ function reportError(error: unknown) {
   toast.report(error);
 }
 
+/** Everything else waits for the network by itself. */
+const wasNotSent = ({ networkMode }: { networkMode?: NetworkMode }) =>
+  networkMode === "always" && navigator.onLine === false;
+
 export interface CreateQueryClientOptions {
   /** Re-checks the session: after a 401, or when a new password is due. */
   onUnauthorized?: () => void;
@@ -56,7 +61,11 @@ export const createQueryClient = ({
       onError: (error, _vars, _ctx, mutation) => {
         checkUnauthorized(error);
         if (mutation.options.onError) return;
-        reportError(error);
+        reportError(
+          wasNotSent(mutation.options)
+            ? "Not changed, you are offline."
+            : error,
+        );
       },
     }),
     defaultOptions: {
