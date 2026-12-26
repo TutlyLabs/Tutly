@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Copy, Globe } from "lucide-react";
 
 import { api } from "@/trpc/react";
@@ -67,39 +67,46 @@ export function Addresses({ college }: { college: OneCollege }) {
             const isWaiting =
               address.domainType === "CUSTOM" && address.status !== "ACTIVE";
             return (
-              <Row
-                key={address.id}
-                lead={
-                  <RowMark>
-                    <Globe />
-                  </RowMark>
-                }
-                title={address.domain}
-                facts={ADDRESS_STATUS[address.status]}
-                below={isWaiting && <DnsRecord address={address} />}
-                className={isWaiting ? "items-start" : undefined}
-              >
-                <div className="flex shrink-0 gap-2 max-sm:flex-col">
-                  {isWaiting && (
+              <Fragment key={address.id}>
+                <Row
+                  lead={
+                    <RowMark>
+                      <Globe />
+                    </RowMark>
+                  }
+                  title={address.domain}
+                  facts={ADDRESS_STATUS[address.status]}
+                >
+                  <div className="flex shrink-0 gap-2 max-sm:flex-col">
+                    {isWaiting && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={look.isPending}
+                        onClick={() => look.mutate({ domainId: address.id })}
+                      >
+                        Look again
+                      </Button>
+                    )}
                     <Button
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
-                      disabled={look.isPending}
-                      onClick={() => look.mutate({ domainId: address.id })}
+                      aria-label={`Delete ${address.domain}`}
+                      onClick={() => setLeaving(address)}
                     >
-                      Look again
+                      Delete
                     </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete ${address.domain}`}
-                    onClick={() => setLeaving(address)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </Row>
+                  </div>
+                </Row>
+                {isWaiting && address.cnameTarget && (
+                  <li className="border-t-0! pb-4 md:pl-13.5">
+                    <DnsRecord
+                      name={address.domain.split(".")[0]!}
+                      value={address.cnameTarget}
+                    />
+                  </li>
+                )}
+              </Fragment>
             );
           })}
         </Rows>
@@ -125,12 +132,11 @@ export function Addresses({ college }: { college: OneCollege }) {
 }
 
 /** What the person who looks after the website of the college has to add. */
-function DnsRecord({ address }: { address: Address }) {
-  if (!address.cnameTarget) return null;
+function DnsRecord({ name, value }: { name: string; value: string }) {
   const record = [
     ["Type", "CNAME"],
-    ["Name", address.domain.split(".")[0]],
-    ["Value", address.cnameTarget],
+    ["Name", name],
+    ["Value", value],
   ];
   const copy = async () => {
     try {
@@ -143,7 +149,7 @@ function DnsRecord({ address }: { address: Address }) {
     }
   };
   return (
-    <div className="bg-soft mt-2.5 flex max-w-110 items-start justify-between gap-3 rounded-xl px-4 py-3">
+    <div className="bg-soft flex max-w-110 items-start justify-between gap-3 rounded-xl px-4 py-3">
       <dl className="text-small grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         {record.map(([name, value]) => (
           <div key={name} className="contents">

@@ -21,8 +21,8 @@ import {
 const PAGE_ROWS = 20;
 const LISTS = [
   { name: "all", label: "All" },
-  { name: "ACTIVE", label: "Work" },
-  { name: "PENDING_VERIFICATION", label: "Wait" },
+  { name: "ACTIVE", label: "In use" },
+  { name: "PENDING_VERIFICATION", label: "Waiting" },
 ] as const;
 type List = (typeof LISTS)[number]["name"];
 
