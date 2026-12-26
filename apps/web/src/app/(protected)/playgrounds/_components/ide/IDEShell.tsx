@@ -29,6 +29,7 @@ import SearchPanel from "./SearchPanel";
 import SettingsPanel from "./SettingsPanel";
 import StatusBar from "./StatusBar";
 import { useLocalSync } from "./useLocalSync";
+import { DraftSync } from "../drafts/DraftSync";
 import { AssignmentPreview } from "../../sandbox/_components/AssignmentPreview";
 
 type LogEntry = { type: string; args: unknown[]; id: string };
@@ -169,6 +170,7 @@ export default function IDEShell({
       <EditableScopeContext.Provider value={scope}>
         <div className="bg-background text-foreground flex h-full min-h-0 w-full flex-col overflow-hidden">
           {topBar}
+          <DraftSync />
           <div className="flex min-h-0 flex-1">
             <ActivityBar
               hasAssignment={Boolean(assignment)}
