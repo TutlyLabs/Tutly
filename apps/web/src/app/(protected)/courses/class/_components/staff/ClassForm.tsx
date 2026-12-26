@@ -17,6 +17,7 @@ import {
 import { missedWords, toAllBatches } from "@/lib/to-all-batches";
 import { refusal, uploads } from "@/lib/video-upload/uploads";
 import { ALLOWED_MIMES } from "@/lib/video-upload/transfer";
+import { useCanUpload } from "@/lib/video-upload/use-can-upload";
 import { useStartUpload, useUpload } from "@/lib/video-upload/use-uploads";
 import { uploadShare } from "@/lib/video-upload/words";
 import { nextWeekTitle, toWeeks } from "@/lib/weeks";
@@ -87,9 +88,7 @@ export function ClassForm({
 }) {
   const id = useId();
   const router = useRouter();
-  const { data: worker } = api.videos.canUpload.useQuery(undefined, {
-    staleTime: 60_000,
-  });
+  const canUpload = useCanUpload();
   const refresh = useRefresh();
   const { id: courseId, classList } = course;
   const weeks = useMemo(() => toWeeks(classList), [classList]);
@@ -426,7 +425,7 @@ export function ClassForm({
               )}
               {!text && !plansLive && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {worker?.isReady && (
+                  {canUpload && (
                     <>
                       <Button
                         type="button"

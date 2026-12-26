@@ -48,6 +48,7 @@ import { ClassList } from "../ClassList";
 import { PanelTabs, type PanelTab } from "../PanelTabs";
 import { runsHere, Stage } from "../Stage";
 import { ClassSkeleton } from "../student/ClassSkeleton";
+import { useClassDetails } from "../use-class-details";
 import { ChapterEditor } from "./ChapterEditor";
 import { problemOf, useLookedUp } from "./FoundVideo";
 import { StaffWork, type Results } from "./StaffWork";
@@ -68,7 +69,7 @@ export default function StaffClass({
 }) {
   const [player] = useState(createPlayer);
   const [showsChapters, setShowsChapters] = useState(false);
-  const details = api.classes.getClassDetails.useQuery({ id: classId });
+  const details = useClassDetails(classId);
   const course = api.staffCourses.page.useQuery({ courseId });
   const { data: results } = api.staffCourses.classResults.useQuery({ classId });
   useHeading(course.data?.title ?? "Courses", `/courses/detail?id=${courseId}`);

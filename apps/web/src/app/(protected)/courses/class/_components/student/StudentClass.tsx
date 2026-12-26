@@ -35,6 +35,7 @@ import { cn } from "@tutly/utils";
 import { classTitle, numberInTitle } from "@tutly/utils/titles";
 
 import type { ClassDetails } from "../class-details";
+import { useClassDetails } from "../use-class-details";
 import { runsHere, Stage } from "../Stage";
 import { BookmarkButton } from "../BookmarkButton";
 import { ClassPanel } from "./ClassPanel";
@@ -54,7 +55,7 @@ export default function StudentClass({
   const [player] = useState(createPlayer);
   const [showsChapters, setShowsChapters] = useState(false);
   const [asks, setAsks] = useState(false);
-  const details = api.classes.getClassDetails.useQuery({ id: classId });
+  const details = useClassDetails(classId);
   const questions = useQuestions(classId);
   const outline = api.studentCourse.outline.useQuery({ courseId });
   useHeading(
