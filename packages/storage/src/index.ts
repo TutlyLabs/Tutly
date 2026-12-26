@@ -1,3 +1,4 @@
+import { getDisk } from "./disk";
 import {
   existsAtPrefix,
   readFilesMap,
@@ -63,4 +64,21 @@ export function hasSubmission(
   submissionId: string,
 ): Promise<boolean> {
   return existsAtPrefix(Keys.submission(loc, submissionId));
+}
+
+/** The code of a project as its owner chose to show it, as one JSON text. */
+export function writeWork(
+  userId: string,
+  workId: string,
+  project: string,
+): Promise<void> {
+  return getDisk().put(Keys.work(userId, workId), project);
+}
+
+export function readWork(userId: string, workId: string): Promise<string> {
+  return getDisk().get(Keys.work(userId, workId));
+}
+
+export function deleteWork(userId: string, workId: string): Promise<void> {
+  return getDisk().delete(Keys.work(userId, workId));
 }

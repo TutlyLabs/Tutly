@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import type { RouterInputs } from "@/trpc/react";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
@@ -24,21 +24,19 @@ export function useUserImport() {
 
   return useCallback(
     async (rows: ImportedUser[]) => {
-      const id = toast.loading(`Importing ${rows.length} users...`);
+      const work = toast.working(`Importing ${rows.length} users`);
       // The key is kept, so the same file finds this import again.
       const lostTrack = () =>
-        toast.warning("The connection was lost", {
-          id,
-          duration: 30_000,
-          description:
-            "The import may still be running. Import the same file again to see how it is going. Nobody is added twice.",
-        });
+        work.check(
+          "The connection was lost",
+          "The import may still be running. Import the same file again to see how it is going. Nobody is added twice.",
+        );
 
       const job = await start({
         rows,
         idempotencyKey: importKey.keyFor(rows),
       }).catch((error: unknown) => {
-        if (isRefusal(error)) toast.error(error.message, { id });
+        if (isRefusal(error)) work.failed("start the import", error);
         else lostTrack();
         return null;
       });
@@ -49,8 +47,7 @@ export function useUserImport() {
           utils.client.userImports.status.query(job, {
             signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
           }),
-        ({ done, total }) =>
-          toast.loading(`Importing users: ${done} of ${total}`, { id }),
+        ({ done, total }) => work.say(`Importing users: ${done} of ${total}`),
       );
       void utils.users.getTutorManageUsersData.invalidate();
       if (!outcome) {
@@ -60,22 +57,21 @@ export function useUserImport() {
 
       importKey.done();
       if (outcome.state === "failed") {
-        toast.error("The import stopped. Please try again.", { id });
+        work.failed("finish the import");
         return;
       }
       const { imported, failed } = outcome.result;
       if (failed.length === 0) {
-        toast.success(`Imported ${imported} users`, { id });
+        work.done(`${imported} users imported`);
         return;
       }
-      toast.warning(`Imported ${imported} users, ${failed.length} failed`, {
-        id,
-        duration: 30_000,
-        description: failed
+      work.check(
+        `${imported} users imported, ${failed.length} not`,
+        failed
           .slice(0, 5)
           .map((f) => `Row ${f.row} (${f.email}): ${f.message}`)
           .join("; "),
-      });
+      );
     },
     [start, utils, importKey],
   );

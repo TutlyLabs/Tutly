@@ -6,16 +6,27 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { PullToRefresh } from "@/components/native/PullToRefresh";
+import type { SessionUser } from "@/lib/auth";
 import { useCan } from "@/lib/permissions/client";
 import { useLook } from "@/lib/use-look";
 
 import Dashboard from "./_components/dashboard";
 import { StaffHomeSkeleton } from "./_components/home/StaffHomeSkeleton";
+import { StudentHomeSkeleton } from "./_components/home/StudentHomeSkeleton";
 
 const InstructorHome = dynamic(
   () => import("./_components/home/InstructorHome"),
   { loading: () => <StaffHomeSkeleton /> },
 );
+
+const StudentHome = dynamic(() => import("./_components/home/StudentHome"), {
+  loading: () => <StudentHomeSkeleton />,
+});
+
+const NEW_HOMES: Partial<Record<SessionUser["role"], React.ComponentType>> = {
+  STUDENT: StudentHome,
+  INSTRUCTOR: InstructorHome,
+};
 
 export default function DashboardPage() {
   const { user } = useAuthSession();
@@ -27,10 +38,11 @@ export default function DashboardPage() {
   if (!user) return null;
   if (isSuperAdmin) return <Navigate to="/super-admin" />;
 
+  const NewHome = look === "new" ? NEW_HOMES[user.role] : undefined;
   return (
     <PullToRefresh onRefresh={() => queryClient.invalidateQueries()}>
-      {look === "new" && user.role === "INSTRUCTOR" ? (
-        <InstructorHome />
+      {NewHome ? (
+        <NewHome />
       ) : (
         <Dashboard name={user.name} currentUser={user} />
       )}

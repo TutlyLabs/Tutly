@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import {
   CalendarDays,
   CheckCircle2,
@@ -128,7 +128,7 @@ export default function LinkAssignmentDialog({
 
   const linkMutation = api.attachments.linkAssignmentToClass.useMutation({
     onSuccess: () => {
-      toast.success("Assignment linked to this class");
+      toast.done("Assignment added to this class");
       void utils.attachments.invalidate();
       refresh();
       onOpenChange(false);
@@ -136,7 +136,7 @@ export default function LinkAssignmentDialog({
       onLinked?.();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to link assignment");
+      toast.failed("add the assignment", error);
     },
   });
 

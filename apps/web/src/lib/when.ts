@@ -13,6 +13,8 @@ const weekday = format({ weekday: "long" });
 const dayMonth = format({ day: "numeric", month: "long" });
 const dayMonthYear = format({ day: "numeric", month: "long", year: "numeric" });
 const year = format({ year: "numeric" });
+const month = format({ month: "long" });
+const dayOfMonth = format({ day: "numeric" });
 
 /** "Tuesday, 15 December" */
 export const fullDate = (date: Date) => `${weekday(date)}, ${dayMonth(date)}`;
@@ -35,6 +37,18 @@ export function dayName(date: Date, now = new Date()) {
   if (days === -1) return "yesterday";
   if (Math.abs(days) < 7) return weekday(date);
   return year(date) === year(now) ? dayMonth(date) : dayMonthYear(date);
+}
+
+/** "24", "today", "Thursday", or "19", "Saturday", "December". */
+export function dayParts(date: Date, now = new Date()) {
+  const near = daysBetween(now, date);
+  const isNear = Math.abs(near) <= 1;
+  return {
+    number: dayOfMonth(date),
+    name: isNear ? dayName(date, now) : weekday(date),
+    detail: isNear ? weekday(date) : month(date),
+    isToday: near === 0,
+  };
 }
 
 /** "6:00 pm" */

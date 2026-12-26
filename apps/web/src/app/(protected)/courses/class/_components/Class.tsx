@@ -3,7 +3,7 @@
 import { FileType } from "@tutly/db/browser";
 import dayjs from "dayjs";
 import { useEffect, useState, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { BsThreeDotsVertical } from "react-icons/bs";
 import Link from "next/link";
 import {
@@ -444,13 +444,11 @@ export default function Class({
       await deleteAttachment.mutateAsync({
         id: selectedAttachment.id,
       });
-      toast.success("Assignment deleted successfully");
+      toast.deleted("assignment");
       void utils.classes.getClassDetails.invalidate({ id: classId });
       refreshCourse();
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to delete assignment",
-      );
+      toast.failed("delete the assignment", error);
     }
   };
 
@@ -459,29 +457,26 @@ export default function Class({
       await deleteClass.mutateAsync({
         classId: classId,
       });
-      toast.success("Class deleted successfully");
+      toast.deleted("class");
       setIsDeleteClassDialogOpen(false);
       refreshCourse();
       router.push(`/courses/detail?id=${courseId}`);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to delete class",
-      );
+      toast.failed("delete the class", error);
     }
   };
 
   const toggleBookMark = async () => {
     try {
-      const { bookmarked } = await toggleBookmark.mutateAsync({
+      await toggleBookmark.mutateAsync({
         objectId: classId,
         category: "CLASS",
         causedObjects: { classId: classId, courseId: courseId },
       });
 
-      toast.success(bookmarked ? "Bookmark added" : "Bookmark removed");
       refresh();
     } catch (error) {
-      toast.error("Failed to toggle bookmark");
+      toast.failed("save the bookmark");
     }
   };
 
@@ -517,11 +512,11 @@ export default function Class({
       setLastSaved(new Date());
       setNotesStatus("Cleared");
       setIsClearNotesDialogOpen(false);
-      toast.success("Notes cleared successfully");
+      toast.deleted("notes");
       refresh();
     } catch (error) {
       setNotesStatus("Failed to clear");
-      toast.error("Failed to clear notes");
+      toast.failed("delete the notes");
     }
   };
 

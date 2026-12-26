@@ -28,7 +28,7 @@ import { useIDE } from "./ideStore";
 import type { TreeNode } from "./types";
 import { useFiles } from "./useFiles";
 import { useContext } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 type ContextTarget =
   | { kind: "file"; path: string }
@@ -137,11 +137,9 @@ export default function FileTree() {
     if (skipped.length)
       parts.push(`${skipped.length} skipped (binary or too large)`);
     if (parts.length) {
-      if (protectedFiles.length || skipped.length) {
-        toast.warning(parts.join(" · "));
-      } else {
-        toast.success(parts.join(" · "));
-      }
+      const [first = "", ...rest] = parts;
+      const show = allowed.length ? toast.done : toast.check;
+      show(first, { detail: rest.join(", ") || undefined });
     }
   };
 
@@ -398,14 +396,14 @@ export default function FileTree() {
               const writable = isWritable(target.path);
               if (action === "rename") {
                 if (!writable) {
-                  toast.error("This file is protected by the template.");
+                  toast.check("This file belongs to the template");
                   return;
                 }
                 setRenaming({ path: target.path });
               }
               if (action === "delete") {
                 if (!writable) {
-                  toast.error("This file is protected by the template.");
+                  toast.check("This file belongs to the template");
                   return;
                 }
                 onDelete(target.path);
@@ -419,7 +417,7 @@ export default function FileTree() {
                     ? `${base.slice(0, dot)}-copy${base.slice(dot)}`
                     : `${base}-copy`;
                 if (!isWritable(next)) {
-                  toast.error("Cannot create copy here — path is protected.");
+                  toast.check("Files here cannot be copied");
                   return;
                 }
                 addFile(next, code);

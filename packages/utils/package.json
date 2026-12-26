@@ -12,6 +12,10 @@
       "types": "./src/attendance/index.ts",
       "default": "./src/attendance/index.ts"
     },
+    "./chapters": {
+      "types": "./src/chapters.ts",
+      "default": "./src/chapters.ts"
+    },
     "./cn": {
       "types": "./src/cn.ts",
       "default": "./src/cn.ts"
@@ -39,6 +43,10 @@
     "./titles": {
       "types": "./src/titles.ts",
       "default": "./src/titles.ts"
+    },
+    "./video-link": {
+      "types": "./src/video-link.ts",
+      "default": "./src/video-link.ts"
     }
   },
   "scripts": {

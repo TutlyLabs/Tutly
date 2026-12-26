@@ -110,3 +110,13 @@ export async function queueTestRun(
   });
   return run;
 }
+
+/** Whoever agreed to share the feedback agreed to the old text only. */
+export function feedbackChange(
+  before: { overallFeedback: string | null },
+  feedback: string,
+) {
+  return feedback === before.overallFeedback
+    ? {}
+    : { overallFeedback: feedback, feedbackSharedById: null };
+}

@@ -10,10 +10,10 @@ const server = vi.hoisted(() => ({
 }));
 const { isNative, toast } = vi.hoisted(() => ({
   isNative: vi.fn(),
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { saved: vi.fn(), failed: vi.fn(), report: vi.fn() },
 }));
 
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@tutly/ui/toast", () => ({ toast }));
 vi.mock("@/lib/native", () => ({ isNative }));
 vi.mock("@/trpc/react", () => ({
   api: {
@@ -120,11 +120,8 @@ describe("AudienceCard", () => {
         })
         .execute(undefined),
     ).rejects.toThrow();
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
-      "Something went wrong. Please try again.",
-      expect.anything(),
-    );
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.report).toHaveBeenCalledOnce();
+    expect(toast.saved).not.toHaveBeenCalled();
     expect(server.setSettings).not.toHaveBeenCalled();
     expect(server.invalidate).toHaveBeenCalled();
 

@@ -184,6 +184,19 @@ export const attachmentsRouter = createTRPCRouter({
       return attachment;
     }),
 
+  /** Whether students may show their hand-ins of this assignment to others. */
+  setStaysPrivate: protectedProcedure
+    .input(z.object({ id: z.string(), staysPrivate: z.boolean() }))
+    .mutation(async ({ ctx, input: { id, staysPrivate } }) => {
+      await requireAssignmentManageAccess(ctx, id);
+      await ctx.db.attachment.update({
+        where: { id },
+        data: { staysPrivate },
+        select: { id: true },
+      });
+      return { staysPrivate };
+    }),
+
   getCourseAssignments: protectedProcedure
     .input(
       z.object({

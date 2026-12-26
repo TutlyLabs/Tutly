@@ -21,6 +21,8 @@ export const Keys = {
   hiddenTests: (loc: Locator) => `${basePrefix(loc)}/hidden-tests`,
   submission: (loc: Locator, submissionId: string) =>
     `${basePrefix(loc)}/submissions/${safe(submissionId)}`,
+  work: (userId: string, workId: string) =>
+    `people/${safe(userId)}/work/${safe(workId)}.json`,
 } as const;
 
 export const META_FILE = "tutly.json";

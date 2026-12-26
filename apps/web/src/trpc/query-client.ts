@@ -5,12 +5,10 @@ import {
   QueryClient,
 } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
-import { toast } from "sonner";
 import SuperJSON from "superjson";
 
 import type { AppRouter } from "@tutly/api";
-
-const DEFAULT_MESSAGE = "Something went wrong. Please try again.";
+import { toast } from "@tutly/ui/toast";
 
 function httpStatusOf(error: unknown): number | undefined {
   return isTRPCClientError<AppRouter>(error)
@@ -18,40 +16,11 @@ function httpStatusOf(error: unknown): number | undefined {
     : undefined;
 }
 
-const SESSION_EXPIRED_MESSAGE =
-  "Your session has expired. Please sign in again.";
-
-function messageOf(error: unknown): string {
-  const status = httpStatusOf(error);
-  if (
-    status === 401 &&
-    error instanceof Error &&
-    error.message === "UNAUTHORIZED"
-  ) {
-    return SESSION_EXPIRED_MESSAGE;
-  }
-  // 5xx messages are internal detail; only client-fault errors carry text
-  // meant for a human.
-  if (status !== undefined && status < 500 && error instanceof Error) {
-    return error.message || DEFAULT_MESSAGE;
-  }
-  return DEFAULT_MESSAGE;
-}
-
-/** One toast for failures that hit every call of a page at the same time. */
-function toastIdOf(error: unknown, message: string): string | undefined {
-  if (message === SESSION_EXPIRED_MESSAGE) return "session-expired";
-  if (httpStatusOf(error) === 429) return "rate-limited";
-  return undefined;
-}
-
 // Queries render their own empty/error states, so only mutations toast by
 // default. Both caches still stop the silent-failure case where a call site
 // forgets `onError`.
 function reportError(error: unknown) {
-  if (typeof window === "undefined") return;
-  const message = messageOf(error);
-  toast.error(message, { id: toastIdOf(error, message) });
+  if (typeof window !== "undefined") toast.report(error);
 }
 
 export interface CreateQueryClientOptions {

@@ -75,9 +75,11 @@ describe("classes.getClassDetails", () => {
   it.each(ROLES)(
     "returns the class and its attachments to %s",
     async (role) => {
-      const findUnique = vi
-        .fn()
-        .mockResolvedValue({ id: "class-1", courseId: "course-1" });
+      const findUnique = vi.fn().mockResolvedValue({
+        id: "class-1",
+        courseId: "course-1",
+        video: { videoType: "DRIVE", videoLink: null, timeStamps: null },
+      });
       await caller(role, { class: { findUnique } }).classes.getClassDetails({
         id: "class-1",
       });

@@ -4,7 +4,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronDown } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { useHeading } from "@/components/shell/heading";
 import { groupCourses } from "@/lib/batches";
@@ -174,7 +174,7 @@ function Names({
 function useRename() {
   const utils = api.useUtils();
   const { mutateAsync } = api.classes.renameClasses.useMutation({
-    onError: () => toast.error("Could not save the name. Try again."),
+    onError: () => toast.failed("save the name"),
   });
   const show = (titles: Map<string, string>) =>
     utils.home.teaching.setData(

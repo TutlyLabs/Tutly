@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { useHeading } from "@/components/shell/heading";
 import type { Person } from "@/components/teach/PersonPicker";
@@ -113,7 +113,7 @@ function Names({
     setIsSaving(false);
     setFailed(reason);
     const saved = answered.length - left.size;
-    if (saved > 0) toast.success(`${plural(saved, "name")} saved`);
+    if (saved > 0) toast.done(`${plural(saved, "name")} saved`);
     if (saved === names.length) router.replace(`${HOME}?tab=done`);
   };
 

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -52,10 +52,7 @@ export function SignIn() {
     const error = url.searchParams.get("error");
 
     if (error) {
-      toast.error(decodeURIComponent(error).replace(/\+/g, " "), {
-        duration: 3000,
-        position: "top-center",
-      });
+      toast.failed("sign in", decodeURIComponent(error).replace(/\+/g, " "));
 
       url.searchParams.delete("error");
       window.history.replaceState({}, "", url.toString());
@@ -106,15 +103,9 @@ export function SignIn() {
         router.push("/dashboard");
         return;
       }
-      toast.error(result?.error?.message || "Failed to sign in", {
-        position: "top-center",
-        duration: 3000,
-      });
+      toast.failed("sign in", result?.error);
     } catch (error) {
-      toast.error("Unexpected error occurred", {
-        position: "top-center",
-        duration: 3000,
-      });
+      toast.failed("sign in");
       console.error("Error during sign in:", error);
     } finally {
       setIsLoading(false);

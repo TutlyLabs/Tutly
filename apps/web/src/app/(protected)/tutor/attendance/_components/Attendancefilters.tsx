@@ -3,7 +3,7 @@
 import { LayoutGrid, List, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { useSearchParams } from "next/navigation";
 
 import { Badge } from "@tutly/ui/badge";
@@ -171,7 +171,7 @@ export default function AttendanceClient({
 
       reader.readAsBinaryString(file);
     } catch (e: any) {
-      toast.error(e.message);
+      toast.failed("read the file");
       setFileData([]);
       setSelectedFile(null);
     }
@@ -192,7 +192,7 @@ export default function AttendanceClient({
       setFileData(modifiedData);
     } catch (error) {
       console.error("Error in bulk upload:", error);
-      toast.error("Failed to process bulk upload data");
+      toast.failed("read the file");
       setFileData([]);
       setSelectedFile(null);
     }
@@ -227,42 +227,37 @@ export default function AttendanceClient({
 
   const saveReport = api.attendances.saveReport.useMutation({
     onSuccess: ({ saved, open }) => {
-      toast.success(
-        open.length > 0
-          ? `Attendance saved for ${saved} students. ${open.length} names are still open.`
-          : `Attendance saved for ${saved} students.`,
-      );
+      toast.done(`Attendance saved for ${saved} students`, {
+        detail:
+          open.length > 0 ? `${open.length} names are still open` : undefined,
+      });
       void utils.attendances.invalidate();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to upload attendance");
+      toast.failed("upload the attendance", error);
     },
   });
 
   const handleUpload = () => {
     if (!currentClass?.id) {
-      toast.error("Please select a class first");
+      toast.check("Choose a class first");
       return;
     }
     if (!context) {
-      toast.error("The students are still loading. Try again in a moment.");
+      toast.check("The students are still loading. Try again in a moment.");
       return;
     }
 
-    const uploading = toast.loading("Uploading attendance...");
-    saveReport.mutate(
-      {
-        classId: currentClass.id,
-        presentFrom: Number(maxInstructionDuration),
-        people: report.placed.map(({ username, joins }) => ({
-          username,
-          joins,
-        })),
-        open: report.open.map(({ name, joins }) => ({ name, joins })),
-        settled: chosen,
-      },
-      { onSettled: () => toast.dismiss(uploading) },
-    );
+    saveReport.mutate({
+      classId: currentClass.id,
+      presentFrom: Number(maxInstructionDuration),
+      people: report.placed.map(({ username, joins }) => ({
+        username,
+        joins,
+      })),
+      open: report.open.map(({ name, joins }) => ({ name, joins })),
+      settled: chosen,
+    });
   };
 
   const nameOf = (username: string) =>

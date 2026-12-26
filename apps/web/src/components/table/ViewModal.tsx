@@ -7,7 +7,7 @@ import {
 } from "@tutly/ui/dialog";
 import { Button } from "@tutly/ui/button";
 import { Label } from "@tutly/ui/label";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { CopyIcon } from "lucide-react";
 import type { Column } from "./DisplayTable";
 
@@ -48,9 +48,7 @@ const ViewModal = ({
                       await navigator.clipboard.writeText(
                         selectedRow?.[col.key],
                       );
-                      toast.success(
-                        `${col.label || col.name} copied successfully`,
-                      );
+                      toast.copied(col.label || col.name);
                     }}
                   >
                     <CopyIcon className="text-muted-foreground hover:text-foreground h-4 w-4 transition-colors" />

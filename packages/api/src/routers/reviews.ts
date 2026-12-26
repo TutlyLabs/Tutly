@@ -1,11 +1,37 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { recordAct } from "../lib/engagement/record-act";
 import { announce } from "../lib/notifications/announce";
+import { feedbackChange } from "../lib/submission-writes";
 import { requireSubmissionReviewAccess } from "../lib/workspace-access";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const reviewsRouter = createTRPCRouter({
+  /**
+   * Lets the student show the feedback on their profile, with the name of who
+   * agrees here. It appears only if the student wants it too.
+   */
+  shareFeedback: protectedProcedure
+    .input(z.object({ submissionId: z.string(), share: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const { id, overallFeedback } = await requireSubmissionReviewAccess(
+        ctx,
+        input.submissionId,
+      );
+      if (input.share && !overallFeedback?.trim())
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Write feedback first",
+        });
+      await ctx.db.submission.update({
+        where: { id },
+        data: { feedbackSharedById: input.share ? ctx.session.user.id : null },
+        select: { id: true },
+      });
+      return { isShared: input.share };
+    }),
+
   updateReview: protectedProcedure
     .input(
       z.object({
@@ -59,7 +85,7 @@ export const reviewsRouter = createTRPCRouter({
       if (input.feedback !== undefined) {
         await ctx.db.submission.update({
           where: { id: submission.id },
-          data: { overallFeedback: input.feedback },
+          data: feedbackChange(submission, input.feedback),
         });
       }
 
