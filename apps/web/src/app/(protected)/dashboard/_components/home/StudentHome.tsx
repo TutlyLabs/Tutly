@@ -2,12 +2,21 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Code, MessageCircle, Play, UserRound } from "lucide-react";
+import {
+  Check,
+  Code,
+  MessageCircle,
+  NotebookPen,
+  Play,
+  UserRound,
+} from "lucide-react";
 
+import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref } from "@/components/learn/ClassRow";
 import { CoursePicker } from "@/components/learn/CoursePicker";
 import { MessageButton } from "@/components/learn/MessageButton";
 import { WorkRow } from "@/components/learn/WorkRow";
+import { isAboutCode } from "@/lib/subject";
 import { capital, dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
@@ -17,7 +26,7 @@ import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
-import { classTitle, numberInTitle } from "@tutly/utils/titles";
+import { classTitle } from "@tutly/utils/titles";
 
 import { Lately } from "./Lately";
 import { CodingPlatforms, ThisWeek, YourProgress } from "./StudentPanels";
@@ -42,20 +51,14 @@ export default function StudentHome() {
   if (!course) {
     return (
       <div className="mx-auto max-w-[73.5rem]">
-        <EmptyState
-          thing="books"
-          title="No course yet"
-          action={
-            <Button asChild>
-              <Link href="/playgrounds">Open a playground</Link>
-            </Button>
-          }
-        >
-          Your college adds you to one. Playgrounds work without it.
+        <EmptyState thing="books" title="No course yet">
+          Your college adds you to one, and then it shows up here.
         </EmptyState>
+        <FirstSteps mentor={null} codes />
       </div>
     );
   }
+  const codes = data.hasCodingProfile || isAboutCode(course.title);
   const scopes = data.courses.map(({ id, title }) => ({
     id,
     title,
@@ -75,7 +78,7 @@ export default function StudentHome() {
         <div>
           <WatchNext data={data} courseId={course.id} />
           {data.isNew ? (
-            <FirstSteps mentor={data.mentor} />
+            <FirstSteps mentor={data.mentor} codes={codes} />
           ) : (
             <>
               <ToDo data={data} course={course} />
@@ -86,7 +89,7 @@ export default function StudentHome() {
         <aside className="flex flex-col gap-4 max-lg:mt-7">
           <ThisWeek explain={data.isNew} />
           <YourProgress totals={data.totals} />
-          <CodingPlatforms />
+          {codes && <CodingPlatforms />}
         </aside>
       </div>
     </div>
@@ -149,12 +152,9 @@ function WatchNext({
           return (
             <Row
               key={id}
-              lead={<RowMark>{number ?? <Play aria-hidden />}</RowMark>}
+              lead={<ClassMark number={number} />}
               title={classTitle(title)}
-              facts={[
-                number && numberInTitle(title) === null && `Class ${number}`,
-                isLive ? "Live now" : capital(dayName(item.heldAt)),
-              ]}
+              facts={isLive ? "Live now" : capital(dayName(item.heldAt))}
             >
               {tag && (
                 <Badge
@@ -231,7 +231,14 @@ function ToDo({
   );
 }
 
-function FirstSteps({ mentor }: { mentor: StudentHomeData["mentor"] }) {
+function FirstSteps({
+  mentor,
+  codes,
+}: {
+  mentor: StudentHomeData["mentor"];
+  /** Playgrounds are for writing code. */
+  codes: boolean;
+}) {
   const steps = [
     {
       icon: UserRound,
@@ -241,12 +248,23 @@ function FirstSteps({ mentor }: { mentor: StudentHomeData["mentor"] }) {
       href: "/profile",
     },
     {
-      icon: Code,
-      title: "Open a playground",
-      text: "Try something, nothing can break",
-      action: "Open",
-      href: "/playgrounds",
+      icon: NotebookPen,
+      title: "Write your first note",
+      text: "Only you can read it",
+      action: "Write",
+      href: "/notes",
     },
+    ...(codes
+      ? [
+          {
+            icon: Code,
+            title: "Open a playground",
+            text: "Try some code, nothing can break",
+            action: "Open",
+            href: "/playgrounds",
+          },
+        ]
+      : []),
   ];
   return (
     <Section title="First steps">

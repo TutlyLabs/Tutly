@@ -46,6 +46,18 @@ export interface Subject {
   icon: LucideIcon;
 }
 
+/** Playgrounds and coding platforms only help in such a course. */
+export function isAboutCode(courseTitle: string) {
+  const { logo, icon } = subjectOf(courseTitle);
+  return (
+    Boolean(logo) ||
+    [Binary, CodeXml, Database].includes(icon) ||
+    /\b(cod(e|ing)|program(s|ming|mer)?|software|app development)\b/i.test(
+      courseTitle,
+    )
+  );
+}
+
 /** What a course is about, as far as its own title says it. */
 export function subjectOf(courseTitle: string): Subject {
   const [, logo] = LOGOS.find(([words]) => words.test(courseTitle)) ?? [];
