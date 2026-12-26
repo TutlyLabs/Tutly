@@ -1,4 +1,5 @@
 import http from "node:http";
+import type { Browser, Page } from "playwright-core";
 import superjson from "superjson";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -9,7 +10,7 @@ import {
   createUser,
   setPassword,
 } from "../harness/factories";
-import { APP_URL, startApp } from "./app";
+import { APP_URL, launchBrowser, startApp, visit } from "./app";
 
 const PASSWORD = "correct-horse-battery";
 const PEOPLE = 8;
@@ -18,11 +19,15 @@ const PAGES = 5;
 const ROUNDS = 20;
 
 let app: Awaited<ReturnType<typeof startApp>>;
+let browser: Browser;
 
 beforeAll(async () => {
-  app = await startApp();
+  [app, browser] = await Promise.all([startApp(), launchBrowser()]);
 });
-afterAll(() => app?.stop());
+afterAll(async () => {
+  await browser?.close();
+  await app?.stop();
+});
 
 /** Tests may not use `fetch`, so that nothing leaves the computer. */
 const ask = (
@@ -43,13 +48,19 @@ async function textOf(answer: http.IncomingMessage) {
 
 let visitors = 0;
 
-/** Somebody who is signed in to the running app. */
-async function visitor(organization: { id: string }) {
-  const user = await createUser(organization);
+/** Old enough for a room at any hour. */
+async function student(organization: { id: string }, name?: string) {
+  const user = await createUser(organization, name ? { name } : {});
   await setPassword(user, PASSWORD);
   await db.profile.create({
     data: { userId: user.id, dateOfBirth: new Date("2005-01-10") },
   });
+  return user;
+}
+
+/** Somebody who is signed in to the running app. */
+async function visitor(organization: { id: string }) {
+  const user = await student(organization);
   const post = { method: "POST" };
   const signedIn = await ask("/api/auth/sign-in/username", {
     ...post,
@@ -158,5 +169,73 @@ describe("a full room over the real app", () => {
     );
     expect(part(0.95)).toBeLessThan(1_000);
     for (const page of pages) page.close();
+  }, 120_000);
+});
+
+async function enter(page: Page, { username }: { username: string }) {
+  await page.getByLabel("Roll number or email").fill(username);
+  await page.locator("input[type=password]").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+describe("two friends in a room", () => {
+  it("shows each what the other does, without a reload", async () => {
+    const organization = await createOrganization();
+    const host = await student(organization, "Ananya Rao");
+    const friend = await student(organization, "Kabir Khan");
+
+    await visit(browser, "room-host", async (own) => {
+      await own.goto("/sign-in?look=new", { waitUntil: "networkidle" });
+      await enter(own, host);
+      await own.waitForURL("**/dashboard");
+      await own.getByRole("link", { name: "Rooms", exact: true }).click();
+      await own.getByRole("button", { name: "Make a room" }).click();
+      await own.getByLabel("Name").fill("Night shift");
+      await own.getByText("Now", { exact: true }).first().click();
+      await own.getByRole("button", { name: "Copy the link" }).click();
+      await own.waitForURL("**/rooms/room?id=*");
+      await own.getByRole("button", { name: "Start now" }).waitFor();
+      const { shareKey } = await db.room.findFirstOrThrow({
+        where: { group: { name: "Night shift" } },
+      });
+
+      await visit(browser, "room-friend", async (other) => {
+        await other.goto(`/r/${shareKey}?look=new`, {
+          waitUntil: "networkidle",
+        });
+        const words = await other.locator("body").innerText();
+        expect(words).not.toMatch(/Ananya|Night shift/);
+        await other.getByRole("button", { name: "Log in" }).click();
+        await other.waitForURL("**/sign-in**", { waitUntil: "networkidle" });
+        await enter(other, friend);
+        await other.waitForURL("**/rooms/shared**");
+        await other
+          .getByRole("heading", { name: "Ananya keeps a seat for you" })
+          .waitFor();
+        await other.getByRole("button", { name: "Sit down" }).click();
+        await other.waitForURL("**/rooms/room?id=*");
+        await own.getByRole("button", { name: "Kabir Khan" }).waitFor();
+
+        await own.getByLabel("Something else").fill("Maths sheet");
+        await own.getByRole("button", { name: "Add", exact: true }).click();
+        await own.getByRole("button", { name: "Start now" }).click();
+        await other.getByText("The chat opens in the break").waitFor();
+        await other.getByText("Maths sheet", { exact: true }).waitFor();
+
+        await own.getByRole("button", { name: "Break for all" }).click();
+        await other.getByLabel("Write to the room").fill("Chai?");
+        await other.keyboard.press("Enter");
+        await own.getByText("Chai?", { exact: true }).waitFor();
+
+        await own.getByRole("button", { name: "Kabir Khan" }).click();
+        await own.getByRole("menuitem", { name: "Take out" }).click();
+        await own.getByRole("button", { name: "Take out" }).click();
+        await other
+          .getByRole("heading", { name: "You were taken out of Night shift" })
+          .waitFor();
+        await other.getByRole("button", { name: "Report" }).click();
+        await other.getByRole("dialog").getByText("Ananya Rao").waitFor();
+      });
+    });
   }, 120_000);
 });
