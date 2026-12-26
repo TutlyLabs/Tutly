@@ -1,17 +1,23 @@
+import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 import type { Language } from "@tutly/utils/code-run";
 import { limitsFor } from "@tutly/utils/code-run";
+import { withoutRows } from "@tutly/utils/code-sql";
 
 import type { OpenedExercise } from "./access";
 import type { LoadedExercise } from "./store";
 import { starterOf } from "./build-run";
+import { readPractice } from "./practice";
 import { HAND_IN, handInSummarySchema, showTests } from "./results";
 
 /**
  * What everyone who solves the exercise gets, staff as well. The solution, the
  * hidden tests and their hints stay here.
  */
-export function toSolve({ exercise, tests, ...about }: LoadedExercise) {
+export function toSolve(
+  { exercise, tests, ...about }: LoadedExercise,
+  hidesAnswers = false,
+) {
   const { kind, languages, signature, compare, topics, difficulty } = exercise;
   const forEach = <T>(value: (language: Language) => T) =>
     Object.fromEntries(
@@ -39,8 +45,23 @@ export function toSolve({ exercise, tests, ...about }: LoadedExercise) {
       ({ id, input, expected, isHidden, points, hint }, i) =>
         isHidden
           ? []
-          : [{ id, number: i + 1, input, expected, points, note: hint }],
+          : [
+              {
+                id,
+                number: i + 1,
+                input,
+                expected: hidesAnswers ? undefined : expected,
+                points,
+                note: hint,
+              },
+            ],
     ),
+    /** Of the first test for SQL, and empty when nobody may see a test. */
+    tables:
+      kind === "SQL"
+        ? (tests.find(({ isHidden }) => !isHidden)?.input ??
+          withoutRows(tests[0]?.input ?? ""))
+        : null,
     hiddenTests: tests.filter(({ isHidden }) => isHidden).length,
     points: tests.reduce((sum, { points }) => sum + points, 0),
   };
@@ -136,15 +157,23 @@ export function showHandIn(
   };
 }
 
-/** The other exercises of the class, and where to ask. */
+/**
+ * The other exercises of the class, or of the topic for practice, and where to
+ * ask.
+ */
 export async function readAround(
   db: Db,
   id: string,
-  user: { id: string; username: string },
+  user: Pick<SessionUser, "id" | "username" | "role">,
 ) {
-  const { class: cls, course } = await db.attachment.findUniqueOrThrow({
+  const {
+    class: cls,
+    course,
+    attachmentType,
+  } = await db.attachment.findUniqueOrThrow({
     where: { id },
     select: {
+      attachmentType: true,
       class: { select: { id: true, title: true, courseId: true } },
       course: { select: { id: true, title: true } },
     },
@@ -182,11 +211,32 @@ export async function readAround(
         })
       : null,
   ]);
-  return {
+  const place = {
     courseId,
     courseTitle: course?.title ?? null,
     class: cls && { id: cls.id, title: cls.title },
     chatId: group?.groupId ?? null,
+  };
+  if (attachmentType === "PRACTICE") {
+    const { exercises: all } = await readPractice(db, user);
+    const topicOf = ({ topics }: (typeof all)[number]) => topics[0] ?? null;
+    const own = all.find((one) => one.id === id);
+    const topic = own ? topicOf(own) : null;
+    return {
+      ...place,
+      isPractice: true,
+      topic,
+      exercises: all
+        .filter(
+          (one) => topicOf(one) === topic && one.course.id === own?.course.id,
+        )
+        .map(({ id, title, isSolved }) => ({ id, title, isSolved })),
+    };
+  }
+  return {
+    ...place,
+    isPractice: false,
+    topic: null,
     exercises: exercises.map(({ submissions, ...exercise }) => ({
       ...exercise,
       isSolved: submissions.some(({ points }) =>

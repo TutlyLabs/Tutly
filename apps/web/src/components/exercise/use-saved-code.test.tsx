@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import CodeEditor from "./CodeEditor";
 import type { OpenedExercise } from "./use-code-run";
-import { type SavedCode, useSavedCode } from "./use-saved-code";
+import { type SavedCode, useSavedCode, whereCodeIs } from "./use-saved-code";
 
 const saved: { language: string; codes: Record<string, string> }[] = [];
 vi.mock("@/trpc/react", () => ({
@@ -86,6 +86,14 @@ it("keeps the code of each language when another one is chosen", async () => {
     codes: { python: "print(1)", java: "class Main { }" },
   });
   expect(saved.at(-1)?.codes).not.toHaveProperty("c");
+});
+
+it("knows where the code is when the server cannot be asked", async () => {
+  expect(whereCodeIs("e1")).toBe("");
+  await act(async () => code.write("print(1)"));
+  expect(whereCodeIs("e1")).toBe("What you wrote is kept on this device.");
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(whereCodeIs("e1")).toBe("Your code is saved.");
 });
 
 it("goes back to the starter code, and remembers the language", async () => {

@@ -33,13 +33,17 @@ const isMoving = ({ students, outdated }: Results) =>
   outdated.isRunning || students.some(({ isWaiting }) => isWaiting);
 
 export default function ResultsPage({ id }: { id: string }) {
-  useHeading("Assignments", "/tutor/assignments");
   const { data, isError, refetch } = api.exercises.howItWent.useQuery(
     { id },
     {
       refetchInterval: ({ state }) =>
         state.data && isMoving(state.data) ? LOOK_AGAIN_MS : false,
     },
+  );
+  const isPractice = data?.isOnlyPractice ?? false;
+  useHeading(
+    isPractice ? "Exercises" : "Assignments",
+    isPractice ? "/exercises" : "/tutor/assignments",
   );
   if (!data)
     return isError ? (

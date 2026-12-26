@@ -23,6 +23,7 @@ import {
   openResults,
   readSimilar,
 } from "../lib/exercises/how-it-went";
+import { readPractice } from "../lib/exercises/practice";
 import {
   countOutdated,
   readRecheck,
@@ -127,17 +128,26 @@ export const exercisesRouter = createTRPCRouter({
       ? await listAttempts(ctx.db, submission.id)
       : [];
     return {
-      ...toSolve(exercise),
+      // Other languages have the answer of an example in the text.
+      ...toSolve(
+        exercise,
+        access.results === "none" && exercise.exercise.kind === "SQL",
+      ),
       courseId: access.courseId,
       canEdit: access.isStaff,
-      /** Staff who are not in the course can run, but have nothing to hand in. */
-      canHandIn: access.enrollment !== null,
+      /** Not for staff outside the course, and not in a test. */
+      canHandIn: access.enrollment !== null && !access.endsAt,
       endsAt: access.endsAt,
       results: access.results,
       saved,
       attempts: attempts.map((run) => showAttempt(run, access.results)),
     };
   }),
+
+  /** Everything a teacher has put there to practise, by topic. */
+  practice: protectedProcedure.query(({ ctx }) =>
+    readPractice(ctx.db, ctx.session.user),
+  ),
 
   /** For the line above the exercise. A test has a line of its own. */
   around: protectedProcedure
@@ -181,11 +191,16 @@ export const exercisesRouter = createTRPCRouter({
   run: protectedProcedure
     .input(written.extend({ input: codeSchema.optional() }))
     .mutation(async ({ ctx, input: { id, language, code, input } }) => {
-      const { user } = await openExercise(ctx, id);
+      const { user, results } = await openExercise(ctx, id);
       const { exercise, tests } = await loadExercise(ctx.db, id);
       const toRun =
         input === undefined
-          ? tests.filter(({ isHidden }) => !isHidden)
+          ? tests
+              .filter(({ isHidden }) => !isHidden)
+              // Without results the code only runs, nothing is compared.
+              .map((test) =>
+                results === "none" ? { ...test, expected: undefined } : test,
+              )
           : [{ id: "own", input, isHidden: false }];
       return start(buildRun(exercise, language, code, toRun), user.id);
     }),
@@ -203,6 +218,11 @@ export const exercisesRouter = createTRPCRouter({
       const { id, language, code, idempotencyKey } = input;
       const access = await openExercise(ctx, id);
       requireTimeLeft(access);
+      if (access.endsAt)
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "In a test the code in the editor counts when it ends.",
+        });
       const { user, enrollment, results } = access;
       if (!enrollment)
         throw new TRPCError({
@@ -279,8 +299,8 @@ export const exercisesRouter = createTRPCRouter({
   similar: protectedProcedure
     .input(byId)
     .query(async ({ ctx, input: { id } }) => {
-      const { scope } = await openResults(ctx, id);
-      return readSimilar(ctx.db, await loadExercise(ctx.db, id), scope);
+      const access = await openResults(ctx, id);
+      return readSimilar(ctx.db, await loadExercise(ctx.db, id), access);
     }),
 
   /** Everything one student has handed in, and every test with its input. */
@@ -357,6 +377,7 @@ export const exercisesRouter = createTRPCRouter({
         await requireAssignmentManageAccess(ctx, input.id);
         await loadExercise(ctx.db, input.id);
       }
+      if (input.copyOf) await requireAssignmentManageAccess(ctx, input.copyOf);
       const saved = await ctx.db.$transaction(
         (tx) =>
           saveExercise(tx, {
@@ -365,7 +386,7 @@ export const exercisesRouter = createTRPCRouter({
           }),
         { timeout: 30_000 },
       );
-      if (!input.id)
+      if (!input.id && !input.isOnlyPractice)
         announce(ctx.db, {
           type: "ASSIGNMENT_CREATED",
           objectId: saved.id,
@@ -390,6 +411,8 @@ export const exercisesRouter = createTRPCRouter({
           updatedAt: new Date(),
           courseId,
           classId: null,
+          isOnlyPractice: false,
+          originId: "preview",
           tests: tests.map((test, index) => ({ ...test, id: String(index) })),
         }),
         canEdit: true,

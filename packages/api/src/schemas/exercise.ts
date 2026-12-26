@@ -144,7 +144,7 @@ const testsSchema = z
     "All tests together are too large.",
   );
 
-export const saveExerciseSchema = z.object({
+const saveExerciseShape = z.object({
   id: assignmentIdSchema.optional(),
   courseId: courseIdSchema,
   classId: classIdSchema.nullable().default(null),
@@ -156,7 +156,16 @@ export const saveExerciseSchema = z.object({
   maxAttempts: z.number().int().min(1).max(100).nullable().default(null),
   exercise: exerciseSchema,
   tests: testsSchema,
+  /** No assignment: without marks, and only in the list to practise. */
+  isOnlyPractice: z.boolean().default(false),
+  /** A new one that began with an earlier one of the teacher. */
+  copyOf: assignmentIdSchema.nullable().default(null),
 });
+export const saveExerciseSchema = saveExerciseShape.refine(
+  ({ exercise, tests }) =>
+    exercise.kind !== "SQL" || tests.some(({ isHidden }) => !isHidden),
+  "Students need one test they can see. It shows them the tables.",
+);
 export type SaveExercise = z.infer<typeof saveExerciseSchema>;
 
 export const tryExerciseSchema = z.object({
@@ -170,7 +179,7 @@ export const tryExerciseSchema = z.object({
 });
 
 /** How it will look, before anything is stored. */
-export const previewExerciseSchema = saveExerciseSchema.pick({
+export const previewExerciseSchema = saveExerciseShape.pick({
   courseId: true,
   title: true,
   details: true,

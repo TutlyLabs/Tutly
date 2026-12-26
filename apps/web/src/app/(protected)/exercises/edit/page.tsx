@@ -12,7 +12,7 @@ const EditPage = dynamic(() => import("./_components/EditPage"), {
   loading: () => <EditSkeleton />,
 });
 
-/** `?id=` to change one, `?courseId=` and `&classId=` for a new one. */
+/** `?id=` to change one, `?courseId=` and `&classId=` or `?practice=1` for a new one. */
 export default function ExerciseEditPage() {
   const { user } = useAuthSession();
   const search = useSearchParams();
@@ -27,6 +27,7 @@ export default function ExerciseEditPage() {
       id={id}
       courseId={courseId}
       classId={search.get("classId") || null}
+      isPractice={search.get("practice") !== null}
     />
   );
 }

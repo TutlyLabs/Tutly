@@ -102,6 +102,35 @@ describe("writing an exercise", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
+  it("shows students the tables of a query, but no hidden row", async () => {
+    const create = "CREATE TABLE people (name TEXT);";
+    const query = (isHidden: boolean) =>
+      save({
+        exercise: { kind: "SQL", languages: ["sql"] },
+        tests: [
+          {
+            input: `${create}\nINSERT INTO people VALUES ('Asha');`,
+            expected: { columns: ["name"], rows: [["Asha"]] },
+            isHidden,
+            points: 1,
+          },
+        ],
+      });
+    await expect(query(true)).rejects.toThrow("one test they can see");
+    const id = await query(false);
+    const seen = await student.exercises.open({ id });
+    expect(seen.tables).toBe(seen.examples[0]!.input);
+
+    // One that was stored before the rule.
+    await db.assignmentTestCase.updateMany({
+      where: { assignmentId: id },
+      data: { visibility: "HIDDEN" },
+    });
+    const hidden = await student.exercises.open({ id });
+    expect(hidden).toMatchObject({ examples: [], tables: create });
+    expect(JSON.stringify(hidden)).not.toContain("Asha");
+  });
+
   it("refuses what no student could solve", async () => {
     const exercise = sumExercise().exercise;
     await expect(

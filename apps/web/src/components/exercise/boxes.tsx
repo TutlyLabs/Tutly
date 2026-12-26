@@ -1,6 +1,8 @@
 import type { SqlTable, TextPlace } from "@tutly/utils/code-run";
 import { cn } from "@tutly/utils";
 
+import { cellsThatDiffer } from "./words";
+
 export const CODE_TEXT =
   "font-mono text-[0.84375rem] leading-[1.6] font-medium [font-variant-ligatures:none]";
 
@@ -86,6 +88,7 @@ const STAYS =
 export function TableView({
   table: { columns, rows },
   marked,
+  other,
   isWide,
   ground,
   ref,
@@ -93,6 +96,8 @@ export function TableView({
 }: {
   table: SqlTable;
   marked?: Set<number>;
+  /** Marks the cells of a marked row that are different there. */
+  other?: SqlTable;
   isWide?: boolean;
   /** The colour behind it, for a table that scrolls in a box of its own. */
   ground?: string;
@@ -127,29 +132,40 @@ export function TableView({
           </tr>
         </thead>
         <tbody className={cn(isWide && "[&>tr:last-child>td]:border-0")}>
-          {rows.slice(0, MOST_ROWS).map((row, index) => (
-            <tr
-              key={index}
-              data-differs={marked?.has(index) || undefined}
-              className={cn(
-                ground,
-                marked?.has(index) && "bg-track md:bg-track",
-              )}
-            >
-              {row.map((value, column) => (
-                <td
-                  key={column}
-                  className="border-line border-b py-1.25 pr-4.5 align-top first:pl-1.5"
-                >
-                  {value === null ? (
-                    <span className="text-muted-foreground">NULL</span>
-                  ) : (
-                    String(value)
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.slice(0, MOST_ROWS).map((row, index) => {
+            const differs = marked?.has(index)
+              ? cellsThatDiffer(row, other?.rows[index])
+              : null;
+            return (
+              <tr
+                key={index}
+                data-differs={marked?.has(index) || undefined}
+                className={cn(
+                  ground,
+                  marked?.has(index) && "bg-track md:bg-track",
+                )}
+              >
+                {row.map((value, column) => (
+                  <td
+                    key={column}
+                    data-cell={differs?.has(column) || undefined}
+                    className={cn(
+                      "border-line border-b py-1.25 pr-4.5 align-top first:pl-1.5",
+                      ground && "max-w-80 truncate",
+                      differs?.has(column) &&
+                        "font-bold underline decoration-2 underline-offset-4",
+                    )}
+                  >
+                    {value === null ? (
+                      <span className="text-muted-foreground">NULL</span>
+                    ) : (
+                      String(value)
+                    )}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {rows.length > MOST_ROWS && (

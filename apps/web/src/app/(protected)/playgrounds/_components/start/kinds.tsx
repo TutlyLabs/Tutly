@@ -58,6 +58,8 @@ export const kindOf = (template: string): Kind =>
 
 export function hrefOf(place: DraftPlace, submissionMode?: string): string {
   if ("assignmentId" in place) {
+    if (submissionMode === "CODE")
+      return `/exercises/solve?id=${place.assignmentId}`;
     const page = submissionMode === "SANDBOX" ? "sandbox" : PAGE;
     return `/playgrounds/${page}?assignmentId=${place.assignmentId}`;
   }

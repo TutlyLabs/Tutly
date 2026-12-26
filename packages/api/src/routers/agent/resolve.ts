@@ -80,7 +80,7 @@ export const agentResolveRouter = createTRPCRouter({
         wants("assignment") && courseIds.length > 0
           ? await ctx.db.attachment.findMany({
               where: {
-                attachmentType: { not: "TEST" },
+                attachmentType: { notIn: ["TEST", "PRACTICE"] },
                 title: { contains: query, mode: "insensitive" },
                 OR: [
                   { courseId: { in: courseIds } },

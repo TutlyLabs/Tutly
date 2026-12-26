@@ -135,7 +135,7 @@ describe("a coding exercise in a test", () => {
     await enter(testId);
     await Promise.all(calls(classmate).map(expectDenied));
     const seen = await student.exercises.open({ id: exerciseId });
-    expect(seen).toMatchObject({ results: "visible", canHandIn: true });
+    expect(seen).toMatchObject({ results: "visible", canHandIn: false });
     expect(seen.endsAt).toBeInstanceOf(Date);
     expect(JSON.stringify(seen)).not.toContain("the solution");
     expect(JSON.stringify(seen)).not.toContain(HIDDEN);
@@ -146,7 +146,45 @@ describe("a coding exercise in a test", () => {
     });
   });
 
-  it("counts the best hand-in, in marks of the test", async () => {
+  it("keeps the rows of a query back when results come later", async () => {
+    const { testId, exerciseId, input } = await newTest();
+    const { id: query } = await teacher.exercises.save({
+      courseId: room.course.id,
+      title: "All names",
+      exercise: { kind: "SQL", languages: ["sql"] },
+      tests: [
+        {
+          input: "CREATE TABLE people (name TEXT);",
+          expected: { columns: ["name"], rows: [["Asha"]] },
+          isHidden: false,
+          points: 1,
+        },
+      ],
+    });
+    const { id: queryId } = await teacher.papers.addExercise({
+      testId,
+      exerciseId: query,
+    });
+    input.paper.exerciseResults = "none";
+    input.paper.parts[0]!.items.push({
+      id: "query",
+      exercise: queryId,
+      points: 100,
+    });
+    await teacher.papers.saveTest({ ...input, testId, opensAt: fromNow(-5) });
+    await enter(testId);
+
+    const { examples } = await student.exercises.open({ id: queryId });
+    expect(examples[0]).toMatchObject({
+      input: "CREATE TABLE people (name TEXT);",
+    });
+    expect(examples[0]!.expected).toBeUndefined();
+    // The answer of this one stands in the text.
+    const sum = await student.exercises.open({ id: exerciseId });
+    expect(sum.examples[0]!.expected).toBe("3\n");
+  });
+
+  it("counts what stands in the editor at the end", async () => {
     const { testId, exerciseId } = await newTest();
     const { questions, sittingId } = await enter(testId);
     expect(questions[1]).toMatchObject({
@@ -155,14 +193,15 @@ describe("a coding exercise in a test", () => {
       exerciseId,
       points: 500,
     });
-    const handed = await student.exercises.handIn({
-      id: exerciseId,
-      language: "python",
-      code: "print(3)",
-    });
-    // The hidden test is not even mentioned.
-    expect(JSON.stringify(handed)).not.toMatch(/HIDDEN|"isHidden":true/);
-
+    await saveCode(exerciseId, "print(3)");
+    // There is one "Hand in", and it belongs to the test.
+    await expectDenied(
+      student.exercises.handIn({
+        id: exerciseId,
+        language: "python",
+        code: "print(3)",
+      }),
+    );
     await student.papers.handIn({
       sittingId,
       tab: seat("a").tab,
@@ -265,6 +304,17 @@ describe("a coding exercise in a test", () => {
       }),
       "BAD_REQUEST",
     );
+
+    const copy = await teacher.papers.copyTest({ testId });
+    const { paper, opensAt } = await teacher.papers.getTest({
+      testId: copy.id,
+    });
+    const copied = paper.parts[1]!.items[0]!.exercise!;
+    expect(opensAt).toBeNull();
+    expect(copied).not.toBe(exerciseId);
+    expect(
+      await db.attachment.count({ where: { id: copied, partOfId: copy.id } }),
+    ).toBe(1);
 
     input.paper.parts.pop();
     await teacher.papers.saveTest({ ...input, testId });

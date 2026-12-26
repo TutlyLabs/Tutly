@@ -51,6 +51,14 @@ afterEach(async () => {
 });
 
 describe("the editor", () => {
+  it("helps while it is empty, and only then", async () => {
+    await show({ hint: "input() reads a line" });
+    expect(place.textContent).toContain("input() reads a line");
+    await put("n");
+    expect(place.textContent).not.toContain("input() reads a line");
+    expect(text()).toBe("n");
+  });
+
   it("keeps every letter when the page answers late", async () => {
     await put("a");
     await put("b");

@@ -22,7 +22,7 @@ type Around = RouterOutputs["exercises"]["around"];
 
 const hrefOf = (id: string) => `/exercises/solve?id=${id}`;
 
-/** The exercises of the class: solved, this one, still open. */
+/** The exercises of the class or the topic: solved, this one, still open. */
 function Chain({
   exercises,
   id,
@@ -71,6 +71,8 @@ function Chain({
 
 /** Back to where the exercise belongs: its class, its course, or the list. */
 function placeOf(around: Around | undefined) {
+  if (around?.isPractice)
+    return { title: around.topic ?? "Exercises", href: "/exercises" };
   if (around?.class && around.courseId)
     return {
       title: classTitle(around.class.title),

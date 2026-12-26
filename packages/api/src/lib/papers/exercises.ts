@@ -98,14 +98,29 @@ interface Finished {
  * Hands in the code that was saved last, for exercises the student did not hand
  * in. Safe to repeat: the same code is never handed in twice.
  */
-export async function finishExercises(db: Db, done: Finished[]) {
-  const open = done
-    .filter(({ sitting }) => !sitting.marks)
-    .flatMap(({ sitting, ...who }) =>
-      sitting.drawn.flatMap(({ exercise }) =>
-        exercise ? [{ ...who, exerciseId: exercise }] : [],
-      ),
+export async function finishExercises(
+  db: Db,
+  rows: {
+    sitting: unknown;
+    enrolledUserId: string;
+    enrolledUser: { user: { id: string } };
+  }[],
+) {
+  const open = rows.flatMap(({ enrolledUserId, enrolledUser, ...row }) => {
+    const sitting = row.sitting as Sitting | null;
+    if (!sitting || sitting.marks) return [];
+    return sitting.drawn.flatMap(({ exercise }) =>
+      exercise
+        ? [
+            {
+              enrolledUserId,
+              userId: enrolledUser.user.id,
+              exerciseId: exercise,
+            },
+          ]
+        : [],
     );
+  });
   const runIds: string[] = [];
   for (let from = 0; from < open.length; from += 5) {
     const finished = await Promise.all(
