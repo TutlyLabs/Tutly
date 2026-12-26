@@ -120,16 +120,17 @@ Context switch https://example.test/switch
 # Scheduling
 Round robin`;
 
-const trackersOf = async ({ id }: TestUser) => {
-  const trackers = await db.tracker.findMany({
-    where: { userId: id, deletedAt: null },
-    include: { entries: { where: { deletedAt: null } } },
-  });
-  return trackers.map(({ title, perDay, items, entries }) => ({
+const trackersOf = async ({ id: userId }: TestUser) => {
+  const where = { userId, deletedAt: null };
+  const [trackers, ticks] = await Promise.all([
+    db.tracker.findMany({ where }),
+    db.trackerEntry.count({ where }),
+  ]);
+  return trackers.map(({ title, perDay, items }) => ({
     title,
     perDay,
     items: (items as { title: string }[]).map((item) => item.title),
-    ticks: entries.length,
+    ticks,
   }));
 };
 
