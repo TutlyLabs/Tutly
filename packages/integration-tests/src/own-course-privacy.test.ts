@@ -39,6 +39,9 @@ const ABOUT_OTHER_THINGS = new Set([
   "chat.getNewMessages",
   "chat.getPinnedMessages",
   "chat.search",
+  // One notice of the college.
+  "collegeNotices.notYet",
+  "collegeNotices.one",
   // One hand-in, project, import, workspace or link.
   "portfolio.handInProject",
   "portfolio.run",
