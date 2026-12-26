@@ -2,6 +2,7 @@ import type { JobDefinition } from "./define";
 import { announceGroup } from "./announce-group";
 import { countPastPoints } from "./count-past-points";
 import { engagementDaily } from "./engagement-daily";
+import { forgetReportedMessages } from "./forget-reported-messages";
 import { importUsers } from "./import-users";
 import { notifyChatMessage } from "./notify-chat-message";
 import { notifyCollegeNotice } from "./notify-college-notice";
@@ -17,6 +18,7 @@ export const jobs = [
   announceGroup,
   countPastPoints,
   engagementDaily,
+  forgetReportedMessages,
   importUsers,
   notifyChatMessage,
   notifyCollegeNotice,
