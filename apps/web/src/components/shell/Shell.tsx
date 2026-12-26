@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
+import { useNewBadges } from "@/components/badges/use-new-badges";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
 import {
@@ -22,9 +23,7 @@ import { Sidebar } from "./Sidebar";
 import { TabBar } from "./TabBar";
 import { TopBar } from "./TopBar";
 
-const CommandPalette = dynamic(() =>
-  import("@/components/CommandPalette").then((m) => m.CommandPalette),
-);
+const Search = dynamic(() => import("./Search").then((m) => m.Search));
 
 export interface ShellProps
   extends Omit<NavFlags, "schedule" | "code" | "league"> {
@@ -53,6 +52,7 @@ function Frame({
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
 
   const isStudent = user.role === "STUDENT";
+  useNewBadges({ isStudent });
   const { data: menu } = api.menu.student.useQuery(undefined, {
     enabled: isStudent,
     staleTime: 60_000,
@@ -78,6 +78,11 @@ function Frame({
         league,
       }),
     [user.role, integrations, assistant, schedule, code, league],
+  );
+  // Nothing is left out here, so that every page can be found.
+  const everything = useMemo(
+    () => getNavigation(user.role, { integrations, assistant, league }),
+    [user.role, integrations, assistant, league],
   );
   const onDesktop = useMemo(
     () =>
@@ -165,8 +170,10 @@ function Frame({
         />
       )}
       {search !== "never" && (
-        <CommandPalette
-          user={user}
+        <Search
+          menu={groups}
+          everything={everything}
+          isStaff={!isStudent}
           open={search === "open"}
           onOpenChange={(open) => setSearch(open ? "open" : "closed")}
         />

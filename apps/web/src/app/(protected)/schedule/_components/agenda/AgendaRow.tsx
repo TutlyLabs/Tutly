@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles, Video } from "lucide-react";
+import { Umbrella, Video } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { Button } from "@tutly/ui/button";
@@ -60,7 +60,7 @@ export function AgendaRow({
       <span className="max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:self-start">
         {isHoliday ? (
           <RowMark className="size-11">
-            <Sparkles aria-hidden />
+            <Umbrella aria-hidden />
           </RowMark>
         ) : (
           <SubjectLogo course={item.course.title} />
@@ -118,9 +118,9 @@ function RowButton({
         variant="secondary"
         className={place}
         onClick={() => onEdit(item)}
-        aria-label={`Change ${title}`}
+        aria-label={`Edit ${title}`}
       >
-        Change
+        Edit
       </Button>
     );
   }

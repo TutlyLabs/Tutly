@@ -1,32 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-
+import { More } from "@/components/More";
 import { LoadError } from "@tutly/ui/empty-state";
 import { cn } from "@tutly/utils";
 
 import type { useNotices } from "./use-notices";
 import { NoticeRow } from "./NoticeRow";
 import { groupNotices } from "./words";
-
-/** Loads the next page when the end comes near. */
-function More({ onReach }: { onReach: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const reach = useRef(onReach);
-  useEffect(() => {
-    reach.current = onReach;
-  });
-  useEffect(() => {
-    if (!ref.current) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && reach.current(),
-      { rootMargin: "400px" },
-    );
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return <div ref={ref} className="h-px" />;
-}
 
 export function NoticeSkeleton({ rows }: { rows: number }) {
   return (
@@ -61,15 +41,17 @@ export function NoticeList({
   if (isError) return <LoadError onRetry={retry} className="my-3" />;
   if (items.length === 0) return empty;
 
-  const courses = new Set(items.flatMap(({ course }) => course?.id ?? []));
   return (
     <>
-      {groupNotices(items).map(([title, group]) => (
-        <section key={title} className={inPanel ? "mt-3.5" : "mt-9 first:mt-6"}>
+      {groupNotices(items).map(([title, group], index) => (
+        <section
+          key={title}
+          className={cn(index > 0 && (inPanel ? "mt-3" : "mt-8"))}
+        >
           <h2
             className={cn(
               inPanel
-                ? "text-muted-foreground mb-0.5 text-[0.84375rem] font-medium"
+                ? "text-muted-foreground px-2 pb-1 text-[0.84375rem] font-medium"
                 : "text-section mb-1",
             )}
           >
@@ -80,7 +62,6 @@ export function NoticeList({
               <NoticeRow
                 key={notice.ids[notice.ids.length - 1]}
                 notice={notice}
-                showCourse={courses.size > 1}
                 inPanel={inPanel}
                 onSeen={markSeen}
                 onOpen={onOpen}

@@ -69,7 +69,13 @@ async function getYear(db: Db, student: Student, now: Date) {
     .filter(({ day }) => day >= from)
     // Only how much was done, not what: attendance is nobody else's business.
     .map(({ day, kinds }) => ({ day, amount: kinds.length }));
-  return { from, days, activeDays: days.length, longestRun: bestRun };
+  return {
+    from,
+    days,
+    activeDays: days.length,
+    isStrong: days.length >= STRONG.activeDays,
+    longestRun: bestRun,
+  };
 }
 
 /** What stands behind a student's profile, counted and never typed in. */
@@ -84,14 +90,12 @@ export async function getProof(
     getCounts(db, student.username),
     shows.has("activity") ? getYear(db, student, now) : null,
   ]);
-  const isStrong = (year?.activeDays ?? 0) >= STRONG.activeDays;
   return {
     skills,
     /** Hand-ins nobody has looked into yet, see the job `read-skills`. */
     unread: isSelf ? unread : 0,
     reviewed:
       shows.has("projects") && reviewed >= STRONG.reviewed ? reviewed : null,
-    activeDays: isStrong ? (year?.activeDays ?? null) : null,
-    year: isStrong || isSelf ? year : null,
+    year: year?.isStrong || isSelf ? year : null,
   };
 }
