@@ -61,6 +61,32 @@ jobs:
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.GITHUB_TOKEN }}
 
+  # Only stored. A server has a language once its image is pulled there by hand.
+  languages:
+    name: Build and push the image for ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [c, python, java, node]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build and push image
+        uses: ./tooling/github/docker-publish
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/tutly-code-${{ matrix.image }}
+          dockerfile: apps/runner-orchestrator/Dockerfile.code
+          target: ${{ matrix.image }}
+          tag-pattern: runner-orchestrator@(.*)
+          cache-scope: code-${{ matrix.image }}
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
+
   deploy:
     name: Deploy Runner Orchestrator to Production
     needs: build

@@ -38,6 +38,11 @@ const schema = z.object({
     .string()
     .default("256")
     .transform((s) => Number(s)),
+  // For coding exercises, which run next to the browser tests.
+  CODE_CPU_LIMIT: z
+    .string()
+    .default("1")
+    .transform((s) => Number(s)),
   // Budget for claim + workspace setup + callback, on top of JOB_TIMEOUT_MS.
   JOB_SETUP_BUDGET_MS: z
     .string()
@@ -55,6 +60,9 @@ const schema = z.object({
   BROWSER_IMAGE: z
     .string()
     .default("ghcr.io/tutlylabs/tutly-browser-runner:latest"),
+
+  /** Behind it comes the name of an image: c, python, java, node or go. */
+  CODE_IMAGE_PREFIX: z.string().default("ghcr.io/tutlylabs/tutly-code-"),
 
   DATABASE_URL: z.string(),
 

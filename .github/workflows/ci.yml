@@ -183,6 +183,9 @@ jobs:
       - name: Test runner in Chrome
         run: pnpm turbo run test:runtime $AFFECTED
 
+      - name: Test code in every language
+        run: pnpm turbo run test:code $AFFECTED
+
       # Not --affected: it also covers the app, which it does not depend on.
       - name: Integration tests
         run: pnpm turbo run test:integration

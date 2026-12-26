@@ -442,6 +442,9 @@ importers:
       '@tutly/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
+      '@tutly/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       express:
         specifier: ^5.3.0
         version: 5.3.0

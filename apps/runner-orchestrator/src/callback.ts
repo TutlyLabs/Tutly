@@ -1,9 +1,10 @@
+import type { CodeResult, CodeRun } from "@tutly/utils/code-run";
 import { requestIdHeaders } from "@tutly/logger";
 
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 
-type CallbackBody = {
+interface TestReport {
   testRunId: string;
   status: "PASSED" | "FAILED" | "ERROR";
   results?: Array<{
@@ -22,7 +23,9 @@ type CallbackBody = {
   errorMessage?: string;
   logsArtifactId?: string;
   reportArtifactId?: string;
-};
+}
+
+type CallbackBody = TestReport | { testRunId: string; codeResult: CodeResult };
 
 const RETRY_DELAYS_MS = [1_000, 3_000, 9_000];
 
@@ -90,6 +93,8 @@ export interface ClaimedRun {
   submissionId: string;
   assignmentId: string;
   projects?: { visible: SentProject; hidden: SentProject | null };
+  /** Of a coding exercise. Then nothing else is there. */
+  codeRun?: CodeRun;
   submission: {
     id: string;
     data: Record<string, string | { code?: string }>;

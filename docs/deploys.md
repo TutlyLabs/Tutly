@@ -53,6 +53,31 @@ A line with `DIFFERENT` names the run. Not every one is a fault of the runner:
 
 After the update, hand in one solution that passes and one that fails, and look at `/health` of the runner.
 
+## Languages for coding exercises
+
+Each language needs its image on the server. The release of the runner builds them, but nothing pulls them by itself:
+
+| Image               | Languages       |
+| ------------------- | --------------- |
+| `tutly-code-c`      | C, C++          |
+| `tutly-code-java`   | Java            |
+| `tutly-code-python` | Python          |
+| `tutly-code-node`   | JavaScript, SQL |
+
+```bash
+docker pull ghcr.io/tutlylabs/tutly-code-python
+```
+
+The runner looks for new images every ten minutes and when it starts. The web app only offers what is there. After an update of the runner, pull the images again and restart it.
+
+This measures every installed language on the server itself. It takes about a minute and stores nothing:
+
+```bash
+docker exec runner-orchestrator node --import tsx src/code/measure.ts
+```
+
+Code runs one at a time, next to the browser tests. `CODE_CPU_LIMIT` says how many processors it may use.
+
 ## Going back by hand
 
 Run **Roll Back Production** with the service and the version to return to. For the runner, set `BROWSER_IMAGE` to the same version first.
