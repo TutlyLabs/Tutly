@@ -82,7 +82,10 @@ describe("switching a feature on", () => {
       (await instructor.features.ofCourse({ courseId })).map(
         ({ feature, isOn }) => `${feature.split(".")[1]} ${isOn}`,
       );
-    await db.featureFlag.deleteMany({ where: { key: { in: [...all] } } });
+    // Also those that another file has switched on.
+    await db.featureFlag.deleteMany({
+      where: { key: { startsWith: "engagement." } },
+    });
     await superAdmin.features.release({ feature, enabled: true });
     // The league is there, but not the points it needs.
     await expect(set("engagement.league", true)).rejects.toMatchObject({
