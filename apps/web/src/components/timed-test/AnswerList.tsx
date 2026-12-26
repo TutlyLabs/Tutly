@@ -51,16 +51,24 @@ function AnswerText({
   return lines.map((line) => <OptionText key={line} text={line} />);
 }
 
+export const marksWords = ({ mark, points }: AnsweredQuestion) =>
+  mark === null
+    ? `of ${formatMark(points)}`
+    : `${formatMark(mark)} of ${formatMark(points)}`;
+
 /** One question with "You", "Right" and why. */
 export function AnswerRow({
   question,
   teacher,
   who = "You",
+  marks,
   onOpenCode,
 }: {
   question: AnsweredQuestion;
   teacher: Teacher;
   who?: string;
+  /** In place of the marks, for somebody who may change them. */
+  marks?: (question: AnsweredQuestion) => React.ReactNode;
   onOpenCode?: (exerciseId: string) => void;
 }) {
   const { mark, points, kind, number, note, explanation, exerciseId } =
@@ -92,11 +100,13 @@ export function AnswerRow({
           <h3 className="text-item min-w-0">
             {number}. {plainText(question.text)}
           </h3>
-          <span className="text-muted-foreground shrink-0 text-[0.90625rem]">
-            {mark === null
-              ? `of ${formatMark(points)}`
-              : `${formatMark(mark)} of ${formatMark(points)}`}
-          </span>
+          {marks ? (
+            marks(question)
+          ) : (
+            <span className="text-muted-foreground shrink-0 text-[0.90625rem]">
+              {marksWords(question)}
+            </span>
+          )}
         </div>
         <QuestionBody text={question.text} />
         {kind === "EXERCISE" ? (
@@ -117,7 +127,7 @@ export function AnswerRow({
             {rows.map(({ name, given }) => (
               <div
                 key={name}
-                className="grid grid-cols-[3.5rem_minmax(0,1fr)] py-0.5"
+                className="grid grid-cols-[4rem_minmax(0,1fr)] py-0.5"
               >
                 <dt className="text-muted-foreground pt-px text-[0.90625rem]">
                   {name}
