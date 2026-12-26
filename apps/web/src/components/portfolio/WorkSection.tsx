@@ -8,6 +8,7 @@ import { cn } from "@tutly/utils";
 
 import type { Page, Work } from "./types";
 import { Expandable } from "./Expandable";
+import { LiveShot } from "./LiveShot";
 import { MadeWith, Tile, WorkMarks, WorkTile } from "./marks";
 import { rowsOf, textOf, WAITS_ON_PHONE, webLink } from "./types";
 
@@ -83,7 +84,16 @@ function Feedback({
   );
 }
 
-function Shot({ work, className }: { work: Work; className?: string }) {
+/** The picture of the work, or the work itself when it starts at once. */
+function Shot({
+  work,
+  address,
+  className,
+}: {
+  work: Work;
+  address: string;
+  className?: string;
+}) {
   return (
     <span
       className={cn(
@@ -91,12 +101,16 @@ function Shot({ work, className }: { work: Work; className?: string }) {
         className,
       )}
     >
-      <img
-        src={work.picture ?? undefined}
-        alt={`${work.title}, how it looks`}
-        className="size-full object-cover object-top-left"
-        loading="lazy"
-      />
+      {work.picture ? (
+        <img
+          src={work.picture}
+          alt={`${work.title}, how it looks`}
+          className="size-full object-cover object-top-left"
+          loading="lazy"
+        />
+      ) : (
+        <LiveShot address={address} id={work.id} />
+      )}
     </span>
   );
 }
@@ -108,7 +122,7 @@ function LargeWork({ work, address }: { work: Work; address: string }) {
       data-slot="panel"
       className="bg-panel rounded-panel grid overflow-hidden md:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)]"
     >
-      <Shot work={work} />
+      <Shot work={work} address={address} />
       <div className="flex flex-col justify-center p-4.5 pb-5 md:px-7 md:py-6.5">
         <h3 className="text-title">{work.title}</h3>
         {work.sentence && (
@@ -156,7 +170,7 @@ function SmallWork({
   const kind = KIND_WORDS[work.kind];
   return (
     <li className={className}>
-      <Shot work={work} className="rounded-item" />
+      <Shot work={work} address={address} className="rounded-item" />
       <div className="mt-3 flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-item">{work.title}</h3>
@@ -206,8 +220,9 @@ const SMALL_ON_PHONE = 2;
 
 export function WorkSection({ page }: { page: Page }) {
   const address = page.handle ?? page.username ?? "";
-  const pictured = page.work.filter((work) => work.picture);
-  const plain = page.work.filter((work) => !work.picture);
+  const isPictured = (work: Work) => Boolean(work.picture) || work.isPage;
+  const pictured = page.work.filter(isPictured);
+  const plain = page.work.filter((work) => !isPictured(work));
   const [large, ...small] = pictured;
   // Projects typed into the old form, until their owner chooses work.
   const typed = rowsOf(page.profile?.metadata && projectsOf(page)).filter(

@@ -8,10 +8,11 @@ import {
 import { Maximize, Minimize, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { buildStaticPage } from "@/lib/static-page";
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
-import { STATIC_PREVIEW_SANDBOX, withStandins } from "./staticPreview";
+import { STATIC_PREVIEW_SANDBOX } from "./staticPreview";
 
 type StaticPreviewProps = {
   onConsoleLog?: (log: { type: string; args: unknown[] }) => void;
@@ -30,33 +31,6 @@ function StaticPreview({
   onClearRef.current = onClear;
 
   const srcDoc = useMemo(() => {
-    const files = sandpack.files;
-    let html =
-      files["/index.html"]?.code ??
-      "<!DOCTYPE html><html><head></head><body></body></html>";
-
-    // Strip root-relative <link>/<script> refs — srcDoc has no base URL so
-    // they'd 404 against the parent origin. External (http/https) refs stay.
-    // Loop until stable so nested matches (e.g. <scr<script>ipt>) cannot survive.
-    const stripPattern =
-      /<link\b[^>]*\bhref\s*=\s*["']\/[^"']*["'][^>]*>|<script\b[^>]*\bsrc\s*=\s*["']\/[^"']*["'][^>]*>\s*<\/script>/gi;
-    let prevHtml: string;
-    do {
-      prevHtml = html;
-      html = html.replace(stripPattern, "");
-    } while (html !== prevHtml);
-
-    const styles: string[] = [];
-    const scripts: string[] = [];
-    for (const [path, file] of Object.entries(files)) {
-      if (path === "/index.html" || path === "/package.json") continue;
-      if (path.endsWith(".css")) {
-        styles.push(`<style data-src="${path}">\n${file.code}\n</style>`);
-      } else if (path.endsWith(".js")) {
-        scripts.push(`<script data-src="${path}">\n${file.code}\n</script>`);
-      }
-    }
-
     const override = `
 <script>
 (function() {
@@ -79,13 +53,10 @@ function StaticPreview({
 })();
 </script>`;
 
-    html = html.replace("</head>", `${styles.join("\n")}\n</head>`);
-    html = html.replace(
-      "</body>",
-      `${override}\n${scripts.join("\n")}\n</body>`,
+    const files = Object.fromEntries(
+      Object.entries(sandpack.files).map(([path, { code }]) => [path, code]),
     );
-
-    return withStandins(html);
+    return buildStaticPage(files, override);
   }, [sandpack.files]);
 
   // Push srcDoc to the iframe imperatively, debounced — re-binding the React
