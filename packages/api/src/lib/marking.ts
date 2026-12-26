@@ -18,6 +18,7 @@ import { runningCourses } from "./home/teaching";
 import { withLock } from "./idempotency";
 import { HAS_OWN_POINTS, IS_MARKED } from "./marked";
 import { SELF_REPORTED_TEST_TRIGGER } from "./submission-rules";
+import { feedbackChange } from "./submission-writes";
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role">;
 
@@ -143,7 +144,6 @@ export async function markingOverview(
     toMark: sum("toMark"),
     marked: sum("marked"),
     older: sum("older"),
-    olderThan,
     piles: rows
       .filter(({ toMark }) => toMark > 0)
       .map((row) => ({
@@ -199,8 +199,8 @@ interface HandInRow {
   total: number | null;
   isMarked: boolean;
   isByTests: boolean;
-  score: number | null;
-  maxScore: number | null;
+  /** The mark a person gave. */
+  own: number | null;
 }
 
 const testsOf = ({ passed, total }: Pick<HandInRow, "passed" | "total">) =>
@@ -218,12 +218,11 @@ const personOf = ({
   image,
 });
 
-/** A form gives up to 10 per part without storing that limit. */
-const MARKS = Prisma.sql`left join lateral (
-  select sum(p.score)::int as score,
-    sum(coalesce(p."maxScore", 10))::int as "maxScore"
-  from "Point" p where p."submissionId" = s.id
-) marks on true`;
+/** What a person gave, without the points of the tests. */
+const OWN = Prisma.sql`left join lateral (
+  select sum(p.score)::int as score from "Point" p
+  where p."submissionId" = s.id and p.category <> 'TESTS'
+) own on true`;
 
 export async function markingList(
   db: Db,
@@ -261,8 +260,8 @@ export async function markingList(
         a.id as "workId", a.title, e."courseId", a."classId",
         s."submissionDate" as "handedInAt", run.passed, run.total,
         ${IS_MARKED} as "isMarked", not ${HAS_OWN_POINTS} as "isByTests",
-        marks.score, marks."maxScore"
-      ${HAND_INS} ${LAST_RUN} ${MARKS}
+        own.score as own
+      ${HAND_INS} ${LAST_RUN} ${OWN}
       where ${where} order by ${order}
       limit ${page.limit} offset ${(page.page - 1) * page.limit}`,
     db.$queryRaw<{ total: number }[]>`
@@ -276,10 +275,7 @@ export async function markingList(
       work: nameOf(row),
       handedInAt: row.handedInAt,
       tests: testsOf(row),
-      marks:
-        row.score === null
-          ? null
-          : { score: row.score, maxScore: row.maxScore },
+      own: row.own,
       isByTests: row.isMarked && row.isByTests,
     })),
     count?.total ?? 0,
@@ -288,14 +284,11 @@ export async function markingList(
 }
 
 interface QueueRow
-  extends Omit<
-    HandInRow,
-    "workId" | "title" | "courseId" | "classId" | "score" | "maxScore"
-  > {
-  own: number | null;
+  extends Omit<HandInRow, "workId" | "title" | "courseId" | "classId"> {
   testScore: number | null;
   testMax: number | null;
   words: string | null;
+  mayShow: boolean;
   link: string | null;
   attempt: number;
   attempts: number;
@@ -331,16 +324,14 @@ export async function markingQueue(
         ${IS_MARKED} as "isMarked", not ${HAS_OWN_POINTS} as "isByTests",
         own.score as own, t.score as "testScore", t."maxScore" as "testMax",
         s."overallFeedback" as words, s."submissionLink" as link,
+        s."feedbackSharedById" is not null as "mayShow",
         (row_number() over (
           partition by s."enrolledUserId" order by s."submissionDate", s.id
         ))::int as attempt,
         (count(*) over (partition by s."enrolledUserId"))::int as attempts
       ${HAND_INS} ${LAST_RUN}
       left join "Point" t on t."submissionId" = s.id and t.category = 'TESTS'
-      left join lateral (
-        select sum(p.score)::int as score from "Point" p
-        where p."submissionId" = s.id and p.category <> 'TESTS'
-      ) own on true
+      ${OWN}
       where ${seenBy(viewer, [course.id])} and a.id = ${assignmentId}
       order by ${IS_MARKED}, s."submissionDate" < ${oldPileUntil(now)},
         s."submissionDate", s.id
@@ -373,6 +364,7 @@ export async function markingQueue(
           ? null
           : { score: row.testScore, maxScore: row.testMax },
       words: row.words ?? "",
+      mayShow: row.mayShow,
       link: row.link,
       attempt: row.attempt,
       attempts: row.attempts,
@@ -402,7 +394,7 @@ export function saveMark(
   db: Db,
   viewer: Viewer,
   submission: { id: string; attachmentId: string },
-  { score: wanted, words }: SaveMark,
+  { score: wanted, words, mayShow }: SaveMark,
   now = new Date(),
 ) {
   const submissionId = submission.id;
@@ -439,9 +431,18 @@ export function saveMark(
       },
       update: review,
     });
+    const stored = await tx.submission.findUniqueOrThrow({
+      where: { id: submissionId },
+      select: { overallFeedback: true },
+    });
     await tx.submission.update({
       where: { id: submissionId },
-      data: { overallFeedback: feedback },
+      data: {
+        ...feedbackChange(stored, feedback),
+        ...(mayShow !== undefined && {
+          feedbackSharedById: mayShow && feedback ? viewer.id : null,
+        }),
+      },
     });
     const isNew = score !== null && score !== before;
     if (isNew) {
