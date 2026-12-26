@@ -268,6 +268,11 @@ function countRows(rows: RoomRow[]): RoomCounts {
 }
 
 export interface Room {
+  title: string;
+  /** Sees and helps the own students only. */
+  isMentor: boolean;
+  /** Nobody can be let back in once the marks are out. */
+  isReleased: boolean;
   /** Send it back to get only the rows that have changed since. */
   mark: string;
   /** All rows, or only the changed ones. */
@@ -296,6 +301,9 @@ export async function lookIntoRoom(
     ({ mentors }) => !mentor || mentors.includes(mentor),
   );
   return {
+    title: test.title,
+    isMentor: mentor !== null,
+    isReleased: Boolean(test.paper.marksShownAt),
     mark: `${id}:${version}`,
     isComplete,
     now: new Date(),

@@ -13,6 +13,7 @@ import {
   newWorkHref,
 } from "@/components/teach/work-links";
 import { groupCourses, type CourseGroup } from "@/lib/batches";
+import { WorkTabs } from "@/components/timed-test/staff/WorkTabs";
 import { useCan } from "@/lib/permissions/client";
 import { plural } from "@/lib/plural";
 import { api, type RouterOutputs } from "@/trpc/react";
@@ -127,6 +128,9 @@ function Loaded({ overview: { courses, work } }: { overview: Overview }) {
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <PhoneTitle>Assignments</PhoneTitle>
+      <div className="mb-4">
+        <WorkTabs value="work" />
+      </div>
       <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-3">
         {tabs.length > MANY ? (
           <Select value={current} onValueChange={change}>
@@ -147,6 +151,7 @@ function Loaded({ overview: { courses, work } }: { overview: Overview }) {
           </Select>
         ) : (
           <TabRow
+            quiet
             label="Courses"
             tabs={tabs}
             value={current}

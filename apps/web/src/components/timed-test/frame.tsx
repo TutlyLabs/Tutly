@@ -25,7 +25,14 @@ export function clockText(ms: number): string {
 
 const AROUND = 2 * Math.PI * 15;
 
-function Ring({ share, isLast }: { share: number; isLast: boolean }) {
+/** How much of the time has passed, from 0 to 1. */
+export function Ring({
+  share,
+  isLast = false,
+}: {
+  share: number;
+  isLast?: boolean;
+}) {
   const circle = {
     cx: 18,
     cy: 18,
@@ -155,16 +162,21 @@ export function Strip({
   children,
   action,
   onClose,
+  className,
 }: {
   icon: ReactNode;
   children: ReactNode;
   action?: ReactNode;
   onClose?: () => void;
+  className?: string;
 }) {
   return (
     <div
       role="status"
-      className="bg-panel rounded-box mx-auto mt-3 -mb-1.5 flex min-h-13 w-[calc(100%-1.5rem)] max-w-283 flex-wrap items-center gap-3 py-2 pr-3 pl-3.5 text-[0.96875rem] leading-[1.4] md:mt-4.5 md:-mb-2 md:w-[calc(100%-3.5rem)] md:flex-nowrap md:pl-4.5 [&>svg]:size-4.5 [&>svg]:shrink-0"
+      className={cn(
+        "bg-panel rounded-box mx-auto mt-3 -mb-1.5 flex min-h-13 w-[calc(100%-1.5rem)] max-w-283 flex-wrap items-center gap-3 py-2 pr-3 pl-3.5 text-[0.96875rem] leading-[1.4] md:mt-4.5 md:-mb-2 md:w-[calc(100%-3.5rem)] md:flex-nowrap md:pl-4.5 [&>svg]:size-4.5 [&>svg]:shrink-0",
+        className,
+      )}
     >
       {icon}
       <p className="min-w-0 flex-1 [&_b]:font-semibold">{children}</p>

@@ -328,7 +328,7 @@ export function getTabs(groups: NavGroup[]): NavLink[] {
 }
 
 /** Work with pages of its own, reached from the list of all work. */
-const WORK = /^\/(?:assignments|tests|exercises)\//;
+const WORK = /^\/(?:assignments|tests|exercises|tutor\/tests)(?:\/|$)/;
 
 /** The most specific link wins, so a child page never lights up its parent. */
 export function activeLink(

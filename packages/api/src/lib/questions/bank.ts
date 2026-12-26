@@ -117,7 +117,7 @@ export async function chooseQuestions(
   const { user, visible } = requireBank(ctx);
   return ctx.db.question.findMany({
     where: whereOf(visible, user.id, filter),
-    select: { id: true, points: true },
+    select: { id: true, points: true, kind: true, text: true },
     orderBy: NEWEST,
     take: PAPER_LIMITS.items,
   });
