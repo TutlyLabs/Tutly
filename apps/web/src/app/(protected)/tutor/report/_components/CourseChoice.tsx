@@ -6,6 +6,7 @@ import { groupCourses } from "@/lib/batches";
 import type { RouterOutputs } from "@/trpc/react";
 import { useIsMobile } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
+import { focusFirst } from "@tutly/ui/first-focus";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";
 import {
   Sheet,
@@ -46,9 +47,9 @@ export function CourseChoice({
   const label = all.find(({ id }) => id === chosen.courseId)?.label;
   const button = (
     <Button variant="secondary" size="sm" className="max-w-72 min-w-0">
-      <span className="truncate">
-        {label}
-        {chosen.section && `, ${chosen.section}`}
+      <span className="flex min-w-0">
+        <span className="truncate">{label}</span>
+        {chosen.section && <span>, {chosen.section}</span>}
       </span>
       <ChevronDown aria-hidden />
     </Button>
@@ -94,6 +95,7 @@ export function CourseChoice({
       <PopoverContent
         align="end"
         aria-label="Choose a course"
+        onOpenAutoFocus={focusFirst}
         className="max-h-[min(30rem,70dvh)] w-88 overflow-y-auto p-2"
       >
         {list}
