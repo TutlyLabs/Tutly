@@ -1,12 +1,8 @@
 "use client";
 
 import * as React from "react";
-import {
-  EditorContent,
-  EditorContext,
-  useEditor,
-  type Editor,
-} from "@tiptap/react";
+import type { Content, Editor, JSONContent } from "@tiptap/react";
+import { EditorContent, EditorContext, useEditor } from "@tiptap/react";
 
 // --- Tiptap Core Extensions ---
 import { StarterKit } from "@tiptap/starter-kit";
@@ -72,6 +68,7 @@ import { useWindowSize } from "@tutly/hooks";
 import { useCursorVisibility } from "@/hooks/use-cursor-visibility";
 
 // --- Lib ---
+import { htmlOfOldText } from "@/lib/old-text";
 import {
   useImageUploadNodeManager,
   useTiptapFileUpload,
@@ -86,24 +83,20 @@ import "./styles.scss";
 import { cn } from "@tutly/utils";
 import type { Prisma } from "@tutly/db/browser";
 
-const convertStringToJson = (text: string) => {
-  if (!text || text.trim() === "") {
-    return {
-      type: "doc",
-      content: [],
-    };
+/** The document in it, if this is one. */
+function documentIn(text: string): JSONContent | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" &&
+      parsed !== null &&
+      "type" in parsed &&
+      parsed.type === "doc"
+      ? (parsed as JSONContent)
+      : null;
+  } catch {
+    return null;
   }
-
-  return {
-    type: "doc",
-    content: [
-      {
-        type: "paragraph",
-        content: [{ type: "text", text: text }],
-      },
-    ],
-  };
-};
+}
 
 export interface RichTextEditorProps {
   onChange: (jsonValue: string) => void;
@@ -258,76 +251,21 @@ export default function RichTextEditor({
   className,
   onEditor,
 }: RichTextEditorProps) {
-  const [isLegacyContent, setIsLegacyContent] = React.useState(false);
-  const [isBannerDismissed, setIsBannerDismissed] = React.useState(false);
-
-  const initialContent = React.useMemo(() => {
-    if (!initialValue) return "";
-
-    if (typeof initialValue === "object" && initialValue !== null) {
-      if ("type" in initialValue && initialValue.type === "doc") {
-        return initialValue;
-      }
-      return initialValue;
-    }
-
-    if (typeof initialValue === "string") {
-      try {
-        const parsed = JSON.parse(initialValue);
-        if (
-          parsed &&
-          typeof parsed === "object" &&
-          "type" in parsed &&
-          parsed.type === "doc"
-        ) {
-          return parsed;
-        }
-      } catch {
-        // If it's not valid JSON, treat as plain text (legacy content)
-        const jsonContent = convertStringToJson(initialValue);
-        return jsonContent;
-      }
-    }
-
-    return initialValue;
+  const { initialContent, isOldText } = React.useMemo((): {
+    initialContent: Content;
+    isOldText: boolean;
+  } => {
+    if (typeof initialValue !== "string")
+      return {
+        initialContent: (initialValue ?? "") as Content,
+        isOldText: false,
+      };
+    const saved = documentIn(initialValue);
+    if (saved || initialValue.trim() === "")
+      return { initialContent: saved ?? "", isOldText: false };
+    return { initialContent: htmlOfOldText(initialValue), isOldText: true };
   }, [initialValue]);
 
-  // Determine if content is legacy in a separate effect
-  React.useEffect(() => {
-    // Reset banner dismissal when initial value changes
-    setIsBannerDismissed(false);
-
-    if (!initialValue) {
-      setIsLegacyContent(false);
-      return;
-    }
-
-    if (typeof initialValue === "object" && initialValue !== null) {
-      setIsLegacyContent(false);
-      return;
-    }
-
-    if (typeof initialValue === "string") {
-      try {
-        const parsed = JSON.parse(initialValue);
-        if (
-          parsed &&
-          typeof parsed === "object" &&
-          "type" in parsed &&
-          parsed.type === "doc"
-        ) {
-          setIsLegacyContent(false);
-          return;
-        }
-      } catch {
-        // If it's not valid JSON, treat as plain text (legacy content)
-        setIsLegacyContent(true);
-        return;
-      }
-    }
-
-    setIsLegacyContent(false);
-  }, [initialValue]);
   const isMobile = useIsMobile();
   const { height: windowHeight } = useWindowSize();
   const [mobileView, setMobileView] = React.useState<
@@ -512,48 +450,11 @@ export default function RichTextEditor({
           </Toolbar>
         )}
 
-        {isLegacyContent && !readonly && !isBannerDismissed && (
-          <div className="border-b border-yellow-200 bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <svg
-                  className="h-4 w-4 text-yellow-600"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>
-                  You are editing legacy markdown content. Please format it
-                  properly using the editor tools to update to the new
-                  configuration.
-                </span>
-              </div>
-              <button
-                onClick={() => setIsBannerDismissed(true)}
-                className="rounded-sm p-1 text-yellow-600 transition-colors hover:bg-yellow-100 hover:text-yellow-800"
-                aria-label="Dismiss warning"
-              >
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-          </div>
+        {isOldText && !readonly && (
+          <p className="text-muted-foreground border-b px-3 py-2 text-sm">
+            This text is from the old editor. Check how it looks before you save
+            it.
+          </p>
         )}
 
         <div className={cn("relative", compact && "flex flex-1 flex-col")}>

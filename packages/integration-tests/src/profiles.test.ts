@@ -36,7 +36,7 @@ const DETAILS = {
     college: "Northfield",
     branch: "CSE",
     academicYear: "2027",
-    cgpa: "9.99",
+    cgpa: "secret-cgpa",
     section: "secret-section",
     rollNumber: "secret-roll",
   },
@@ -207,7 +207,6 @@ describe("a page for anyone", () => {
     expect(page).toMatchObject({ id: user.id, username: null, stats: null });
     for (const secret of [
       "secret",
-      "9.99",
       user.username,
       user.email!,
       ...Object.values(SECRETS),
@@ -221,7 +220,8 @@ describe("a page for anyone", () => {
       const page = await pageFor(await as(viewer), user.username);
       expect(page.username).toBe(user.username);
       expect(page.stats).toMatchObject({ totalPoints: 7 });
-      expect(page.profile?.academicDetails).toMatchObject({ cgpa: "9.99" });
+      const { cgpa } = DETAILS.academicDetails;
+      expect(page.profile?.academicDetails).toMatchObject({ cgpa });
       expect(JSON.stringify(page)).not.toContain("secret-street");
     }
     const other = await pageFor(await as(room.otherMentor), user.username);
@@ -439,7 +439,8 @@ describe("the lines at the top", () => {
     const stored = await db.profile.findUniqueOrThrow({
       where: { userId: user.id },
     });
-    expect(stored.academicDetails).toMatchObject({ cgpa: "9.99" });
+    const { cgpa } = DETAILS.academicDetails;
+    expect(stored.academicDetails).toMatchObject({ cgpa });
     expect(stored.metadata).toMatchObject({ other: "secret-other" });
   });
 

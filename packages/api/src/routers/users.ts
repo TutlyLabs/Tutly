@@ -5,7 +5,10 @@ import type { Prisma, Role } from "@tutly/db/browser";
 import { hashPassword, verifyPassword } from "@tutly/auth/password";
 import { createLogger } from "@tutly/logger";
 
-import { requireCourseReadAccess } from "../lib/authorization";
+import {
+  requireCourseReadAccess,
+  requireOwnSession,
+} from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
 import {
   assertCanManageAccount,
@@ -455,27 +458,11 @@ export const usersRouter = createTRPCRouter({
       // Cross-tenant password reset was previously possible for any instructor.
       await requireManageableUser(ctx, user.id);
 
-      const hashedPassword = await hashPassword(input.newPassword);
-
-      const existingAccountForInstructorReset = await ctx.db.account.findFirst({
-        where: { userId: user.id, providerId: "credential" },
-      });
-
-      if (existingAccountForInstructorReset) {
-        await ctx.db.account.update({
-          where: { id: existingAccountForInstructorReset.id },
-          data: { password: hashedPassword },
-        });
-      } else {
-        await ctx.db.account.create({
-          data: {
-            accountId: user.id,
-            userId: user.id,
-            providerId: "credential",
-            password: hashedPassword,
-          },
-        });
-      }
+      await saveCredentialPassword(
+        ctx.db,
+        user.id,
+        await hashPassword(input.newPassword),
+      );
 
       await ctx.db.session.deleteMany({ where: { userId: user.id } });
 
@@ -491,7 +478,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const user = ctx.session.user;
+      const user = requireOwnSession(ctx);
       if (input.password !== input.confirmPassword) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -555,7 +542,7 @@ export const usersRouter = createTRPCRouter({
   setInitialPassword: protectedProcedure
     .input(z.object({ newPassword: newPasswordSchema }))
     .mutation(async ({ ctx, input }) => {
-      const user = ctx.session.user;
+      const user = requireOwnSession(ctx);
       if (user.passwordState !== "temporary") {
         throw new TRPCError({
           code: "FORBIDDEN",
@@ -579,7 +566,7 @@ export const usersRouter = createTRPCRouter({
       ) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Choose a password different from the temporary one.",
+          message: "Choose a password different from the first one.",
         });
       }
 
@@ -588,10 +575,6 @@ export const usersRouter = createTRPCRouter({
         user.id,
         await hashPassword(input.newPassword),
       );
-      await ctx.db.user.update({
-        where: { id: user.id },
-        data: { oneTimePasswordUntil: null },
-      });
       // Ends every session, including this one; the person signs in afresh.
       await ctx.db.session.deleteMany({ where: { userId: user.id } });
 
@@ -735,7 +718,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const currentUser = ctx.session.user;
+      const currentUser = requireOwnSession(ctx);
 
       const session = await ctx.db.session.findFirst({
         where: {

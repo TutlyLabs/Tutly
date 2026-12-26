@@ -1,18 +1,8 @@
 import { spawn } from "node:child_process";
-import { stat } from "node:fs/promises";
 
+import { BOX_PREFIX } from "./code/box.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
-
-// nlink 0 means the directory was deleted while still mounted.
-export async function workDirHealthy(): Promise<boolean> {
-  try {
-    const s = await stat(env.WORK_DIR);
-    return s.isDirectory() && s.nlink > 0;
-  } catch {
-    return false;
-  }
-}
 
 export function exitForRestart(reason: string): never {
   logger.fatal({ reason }, "exiting so the container restarts");
@@ -56,7 +46,14 @@ export async function killOrphanRunners(): Promise<void> {
   const ids = await new Promise<string[]>((resolve) => {
     const child = spawn(
       "docker",
-      ["ps", "-q", "--filter", "name=^tutly-browser-"],
+      [
+        "ps",
+        "-q",
+        "--filter",
+        "name=^tutly-browser-",
+        "--filter",
+        `name=^${BOX_PREFIX}`,
+      ],
       { stdio: ["ignore", "pipe", "ignore"] },
     );
     let out = "";

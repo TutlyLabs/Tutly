@@ -19,6 +19,14 @@ type Words = [short: string, more?: string];
 type Rule = [message: RegExp, words: (match: RegExpExecArray) => Words];
 
 const C_LIKE: Rule[] = [
+  // The compiler names the line after the one where it is missing.
+  [
+    /expected ',' or ';' before/,
+    () => [
+      "A semicolon is missing before this",
+      "Look at the end of the line above, too.",
+    ],
+  ],
   [
     /expected '?;'?/,
     () => ["A semicolon is missing", "Every statement ends with one."],
@@ -310,18 +318,21 @@ export function marksOf(
 /** Programs that the system ends say nothing themselves, only a number. */
 const ENDED: Record<number, string> = {
   134: "It ended itself, often after writing past the end of an array.",
+  135: "It uses memory that is not its own.",
   136: "It divides by zero.",
-  139: "It uses memory that is not its own, often past the end of an array or behind an empty pointer.",
+  139: "It uses memory that is not its own: past the end of an array, behind an empty pointer, or in a function that calls itself without an end.",
 };
 
 export function crashWords(language: Language, result: TestResult): string {
-  const said = lastWords(result.stderr ?? "");
+  const { exitCode = 1, stderr = "" } = result;
+  // Only a program that ends itself says why. Before the others it may have
+  // printed something, but that is not the reason.
+  const said = exitCode === 134 || !ENDED[exitCode] ? lastWords(stderr) : "";
   if (said) {
     const { short, more } = explain(language, said);
     return more ? `${short}. ${more}` : `${short}.`;
   }
   return (
-    ENDED[result.exitCode ?? 0] ??
-    `It ended with the number ${result.exitCode ?? 1} instead of 0.`
+    ENDED[exitCode] ?? `It ended with the number ${exitCode} instead of 0.`
   );
 }

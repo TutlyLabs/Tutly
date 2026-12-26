@@ -90,14 +90,13 @@ export function TestDetails({
           {input}
         </div>
       );
-    case "CRASHED":
+    case "CRASHED": {
+      // A query does not crash, it only has a mistake.
+      const what = language === "sql" ? "A mistake" : "Crashed";
+      const line = result.place?.line;
       return (
         <div className="grid content-start gap-3">
-          <Says
-            title={
-              result.place ? `Crashed on line ${result.place.line}` : "Crashed"
-            }
-          >
+          <Says title={line ? `${what} on line ${line}` : what}>
             {crashWords(language, result as TestResult)}
           </Says>
           {input}
@@ -111,6 +110,7 @@ export function TestDetails({
           <Printed result={result} />
         </div>
       );
+    }
     // Nothing was compared, so nothing is said about right or wrong.
     case "RAN":
       return result.table ? (

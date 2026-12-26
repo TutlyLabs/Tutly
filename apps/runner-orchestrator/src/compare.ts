@@ -6,14 +6,13 @@
  *   node --import tsx src/compare.ts 50
  */
 import { spawn } from "node:child_process";
-import path from "node:path";
 
-import { runBrowser } from "./browser-runner.js";
+import { containerNameOf, runBrowser } from "./browser-runner.js";
 import { claimRun } from "./callback.js";
 import { compareResults } from "./compare-results.js";
 import { db } from "./db.js";
 import { env } from "./env.js";
-import { assembleWorkspace, cleanupWorkspace } from "./sandbox.js";
+import { projectsOf } from "./projects.js";
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const say = (line: string) => process.stdout.write(`${line}\n`);
@@ -98,14 +97,9 @@ for (const [index, run] of runs.entries()) {
     continue;
   }
   const start = Date.now();
-  const { cwd } = await assembleWorkspace({
-    testRunId: run.id,
-    submissionData: found.submission.data,
-    sandboxTemplate: found.assignment.sandboxTemplate,
-    hiddenTestFiles: found.assignment.hiddenTestFiles,
-  });
-  const memory = watchMemory(`tutly-browser-${path.basename(cwd)}`);
-  const outcome = await runBrowser(cwd).finally(() => cleanupWorkspace(cwd));
+  const container = containerNameOf(run.id);
+  const memory = watchMemory(container);
+  const outcome = await runBrowser(projectsOf(found), container);
   const took = Date.now() - start;
   const highest = memory();
   const before =

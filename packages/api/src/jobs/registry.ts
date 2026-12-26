@@ -10,6 +10,7 @@ import { notifyChatMessage } from "./notify-chat-message";
 import { readSkills } from "./read-skills";
 import { readMissingTestNames } from "./read-test-names";
 import { refreshCodingScore } from "./refresh-coding-score";
+import { removeFiles } from "./remove-deleted-files";
 import { runExerciseAgain } from "./run-exercise-again";
 import { sendEmail } from "./send-email";
 import { sendPushes } from "./send-pushes";
@@ -32,6 +33,7 @@ export const jobs = [
   readMissingTestNames,
   readSkills,
   refreshCodingScore,
+  removeFiles,
   runExerciseAgain,
   sendEmail,
   sendPushes,

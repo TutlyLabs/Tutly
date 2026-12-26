@@ -2,13 +2,12 @@
 
 import { useEffect } from "react";
 
-import { useClientSession } from "@/lib/auth/client";
+import { useReadyUserId } from "@/lib/auth/client";
 import { isNative } from "@/lib/native";
 import { api } from "@/trpc/react";
 
 export default function BadgeSync() {
-  const session = useClientSession();
-  const userId = session.data?.user?.id;
+  const userId = useReadyUserId();
   const unreadQuery = api.notifications.getUnreadCount.useQuery(undefined, {
     enabled: Boolean(userId),
   });
