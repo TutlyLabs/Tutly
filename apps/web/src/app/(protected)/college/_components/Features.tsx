@@ -81,7 +81,8 @@ export function Features({
               </RowMark>
             }
             title={<label htmlFor={`${id}-${name}`}>{title}</label>}
-            facts={text}
+            // Never cut short: one of them says where data goes.
+            below={<p className="text-muted-foreground text-small">{text}</p>}
           >
             <Switch
               id={`${id}-${name}`}
