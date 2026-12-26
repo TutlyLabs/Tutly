@@ -90,7 +90,7 @@ describe("marking", () => {
     });
     expect(await instructor.marking.list({ tab: "marked" })).toMatchObject({
       total: 1,
-      items: [{ isByTests: true, marks: { score: 6, maxScore: 6 } }],
+      items: [{ isByTests: true, own: null, tests: { passed: 6, total: 6 } }],
     });
     expect(await instructor.marking.overview()).toMatchObject({
       toMark: 1,
@@ -169,6 +169,22 @@ describe("marking", () => {
     expect(await mentor.menu.staff()).toMatchObject({ toMark: 1 });
   });
 
+  it("knows that work from the browser editor is a project", async () => {
+    await handIn("enrollment", 3);
+    const hasProject = async () =>
+      (await mentor.marking.queue({ assignmentId: work.id })).work.hasProject;
+    for (const [submissionMode, expected] of [
+      ["SANDBOX", true],
+      ["EXTERNAL_LINK", false],
+    ] as const) {
+      await db.attachment.update({
+        where: { id: work.id },
+        data: { submissionMode, sandboxTemplate: null },
+      });
+      expect(await hasProject()).toBe(expected);
+    }
+  });
+
   it("counts nothing that has waited for more than a month", async () => {
     await handIn("enrollment", 45);
     expect(await mentor.marking.overview()).toMatchObject({
@@ -207,5 +223,39 @@ describe("marking", () => {
     await Promise.all(calls.map((call) => expectDenied(call)));
     await expectError(student.marking.overview(), "FORBIDDEN");
     expect((await elsewhere.marking.list({ tab: "toMark" })).total).toBe(0);
+  });
+});
+
+describe("words that the student may show", () => {
+  it("need a yes for exactly these words", async () => {
+    const { id: submissionId } = await createSubmission(room.enrollment, work);
+    const { id: otherId } = room.mentor;
+    const agreedBy = async () =>
+      (
+        await db.submission.findUniqueOrThrow({
+          where: { id: submissionId },
+          select: { feedbackSharedById: true },
+        })
+      ).feedbackSharedById;
+    const mayShow = async () =>
+      (await mentor.marking.queue({ assignmentId: work.id })).items[0]?.mayShow;
+    const save = (words: string, answer?: boolean, api = mentor) =>
+      api.marking.save({ submissionId, score: 8, words, mayShow: answer });
+
+    await save("Clean code");
+    expect(await mayShow()).toBe(false);
+    await save("Clean code", true);
+    expect(await mayShow()).toBe(true);
+    expect(await agreedBy()).toBe(otherId);
+
+    await save("Clean code");
+    expect(await mayShow()).toBe(true);
+    await save("Please fix the search");
+    expect(await mayShow()).toBe(false);
+
+    await save("Good search", true, instructor);
+    expect(await agreedBy()).toBe(room.instructor.id);
+    await save("", true);
+    expect(await agreedBy()).toBeNull();
   });
 });

@@ -20,12 +20,15 @@ const SLOW_MS = 12_000;
 export function RunProject({
   project,
   title,
-  picture,
+  picture = null,
+  withDialogs = false,
 }: {
   project: Project;
   title: string;
   /** Shows until the project does. */
-  picture: string | null;
+  picture?: string | null;
+  /** For the mentor who marks it: an alert may be a part of the work. */
+  withDialogs?: boolean;
 }) {
   const isPage = project.template === "static";
   const [isReady, setReady] = useState(isPage);
@@ -42,11 +45,15 @@ export function RunProject({
         <iframe
           title={title}
           srcDoc={buildStaticPage(project.files)}
-          sandbox="allow-scripts allow-forms"
+          sandbox={`allow-scripts allow-forms${withDialogs ? " allow-modals allow-popups" : ""}`}
           className="size-full"
         />
       ) : (
-        <ProjectFrame project={project} onReady={onReady} />
+        <ProjectFrame
+          project={project}
+          onReady={onReady}
+          withDialogs={withDialogs}
+        />
       )}
       <div
         aria-hidden={isReady}

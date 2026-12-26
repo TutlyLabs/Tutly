@@ -28,6 +28,8 @@ import { Input } from "@tutly/ui/input";
 import { api } from "@/trpc/react";
 import Image from "next/image";
 
+import { AssistantModel } from "./AssistantModel";
+
 export const GeminiIntegration = ({
   gemini,
 }: {
@@ -233,6 +235,7 @@ export const GeminiIntegration = ({
               </div>
             </form>
           </Form>
+          {gemini && !editMode && <AssistantModel />}
           {showChecks && editMode && (
             <div className="mt-6 flex flex-col items-center justify-center">
               <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border bg-transparent p-6">

@@ -5,10 +5,20 @@ import { useSearchParams } from "next/navigation";
 import { Navigate } from "@/components/auth/Navigate";
 import PageLoader from "@/components/loader/PageLoader";
 import NoDataFound from "@/components/NoDataFound";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import StudentWiseAssignments from "../_components/StudentWiseAssignments";
 
 export default function StudentAssignmentsPage() {
+  // The reports have one page for everything about a student.
+  return useLook() === "new" ? (
+    <Navigate to="/tutor/report?tab=students" />
+  ) : (
+    <StudentAssignments />
+  );
+}
+
+function StudentAssignments() {
   const username = useSearchParams().get("id") ?? "";
   const q = api.assignments.getStudentOverview.useQuery({ username });
 

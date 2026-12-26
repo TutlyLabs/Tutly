@@ -114,7 +114,7 @@ export async function queueTestRun(
 /** Whoever agreed to share the feedback agreed to the old text only. */
 export function feedbackChange(
   before: { overallFeedback: string | null },
-  feedback: string,
+  feedback: string | null,
 ) {
   return feedback === before.overallFeedback
     ? {}

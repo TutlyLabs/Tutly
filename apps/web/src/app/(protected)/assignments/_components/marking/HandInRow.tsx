@@ -8,6 +8,9 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Parts } from "@tutly/ui/parts";
 import { cn } from "@tutly/utils";
 
+/** What one person can give. */
+export const MOST = 10;
+
 export type HandIn = RouterOutputs["marking"]["list"]["items"][number];
 
 export const markingHref = (assignmentId: string, submissionId?: string) =>
@@ -47,14 +50,14 @@ export function TestCount({
 }
 
 export function HandInRow({
-  item: { id, person, work, handedInAt, tests, marks, isByTests },
+  item: { id, person, work, handedInAt, tests, own, isByTests },
   showsWork,
 }: {
   item: HandIn;
   /** Names the assignment, in a list with several. */
   showsWork?: boolean;
 }) {
-  const isMarked = marks !== null && !isByTests;
+  const isDone = own !== null || isByTests;
   return (
     <li data-slot="row" className="flex items-center gap-3 py-3.25 md:gap-3.5">
       <PersonAvatar accountId={person.id} src={person.image} size={42} />
@@ -69,20 +72,20 @@ export function HandInRow({
         <TestCount tests={tests} className="mt-0.5 md:hidden" />
       </div>
       <TestCount tests={tests} className="max-md:hidden" />
-      {isMarked && (
+      {own !== null && (
         <p className="text-muted-foreground text-small shrink-0 md:w-16 md:text-right">
           <b className="text-foreground text-[0.9375rem] font-semibold">
-            {marks.score}
+            {own}
           </b>{" "}
-          {marks.maxScore && `of ${marks.maxScore}`}
+          {own <= MOST && `of ${MOST}`}
         </p>
       )}
       <Button asChild variant="secondary" size="sm" className="md:ml-3">
         <Link
           href={markingHref(work.id, id)}
-          aria-label={`${marks ? "Open" : "Mark"} ${work.title} of ${person.name}`}
+          aria-label={`${isDone ? "Open" : "Mark"} ${work.title} of ${person.name}`}
         >
-          {isMarked || isByTests ? "Open" : "Mark"}
+          {isDone ? "Open" : "Mark"}
         </Link>
       </Button>
     </li>

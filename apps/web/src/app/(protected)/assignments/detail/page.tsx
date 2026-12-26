@@ -10,10 +10,16 @@ import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import AssignmentDetailClient from "../_components/AssignmentDetailClient";
 import { AssignmentSkeleton } from "../_components/student/AssignmentsSkeleton";
+import { OneSkeleton } from "../../tutor/assignments/_components/one/OneSkeleton";
 
 const StudentAssignment = dynamic(
   () => import("../_components/student/StudentAssignment"),
   { loading: () => <AssignmentSkeleton /> },
+);
+
+const StaffAssignment = dynamic(
+  () => import("../../tutor/assignments/_components/one/StaffAssignment"),
+  { loading: () => <OneSkeleton /> },
 );
 
 export default function AssignmentDetailPage() {
@@ -25,10 +31,13 @@ export default function AssignmentDetailPage() {
     key: "sandbox_submission",
   });
 
-  const isNew = useLook() === "new" && user?.role === "STUDENT";
+  const isNew = useLook() === "new";
+  const isStudent = user?.role === "STUDENT";
 
+  if (isNew && user && !isStudent && assignmentId)
+    return <StaffAssignment key={assignmentId} assignmentId={assignmentId} />;
   if (!user || flagQ.isLoading)
-    return isNew ? <AssignmentSkeleton /> : <PageLoader />;
+    return isNew && isStudent ? <AssignmentSkeleton /> : <PageLoader />;
   if (!assignmentId) return <Navigate to="/assignments" />;
   if (isNew)
     return (
