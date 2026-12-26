@@ -183,15 +183,21 @@ function SideBySide({ group }: { group: SimilarGroup }) {
                     </SelectContent>
                   </Select>
                 ) : (
-                  <h2 className="text-section truncate">
-                    {withBatch(student)}
-                  </h2>
+                  <>
+                    <h2 className="text-section truncate max-md:hidden">
+                      {withBatch(student)}
+                    </h2>
+                    {/* The switch above has the name already. */}
+                    <p className="text-muted-foreground text-small truncate md:hidden">
+                      {student.batch}
+                    </p>
+                  </>
                 )}
                 <Link
                   href={resultsHref(student.exerciseId, {
                     student: student.username,
                   })}
-                  className="text-muted-foreground hover:text-foreground text-small shrink-0 font-medium"
+                  className="text-muted-foreground hover:text-foreground text-small ml-auto shrink-0 font-medium"
                 >
                   All hand-ins
                 </Link>
