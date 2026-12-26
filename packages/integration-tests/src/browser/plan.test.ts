@@ -235,7 +235,9 @@ describe("the focus timer of a student", () => {
       await visit(browser, "focus-elsewhere", async (other) => {
         await signIn(other);
         await other.getByRole("button", { name: "Go on" }).waitFor();
-        await other.getByText(left, { exact: true }).waitFor();
+        await other
+          .getByRole("link", { name: `${left} Practise scales Paused` })
+          .waitFor();
       });
     });
   });
