@@ -63,7 +63,7 @@ function Note({ message }: { message: Message }) {
       {action && (
         <button
           type="button"
-          className="bg-soft dark:bg-track relative -mr-2.5 ml-2 shrink-0 cursor-pointer rounded-[0.625rem] px-3.25 py-1.75 font-semibold whitespace-nowrap after:absolute after:-inset-1.5"
+          className="bg-soft dark:bg-white/8 relative -mr-2.5 ml-2 shrink-0 cursor-pointer rounded-[0.625rem] px-3.25 py-1.75 font-semibold whitespace-nowrap after:absolute after:-inset-1.5"
           onClick={() => {
             closeToast(turn);
             void action.run();

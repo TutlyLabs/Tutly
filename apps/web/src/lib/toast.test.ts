@@ -87,7 +87,7 @@ describe("a failure", () => {
     const retry = vi.fn();
     toast.failed("save the name", undefined, retry);
     expect(currentToast()).toMatchObject({
-      words: "Could not save the name. Try again.",
+      words: "Could not save the name.",
       ms: null,
       action: { label: "Try again", run: retry },
     });

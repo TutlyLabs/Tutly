@@ -84,7 +84,10 @@ function fail(
   lastFailure = { at: Date.now(), error: cause };
   show({
     kind: "failed",
-    words: failureWords(cause, doing),
+    // The button says it already.
+    words: retry
+      ? failureWords(cause, doing).replace(/ Try again\.$/, "")
+      : failureWords(cause, doing),
     action: retry && { label: "Try again", run: retry },
     ms: retry ? null : ACTION_MS,
   });
