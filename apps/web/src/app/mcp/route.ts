@@ -3,7 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { TRPCError } from "@trpc/server";
 import { createCaller, createTRPCContext } from "@tutly/api";
 import { enrichSession } from "@tutly/auth/enrich-session";
-import { withTutlyMcpAuth } from "@tutly/auth/mcp";
+import { isProgramAllowed, withTutlyMcpAuth } from "@tutly/auth/mcp";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { TOOLS, type ToolDefinition } from "@tutly/mcp-tools";
@@ -111,6 +111,17 @@ const handler = withTutlyMcpAuth(
         {
           jsonrpc: "2.0",
           error: { code: -32000, message: "Unauthorized: unknown user" },
+          id: null,
+        },
+        { status: 401 },
+      );
+    }
+
+    if (!(await isProgramAllowed(db, claims))) {
+      return Response.json(
+        {
+          jsonrpc: "2.0",
+          error: { code: -32000, message: "Unauthorized: access was removed" },
           id: null,
         },
         { status: 401 },

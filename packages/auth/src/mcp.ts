@@ -1,6 +1,8 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 
+import type { Db } from "@tutly/db";
+
 import type { ServerAuth } from "./server";
 
 /** Verified claims of an MCP access token (a JWT bound to the MCP resource). */
@@ -42,3 +44,29 @@ export const mcpDiscoveryMetadata = (auth: ServerAuth) =>
 export const mcpProtectedResourceMetadata =
   (auth: ServerAuth) => (request: Request) =>
     asMcpAuth(auth).handler(request);
+
+/**
+ * A token stays valid until it runs out, so a program the person has removed
+ * is stopped here.
+ */
+export async function isProgramAllowed(
+  db: Pick<Db, "oauthClient">,
+  claims: McpAccessTokenClaims,
+) {
+  const clientId = claims.client_id ?? claims.azp;
+  if (typeof clientId !== "string" || !claims.sub) return false;
+  const program = await db.oauthClient.findUnique({
+    where: { clientId },
+    select: {
+      disabled: true,
+      skipConsent: true,
+      oauthuserconsents: {
+        where: { userId: claims.sub },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  });
+  if (!program || program.disabled) return false;
+  return Boolean(program.skipConsent) || program.oauthuserconsents.length > 0;
+}

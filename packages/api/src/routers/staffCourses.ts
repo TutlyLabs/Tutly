@@ -20,6 +20,7 @@ import {
   removePerson,
 } from "../lib/staff-courses/people";
 import { staffCoursePage, staffCourses } from "../lib/staff-courses/read";
+import { setSection } from "../lib/staff-courses/sections";
 import {
   classIdSchema,
   courseIdSchema,
@@ -31,6 +32,8 @@ import {
   giveMentorsInput,
   outsidersInput,
   outsidersSchema,
+  setSectionInput,
+  setSectionSchema,
 } from "../schemas/course-people";
 import { okSchema } from "../schemas/engagement";
 import {
@@ -150,6 +153,11 @@ export const staffCoursesRouter = createTRPCRouter({
   giveMentors: manager
     .input(giveMentorsInput)
     .mutation(({ ctx, input }) => giveMentors(ctx.db, input)),
+
+  setSection: manager
+    .input(setSectionInput)
+    .output(setSectionSchema)
+    .mutation(({ ctx, input }) => setSection(ctx.db, input)),
 
   removePerson: manager
     .input(z.object({ username: usernameSchema }))

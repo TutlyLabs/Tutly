@@ -31,7 +31,7 @@ export default function StatisticsDetailPage() {
     id && student
       ? studentHref(id, student)
       : id && mentor
-        ? reportHref(id, "students", mentor)
+        ? reportHref(id, "students", { mentor })
         : `/tutor/report${id ? `?id=${id}` : ""}`;
   return look === "new" ? (
     <Navigate to={target} />

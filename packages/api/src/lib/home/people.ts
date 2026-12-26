@@ -22,10 +22,27 @@ export const oldPileUntil = (now: Date) =>
   new Date(now.getTime() - 30 * 24 * 60 * 60_000);
 
 /** Work without a mark, with the same rule as the evaluation pages. */
-export function unmarkedByMentor(db: Db, courseIds: string[], now: Date) {
+export const unmarkedByMentor = (db: Db, courseIds: string[], now: Date) =>
+  piles<Pile>(db, courseIds, now, Prisma.sql`e."mentorUsername"`);
+
+/** The same, and the students of a mentor may be in several sections. */
+export const unmarkedBySection = (db: Db, courseId: string, now: Date) =>
+  piles<Pile & { section: string | null }>(
+    db,
+    [courseId],
+    now,
+    Prisma.sql`e."mentorUsername", e.section`,
+  );
+
+function piles<T extends Pile>(
+  db: Db,
+  courseIds: string[],
+  now: Date,
+  by: Prisma.Sql,
+) {
   const recently = oldPileUntil(now);
-  return db.$queryRaw<Pile[]>`
-    select e."mentorUsername",
+  return db.$queryRaw<T[]>`
+    select ${by},
       (count(*) filter (where s."submissionDate" >= ${recently}))::int
         as "toMark",
       min(s."submissionDate") filter (where s."submissionDate" >= ${recently})
@@ -35,7 +52,7 @@ export function unmarkedByMentor(db: Db, courseIds: string[], now: Date) {
     join submission s on s."enrolledUserId" = e.id and s.status = 'SUBMITTED'
     where e."courseId" = any(${courseIds}::text[])
       and e."mentorUsername" is not null and not ${IS_MARKED}
-    group by e."mentorUsername"`;
+    group by ${by}`;
 }
 
 export async function peopleOf(

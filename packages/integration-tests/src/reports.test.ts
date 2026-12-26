@@ -294,3 +294,53 @@ describe("what to write to a mentor", () => {
     );
   });
 });
+
+describe("the sections of a course", () => {
+  const putIn = (section: string, user: TestUser) =>
+    db.enrolledUsers.updateMany({
+      where: { courseId, username: user.username },
+      data: { section },
+    });
+
+  it("have their own numbers, by name, and leave nobody out", async () => {
+    await fill();
+    expect((await instructor.course({ courseId })).sections).toEqual([]);
+    await putIn("B", room.student);
+    const all = await instructor.course({ courseId });
+    const own = { students: 1, attendance: 100, handedIn: 100, toMark: 1 };
+    const other = { students: 1, attendance: 50, handedIn: 50, toMark: 1 };
+    expect(all.sections).toEqual([
+      { name: "B", ...own },
+      { name: null, ...other },
+    ]);
+    await putIn("A", room.classmate);
+    const { sections } = await instructor.course({ courseId });
+    expect(sections.map(({ name }) => name)).toEqual(["A", "B"]);
+
+    const section = await instructor.course({ courseId, section: "B" });
+    expect(section).toMatchObject({ ...own, sections: [] });
+    expect(section.classes.map(({ present }) => present)).toEqual([
+      100,
+      100,
+      null,
+    ]);
+    expect(section.mentors).toHaveLength(1);
+    const { items } = await instructor.students({ courseId, section: "A" });
+    expect(items).toMatchObject([
+      { person: { id: room.classmate.id }, section: "A" },
+    ]);
+    expect(await instructor.file({ courseId, section: "B" })).toHaveLength(1);
+  });
+
+  it("never open the group of another mentor", async () => {
+    await putIn("A", room.classmate);
+    const { items } = await mentor.students({ courseId, section: "A" });
+    expect(items).toEqual([]);
+    expect(await mentor.course({ courseId, section: "A" })).toMatchObject({
+      students: 0,
+      toMark: 0,
+    });
+    const [course] = await (await as(room.mentor)).staffCourses.list();
+    expect(course?.sections).toEqual([]);
+  });
+});

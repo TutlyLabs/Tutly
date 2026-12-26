@@ -5,16 +5,20 @@ import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
 
+import { marksHref } from "../../marks/_components/hrefs";
 import { reportHref } from "../../../tutor/report/_components/hrefs";
 import type { CoursePage } from "./StaffCourse";
 import { CourseNumbers } from "./StaffCourses";
 
-/** The head of a course, the same above its classes and its people. */
+/** The head of a course, the same above each of its parts. */
 export function CourseTop({
   course,
+  beside,
   children,
 }: {
   course: CoursePage;
+  /** In the place of "Edit". */
+  beside?: React.ReactNode;
   /** The one filled button. */
   children?: React.ReactNode;
 }) {
@@ -35,12 +39,14 @@ export function CourseTop({
       </div>
       {canManage && (
         <div className="flex gap-2 max-md:w-full max-md:*:h-11 max-md:*:flex-1">
-          <Button asChild variant="secondary">
-            <Link href={`/courses/edit?id=${id}`}>
-              <Pencil />
-              Edit
-            </Link>
-          </Button>
+          {beside ?? (
+            <Button asChild variant="secondary">
+              <Link href={`/courses/edit?id=${id}`}>
+                <Pencil />
+                Edit
+              </Link>
+            </Button>
+          )}
           {children}
         </div>
       )}
@@ -53,7 +59,7 @@ export function CourseTabs({
   now,
 }: {
   course: CoursePage;
-  now: "classes" | "people";
+  now: "classes" | "people" | "marks";
 }) {
   const tabs = [
     {
@@ -68,6 +74,7 @@ export function CourseTabs({
       count: canManage ? students + mentors : ownStudents,
       href: canManage ? `/courses/manage?id=${id}` : reportHref(id, "students"),
     },
+    { name: "marks", label: "Marks", href: marksHref(id) },
   ];
   return (
     <nav aria-label="Parts of the course" className="my-5 flex gap-1">
@@ -83,7 +90,10 @@ export function CourseTabs({
               : "text-muted-foreground hover:text-foreground",
           )}
         >
-          {label} <span className="font-normal opacity-70">{count}</span>
+          {label}
+          {count !== undefined && (
+            <span className="font-normal opacity-70">{count}</span>
+          )}
         </Link>
       ))}
     </nav>
