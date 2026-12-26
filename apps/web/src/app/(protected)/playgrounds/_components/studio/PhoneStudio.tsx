@@ -111,6 +111,7 @@ export default function PhoneStudio({
         </div>
         <div className={at("result")}>
           <Result
+            isClosed={studio.isClosed}
             template={template}
             logs={logs}
             onLog={onLog}
@@ -253,11 +254,14 @@ function Writing({
 }
 
 function Result({
+  isClosed,
   template,
   logs,
   onLog,
   onClearLogs,
-}: Pick<Props, "template" | "logs" | "onLog" | "onClearLogs">) {
+}: Pick<Props, "template" | "logs" | "onLog" | "onClearLogs"> & {
+  isClosed?: boolean;
+}) {
   const { files } = useFiles();
   const messages = useLines(logs);
   const [isOpen, setOpen] = useState(false);
@@ -300,6 +304,7 @@ function Result({
         <div className={cn("absolute inset-0", isTests && "invisible")}>
           <PreviewPane
             isBare
+            isClosed={isClosed}
             template={template}
             onStaticLog={onLog}
             onClearStaticLogs={onClearLogs}

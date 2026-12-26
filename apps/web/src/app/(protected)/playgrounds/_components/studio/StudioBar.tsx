@@ -22,6 +22,8 @@ export interface Studio {
   note?: React.ReactNode;
   /** For somebody who came to look, not to write. */
   isResultFirst?: boolean;
+  /** Written by somebody else, so its page opens no windows or dialogs. */
+  isClosed?: boolean;
 }
 
 /** Over the menu of the app, below its dialogs, and in our own letters. */

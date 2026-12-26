@@ -61,7 +61,7 @@ const Playground = ({
   draftPlace = null,
   shared,
 }: PlaygroundProps) => {
-  const bundlerUrl = useBundlerUrl();
+  const bundlerUrl = useBundlerUrl({ isClosed: shared !== undefined });
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -144,6 +144,7 @@ function studioOfShared(
     note: <SharedBy name={by} given={given} />,
     action: <CopyButton template={template} given={given} />,
     isResultFirst: true,
+    isClosed: true,
   };
 }
 

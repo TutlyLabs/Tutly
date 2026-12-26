@@ -12,15 +12,20 @@ import { buildStaticPage } from "@/lib/static-page";
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
-import { STATIC_PREVIEW_SANDBOX } from "./staticPreview";
+import {
+  CLOSED_PREVIEW_SANDBOX,
+  STATIC_PREVIEW_SANDBOX,
+} from "./staticPreview";
 
 type StaticPreviewProps = {
+  isClosed: boolean;
   onConsoleLog?: (log: { type: string; args: unknown[] }) => void;
   onClear?: () => void;
   reloadToken: number;
 };
 
 function StaticPreview({
+  isClosed,
   onConsoleLog,
   onClear,
   reloadToken,
@@ -107,7 +112,7 @@ function StaticPreview({
     <iframe
       ref={iframeRef}
       className="bg-background h-full w-full"
-      sandbox={STATIC_PREVIEW_SANDBOX}
+      sandbox={isClosed ? CLOSED_PREVIEW_SANDBOX : STATIC_PREVIEW_SANDBOX}
     />
   );
 }
@@ -118,6 +123,8 @@ export const RELOAD_PREVIEW = "tutly:reload-preview";
 type PreviewPaneProps = {
   /** Only the page, for places with a bar of their own. */
   isBare?: boolean;
+  /** Somebody else has written it, so it opens no windows or dialogs. */
+  isClosed?: boolean;
   template?: SandpackPredefinedTemplate;
   onStaticLog?: (log: { type: string; args: unknown[] }) => void;
   onClearStaticLogs?: () => void;
@@ -125,6 +132,7 @@ type PreviewPaneProps = {
 
 export default function PreviewPane({
   isBare = false,
+  isClosed = false,
   template,
   onStaticLog,
   onClearStaticLogs,
@@ -224,6 +232,7 @@ export default function PreviewPane({
         >
           {isStatic ? (
             <StaticPreview
+              isClosed={isClosed}
               onConsoleLog={onStaticLog}
               onClear={onClearStaticLogs}
               reloadToken={reloadToken}
@@ -234,7 +243,7 @@ export default function PreviewPane({
               showOpenInCodeSandbox={false}
               showRefreshButton={false}
               showSandpackErrorOverlay
-              showOpenNewtab
+              showOpenNewtab={!isClosed}
               style={{ height: "100%", width: "100%", border: "none" }}
               className="ide-sandpack-preview"
             />

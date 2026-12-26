@@ -306,6 +306,7 @@ export default function IDEShell({
                           minSize={20}
                         >
                           <PreviewPane
+                            isClosed={studio?.isClosed}
                             template={template}
                             onStaticLog={handleStaticLog}
                             onClearStaticLogs={handleClearStaticLogs}
@@ -329,6 +330,7 @@ export default function IDEShell({
                       </ResizablePanelGroup>
                     ) : (
                       <PreviewPane
+                        isClosed={studio?.isClosed}
                         template={template}
                         onStaticLog={handleStaticLog}
                         onClearStaticLogs={handleClearStaticLogs}

@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionUser } from "@/lib/auth";
 
+import PreviewPane from "../ide/PreviewPane";
 import Playground from "../Playground";
 import { type Studio, StudioBar } from "./StudioBar";
 
 const calls = vi.hoisted(() => ({
   made: [] as unknown[],
   went: [] as string[],
+  bundlers: [] as unknown[],
 }));
 
 vi.mock("@/trpc/react", () => {
@@ -58,7 +60,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: (to: string) => calls.went.push(to) }),
 }));
 vi.mock("@/lib/use-look", () => ({ useLook: () => "new" }));
-vi.mock("@/hooks/use-bundler-url", () => ({ useBundlerUrl: () => undefined }));
+vi.mock("@/hooks/use-bundler-url", () => ({
+  useBundlerUrl: (how: unknown) => void calls.bundlers.push(how),
+}));
 vi.mock("../SubmitAssignment", () => ({ default: () => null }));
 vi.mock("../ide/IDEShell", () => ({
   default: function Editor({ studio }: { studio: Studio }) {
@@ -66,6 +70,7 @@ vi.mock("../ide/IDEShell", () => ({
     return (
       <>
         <StudioBar studio={studio}>{studio.action}</StudioBar>
+        <PreviewPane template="static" isClosed={studio.isClosed} />
         <button
           onClick={() => sandpack.updateFile("/index.html", "<h1>Mine</h1>")}
         >
@@ -90,6 +95,7 @@ describe("a playground by link", () => {
     [...document.querySelectorAll("button")].find(
       ({ textContent }) => textContent === words,
     );
+  const mayDo = () => document.querySelector("iframe")!.getAttribute("sandbox");
   const press = (words: string) =>
     act(async () => {
       button(words)!.click();
@@ -97,7 +103,7 @@ describe("a playground by link", () => {
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    Object.assign(calls, { made: [], went: [] });
+    Object.assign(calls, { made: [], went: [], bundlers: [] });
   });
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -109,6 +115,8 @@ describe("a playground by link", () => {
     await open(<Playground currentUser={user} draftPlace={place} />);
     await press("Share");
     expect(calls.made).toEqual([]);
+    expect(mayDo()).toContain("allow-modals allow-popups");
+    expect(calls.bundlers[0]).toEqual({ isClosed: false });
     await press("Make a link");
     const link = document.querySelector<HTMLInputElement>("[aria-label=Link]");
     expect(link!.value).toMatch(/\/playgrounds\/shared\?id=abc$/);
@@ -139,6 +147,9 @@ describe("a playground by link", () => {
       />,
     );
     expect(document.body.textContent).toContain("By Karthik");
+    // No window of theirs can ask for a password.
+    expect(mayDo()).toBe("allow-scripts allow-forms");
+    expect(calls.bundlers[0]).toEqual({ isClosed: true });
     expect(button("Share")).toBeUndefined();
     await press("write");
     expect(document.body.textContent).toContain("to keep your changes");
