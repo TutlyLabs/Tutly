@@ -22,7 +22,12 @@ const MOVED = [
 ];
 
 /** Every page today's menu leads to. Notifications open from the bell. */
-const reachable = (role: Role) =>
+const reachable = (role: Role) => [
+  ...today(role),
+  // New, for whoever runs a college.
+  ...(role === "ADMIN" ? ["/college"] : []),
+];
+const today = (role: Role) =>
   getDefaultSidebarItems({ role })
     .flatMap((item) => item.items ?? [item])
     .map((item) => item.url)
@@ -47,6 +52,13 @@ describe("getNavigation", () => {
       expect(everywhere(role).sort()).toEqual(reachable(role).sort());
     },
   );
+
+  it("leaves out the files of a college that does not use them", () => {
+    for (const role of ["STUDENT", "INSTRUCTOR"] as const)
+      expect(urls(role, { files: false })).toEqual(
+        urls(role).filter((url) => url !== "/drive"),
+      );
+  });
 
   it("leaves out the schedule while nothing is planned", () => {
     expect(urls("STUDENT", { schedule: false })).toEqual(

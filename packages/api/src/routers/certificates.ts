@@ -132,7 +132,7 @@ export const certificatesRouter = createTRPCRouter({
                 organizationId: true,
                 disabledAt: true,
                 isProfilePublic: true,
-                organization: { select: { logo: true } },
+                organization: { select: { logo: true, modules: true } },
                 profile: {
                   select: {
                     handle: true,

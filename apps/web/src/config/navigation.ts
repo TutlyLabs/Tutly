@@ -18,6 +18,7 @@ import {
   MessagesSquare,
   NotebookPen,
   Plug,
+  Settings,
   Sparkles,
   SquareTerminal,
   Trophy,
@@ -185,6 +186,15 @@ const STAFF_NAV: GatedGroup[] = [
     ],
   },
   {
+    id: "college",
+    title: "College",
+    links: [
+      link("Settings", "/college", Settings, {
+        all: [{ college: ["update"] }],
+      }),
+    ],
+  },
+  {
     // What most staff open rarely or never.
     id: "other",
     title: "Other",
@@ -239,6 +249,8 @@ export interface NavFlags {
   code?: boolean;
   /** On in a course of this person. Nothing else ranks people. */
   league?: boolean;
+  /** Off when the college does not use it. */
+  files?: boolean;
 }
 
 const LEAGUE = new Set(["/leaderboard", "/tutor/leaderboard"]);
@@ -273,6 +285,7 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
       .filter((link) => link !== SCHEDULE || (flags.schedule ?? true))
       .filter((link) => !ABOUT_CODE.includes(link) || (flags.code ?? true))
       .filter((link) => !LEAGUE.has(link.url) || flags.league)
+      .filter((link) => link !== FILES || (flags.files ?? true))
       .map(({ permission: _permission, ...link }) => link),
   }));
 

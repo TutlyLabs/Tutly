@@ -1,11 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import {
-  MODULE_NAMES,
-  moduleEnabled,
-  type ModuleName,
-} from "@tutly/auth/modules";
+import type { ModuleName } from "@tutly/auth/modules";
+import { MODULE_NAMES, moduleEnabled } from "@tutly/auth/modules";
 
 import type { TRPCContext } from "../trpc";
 import { requireUser } from "../lib/authorization";
