@@ -398,6 +398,7 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
                         <div className="text-sm leading-relaxed">
                           <MarkdownPreview
                             content={message.content}
+                            isAnswer
                             className="prose prose-sm dark:prose-invert prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-li:text-foreground prose-blockquote:text-muted-foreground prose-a:text-primary max-w-none"
                             hideAnchors={true}
                             fontSize="text-sm"
