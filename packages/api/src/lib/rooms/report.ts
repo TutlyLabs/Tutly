@@ -3,13 +3,15 @@ import type { Db } from "@tutly/db";
 import type { Me } from "./member";
 import { idempotentId } from "../idempotency";
 import { fileReport } from "../message-reports";
-import { notFound, requireMember } from "./member";
+import { notFound } from "./member";
+import { metIn } from "./stays";
 
 const KEPT = 10;
 
 /**
- * About a person, also when they wrote nothing. It keeps what was said last, so
- * the college can read it even when the messages or the room are gone.
+ * About a person, also when they wrote nothing, and also after one of the two
+ * has gone. It keeps what was said last while both were there, so the college
+ * can read it even when the messages or the room are gone.
  */
 export async function reportPerson(
   db: Db,
@@ -21,14 +23,15 @@ export async function reportPerson(
   }: { roomId: string; userId: string; reason: string },
   now = new Date(),
 ): Promise<{ isNew: boolean }> {
-  await requireMember(db, me.id, roomId);
-  const person = await db.groupMember.findUnique({
-    where: { groupId_userId: { groupId: roomId, userId } },
-    select: { userId: true },
-  });
-  if (!person || userId === me.id) throw notFound();
+  const met = await metIn(db, me.id, roomId, now);
+  const person = met.find(({ id }) => id === userId);
+  if (!person) throw notFound();
   const last = await db.message.findMany({
-    where: { groupId: roomId, type: { not: "ACTIVITY" } },
+    where: {
+      groupId: roomId,
+      type: { not: "ACTIVITY" },
+      createdAt: { lte: person.until ?? now },
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: KEPT,
     select: {

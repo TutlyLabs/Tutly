@@ -410,6 +410,124 @@ describe("a report from a room", () => {
   });
 });
 
+describe("a report after somebody has gone", () => {
+  const stranger = async () => as(await friend(), { isUnlimited: true });
+  const seenBy = async (name: string) => {
+    const admin = await as(
+      await createUser(room.organization, { role: "ADMIN" }),
+    );
+    const { items } = await admin.messageReports.list({ limit: 50 });
+    const item = items.find(({ message }) => message.sender.name === name);
+    return (item?.message.metadata as { last: { text: string }[] } | undefined)
+      ?.last;
+  };
+
+  it("works for whoever was taken out, for 30 days", async () => {
+    const [ana, kab] = people as [TestUser, TestUser];
+    await kabir.rooms.take({ key });
+    at(MINUTE);
+    await ananya.rooms.say({ roomId, text: "Nobody wants you here" });
+    at(2 * MINUTE);
+    await ananya.rooms.takeOut({ roomId, userId: kab.id });
+    at(3 * MINUTE);
+    await ananya.rooms.say({ roomId, text: "Good, they are out" });
+    // Somebody who came later is not known to them.
+    const late = await stranger();
+    await late.rooms.take({ key });
+
+    at(29 * DAY);
+    await expectError(kabir.rooms.get({ roomId }), "NOT_FOUND");
+    expect(await kabir.rooms.past()).toEqual([
+      {
+        id: roomId,
+        name: NAME,
+        goneAt: new Date(EVENING.getTime() + 2 * MINUTE),
+        isOut: true,
+      },
+    ]);
+    expect(await kabir.rooms.met({ roomId })).toMatchObject([{ id: ana.id }]);
+    const report = { roomId, userId: ana.id };
+    expect(await kabir.rooms.report(report)).toEqual({ isNew: true });
+    expect(await seenBy(ana.name)).toMatchObject([
+      { text: "Nobody wants you here" },
+    ]);
+    at(31 * DAY);
+    expect(await kabir.rooms.past()).toEqual([]);
+    await expectError(kabir.rooms.met({ roomId }), "NOT_FOUND");
+    await expectError(kabir.rooms.report(report), "NOT_FOUND");
+  });
+
+  it("is about somebody who left first as well", async () => {
+    const kab = people[1]!;
+    await kabir.rooms.take({ key });
+    await kabir.rooms.say({ roomId, text: "Something unkind" });
+    at(MINUTE);
+    await kabir.rooms.leave({ roomId });
+    at(2 * MINUTE);
+    await ananya.rooms.say({ roomId, text: "What was that?" });
+    const report = { roomId, userId: kab.id };
+    expect(await ananya.rooms.report(report)).toEqual({ isNew: true });
+    expect(await seenBy(kab.name)).toMatchObject([
+      { text: "Something unkind" },
+    ]);
+    // Both have gone, and the room is closed.
+    await ananya.rooms.leave({ roomId });
+    expect(await ananya.rooms.past()).toMatchObject([{ isOut: false }]);
+    expect(await ananya.rooms.met({ roomId })).toMatchObject([{ id: kab.id }]);
+    expect(await kabir.rooms.met({ roomId })).toHaveLength(1);
+  });
+
+  it("is no way for a stranger to learn of a room", async () => {
+    await kabir.rooms.take({ key });
+    const other = await stranger();
+    const refusal = { code: "NOT_FOUND", message: "Room not found" };
+    for (const id of [roomId, randomUUID()]) {
+      const report = { roomId: id, userId: people[1]!.id };
+      await expect(other.rooms.report(report)).rejects.toMatchObject(refusal);
+      await expect(other.rooms.met({ roomId: id })).rejects.toMatchObject(
+        refusal,
+      );
+    }
+    expect(await other.rooms.past()).toEqual([]);
+    // Neither can a member report somebody who was never there.
+    await expect(
+      kabir.rooms.report({ roomId, userId: room.outsider.id }),
+    ).rejects.toMatchObject(refusal);
+  });
+});
+
+describe("the number of rooms of a person", () => {
+  it("holds when two links are taken at once", async () => {
+    await db.chatGroup.createMany({
+      data: Array.from({ length: 19 }, (_, index) => ({
+        id: `${roomId}-${index}`,
+        name: NAME,
+        type: "ROOM" as const,
+        createdById: people[1]!.id,
+      })),
+    });
+    await db.groupMember.createMany({
+      data: Array.from({ length: 19 }, (_, index) => ({
+        groupId: `${roomId}-${index}`,
+        userId: people[1]!.id,
+      })),
+    });
+    const second = await ananya.rooms.make({
+      name: NAME,
+      purpose: "",
+      startsAt: null,
+    });
+    const other = (await seen(ananya, second.id)).link!.key;
+    const taken = await Promise.allSettled(
+      [key, other].map((one) => kabir.rooms.take({ key: one })),
+    );
+    expect(taken.map(({ status }) => status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+  });
+});
+
 describe("leaving a room for good", () => {
   it("hands it on, and the last one closes it", async () => {
     await kabir.rooms.take({ key });

@@ -35,6 +35,12 @@ export function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+/** Waits for a lock and keeps it until the transaction ends. */
+export async function holdLock(tx: Transaction, lock: readonly string[]) {
+  const name = JSON.stringify(lock);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${name}, 0))`;
+}
+
 /**
  * Runs `work` in a transaction while no other caller holds the same lock, for
  * check-then-write steps that no unique constraint can express.
@@ -46,8 +52,7 @@ export function withLock<T>(
 ): Promise<T> {
   return db.$transaction(
     async (tx) => {
-      const name = JSON.stringify(lock);
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${name}, 0))`;
+      await holdLock(tx, lock);
       return work(tx);
     },
     // Many students submit in the last minute; let them queue for a connection.
