@@ -13,6 +13,7 @@ import { toast } from "@tutly/ui/toast";
 import { useQueryState } from "nuqs";
 import { useDebounce } from "use-debounce";
 
+import { downloadCsv } from "@/lib/csv";
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
 
@@ -382,20 +383,10 @@ export default function DisplayTable({
 
   const exportToCSV = () => {
     const visibleColumns = columns.filter((col) => !col.hidden);
-    const headers = visibleColumns
-      .map((col) => col.label || col.name)
-      .join(",");
-    const rows = sortedData.map((row) =>
-      visibleColumns.map((col) => JSON.stringify(row[col.key] ?? "")).join(","),
-    );
-    const csv = [headers, ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${title.toLowerCase().replace(/\s+/g, "_")}_export.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
+    downloadCsv(`${title.toLowerCase().replace(/\s+/g, "_")}_export.csv`, [
+      visibleColumns.map((col) => col.label || col.name),
+      ...sortedData.map((row) => visibleColumns.map((col) => row[col.key])),
+    ]);
   };
 
   const handleCreate = async (data: any) => {

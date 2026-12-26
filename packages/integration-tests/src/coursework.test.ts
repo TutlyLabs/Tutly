@@ -467,6 +467,25 @@ describe("totals", () => {
     });
   });
 
+  it("of the classes that were held, for staff only", async () => {
+    const { course } = room;
+    const count = (api: Api) =>
+      api.statistics.countClasses({ courseId: course.id });
+    expect(await count(instructor)).toEqual({ count: 1 });
+    const [, planned] = await Promise.all([
+      createClass(course),
+      createClass(course),
+    ]);
+    await db.class.update({
+      where: { id: planned.id },
+      data: { startTime: new Date(Date.now() + 86_400_000) },
+    });
+    expect(await count(instructor)).toEqual({ count: 2 });
+    expect(await count(mentor)).toEqual({ count: 2 });
+    await expectDenied(count(student));
+    await expectDenied(count(await as((await createClassroom()).instructor)));
+  });
+
   it("in the submission breakdown", async () => {
     const courseId = room.course.id;
     expect(await instructor.statistics.getPiechartData({ courseId })).toEqual([
