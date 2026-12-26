@@ -94,19 +94,21 @@ describe("everybody in a college", () => {
     const { items } = await other.everybody({ limit: 100 });
     expect(items.map(({ person }) => person.id)).not.toContain(room.student.id);
     const { id, username, name } = room.student;
-    const calls = [
-      other.one({ username }),
-      other.newPassword({ id }),
+    const row = { row: 1, username: "ANY-1", name: "Any", email: "" };
+    await expectDenied(other.one({ username }));
+    await expectDenied(other.newPassword({ id }));
+    await expectDenied(
       other.save({ id, username, name, email: null, role: "STUDENT" }),
-      other.cannotSignIn({ courseId: room.course.id }),
-    ];
+    );
+    await expectDenied(other.cannotSignIn({ courseId: room.course.id }));
     for (const user of [room.mentor, room.student]) {
       const { people } = await as(user);
-      calls.push(people.one({ username }), people.newPassword({ id }));
+      await expectDenied(people.one({ username }));
+      await expectDenied(people.newPassword({ id }));
       await expectDenied(people.everybody({}));
-      await expectDenied(people.create({ role: "STUDENT", rows: [] }));
+      await expectDenied(people.checkList({ rows: [row] }));
+      await expectDenied(people.create({ role: "STUDENT", rows: [row] }));
     }
-    for (const call of calls) await expectDenied(call);
   });
 });
 
