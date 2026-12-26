@@ -26,6 +26,7 @@ import { glimpseRouter } from "./routers/glimpse";
 import { holidaysRouter } from "./routers/holidays";
 import { homeRouter } from "./routers/home";
 import { leagueRouter } from "./routers/league";
+import { markingRouter } from "./routers/marking";
 import { menuRouter } from "./routers/menu";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
@@ -67,6 +68,7 @@ export const appRouter = createTRPCRouter({
   codingPlatforms: codingPlatformsRouter,
   courses: coursesRouter,
   dashboard: dashboardRouter,
+  marking: markingRouter,
   menu: menuRouter,
   studentCourse: studentCourseRouter,
   studentWork: studentWorkRouter,

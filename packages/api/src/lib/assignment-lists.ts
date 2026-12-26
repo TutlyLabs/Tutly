@@ -5,17 +5,8 @@ import { Prisma } from "@tutly/db/client";
 
 import type { PaginationInput } from "../schemas/common";
 import { toPage } from "../schemas/common";
+import { IS_MARKED } from "./marked";
 import { SELF_REPORTED_TEST_TRIGGER } from "./submission-rules";
-
-const IS_GRADED = Prisma.sql`exists (
-  select 1 from "Point" p where p."submissionId" = s.id
-)`;
-
-/** A review can be closed without marks, and marks saved without a review. */
-export const IS_EVALUATED = Prisma.sql`(${IS_GRADED} or exists (
-  select 1 from "SubmissionReview" r
-  where r."submissionId" = s.id and r.status in ('REVIEWED', 'AUTO_SCORED')
-))`;
 
 /** Students see their own work, mentors their mentees', staff everyone's. */
 function visibleTo(user: Pick<SessionUser, "role" | "username">) {
@@ -104,7 +95,7 @@ export async function getAssignmentBoard(
     ),
     work as (
       select s."attachmentId", count(*)::int as submissions,
-        (count(*) filter (where ${IS_EVALUATED}))::int as evaluated
+        (count(*) filter (where ${IS_MARKED}))::int as evaluated
       from submission s
       join "EnrolledUsers" e on e.id = s."enrolledUserId"
       where s.status = 'SUBMITTED' and ${visible}
@@ -244,7 +235,7 @@ export async function getStudentProgress(
   const enrolled = Prisma.sql`e."courseId" = ${courseId} and ${visibleTo(user)}`;
   const listed = Prisma.sql`
     work as (
-      select e.username, s."attachmentId", bool_or(${IS_GRADED}) as graded
+      select e.username, s."attachmentId", bool_or(${IS_MARKED}) as graded
       from "EnrolledUsers" e
       join submission s on s."enrolledUserId" = e.id and s.status = 'SUBMITTED'
       where ${enrolled}

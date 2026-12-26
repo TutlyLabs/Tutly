@@ -3,6 +3,7 @@ import { dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 
 import { countWithoutAttendance } from "../lib/attendance-overview";
 import { usesCode } from "../lib/coding";
+import { countToMark } from "../lib/marking";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -10,10 +11,17 @@ import {
 } from "../trpc";
 
 export const menuRouter = createTRPCRouter({
-  /** What waits for an instructor. Mentors add no attendance. */
-  staff: permissionProcedure("attendance", "create").query(async ({ ctx }) => ({
-    withoutAttendance: await countWithoutAttendance(ctx.db, ctx.session.user),
-  })),
+  /** What waits for staff. Only instructors add attendance. */
+  staff: permissionProcedure("submission", "evaluate").query(
+    async ({ ctx }) => {
+      const { user } = ctx.session;
+      const [toMark, withoutAttendance] = await Promise.all([
+        countToMark(ctx.db, user),
+        user.role === "INSTRUCTOR" ? countWithoutAttendance(ctx.db, user) : 0,
+      ]);
+      return { toMark, withoutAttendance };
+    },
+  ),
 
   /** What the menu of a student shows besides its links. */
   student: protectedProcedure.query(async ({ ctx }) => {
