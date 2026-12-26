@@ -114,6 +114,7 @@ export function ToDoRow({
 
 export default function StudentAssignments() {
   const { data, isError, refetch } = api.studentWork.list.useQuery();
+  const tests = api.papers.mine.useQuery({});
   if (!data)
     return isError ? (
       <LoadError
@@ -127,13 +128,17 @@ export default function StudentAssignments() {
     <div className="mx-auto max-w-[73.5rem]">
       <PhoneTitle>Assignments</PhoneTitle>
       <StudentTests which="ahead" className="mt-0 mb-8" />
-      {data.items.length === 0 ? (
-        <EmptyPage thing="memo" title="No assignment yet">
-          The first one comes with your first class. You see it here and on your
-          home page.
-        </EmptyPage>
-      ) : (
+      {data.items.length > 0 ? (
         <Assignments own={data} />
+      ) : tests.data?.length ? (
+        <p className="text-muted-foreground">No assignment yet.</p>
+      ) : (
+        !tests.isPending && (
+          <EmptyPage thing="memo" title="No assignment yet">
+            The first one comes with your first class. You see it here and on
+            your home page.
+          </EmptyPage>
+        )
       )}
       <StudentTests which="over" />
     </div>

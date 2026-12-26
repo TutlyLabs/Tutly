@@ -176,7 +176,8 @@ function Frame({
             onSearch={() => setSearch("open")}
           />
         )}
-        <OfflineLine />
+        {/* A test says it itself, with what becomes of the answers. */}
+        {pathname !== "/tests/write" && <OfflineLine />}
         <LayoutContent>{children}</LayoutContent>
       </div>
       {!hideSidebar && (

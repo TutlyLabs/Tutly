@@ -131,7 +131,10 @@ export default function ResultsPage({ testId }: { testId: string }) {
                       words: `of ${formatMark(max)} on average`,
                     },
                   ]),
-              { value: unread, words: "texts to read" },
+              {
+                value: unread,
+                words: unread === 1 ? "text to read" : "texts to read",
+              },
             ]
               .filter(({ value }) => value !== 0)
               .slice(0, 4)}
@@ -197,13 +200,13 @@ export default function ResultsPage({ testId }: { testId: string }) {
               onRead={() => show("read")}
               onDone={changed}
             />
-            {tab === "questions" ? (
-              <NotesPanel />
-            ) : (
-              absent > 0 &&
-              data.writing === 0 &&
-              !data.isMentor && <AbsentPanel testId={testId} absent={absent} />
-            )}
+            {tab === "questions"
+              ? questions.some(({ note }) => note !== null) && <NotesPanel />
+              : absent > 0 &&
+                data.writing === 0 &&
+                !data.isMentor && (
+                  <AbsentPanel testId={testId} absent={absent} />
+                )}
           </aside>
         </div>
       )}

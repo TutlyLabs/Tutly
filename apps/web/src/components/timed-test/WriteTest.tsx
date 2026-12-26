@@ -168,6 +168,7 @@ function useWholeScreen(isWanted: boolean, onLeave: () => void) {
 function useStrip({
   state,
   left,
+  whole,
   teacher,
   empty,
   onShowEmpty,
@@ -175,6 +176,8 @@ function useStrip({
 }: {
   state: TestState;
   left: number;
+  /** All the time there is, so that a short test does not start with this. */
+  whole: number;
   teacher: string;
   empty: number;
   onShowEmpty: () => void;
@@ -248,7 +251,7 @@ function useStrip({
         {atTime(state.endsAt)}.
       </Strip>
     );
-  if (left <= LAST_MINUTES * MINUTE)
+  if (left <= LAST_MINUTES * MINUTE && whole > LAST_MINUTES * MINUTE)
     return (
       <Strip
         icon={<Clock />}
@@ -265,7 +268,7 @@ function useStrip({
           )
         }
       >
-        <b>Five minutes left.</b>{" "}
+        <b>{many(Math.ceil(left / MINUTE), "minute")} left.</b>{" "}
         {empty === 0
           ? "Every question has an answer."
           : `${many(empty, "question")} ${empty === 1 ? "is" : "are"} empty.`}
@@ -509,9 +512,11 @@ function Writing({
     if (noted) report({ ...noted, question: here });
   };
 
+  const whole = Math.max(1, state.endsAt - paper.startedAt.getTime());
   const strip = useStrip({
     state,
     left,
+    whole,
     teacher,
     empty: empty.length,
     onShowEmpty: () => empty[0] && open(empty[0].number),
@@ -553,7 +558,7 @@ function Writing({
     <TopLine
       title={paper.title}
       left={left}
-      whole={Math.max(1, state.endsAt - paper.startedAt.getTime())}
+      whole={whole}
       saving={isCodeStuck ? "offline" : state.saving}
       {...(isWhole && {
         onList: () => setIsListOpen(true),
