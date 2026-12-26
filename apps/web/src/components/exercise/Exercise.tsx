@@ -34,8 +34,8 @@ import { ExerciseText } from "./ExerciseText";
 import { marksOf, ownFile } from "./explain";
 import { HandIns } from "./HandIns";
 import type { SaveStatus } from "./saver";
-import { useCodeRun, type OpenedExercise } from "./use-code-run";
-import { useHandIn } from "./use-hand-in";
+import { type OpenedExercise, type Preview, useCodeRun } from "./use-code-run";
+import { useHandIn, usePreviewHandIn } from "./use-hand-in";
 import { useSavedCode, type SavedCode } from "./use-saved-code";
 
 const CodeEditor = lazy(
@@ -302,14 +302,19 @@ const isTyping = (event: KeyboardEvent) =>
   event.target instanceof Element &&
   event.target.closest(".cm-editor") !== null;
 
-function Workbench({
+export function Workbench({
   exercise,
   languages,
+  preview,
   endsAt,
   noPaste,
   onEvent,
   onNext,
-}: ExerciseProps & { exercise: OpenedExercise; languages: Language[] }) {
+}: Omit<ExerciseProps, "id"> & {
+  exercise: OpenedExercise;
+  languages: Language[];
+  preview?: Preview;
+}) {
   const isPhone = useIsMobile();
   const editor = useRef<CodeEditorHandle>(null);
   const say = useRef(onEvent);
@@ -322,9 +327,11 @@ function Workbench({
     if (status === "failed" || status === "outdated")
       say.current?.({ kind: "notSaved" });
   }, []);
-  const code = useSavedCode(exercise, languages, onStatus);
-  const { run, execute, stop } = useCodeRun(exercise);
-  const handIn = useHandIn(exercise.id);
+  const code = useSavedCode(exercise, languages, onStatus, !preview);
+  const { run, execute, stop } = useCodeRun(exercise, preview);
+  const handedIn = useHandIn(exercise.id);
+  const triedOut = usePreviewHandIn(preview);
+  const handIn = preview ? triedOut : handedIn;
   const [last, setLast] = useState<"run" | "handIn">("run");
   const [side, setSide] = useState<"tests" | "own">("tests");
   const [ownInput, setOwnInput] = useState(() =>

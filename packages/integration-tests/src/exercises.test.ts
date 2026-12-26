@@ -187,28 +187,42 @@ describe("writing an exercise", () => {
   });
 });
 
-describe("another batch", () => {
-  it("gets a whole exercise, with solution and hidden tests", async () => {
-    const id = await save({ classId: room.cls.id });
-    const other = await instructor.courses.createCourse({
-      title: "Batch-2",
-      isPublished: true,
+describe("before publishing, and again", () => {
+  it("shows what a student will find, without storing anything", async () => {
+    const { exercise, tests, title, courseId } = sumExercise();
+    const before = await db.attachment.count();
+    const seen = await instructor.exercises.preview({
+      courseId,
+      title,
+      exercise,
+      tests,
     });
-    const courseId = other.id;
-    const { copies } = await instructor.attachments.copyAssignments({
-      fromCourseId: room.course.id,
-      into: [{ courseId, assignments: [{ id, classId: null }] }],
-      idempotencyKey: "copy-into-the-other-batch",
+    expect(seen).toMatchObject({
+      title,
+      hiddenTests: 1,
+      examples: [{ input: "1 2\n" }],
+      attempts: [],
     });
-    const [copy, original] = await Promise.all([
-      instructor.exercises.forEditing({ id: copies[0]!.id }),
-      instructor.exercises.forEditing({ id }),
+    expect(JSON.stringify(seen)).not.toContain(SECRET_INPUT);
+    expect(await db.attachment.count()).toBe(before);
+    await expect(
+      student.exercises.preview({ courseId, title, exercise, tests }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("lists the teacher's own exercises, not those of others", async () => {
+    await save({ title: "Add the numbers" });
+    await save({ title: "Count words" });
+    const own = await instructor.exercises.own({});
+    expect(own.map(({ title }) => title)).toEqual([
+      "Count words",
+      "Add the numbers",
     ]);
-    expect(copy.courseId).toBe(courseId);
-    expect(copy.exercise).toEqual(original.exercise);
-    expect(copy.tests.map(({ input, isHidden }) => [input, isHidden])).toEqual(
-      original.tests.map(({ input, isHidden }) => [input, isHidden]),
-    );
+    expect(own[0]).toMatchObject({ tests: 2, kind: "PROGRAM" });
+    expect(JSON.stringify(own)).not.toContain("the solution");
+    expect(await instructor.exercises.own({ search: "WORDS" })).toHaveLength(1);
+    const stranger = await as((await createClassroom()).instructor);
+    expect(await stranger.exercises.own({})).toEqual([]);
   });
 });
 

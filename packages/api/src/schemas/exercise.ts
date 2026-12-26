@@ -168,3 +168,18 @@ export const tryExerciseSchema = z.object({
   /** Leave the expected outputs out, to get them from the solution. */
   fillIn: z.boolean().default(false),
 });
+
+/** How it will look, before anything is stored. */
+export const previewExerciseSchema = saveExerciseSchema.pick({
+  courseId: true,
+  title: true,
+  details: true,
+  detailsJson: true,
+  exercise: true,
+  tests: true,
+  maxAttempts: true,
+});
+
+export const ownExercisesSchema = z.object({
+  search: z.string().trim().max(100).default(""),
+});

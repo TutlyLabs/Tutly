@@ -22,6 +22,7 @@ import {
   type LanguageSupport,
 } from "@codemirror/language";
 import {
+  Annotation,
   Compartment,
   EditorSelection,
   EditorState,
@@ -186,6 +187,9 @@ class Says extends WidgetType {
   }
 }
 
+/** Put in by the page, so the page need not hear of it. */
+const fromPage = Annotation.define<boolean>();
+
 const setMarks = StateEffect.define<Explained[]>();
 
 /** The words beside a broken line go away as soon as somebody writes. */
@@ -343,7 +347,11 @@ export default function CodeEditor(props: CodeEditorProps) {
             spellcheck: "false",
           }),
           EditorView.updateListener.of((update) => {
-            if (!update.docChanged) return;
+            if (
+              !update.docChanged ||
+              update.transactions.some((item) => item.annotation(fromPage))
+            )
+              return;
             const text = update.state.doc.toString();
             onTheWay.current.push(text);
             settings.current.onChange?.(text);
@@ -392,8 +400,8 @@ export default function CodeEditor(props: CodeEditorProps) {
     editor.dispatch({
       changes: { from: 0, to: editor.state.doc.length, insert: value },
       selection: EditorSelection.cursor(0),
+      annotations: fromPage.of(true),
     });
-    onTheWay.current = [];
   }, [value]);
 
   useEffect(() => {
