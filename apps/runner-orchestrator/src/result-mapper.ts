@@ -1,3 +1,7 @@
+import type { Project } from "./projects.js";
+import type { MappedReport, MappedTest } from "./report.js";
+import { countTests } from "./projects.js";
+
 type SandpackTest = {
   name: string;
   blocks?: string[];
@@ -30,28 +34,19 @@ export type DriverOutcome = {
   noTestsInManifest?: boolean;
   consoleLog?: string[];
   pageErrors?: string[];
+  /** The test tools did not behave as they should. */
+  isTampered?: boolean;
 };
 
-export type MappedTest = {
-  testCaseId?: string;
-  title: string;
-  file: string;
-  visibility: "VISIBLE" | "HIDDEN";
-  passed: boolean;
-  durationMs?: number;
-  error?: string;
-};
+type Visibility = MappedTest["visibility"];
 
-export type MappedReport = {
-  status: "PASSED" | "FAILED" | "ERROR";
-  results: MappedTest[];
-  errorMessage?: string;
-  raw: DriverOutcome;
-};
+/** Enough to understand an error, and not a way to fill the database. */
+const MAX_ERROR = 10_000;
 
 const HIDDEN_PREFIX = "__hidden__";
 
-function visibilityFor(path: string): "VISIBLE" | "HIDDEN" {
+/** The web app has the last word, it knows how a file was hidden. */
+function visibilityFor(path: string): Visibility {
   const norm = path.startsWith("/") ? path.slice(1) : path;
   return norm.startsWith(HIDDEN_PREFIX) ? "HIDDEN" : "VISIBLE";
 }
@@ -69,10 +64,14 @@ function formatError(test: SandpackTest): string | undefined {
   if (!test.errors || test.errors.length === 0) return undefined;
   return test.errors
     .map((e) => e.message ?? e.name ?? "test failed")
-    .join("\n\n");
+    .join("\n\n")
+    .slice(0, MAX_ERROR);
 }
 
-export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
+export function mapDriverOutcome(
+  outcome: DriverOutcome,
+  visibility?: Visibility,
+): MappedReport {
   if (!outcome.ok) {
     return {
       status: "ERROR",
@@ -111,7 +110,7 @@ export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
       results.push({
         title: formatTitle(path, t.blocks, t.name),
         file: path,
-        visibility: visibilityFor(path),
+        visibility: visibility ?? visibilityFor(path),
         passed: t.status === "pass",
         durationMs:
           typeof t.duration === "number" ? Math.round(t.duration) : undefined,
@@ -124,7 +123,7 @@ export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
     results.push({
       title: `${fe.path} > <compile error>`,
       file: fe.path,
-      visibility: visibilityFor(fe.path),
+      visibility: visibility ?? visibilityFor(fe.path),
       passed: false,
       error: fe.error.message ?? fe.error.name ?? "file failed to compile",
     });
@@ -155,5 +154,43 @@ export function mapDriverOutcome(outcome: DriverOutcome): MappedReport {
     results,
     errorMessage: undefined,
     raw: outcome,
+  };
+}
+
+const NOT_COUNTED =
+  "This result is not counted: the test tools did not work as expected in this run. It can happen in a project that is broken in an unusual way.";
+
+/**
+ * Both answers as one report. When the hidden tests could not be run, they
+ * count as failed, because the work itself can be the reason.
+ */
+export function mergeReports(
+  visible: MappedReport,
+  hidden: { outcome: DriverOutcome; project: Project },
+): MappedReport {
+  const { outcome, project } = hidden;
+  const report = mapDriverOutcome(outcome, "HIDDEN");
+  const results =
+    report.status !== "ERROR"
+      ? report.results.map((result) =>
+          outcome.isTampered
+            ? { ...result, passed: false, error: NOT_COUNTED }
+            : result,
+        )
+      : Array.from(
+          { length: countTests(project) },
+          (_, n): MappedTest => ({
+            title: `Hidden test ${n + 1}`,
+            file: "/__hidden__",
+            visibility: "HIDDEN",
+            passed: false,
+            error: report.errorMessage?.slice(0, MAX_ERROR),
+          }),
+        );
+  const all = [...visible.results, ...results];
+  return {
+    status: all.every(({ passed }) => passed) ? "PASSED" : "FAILED",
+    results: all,
+    raw: { visible: visible.raw, hidden: outcome },
   };
 }

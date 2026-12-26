@@ -7,8 +7,19 @@
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
     },
+    "test:code": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "runtime/code/**",
+        "Dockerfile.code",
+        "src/**",
+        "package.json"
+      ],
+      "outputs": [],
+      "passThroughEnv": ["CI", "TMPDIR"]
+    },
     "test:runtime": {
-      "inputs": ["runtime/browser/**", "package.json"],
+      "inputs": ["runtime/browser/**", "src/**", "package.json"],
       "outputs": [],
       "passThroughEnv": ["BROWSER_RUNTIME_DIR", "BROWSER_PATH", "CI", "TMPDIR"]
     }

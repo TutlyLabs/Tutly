@@ -28,18 +28,31 @@ A change that must break the old version needs a manual run of the deploy workfl
 
 ## Updating the test runner
 
-A new runner can judge the same hand-in differently, for example after an update of the browser. So compare it with the running one first. This runs the newest 50 hand-ins again with the new images and stores nothing. It waits while the runner has work of its own.
+The orchestrator and the browser image belong together. Always change both to the same version in one step, also when going back. From the version with hidden tests on their own, they talk to each other in a new way: an old one with a new one gives an error on every run.
+
+Set `BROWSER_IMAGE` of the orchestrator to an exact version, never to `:latest`. The orchestrator pulls that image at every start, and it can also restart itself, so `:latest` can change what grades the students without anyone deploying.
+
+A new runner can judge the same hand-in differently, for example after an update of the browser. So compare it with the running one before it takes over:
+
+1. **Deploy the web app first.** It hands out the hand-ins, and an older runner still understands it.
+2. **Build:** run **Deploy Runner Orchestrator to Production** on the tag of the release with the step `build`.
+3. **Set `BROWSER_IMAGE` to the new version, and save without a restart.** The running container keeps its old setting. Should it be deployed again by accident, both parts are new.
+4. **Compare,** with the command below.
+5. **Deploy:** run the same workflow with the step `deploy`. A run under way is finished first, or done again. What is waiting stays in the database and is picked up.
+
+This runs the newest 50 hand-ins again with the new images and stores nothing. It waits while the runner has work of its own.
 
 ```bash
-docker run --rm \
-  --volumes-from runner-orchestrator --network container:runner-orchestrator \
+docker pull ghcr.io/tutlylabs/tutly-browser-runner:NEW
+docker run --rm --name compare --cpus 0.5 --memory 512m \
+  -v /var/run/docker.sock:/var/run/docker.sock --network container:runner-orchestrator \
   --env-file <(docker exec runner-orchestrator env) \
   -e BROWSER_IMAGE=ghcr.io/tutlylabs/tutly-browser-runner:NEW \
   ghcr.io/tutlylabs/tutly-runner-orchestrator:NEW \
   node --import tsx src/compare.ts 50
 ```
 
-It prints one line for each hand-in, without names and code, and a summary: how many are the same, the time before and now, and the most memory. The web app has to be up to date, because it hands out the earlier runs.
+It prints one line for each hand-in, without names and code, and a summary: how many are the same, the time before and now, and the most memory.
 
 A line with `DIFFERENT` names the run. Not every one is a fault of the runner:
 
@@ -49,6 +62,31 @@ A line with `DIFFERENT` names the run. Not every one is a fault of the runner:
 
 After the update, hand in one solution that passes and one that fails, and look at `/health` of the runner.
 
+## Languages for coding exercises
+
+Each language needs its image on the server. The release of the runner builds them, but nothing pulls them by itself:
+
+| Image               | Languages       |
+| ------------------- | --------------- |
+| `tutly-code-c`      | C, C++          |
+| `tutly-code-java`   | Java            |
+| `tutly-code-python` | Python          |
+| `tutly-code-node`   | JavaScript, SQL |
+
+```bash
+docker pull ghcr.io/tutlylabs/tutly-code-python
+```
+
+The runner looks for new images every ten minutes and when it starts. The web app only offers what is there. After an update of the runner, pull the images again and restart it.
+
+This measures every installed language on the server itself. It takes about a minute and stores nothing:
+
+```bash
+docker exec runner-orchestrator node --import tsx src/code/measure.ts
+```
+
+Code runs one at a time, next to the browser tests. `CODE_CPU_LIMIT` says how many processors it may use.
+
 ## Going back by hand
 
-Run **Roll Back Production** with the service and the version to return to.
+Run **Roll Back Production** with the service and the version to return to. For the runner, set `BROWSER_IMAGE` to the same version first.

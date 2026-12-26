@@ -116,3 +116,41 @@ export function mergeForAudience(
   }
   return { ...base, files: out };
 }
+
+/** Files that steer the tools around the tests. Only the template's count. */
+const isToolSetting = (path: string) =>
+  /^\/node_modules\/|(^|\/)(setupTests\.[jt]sx?|\.babelrc(\.\w+)?|babel\.config\.\w+|sandbox\.config\.json|tsconfig\.json)$/i.test(
+    path,
+  );
+
+/**
+ * What the runner opens, one after the other: the work with the tests that
+ * students can read, then the same work with the hidden tests only.
+ */
+export function projectsForRunner(
+  template: SandpackTemplate,
+  submissionFiles: Record<string, string> | null,
+): { visible: SandpackTemplate; hidden: SandpackTemplate | null } {
+  const own = template.files ?? {};
+  const { files = {}, ...project } = mergeForAudience(
+    template,
+    submissionFiles,
+    "runner",
+  );
+  const work = Object.entries(files).flatMap(([path, file]) => {
+    if (!isToolSetting(path)) return [[path, file] as const];
+    const original = own[path];
+    return original === undefined ? [] : [[path, original] as const];
+  });
+  const isHidden = (path: string) => isHiddenFromStudent(path, own[path]);
+  const withFiles = (keep: (path: string) => boolean): SandpackTemplate => ({
+    ...project,
+    files: Object.fromEntries(work.filter(([path]) => keep(path))),
+  });
+  return {
+    visible: withFiles((path) => !isHidden(path)),
+    hidden: work.some(([path]) => isHidden(path) && isTestPath(path))
+      ? withFiles((path) => isHidden(path) || !isTestPath(path))
+      : null,
+  };
+}
