@@ -20,6 +20,8 @@ everything that starts from who is enrolled leaves it out by itself.
   person, before and after somebody makes such a course, and compares. Then it
   calls every procedure with the ids of that course. A new procedure is checked
   without a change to the test, unless it needs an input the test does not know.
+- What needs somebody else, such as a question, takes `requireSharedClassAccess`.
+  The test lets the owner write everything the API allows before it compares.
 
 The student changes it with `ownCourses`, never with the procedures for staff.
 

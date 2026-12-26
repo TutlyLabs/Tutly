@@ -25,6 +25,10 @@ const COLLEGE_COURSE = {
   createdBy: { organizationId: ORG },
   isPersonal: false,
 };
+const COLLEGE_QUESTION = {
+  user: { organizationId: ORG },
+  OR: [{ courseId: null }, { course: { isPersonal: false } }],
+};
 const EXPECTED_TENANCY: Record<AllowedModel, unknown> = {
   user: { organizationId: ORG },
   course: COLLEGE_COURSE,
@@ -34,8 +38,8 @@ const EXPECTED_TENANCY: Record<AllowedModel, unknown> = {
   submission: { enrolledUser: { user: { organizationId: ORG } } },
   point: { submissions: { enrolledUser: { user: { organizationId: ORG } } } },
   attendance: { user: { organizationId: ORG } },
-  doubt: { user: { organizationId: ORG } },
-  response: { user: { organizationId: ORG } },
+  doubt: COLLEGE_QUESTION,
+  response: { user: { organizationId: ORG }, doubt: COLLEGE_QUESTION },
 };
 
 function whereOf(args: Record<string, unknown>): { AND: unknown[] } {
