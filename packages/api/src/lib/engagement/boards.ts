@@ -1,15 +1,13 @@
 import type { Db } from "@tutly/db";
 import type { WeekKey } from "@tutly/utils/engagement";
 import { Prisma } from "@tutly/db/client";
-import { addDays, endOfWeek, LEAGUE, weekKeyOf } from "@tutly/utils/engagement";
+import { addDays, LEAGUE, weekKeyOf } from "@tutly/utils/engagement";
 
 import { toRankRow } from "./league-view";
 import { isInResult, isInWeek } from "./ledger";
 
 /** One star cannot carry a group. */
 const MAX_COUNTED = 100;
-/** With fewer members, an average would show what one person did. */
-const MIN_RACING = 3;
 const TOP = 10;
 
 interface Viewer {
@@ -27,30 +25,101 @@ const groupSql = (courseId: string) => Prisma.sql`
   where e."courseId" = ${courseId}
   order by u.id, e."createdAt" desc`;
 
-/** Points of the course only, so other courses cannot decide its race. */
-const averagesOf = (db: Db, courseId: string, week: WeekKey) => {
+/** How a group does this week and did last week, by points of this course. */
+async function averageOf(
+  db: Db,
+  courseId: string,
+  mentorUsername: string,
+  week: WeekKey,
+) {
   const average = (which: WeekKey) => Prisma.sql`
-    round(avg(least(${MAX_COUNTED}, greatest(0, coalesce((
+    coalesce(round(avg(least(${MAX_COUNTED}, greatest(0, coalesce((
       select sum(p.points) from "PointEvent" p
       where p."userId" = member."userId" and p."courseId" = ${courseId}
         and ${isInWeek(Prisma.sql`p.day`, which)}
         and ${isInResult(Prisma.sql`p."createdAt"`, which)}
-    ), 0)))), 1)::float`;
-  return db.$queryRaw<
-    {
-      mentorUsername: string;
-      members: number;
-      average: number;
-      lastWeek: number;
-    }[]
+    ), 0)))), 1), 0)::float`;
+  const [group] = await db.$queryRaw<
+    { members: number; average: number; lastWeek: number }[]
   >`
     with member as (${groupSql(courseId)})
-    select "mentorUsername", count(*)::int as members,
-      ${average(week)} as average,
+    select count(*)::int as members, ${average(week)} as average,
       ${average(addDays(week, -7))} as "lastWeek"
-    from member where "mentorUsername" is not null
-    group by 1`;
-};
+    from member where "mentorUsername" = ${mentorUsername}`;
+  return group ?? { members: 0, average: 0, lastWeek: 0 };
+}
+
+/**
+ * The student's own group beside its own last week. Never beside other groups,
+ * and never with the name of a mentor.
+ */
+export async function ownGroup(
+  db: Db,
+  { username }: Viewer,
+  courseId: string,
+  now: Date,
+) {
+  const own = await db.enrolledUsers.findFirst({
+    where: { courseId, username },
+    orderBy: { createdAt: "desc" },
+    select: { mentorUsername: true },
+  });
+  if (!own?.mentorUsername) return null;
+  const week = weekKeyOf(now);
+  const { members, average, lastWeek } = await averageOf(
+    db,
+    courseId,
+    own.mentorUsername,
+    week,
+  );
+  // With fewer members, the average would show what one person did.
+  if (members < LEAGUE.minRanked) return null;
+  return average > 0 || lastWeek > 0 ? { average, lastWeek } : null;
+}
+
+/**
+ * Where a student is among everybody in the course: the place in the upper
+ * half, and only the way to the middle in the lower one. The place there is
+ * not even sent.
+ */
+export async function courseStanding(
+  db: Db,
+  { id: userId }: Viewer,
+  courseId: string,
+) {
+  const [own] = await db.$queryRaw<
+    {
+      points: number;
+      place: number;
+      total: number;
+      started: number;
+      middle: number;
+    }[]
+  >`
+    with member as (${groupSql(courseId)}), scored as (
+      select member."userId",
+        greatest(0, coalesce(sum(p.points), 0))::int as points
+      from member left join "PointEvent" p
+        on p."userId" = member."userId" and p."courseId" = ${courseId}
+      group by 1
+    ), crowd as (
+      select count(*)::int as total,
+        (count(*) filter (where points > 0))::int as started,
+        percentile_disc(0.5) within group (order by points desc) as middle
+      from scored
+    )
+    select scored.points, crowd.*,
+      1 + (select count(*) from scored one where one.points > scored.points)::int
+        as place
+    from scored, crowd where scored."userId" = ${userId}`;
+  if (!own || own.started < LEAGUE.minRanked) return null;
+  const { points, place, total, middle } = own;
+  if (points === 0) return { kind: "NOT_STARTED" as const };
+  if (points < middle)
+    return { kind: "LOWER_HALF" as const, toMiddle: middle - points };
+  const isUpperQuarter = place * 4 <= total;
+  return { kind: "UPPER_HALF" as const, place, total, isUpperQuarter };
+}
 
 interface BoardRow {
   userId: string;
@@ -63,47 +132,29 @@ interface BoardRow {
   classOpenPoints?: number;
 }
 
-/** Staff also see who it is and how much rests on classes that were open. */
-const toBoardRow = (row: BoardRow, viewer: Viewer, isStaff: boolean) => ({
+/** Who it is, and how much rests on classes that were open. Only for staff. */
+const toBoardRow = (row: BoardRow, viewer: Viewer) => ({
   ...toRankRow(row, viewer.id),
-  student: isStaff
-    ? { username: row.username, name: row.name, image: row.image }
-    : null,
-  classOpenPoints: isStaff ? (row.classOpenPoints ?? 0) : null,
+  // Staff see the same person, and the same colour, in every list.
+  key: row.userId,
+  student: { username: row.username, name: row.name, image: row.image },
+  classOpenPoints: row.classOpenPoints ?? 0,
 });
 
+/** Everyone in a mentor's own group, also those who have not started. */
 export async function mentorGroupBoard(
   db: Db,
   viewer: Viewer,
   courseId: string,
   now: Date,
 ) {
-  const weekKey = weekKeyOf(now);
-  const isMentor = viewer.role === "MENTOR";
-  const own = await db.enrolledUsers.findFirst({
-    where: {
-      courseId,
-      ...(isMentor
-        ? { mentorUsername: viewer.username, user: { role: "STUDENT" } }
-        : { username: viewer.username }),
-    },
-    orderBy: { createdAt: "desc" },
-    select: { mentorUsername: true },
-  });
-  const mentorUsername = own?.mentorUsername;
-  if (!mentorUsername) return null;
-
-  const [averages, settings, rows, mine] = await Promise.all([
-    averagesOf(db, courseId, weekKey),
-    db.profile.findUnique({
-      where: { userId: viewer.id },
-      select: { hiddenFromRankings: true },
-    }),
+  if (viewer.role !== "MENTOR") return null;
+  const week = weekKeyOf(now);
+  const [{ members, average, lastWeek }, rows] = await Promise.all([
+    averageOf(db, courseId, viewer.username, week),
     db.$queryRaw<BoardRow[]>`
       with member as (${groupSql(courseId)}), earned as (
-        select u.id as "userId", u.username, u.name, u.image,
-          s.nickname,
-          coalesce(s."hiddenFromRankings", false) as hidden,
+        select u.id as "userId", u.username, u.name, u.image, s.nickname,
           greatest(0, coalesce(sum(p.points), 0))::int as points,
           coalesce(sum(p.points) filter (where p.basis like 'CLASS_OPEN:%'), 0)
             ::int as "classOpenPoints"
@@ -112,141 +163,40 @@ export async function mentorGroupBoard(
         left join "Profile" s on s."userId" = u.id
         left join "PointEvent" p on p."userId" = u.id
           and p."courseId" = ${courseId}
-          and ${isInWeek(Prisma.sql`p.day`, weekKey)}
-        where member."mentorUsername" = ${mentorUsername}
+          and ${isInWeek(Prisma.sql`p.day`, week)}
+        where member."mentorUsername" = ${viewer.username}
         group by u.id, s.id
       )
       select *, rank() over (order by points desc)::int as place from earned
-      where ${isMentor ? Prisma.sql`true` : Prisma.sql`points > 0 and not hidden`}
       order by place, name`,
-    db.pointEvent.aggregate({
-      where: {
-        userId: viewer.id,
-        courseId,
-        day: { gte: weekKey, lte: addDays(weekKey, 6) },
-      },
-      _sum: { points: true },
-    }),
   ]);
-  const group = averages.find((one) => one.mentorUsername === mentorUsername);
-  const racing = averages.filter(
-    (one) => one.mentorUsername !== mentorUsername && one.members >= MIN_RACING,
-  );
-  const people = await db.user.findMany({
-    where: {
-      username: {
-        in: [mentorUsername, ...racing.map((one) => one.mentorUsername)],
-      },
-    },
-    select: { username: true, name: true, image: true },
-  });
-  const personOf = (username: string) =>
-    people.find((person) => person.username === username) ?? {
-      username,
-      name: username,
-      image: null,
-    };
-
-  const members = group?.members ?? 0;
-  const average = group?.average ?? 0;
-  const isTooSmall = !isMentor && members < LEAGUE.minRanked;
+  if (members === 0) return null;
   return {
-    status: isTooSmall
-      ? ("TOO_SMALL" as const)
-      : average > 0
-        ? ("READY" as const)
-        : ("NOT_STARTED" as const),
-    weekKey,
-    endsAt: endOfWeek(weekKey),
-    mentor: personOf(mentorUsername),
-    members,
     average,
-    lastWeekAverage: group?.lastWeek ?? 0,
-    otherGroups: racing
-      .sort((a, b) => b.average - a.average)
-      .map((one) => ({
-        mentor: personOf(one.mentorUsername),
-        average: one.average,
-      })),
-    rows: isTooSmall
-      ? []
-      : rows.map((row) => toBoardRow(row, viewer, isMentor)),
-    myPoints: Math.max(0, mine._sum.points ?? 0),
-    isHidden: settings?.hiddenFromRankings ?? false,
+    lastWeek,
+    rows: rows.map((row) => toBoardRow(row, viewer)),
   };
 }
 
-/** All points ever earned in the course. The viewer's place is only for them. */
-export async function courseTopBoard(
-  db: Db,
-  viewer: Viewer,
-  courseId: string,
-  isStaff: boolean,
-) {
-  const [rows, settings] = await Promise.all([
-    db.$queryRaw<(BoardRow & { listed: number; isOwn: boolean })[]>`
-      with total as (
-        select "userId", sum(points)::int as points from "PointEvent"
-        where "courseId" = ${courseId} group by 1 having sum(points) > 0
-      ), person as (
-        select total.*, u.username, u.name, u.image,
-          s.nickname, coalesce(s."hiddenFromRankings", false) as hidden
-        from total
-        join "User" u on u.id = total."userId"
-          and u.role = 'STUDENT' and u."disabledAt" is null
-        left join "Profile" s on s."userId" = u.id
-      ), visible as (
-        select *, rank() over (order by points desc)::int as place,
-          count(*) over ()::int as listed
-        from person where not hidden
-      ), top as (
-        select * from visible order by place, coalesce(nickname, name), "userId"
-        limit ${TOP}
-      )
-      select *, false as "isOwn" from top
-      union all
-      select person.*,
-        1 + (select count(*) from visible v where v.points > person.points)::int,
-        (select count(*) from visible)::int, true
-      from person where "userId" = ${viewer.id}`,
-    db.profile.findUnique({
-      where: { userId: viewer.id },
-      select: { hiddenFromRankings: true },
-    }),
-  ]);
-  const listed = rows[0]?.listed ?? 0;
-  const mine = rows.find((row) => row.isOwn);
-  const status =
-    listed === 0
-      ? ("NOT_STARTED" as const)
-      : listed < LEAGUE.minRanked && !isStaff
-        ? ("TOO_FEW" as const)
-        : ("READY" as const);
-  const isReady = status === "READY";
-  const top = isReady ? rows.filter((row) => !row.isOwn) : [];
-
-  const open = isStaff
-    ? await db.pointEvent.groupBy({
-        by: ["userId"],
-        where: {
-          courseId,
-          userId: { in: top.map((row) => row.userId) },
-          basis: { startsWith: "CLASS_OPEN:" },
-        },
-        _sum: { points: true },
-      })
-    : [];
-  return {
-    status,
-    rows: top.map((row) => {
-      const classOpenPoints =
-        open.find((one) => one.userId === row.userId)?._sum.points ?? 0;
-      return toBoardRow({ ...row, classOpenPoints }, viewer, isStaff);
-    }),
-    me: isReady && mine ? toBoardRow(mine, viewer, false) : null,
-    myPoints: mine?.points ?? 0,
-    isHidden: settings?.hiddenFromRankings ?? false,
-  };
+/** The first ten of a course by all points ever earned in it, for its staff. */
+export async function courseTopBoard(db: Db, viewer: Viewer, courseId: string) {
+  const rows = await db.$queryRaw<BoardRow[]>`
+    with total as (
+      select "userId", sum(points)::int as points,
+        coalesce(sum(points) filter (where basis like 'CLASS_OPEN:%'), 0)::int
+          as "classOpenPoints"
+      from "PointEvent"
+      where "courseId" = ${courseId} group by 1 having sum(points) > 0
+    )
+    select total.*, u.username, u.name, u.image, s.nickname,
+      rank() over (order by points desc)::int as place
+    from total
+    join "User" u on u.id = total."userId"
+      and u.role = 'STUDENT' and u."disabledAt" is null
+    left join "Profile" s on s."userId" = u.id
+    where not coalesce(s."hiddenFromRankings", false)
+    order by place, coalesce(s.nickname, u.name), "userId" limit ${TOP}`;
+  return rows.map((row) => toBoardRow(row, viewer));
 }
 
 const AUDIT_WEEKS = 4;

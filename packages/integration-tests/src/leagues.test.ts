@@ -80,10 +80,9 @@ describe("leagues against a real database", () => {
 
   const newCollege = async () => {
     world = await createWorld();
-    await world.switchOn(
-      ["engagement.points", "engagement.league", "engagement.groupBoards"],
-      { courseId: world.courseId },
-    );
+    await world.switchOn(["engagement.points", "engagement.league"], {
+      courseId: world.courseId,
+    });
   };
 
   /** Ten students of last term played in two weeks, which opens the league. */
@@ -675,47 +674,45 @@ describe("leagues against a real database", () => {
     };
     const input = () => ({ courseId: world.courseId });
 
-    it("compete on the average, where one star counts up to 100", async () => {
-      const [asha, ravi, tiny] = [
-        await addMentor("Asha"),
-        await addMentor("Ravi"),
-        await addMentor("Tiny"),
-      ];
+    it("stand beside their own last week, where one star counts up to 100", async () => {
+      const [asha, ravi] = [await addMentor("Asha"), await addMentor("Ravi")];
       const own = await addStudents(5, asha);
-      const rivals = await addStudents(4, ravi);
-      const pair = await addStudents(2, tiny);
+      const others = await addStudents(5, ravi);
       await give(own[0]!, 900, MONDAY);
       await give(own[1]!, 20, MONDAY);
-      await give(
-        own[2]!,
-        50,
-        MONDAY,
-        null,
-        (await world.addCourse(world.instructor)).id,
-      );
-      for (const rival of rivals) await give(rival, 10, TUESDAY);
-      await give(pair[0]!, 80, TUESDAY);
+      await give(own[1]!, 25, addDays(MONDAY, -7));
+      const elsewhere = await world.addCourse(world.instructor);
+      await give(own[2]!, 50, MONDAY, null, elsewhere.id);
+      for (const other of others) await give(other, 60, TUESDAY);
 
-      const board = await as(own[1]!).mentorGroup(input());
-      expect(board).toMatchObject({
-        status: "READY",
-        mentor: { name: "Asha" },
-        members: 5,
-        average: 24,
-        lastWeekAverage: 0,
-        myPoints: 20,
-        isHidden: false,
+      const group = await as(own[3]!).ownGroup(input());
+      expect(group).toEqual({ average: 24, lastWeek: 5 });
+    });
+
+    it("say nothing without a group, before it starts, or when it is small", async () => {
+      const [big, small] = [await addMentor("Big"), await addMentor("Small")];
+      const [member] = await addStudents(5, big);
+      const [first, second] = await addStudents(4, small);
+      // The average of a few would show what one of them did.
+      await give(second!, 30, MONDAY);
+      for (const student of [member!, first!, await world.addStudent()])
+        expect(await as(student).ownGroup(input())).toBeNull();
+    });
+
+    it("count a student for the mentor they have now", async () => {
+      const [old, next] = [await addMentor("Old"), await addMentor("New")];
+      const [mover] = await addStudents(5, old);
+      await addStudents(4, next);
+      await give(mover!, 40, MONDAY);
+      const api = as(mover!);
+      expect(await api.ownGroup(input())).toMatchObject({ average: 8 });
+      await db.enrolledUsers.updateMany({
+        where: { username: mover!.username },
+        data: { mentorUsername: next.username },
       });
-      // Two members would show what one of them did, so they do not race.
-      expect(board?.otherGroups).toEqual([
-        { mentor: expect.objectContaining({ name: "Ravi" }), average: 10 },
-      ]);
-      expect(
-        board?.rows.map((row) => [row.name, row.place, row.points]),
-      ).toEqual([
-        ["Student 1", 1, 900],
-        ["Student 2", 2, 20],
-      ]);
+      const board = await as(next, "MENTOR").mentorGroup(input());
+      expect(board?.average).toBe(8);
+      expect(board?.rows).toHaveLength(5);
     });
 
     it("show the mentor everyone, and who is behind a nickname", async () => {
@@ -732,129 +729,84 @@ describe("leagues against a real database", () => {
       const board = await as(mentor, "MENTOR").mentorGroup(input());
       expect(board?.rows).toHaveLength(5);
       expect(board?.rows[0]).toMatchObject({
+        key: students[0]!.id,
         name: "Comet",
         points: 12,
         classOpenPoints: 12,
         student: { username: students[0]!.username, name: "Student 1" },
       });
-      const seen = await as(students[1]!).mentorGroup(input());
-      expect(seen).toMatchObject({ status: "READY", rows: [] });
-      expect(JSON.stringify(seen)).not.toContain("Comet");
-    });
-
-    it("say when nobody has started, or the group is too small", async () => {
-      const [big, small] = [await addMentor("Big"), await addMentor("Small")];
-      const [member] = await addStudents(5, big);
-      const [first, second] = await addStudents(2, small);
-      await give(second!, 30, MONDAY);
-      expect(await as(member!).mentorGroup(input())).toMatchObject({
-        status: "NOT_STARTED",
-        average: 0,
-        rows: [],
-      });
-      expect(await as(first!).mentorGroup(input())).toMatchObject({
-        status: "TOO_SMALL",
-        average: 15,
-        rows: [],
-      });
+      expect(await as(students[1]!).mentorGroup(input())).toBeNull();
       expect(
-        await as(await world.addStudent()).mentorGroup(input()),
+        await as(await addMentor("Without"), "MENTOR").mentorGroup(input()),
       ).toBeNull();
-    });
-
-    it("count a student for the mentor they have now", async () => {
-      const [old, next] = [await addMentor("Old"), await addMentor("New")];
-      const students = await addStudents(5, old);
-      const mover = students[0]!;
-      await give(mover, 40, MONDAY);
-      await give(mover, 25, addDays(MONDAY, -7));
-      const api = as(mover);
-      expect(await api.mentorGroup(input())).toMatchObject({
-        mentor: { name: "Old" },
-        average: 8,
-        lastWeekAverage: 5,
-      });
-      await db.enrolledUsers.updateMany({
-        where: { username: mover.username },
-        data: { mentorUsername: next.username },
-      });
-      expect(await api.mentorGroup(input())).toMatchObject({
-        mentor: { name: "New" },
-        members: 1,
-        average: 40,
-      });
     });
 
     it("are closed to other courses and colleges", async () => {
       const elsewhere = await world.addOrganization();
       const stranger = await world.addPerson("STUDENT", elsewhere.id);
-      await expect(as(stranger).mentorGroup(input())).rejects.toMatchObject({
-        code: "NOT_FOUND",
-      });
+      for (const ask of ["ownGroup", "courseStanding", "courseTop"] as const)
+        await expect(as(stranger)[ask](input())).rejects.toMatchObject({
+          code: expect.stringMatching(/NOT_FOUND|FORBIDDEN/) as string,
+        });
     });
   });
 
-  describe("course top 10", () => {
+  describe("the whole course", () => {
     const input = () => ({ courseId: world.courseId });
+    const standingOf = (student: Person) => as(student).courseStanding(input());
 
-    it("shows ten, and everyone their own place", async () => {
+    it("gives a place in the upper half, and only the way up in the lower", async () => {
+      const students = await addStudents(8);
+      // 80, 70, 60, 50, 40, 30, 20 points, and the last has none.
+      for (const [index, student] of students.slice(0, 7).entries())
+        await give(student, 80 - index * 10, MONDAY);
+      const all = await Promise.all(students.map(standingOf));
+      expect(all[1]).toEqual({
+        kind: "UPPER_HALF",
+        place: 2,
+        total: 8,
+        isUpperQuarter: true,
+      });
+      expect(all[3]).toMatchObject({ place: 4, isUpperQuarter: false });
+      // Not even the data says "5th of 8".
+      expect(all[4]).toEqual({ kind: "LOWER_HALF", toMiddle: 10 });
+      expect(all[6]).toEqual({ kind: "LOWER_HALF", toMiddle: 30 });
+      expect(all[7]).toEqual({ kind: "NOT_STARTED" });
+      expect(JSON.stringify(all)).not.toContain("Student");
+    });
+
+    it("says nothing while fewer than five have started", async () => {
+      const students = await addStudents(9);
+      for (const student of students.slice(0, 4))
+        await give(student, 10, MONDAY);
+      expect(await standingOf(students[0]!)).toBeNull();
+      await give(students[4]!, 10, MONDAY);
+      expect(await standingOf(students[0]!)).toMatchObject({ place: 1 });
+    });
+
+    it("is a list only for the staff, without who is hidden", async () => {
       const students = await addStudents(13);
-      await play(students);
-      const last = await as(students[12]!).courseTop(input());
-      expect(last.status).toBe("READY");
-      expect(last.rows).toHaveLength(10);
-      expect(last.rows.some((row) => row.isMe)).toBe(false);
-      expect(last.me).toMatchObject({ place: 13, points: 1, isMe: true });
-      const first = await as(students[0]!).courseTop(input());
-      expect(first.rows[0]).toMatchObject({ place: 1, isMe: true });
-
-      await db.profile.create({
-        data: { userId: students[0]!.id, hiddenFromRankings: true },
-      });
-      const hidden = await as(students[0]!).courseTop(input());
-      expect(hidden).toMatchObject({ isHidden: true, me: { place: 1 } });
-      expect(hidden.rows.map((row) => row.name)).not.toContain("Student 1");
-    });
-
-    it("says when there is nothing, or too little, to rank", async () => {
-      const students = await addStudents(5);
-      const api = as(students[0]!);
-      expect(await api.courseTop(input())).toEqual({
-        status: "NOT_STARTED",
-        rows: [],
-        me: null,
-        myPoints: 0,
-        isHidden: false,
-      });
-      await play(students.slice(0, 4));
-      expect(await api.courseTop(input())).toMatchObject({
-        status: "TOO_FEW",
-        rows: [],
-        me: null,
-        myPoints: 4,
-      });
-    });
-
-    it("lets only staff see who is behind a nickname", async () => {
-      const students = await addStudents(5);
       await play(students);
       await give(students[0]!, 3, TUESDAY, "CLASS_OPEN:x");
       await db.profile.create({
         data: { userId: students[0]!.id, nickname: "Comet" },
       });
-      const staff = await as(world.instructor, "INSTRUCTOR").courseTop(input());
-      expect(staff.rows[0]).toMatchObject({
+      await db.profile.create({
+        data: { userId: students[1]!.id, hiddenFromRankings: true },
+      });
+      const top = await as(world.instructor, "INSTRUCTOR").courseTop(input());
+      expect(top).toHaveLength(10);
+      expect(top[0]).toMatchObject({
         name: "Comet",
         classOpenPoints: 3,
         student: { name: "Student 1" },
       });
-      const seen = await as(students[1]!).courseTop(input());
-      expect(seen.rows[0]).toMatchObject({
-        name: "Comet",
-        classOpenPoints: null,
-        student: null,
-      });
-      expect(JSON.stringify(seen)).not.toContain(students[0]!.id);
+      expect(top.map(({ name }) => name)).not.toContain("Student 2");
+      for (const [person, role] of [
+        [students[2]!, "STUDENT"],
+        [await world.addPerson("MENTOR", world.organizationId), "MENTOR"],
+      ] as const)
+        await expect(as(person, role).courseTop(input())).rejects.toThrow();
     });
   });
 

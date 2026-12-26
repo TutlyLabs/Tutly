@@ -37,8 +37,8 @@ vi.mock("@/trpc/react", () => {
         current: query("league"),
         lastResult: query("lastResult"),
         history: query("history"),
-        mentorGroup: query("mentorGroup"),
-        courseTop: query("courseTop"),
+        ownGroup: query("ownGroup"),
+        courseStanding: query("courseStanding"),
         markResultSeen: {
           useMutation: () => ({ mutate: seen, isPending: false }),
         },
@@ -214,5 +214,28 @@ describe("the League page", () => {
         .click(),
     );
     expect(seen).toHaveBeenCalledWith({ weekKey: "2026-12-07" });
+  });
+
+  it("ranks only the week, beside it are two lines about the student", async () => {
+    const running: LeagueData = {
+      ...summary,
+      points: 20,
+      status: "JOINED",
+      standing: {
+        movingUp: 4,
+        me: { place: 4, movement: 0, toNextPlace: 5, toMoveUp: 0 },
+        rows: people(8, 3),
+      },
+    };
+    await show(running, {
+      ownGroup: { average: 31.4, lastWeek: 28 },
+      courseStanding: { kind: "LOWER_HALF", toMiddle: 24 },
+    });
+    expect(text()).toContain("Your group31.4 points each. Last week 28.");
+    expect(text()).toContain("24 points to the middle.");
+    expect(text()).toContain("An assignment brings 10 points.");
+    expect(text()).not.toMatch(/mentor|upper|lower/i);
+    // The week is the only list of people.
+    expect(document.querySelectorAll("ol")).toHaveLength(1);
   });
 });

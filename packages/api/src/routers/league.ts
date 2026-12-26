@@ -2,11 +2,12 @@ import { z } from "zod";
 
 import { LEAGUE_TIERS } from "@tutly/utils/engagement";
 
-import { isStaff } from "../lib/authorization";
 import {
   auditWeek,
+  courseStanding,
   courseTopBoard,
   mentorGroupBoard,
+  ownGroup,
 } from "../lib/engagement/boards";
 import {
   currentLeague,
@@ -36,8 +37,8 @@ const leagueRowSchema = rankRowSchema.extend({
 });
 
 const boardRowSchema = rankRowSchema.extend({
-  /** For staff only: points that rest on classes that were open. */
-  classOpenPoints: z.number().int().nullable(),
+  /** Points that rest on classes that were open. */
+  classOpenPoints: z.number().int(),
 });
 
 const summarySchema = z.object({
@@ -133,28 +134,44 @@ export const leagueRouter = createTRPCRouter({
       leagueHistory(ctx.db, ctx.session.user, input, new Date()),
     ),
 
-  /**
-   * Students see members who earned points in the course this week, mentors see
-   * everyone in their own group. `null` without a mentor group.
-   */
-  mentorGroup: courseProcedure("league", "read", "engagement.groupBoards")
+  /** The student's own group, this week and last. `null`: nothing to say. */
+  ownGroup: courseProcedure("league", "read", "engagement.league")
+    .output(z.object({ average: z.number(), lastWeek: z.number() }).nullable())
+    .query(({ ctx, input }) =>
+      ownGroup(ctx.db, ctx.session.user, input.courseId, new Date()),
+    ),
+
+  /** One line about the student, without anybody's name. */
+  courseStanding: courseProcedure("league", "read", "engagement.league")
+    .output(
+      z
+        .discriminatedUnion("kind", [
+          z.object({ kind: z.literal("NOT_STARTED") }),
+          z.object({
+            kind: z.literal("UPPER_HALF"),
+            place: z.number().int(),
+            total: z.number().int(),
+            isUpperQuarter: z.boolean(),
+          }),
+          z.object({
+            kind: z.literal("LOWER_HALF"),
+            toMiddle: z.number().int(),
+          }),
+        ])
+        .nullable(),
+    )
+    .query(({ ctx, input }) =>
+      courseStanding(ctx.db, ctx.session.user, input.courseId),
+    ),
+
+  /** For a mentor: everyone in their group. `null` without one. */
+  mentorGroup: courseProcedure("league", "read", "engagement.league")
     .output(
       z
         .object({
-          /** `TOO_SMALL` hides the rows: only the average is shown. */
-          status: z.enum(["READY", "NOT_STARTED", "TOO_SMALL"]),
-          weekKey: daySchema,
-          endsAt: z.date(),
-          mentor: personSchema,
-          members: z.number().int(),
           average: z.number(),
-          lastWeekAverage: z.number(),
-          otherGroups: z.array(
-            z.object({ mentor: personSchema, average: z.number() }),
-          ),
+          lastWeek: z.number(),
           rows: z.array(boardRowSchema),
-          myPoints: z.number().int(),
-          isHidden: z.boolean(),
         })
         .nullable(),
     )
@@ -162,21 +179,12 @@ export const leagueRouter = createTRPCRouter({
       mentorGroupBoard(ctx.db, ctx.session.user, input.courseId, new Date()),
     ),
 
-  courseTop: courseProcedure("league", "read", "engagement.groupBoards")
-    .output(
-      z.object({
-        status: z.enum(["READY", "NOT_STARTED", "TOO_FEW"]),
-        rows: z.array(boardRowSchema).max(10),
-        /** The caller's own place, also when hidden from everyone else. */
-        me: boardRowSchema.nullable(),
-        myPoints: z.number().int(),
-        isHidden: z.boolean(),
-      }),
-    )
-    .query(({ ctx, input }) => {
-      const { user } = ctx.session;
-      return courseTopBoard(ctx.db, user, input.courseId, isStaff(user));
-    }),
+  /** For the staff of a course. Students only learn where they are. */
+  courseTop: courseProcedure("league", "read", "engagement.league", "manage")
+    .output(z.array(boardRowSchema).max(10))
+    .query(({ ctx, input }) =>
+      courseTopBoard(ctx.db, ctx.session.user, input.courseId),
+    ),
 
   /** Unusual weeks for staff to look at. */
   audit: courseProcedure("league", "audit", "engagement.league", "manage")

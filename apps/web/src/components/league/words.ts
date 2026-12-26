@@ -8,6 +8,9 @@ export type Standing = Extract<League, { status: "JOINED" }>["standing"];
 export type PastWeek = RouterOutputs["league"]["history"]["items"][number];
 type Award = RouterOutputs["engagement"]["history"]["items"][number];
 type Way = RouterOutputs["engagement"]["points"]["ways"][number];
+export type CourseStanding = NonNullable<
+  RouterOutputs["league"]["courseStanding"]
+>;
 
 const plural = new Intl.PluralRules("en", { type: "ordinal" });
 const ENDINGS: Record<string, string> = { one: "st", two: "nd", few: "rd" };
@@ -65,6 +68,38 @@ export function gapText({ me, rows, movingUp }: Standing): string {
   else if (me.toMoveUp !== null && movingUp > 0)
     parts.push(`${pointsText(me.toMoveUp)} to the top ${movingUp}.`);
   return parts.join(" ");
+}
+
+/**
+ * Where a student is in the whole course. The lower half reads how far the
+ * middle is, never a place.
+ */
+export function standingText(
+  standing: CourseStanding,
+  handInPoints: number | null,
+): { fact: string; next: string } {
+  const brings = handInPoints && `brings ${pointsText(handInPoints)}.`;
+  switch (standing.kind) {
+    case "NOT_STARTED":
+      return {
+        fact: brings
+          ? `The first assignment ${brings}`
+          : "It starts with the first assignment.",
+        next: "Then you see here where you are.",
+      };
+    case "UPPER_HALF":
+      return {
+        fact: `${ordinal(standing.place)} of ${standing.total}.`,
+        next: standing.isUpperQuarter
+          ? "In the upper quarter."
+          : "In the upper half.",
+      };
+    case "LOWER_HALF":
+      return {
+        fact: `${pointsText(standing.toMiddle)} to the middle.`,
+        next: brings ? `An assignment ${brings}` : "",
+      };
+  }
 }
 
 /** One award, without the kind repeating what the title says. */

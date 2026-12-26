@@ -17,8 +17,8 @@ import { LeagueState, Seats } from "./LeagueState";
 import { RankingSettings } from "./RankingSettings";
 import { RankTable } from "./RankTable";
 import {
-  CourseTop,
-  MentorGroups,
+  CoursePanel,
+  OwnGroupPanel,
   PlacePanel,
   PointsPanel,
   WaysPanel,
@@ -43,7 +43,7 @@ export function League() {
   const points = api.engagement.points.useQuery(undefined, {
     enabled: hasPoints,
   });
-  const boardCourse = courseIn("engagement.groupBoards");
+  const leagueCourse = courseIn("engagement.league");
 
   if (league.isError)
     return <LoadError onRetry={() => void league.refetch()} />;
@@ -84,8 +84,10 @@ export function League() {
             <WaysPanel ways={points.data.ways} />
           )}
           {has("engagement.badges") && <BadgesPanel />}
-          {boardCourse && <MentorGroups courseId={boardCourse} />}
-          {boardCourse && <CourseTop courseId={boardCourse} />}
+          {leagueCourse && <OwnGroupPanel courseId={leagueCourse} />}
+          {leagueCourse && points.data && (
+            <CoursePanel courseId={leagueCourse} ways={points.data.ways} />
+          )}
           <Button variant="secondary" onClick={() => setDialog("name")}>
             Your name in rankings
           </Button>
