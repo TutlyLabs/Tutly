@@ -1,10 +1,8 @@
 import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
-import type { VideoStatus, VideoType } from "@tutly/db/browser";
 
 import type { Teaching } from "../../schemas/home";
-import { classNumbers } from "../class-numbers";
-import { hasRecording } from "../recording";
+import { taughtClasses } from "../taught-classes";
 
 type Viewer = Pick<SessionUser, "id" | "username">;
 
@@ -28,21 +26,6 @@ export function runningCourses(db: Db, { id, username }: Viewer, now: Date) {
   });
 }
 
-interface ClassRow {
-  id: string;
-  courseId: string;
-  title: string;
-  heldAt: Date;
-  classType: string;
-  meetingUrl: string | null;
-  videoType: VideoType;
-  videoLink: string | null;
-  hlsPlaylistUrl: string | null;
-  status: VideoStatus;
-  hasAttendance: boolean;
-  hasAssignment: boolean;
-}
-
 export async function teachingOf(
   db: Db,
   viewer: Viewer,
@@ -58,21 +41,8 @@ export async function teachingOf(
       join "User" u on u.username = e.username and u.role = 'STUDENT'
       where e."courseId" = any(${ids}::text[])
       group by e."courseId"`,
-    db.$queryRaw<ClassRow[]>`
-      select k.id, k."courseId", k.title, k."classType", k."meetingUrl",
-        coalesce(k."startTime", k."createdAt") as "heldAt",
-        v."videoType", v."videoLink", v."hlsPlaylistUrl", v.status,
-        exists (select 1 from "Attendance" r where r."classId" = k.id)
-          as "hasAttendance",
-        exists (
-          select 1 from "Attachment" a
-          where a."classId" = k.id and a."attachmentType" = 'ASSIGNMENT'
-        ) as "hasAssignment"
-      from "Class" k join "Video" v on v.id = k."videoId"
-      where k."courseId" = any(${ids}::text[])
-      order by "heldAt" desc, k.id desc`,
+    taughtClasses(db, ids),
   ]);
-  const numbers = classNumbers([...classes].reverse());
   const studentsOf = new Map(
     counts.map(({ courseId, students }) => [courseId, students]),
   );
@@ -81,17 +51,6 @@ export async function teachingOf(
       ...course,
       students: studentsOf.get(course.id) ?? 0,
     })),
-    classes: classes
-      .filter((row) => row.heldAt <= now)
-      .map((row) => ({
-        id: row.id,
-        courseId: row.courseId,
-        number: numbers.get(row.id) ?? null,
-        title: row.title,
-        heldAt: row.heldAt,
-        hasRecording: hasRecording(row, row),
-        hasAttendance: row.hasAttendance,
-        hasAssignment: row.hasAssignment,
-      })),
+    classes: classes.filter(({ heldAt }) => heldAt <= now),
   };
 }

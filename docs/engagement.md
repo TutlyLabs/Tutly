@@ -146,6 +146,19 @@ first does not, because it is mostly starter code.
   because the real name would show who it was.
 - Mentor groups and the course board count the points of that course only.
 
+## Badges
+
+- `BADGES` (`@tutly/utils/engagement`) lists them with their words. `tallyBadges`
+  decides from records: marks by people, runs of our own test runner, hand-ins,
+  active days, closed league weeks and certificates. Nothing a browser reports.
+- **A badge that was earned stays.** `Profile.badges` keeps it, so it does not go
+  when a course gets another assignment or work is removed.
+- Only what is possible is offered. Without due dates, tests or second attempts in
+  a course, nobody sees the badges that need them.
+- `isSeen` is false for a badge of the last seven days until `markBadgesSeen`. The
+  newest one moves once on the page, and older ones simply stand there.
+- A level is all points ever earned. Every level takes ten points more.
+
 ## Days and weeks
 
 Days are India days, written as `YYYY-MM-DD`. A week is named after its Monday.

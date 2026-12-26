@@ -161,7 +161,11 @@ const ownWork = async (db: Db, username: string, courseId: string) => {
           submissionDate: true,
           points: { select: POINT_FIELDS },
           review: {
-            select: { reviewedAt: true, reviewer: { select: { name: true } } },
+            select: {
+              status: true,
+              reviewedAt: true,
+              reviewer: { select: { name: true } },
+            },
           },
         },
       },

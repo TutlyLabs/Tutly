@@ -9,12 +9,15 @@ import {
   writeWork,
 } from "@tutly/storage";
 
+import type { PlatformScore } from "../lib/coding-platforms";
 import type { Project } from "../lib/profile/project";
 import type { HandIn, WorkItem } from "../lib/profile/work";
 import type { SandpackTemplate } from "../lib/template-policy";
 import type { TRPCContext } from "../trpc";
-import { withLock } from "../lib/idempotency";
-import { openProfile } from "../lib/profile/page";
+import { getPlatformScores } from "../lib/coding-platforms";
+import { idempotentId, withLock } from "../lib/idempotency";
+import { toMessage } from "../lib/notifications/message";
+import { openProfile, textOrNull } from "../lib/profile/page";
 import {
   projectOf,
   projectProblem,
@@ -118,6 +121,9 @@ function changeWork(ctx: Ctx, change: (items: WorkItem[]) => WorkItem[]) {
     return work;
   });
 }
+
+const saveProject = (ctx: Ctx, workId: string, project: Project) =>
+  writeWork(ctx.session.user.id, workId, JSON.stringify(requireSound(project)));
 
 async function changeItem(ctx: Ctx, workId: string, change: Partial<WorkItem>) {
   await changeWork(ctx, (items) => {
@@ -237,6 +243,7 @@ export const portfolioRouter = createTRPCRouter({
               ? (handIn?.submissionLink ?? null)
               : null,
         fileId: "fileId" in source ? source.fileId : null,
+        template: null,
         picture: null,
         showsFeedback: false,
       };
@@ -247,7 +254,8 @@ export const portfolioRouter = createTRPCRouter({
             ? await projectOfHandIn(ctx, handIn)
             : null;
       if (project) {
-        await writeWork(userId, item.id, JSON.stringify(requireSound(project)));
+        item.template = project.template;
+        await saveProject(ctx, item.id, project);
       }
       try {
         await changeWork(ctx, (items) => {
@@ -297,11 +305,8 @@ export const portfolioRouter = createTRPCRouter({
         ? await projectOfHandIn(ctx, await myHandIn(ctx, item.submissionId))
         : input.project;
       if (!project) refuse("Send the files of the project");
-      await writeWork(
-        ctx.session.user.id,
-        item.id,
-        JSON.stringify(requireSound(project)),
-      );
+      await saveProject(ctx, item.id, project);
+      await changeItem(ctx, item.id, { template: project.template });
     }),
 
   setPicture: protectedProcedure
@@ -355,6 +360,29 @@ export const portfolioRouter = createTRPCRouter({
       ]);
     }),
 
+  /** What a person has done on coding sites. Asked for on its own: the sites are slow. */
+  coding: publicProcedure
+    .input(z.object({ address: z.string().max(200) }))
+    .query(async ({ ctx, input }) => {
+      const open = await openProfile(ctx, input.address);
+      if (!open?.shows.has("links")) return [];
+      const handles = Object.entries(
+        (open.person.profile?.professionalProfiles ?? {}) as object,
+      ).filter((pair): pair is [string, string] =>
+        Boolean(textOrNull(pair[1])),
+      );
+      const scores = await getPlatformScores(Object.fromEntries(handles));
+      return handles.map(([platform, handle]) => {
+        const score = scores[platform] as PlatformScore | null | undefined;
+        return {
+          platform,
+          handle,
+          solved: score?.problemCount || null,
+          rating: score?.currentRating || null,
+        };
+      });
+    }),
+
   /** The code of one project, for whoever may see it on the profile. */
   run: publicProcedure
     .input(z.object({ address: z.string().max(200), id }))
@@ -370,5 +398,47 @@ export const portfolioRouter = createTRPCRouter({
       if (item?.kind !== "RUN") notFound();
       const project = await readWork(person.id, item.id).catch(notFound);
       return projectSchema.parse(JSON.parse(project));
+    }),
+
+  /** A visitor found something that should not be there. Staff look at it. */
+  report: publicProcedure
+    .input(z.object({ address: z.string().max(200), id }))
+    .mutation(async ({ ctx, input }) => {
+      const open = await openProfile(ctx, input.address);
+      const work = open?.shows.has("projects")
+        ? parseWork(open.person.profile?.work)
+        : [];
+      const item = work.find((each) => each.id === input.id);
+      if (!open || !item) notFound();
+      const { person } = open;
+      if (!person.organizationId) return;
+
+      const staff = await ctx.db.user.findMany({
+        where: {
+          organizationId: person.organizationId,
+          role: { in: ["INSTRUCTOR", "ADMIN"] },
+          disabledAt: null,
+        },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+        take: 20,
+      });
+      const day = new Date().toISOString().slice(0, 10);
+      const address = person.profile?.handle ?? person.username;
+      await ctx.db.notification.createMany({
+        data: staff.map(({ id: userId }) => ({
+          // However often it is reported, staff hear of it once a day.
+          id: idempotentId(userId, "portfolio:report", `${item.id}:${day}`),
+          intendedForId: userId,
+          eventType: "CUSTOM_MESSAGE" as const,
+          mediumSent: "NOTIFICATION" as const,
+          message: toMessage(
+            "Work was reported",
+            `Please look at "${item.title}" by ${person.name}`,
+          ),
+          customLink: `/u/${address}`,
+        })),
+        skipDuplicates: true,
+      });
     }),
 });

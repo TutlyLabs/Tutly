@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@tutly/db";
 
@@ -71,4 +71,44 @@ it("plans a holiday of the own college only", async () => {
   expect(await planned()).toBe(false);
   await add(room.organization.id);
   expect(await planned()).toBe(true);
+});
+
+describe("whether code is of use to a student", () => {
+  const codes = async () => (await student.menu.student()).usesCode;
+  beforeEach(() =>
+    db.course.update({
+      where: { id: room.course.id },
+      data: { title: "Spoken English" },
+    }),
+  );
+
+  it("depends on the course", async () => {
+    expect(await codes()).toBe(false);
+    await db.course.update({
+      where: { id: room.course.id },
+      data: { title: "Web development" },
+    });
+    expect(await codes()).toBe(true);
+  });
+
+  it("follows the assignments when the title says nothing", async () => {
+    await createAssignment(room.cls, { submissionMode: "SANDBOX" });
+    expect(await codes()).toBe(true);
+  });
+
+  it("stays for somebody with a playground or a coding profile", async () => {
+    const { id: userId } = room.student;
+    await db.playgroundDraft.create({
+      data: { userId, key: "free:react", files: {} },
+    });
+    expect(await codes()).toBe(true);
+    await db.playgroundDraft.deleteMany({ where: { userId } });
+    const professionalProfiles = { leetcode: "somebody" };
+    await db.profile.upsert({
+      where: { userId },
+      create: { userId, professionalProfiles },
+      update: { professionalProfiles },
+    });
+    expect(await codes()).toBe(true);
+  });
 });

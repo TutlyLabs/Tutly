@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
+import { useNewBadges } from "@/components/badges/use-new-badges";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
 import {
@@ -13,6 +14,7 @@ import {
   type NavFlags,
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
+import { useFeatures } from "@/lib/use-feature";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
@@ -25,7 +27,8 @@ const CommandPalette = dynamic(() =>
   import("@/components/CommandPalette").then((m) => m.CommandPalette),
 );
 
-export interface ShellProps extends Omit<NavFlags, "schedule"> {
+export interface ShellProps
+  extends Omit<NavFlags, "schedule" | "code" | "league"> {
   user: SessionUser;
   impersonating?: boolean;
   children: React.ReactNode;
@@ -51,20 +54,32 @@ function Frame({
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
 
   const isStudent = user.role === "STUDENT";
+  useNewBadges({ isStudent });
   const { data: menu } = api.menu.student.useQuery(undefined, {
     enabled: isStudent,
     staleTime: 60_000,
   });
   const { data: staffMenu } = api.menu.staff.useQuery(undefined, {
-    enabled: user.role === "INSTRUCTOR",
+    enabled: user.role === "INSTRUCTOR" || user.role === "MENTOR",
     staleTime: 60_000,
   });
   // Nothing is planned in most courses, so students see it only when it is.
   const schedule = !isStudent || (menu?.planned ?? false);
+  // Most students learn to code, so these links do not wait for the answer.
+  const code = !isStudent || (menu?.usesCode ?? true);
+
+  const league = useFeatures().has("engagement.league");
 
   const groups = useMemo(
-    () => getNavigation(user.role, { integrations, assistant, schedule }),
-    [user.role, integrations, assistant, schedule],
+    () =>
+      getNavigation(user.role, {
+        integrations,
+        assistant,
+        schedule,
+        code,
+        league,
+      }),
+    [user.role, integrations, assistant, schedule, code, league],
   );
   const onDesktop = useMemo(
     () =>
@@ -86,6 +101,7 @@ function Frame({
     "/community": unread?.count ?? 0,
     "/assignments": menu?.openWork ?? 0,
     "/tutor/attendance": staffMenu?.withoutAttendance ?? 0,
+    "/tutor/assignments/submissions": staffMenu?.toMark ?? 0,
   };
 
   useEffect(() => {
