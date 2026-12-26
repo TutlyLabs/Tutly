@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 
+import { BOX_PREFIX } from "./code/box.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 
@@ -45,7 +46,14 @@ export async function killOrphanRunners(): Promise<void> {
   const ids = await new Promise<string[]>((resolve) => {
     const child = spawn(
       "docker",
-      ["ps", "-q", "--filter", "name=^tutly-browser-"],
+      [
+        "ps",
+        "-q",
+        "--filter",
+        "name=^tutly-browser-",
+        "--filter",
+        `name=^${BOX_PREFIX}`,
+      ],
       { stdio: ["ignore", "pipe", "ignore"] },
     );
     let out = "";
