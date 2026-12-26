@@ -1,16 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-import ManagePassword from "@/app/(protected)/profile/_components/ManagePassword";
+import { ChoosePassword } from "./_components/ChoosePassword";
+import { ForgotPassword } from "./_components/ForgotPassword";
+import { OldLink } from "./_components/OldLink";
 
 export default function ResetPasswordPage() {
-  const sp = useSearchParams();
-  const email = sp.get("email") ?? undefined;
-  const token = sp.get("token") ?? undefined;
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <ManagePassword initialEmail={email} token={token} />
-    </div>
-  );
+  const query = useSearchParams();
+  const token = query.get("token");
+  const [isOld, setOld] = useState(query.has("error"));
+  const [isAskingAgain, setAskingAgain] = useState(false);
+
+  if (isAskingAgain) return <ForgotPassword />;
+  if (isOld) return <OldLink onAgain={() => setAskingAgain(true)} />;
+  if (token) return <ChoosePassword token={token} onOld={() => setOld(true)} />;
+  return <ForgotPassword />;
 }

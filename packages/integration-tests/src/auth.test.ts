@@ -194,6 +194,25 @@ describe("password reset", () => {
     expect((await browser.auth("/reset-password", reset)).ok).toBe(false);
   });
 
+  it("takes a roll number, and answers the same for one nobody has", async () => {
+    const student = await createUser(organization);
+    const ask = (email: string) =>
+      browser.auth("/request-password-reset", {
+        email,
+        redirectTo: "/reset-password",
+      });
+    const known = await ask(student.username.toLowerCase());
+    const mails = () =>
+      outbox.filter(({ to }) => to.includes(student.email!)).length;
+    await vi.waitFor(() => expect(mails()).toBe(1));
+
+    const sent = outbox.length;
+    const unknown = await ask("no such number");
+    expect(unknown.status).toBe(known.status);
+    expect(await unknown.json()).toEqual(await known.json());
+    expect(outbox).toHaveLength(sent);
+  });
+
   it("sends nothing for an unknown address", async () => {
     const before = outbox.length;
     await browser.auth("/request-password-reset", {
