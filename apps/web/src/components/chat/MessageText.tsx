@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { profilePath, profileTarget } from "@/lib/profile-path";
@@ -37,6 +38,16 @@ function Piece({ kind, text }: Part) {
     </a>
   );
 }
+
+/** Everything in one line, for a heading. */
+export const MessageLine = ({ content }: { content: string }) =>
+  readMessage(content).flatMap<ReactNode>((block, index) =>
+    block.kind === "code"
+      ? block.text
+      : block.parts.map((part, at) => (
+          <Piece key={`${index} ${at}`} {...part} />
+        )),
+  );
 
 export function MessageText({ content }: { content: string }) {
   return readMessage(content).map((block, index) =>

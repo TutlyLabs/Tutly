@@ -8,6 +8,7 @@ import {
   earnedText,
   isPremium,
   levelOf,
+  nextStep,
   openText,
 } from "@tutly/utils/engagement";
 
@@ -190,6 +191,13 @@ describe("the words of badges", () => {
       expect(openText(id, { left: 1, course: "Web" })).not.toMatch(/[{}]/);
       expect(BADGES[id].name.length).toBeLessThan(24);
     }
+    expect(openText("half", { left: 5, course: null })).toBe(
+      "5 more assignments",
+    );
+    expect(nextStep("top", 15)).toBe("40 assignments");
+    expect(nextStep("better", 1)).toBe("3 times");
+    expect(nextStep("top", 40)).toBeNull();
+    expect(nextStep("gold", 1)).toBeNull();
     expect(earnedText("top", { count: 1 })).toBe(
       "90% or more on an assignment",
     );

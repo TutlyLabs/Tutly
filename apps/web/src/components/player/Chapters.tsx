@@ -157,7 +157,18 @@ export function ChapterSheet({
   return (
     // Not modal: a modal one would lay a shade over the video.
     <Dialog open={isOpen} onOpenChange={onOpenChange} modal={false}>
-      <DialogContent className="shadow-float border-line top-auto bottom-0 max-h-[55dvh] translate-y-0 overflow-y-auto rounded-b-none pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:hidden">
+      <DialogContent
+        // Without a ring around the first chapter, at the one that plays.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const sheet = event.currentTarget as HTMLElement;
+          sheet.focus({ preventScroll: true });
+          sheet
+            .querySelector("[aria-current]")
+            ?.scrollIntoView({ block: "center" });
+        }}
+        className="shadow-float border-line top-auto bottom-0 max-h-[55dvh] translate-y-0 overflow-y-auto rounded-b-none pb-[calc(env(safe-area-inset-bottom)+1.5rem)] outline-none md:hidden"
+      >
         <DialogHeader>
           <DialogTitle>In this class</DialogTitle>
           <DialogDescription className="sr-only">

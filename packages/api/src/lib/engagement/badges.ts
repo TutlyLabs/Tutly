@@ -217,7 +217,8 @@ async function factsOf(
 
 /** Everything about the badges of one student, and stores what is new. */
 export async function badgesOf(db: Db, student: Student, now: Date) {
-  const tallies = tallyBadges(await factsOf(db, student, now), dayKeyOf(now));
+  const facts = await factsOf(db, student, now);
+  const tallies = tallyBadges(facts, dayKeyOf(now));
   const stored = await storedBadges(db, student.id);
   const found = mergeBadges(stored, tallies, now);
   let { badges } = found;
@@ -240,8 +241,10 @@ export async function badgesOf(db: Db, student: Student, now: Date) {
     if (!tally || badges[id] || isSurprise(id)) return [];
     // Being late is nothing to work towards.
     if (id === "late" || id === "back") return [];
-    const { have, need, course = null } = tally;
-    return [{ id, have, need, course }];
+    const { have, need } = tally;
+    // The only course needs no name.
+    const course = facts.courses.length > 1 ? tally.course : null;
+    return [{ id, have, need, course: course ?? null }];
   }).sort((a, b) => b.have / b.need - a.have / a.need);
   return {
     earned,

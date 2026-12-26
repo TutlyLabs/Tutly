@@ -46,7 +46,14 @@ function cleanupStaleServiceWorkers() {
   });
 }
 
-export function useBundlerUrl(): string | undefined {
+/** No new windows, dialogs or downloads: `relay.html` reads this. */
+const withoutWindows = (url: string) =>
+  `${url}${url.includes("?") ? "&" : "?"}closed=1`;
+
+/** `isClosed` where people run what somebody else has written. */
+export function useBundlerUrl({
+  isClosed = false,
+}: { isClosed?: boolean } = {}): string | undefined {
   const searchParams = useSearchParams();
 
   useEffect(() => {
@@ -59,6 +66,7 @@ export function useBundlerUrl(): string | undefined {
     if (bundlerParam && isValidBundlerUrl(bundlerParam)) {
       return bundlerParam;
     }
-    return withVersion(process.env.NEXT_PUBLIC_SANDPACK_BUNDLER_URL);
-  }, [searchParams]);
+    const url = withVersion(process.env.NEXT_PUBLIC_SANDPACK_BUNDLER_URL);
+    return url && isClosed ? withoutWindows(url) : url;
+  }, [searchParams, isClosed]);
 }

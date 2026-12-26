@@ -257,7 +257,7 @@ export default function FileTree() {
       }}
     >
       <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between border-b px-2.5 select-none">
-        <div className="text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
+        <div className="look:text-small look:font-medium look:tracking-normal look:normal-case text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
           Files
         </div>
         <div className="flex items-center gap-0.5">

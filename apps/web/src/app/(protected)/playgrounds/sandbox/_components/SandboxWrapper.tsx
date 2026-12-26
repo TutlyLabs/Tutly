@@ -9,10 +9,15 @@ import { useTheme } from "next-themes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBundlerUrl } from "@/hooks/use-bundler-url";
 import type { EditorFiles } from "@/lib/drafts/files";
+import { useLook } from "@/lib/use-look";
 import type { RouterOutputs } from "@/trpc/react";
 
 import { DraftProvider } from "../../_components/drafts/DraftProvider";
 import { isPathWritable } from "../../_components/ide/ideOptions";
+import { sandpackThemeOf } from "../../_components/sandpack-theme";
+import { kindOf } from "../../_components/start/kinds";
+import { type Studio, StudioFrame } from "../../_components/studio/StudioBar";
+import SubmitAssignment from "../../_components/SubmitAssignment";
 import { editableFilesOf } from "./editableFiles";
 import { InstructorModeProvider } from "./instructorMode";
 import { SandboxEmbed } from "./SandboxEmbed";
@@ -54,7 +59,8 @@ export function SandboxWrapper({
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const sandpackTheme = resolvedTheme === "dark" ? "dark" : "light";
+  const isNew = useLook() === "new";
+  const sandpackTheme = sandpackThemeOf(resolvedTheme);
 
   // Instructor editing template + free playground always see the explorer.
   // Students respect options.showFileExplorer in tutly.json (defaults to off).
@@ -134,6 +140,34 @@ export function SandboxWrapper({
 
   if (!mounted) return null;
 
+  // Whoever edits a template needs the header with its own buttons.
+  const studio: Studio | undefined =
+    isNew && !canEditTemplate
+      ? {
+          title: assignment?.title ?? kindOf(template).name,
+          isPractice: !assignment,
+          back: assignmentId
+            ? `/assignments/detail?id=${assignmentId}`
+            : "/playgrounds",
+          action: ownWork ? (
+            <SubmitAssignment
+              currentUser={currentUser}
+              assignmentId={ownWork.assignmentId}
+            />
+          ) : undefined,
+        }
+      : undefined;
+  const editor = (
+    <SandboxEmbed
+      assignment={assignment}
+      isEditTemplate={canEditTemplate}
+      template={template}
+      config={config}
+      editableFiles={editableFilesFromTemplate}
+      studio={studio}
+    />
+  );
+
   return (
     <InstructorModeProvider value={showInstructorConfig}>
       <DraftProvider
@@ -154,25 +188,25 @@ export function SandboxWrapper({
               width: "100%",
             }}
           >
-            <SandboxHeader
-              assignmentId={assignmentId ?? null}
-              template={template}
-              templateName={templateName}
-              isEditTemplate={canEditTemplate}
-              isEditingTemplate={isEditingTemplate}
-              currentUser={currentUser}
-              savedTemplate={currentConfig}
-              onConfigUpdate={handleConfigUpdate}
-            />
-            <div className="min-h-0 w-full flex-1 overflow-hidden">
-              <SandboxEmbed
-                assignment={assignment}
-                isEditTemplate={canEditTemplate}
-                template={template}
-                config={config}
-                editableFiles={editableFilesFromTemplate}
-              />
-            </div>
+            {studio ? (
+              <StudioFrame>{editor}</StudioFrame>
+            ) : (
+              <>
+                <SandboxHeader
+                  assignmentId={assignmentId ?? null}
+                  template={template}
+                  templateName={templateName}
+                  isEditTemplate={canEditTemplate}
+                  isEditingTemplate={isEditingTemplate}
+                  currentUser={currentUser}
+                  savedTemplate={currentConfig}
+                  onConfigUpdate={handleConfigUpdate}
+                />
+                <div className="min-h-0 w-full flex-1 overflow-hidden">
+                  {editor}
+                </div>
+              </>
+            )}
           </SandpackProvider>
         )}
       </DraftProvider>

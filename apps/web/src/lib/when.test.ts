@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { dayName, dayParts, dueWords, fullDate, timeOfDay } from "./when";
+import {
+  dayName,
+  dayParts,
+  dueDay,
+  dueWords,
+  fullDate,
+  timeOfDay,
+} from "./when";
 
 // Thursday 17 December 2026, 7:30 pm in India
 const now = new Date("2026-12-17T14:00:00Z");
@@ -53,5 +60,16 @@ describe("dueWords", () => {
     ["2026-12-17T12:30:00Z", ["Was due today", "at 6:00 pm", true]],
   ])("%s", (iso, [day, detail, urgent]) => {
     expect(dueWords(at(iso as string), now)).toEqual({ day, detail, urgent });
+  });
+});
+
+describe("dueDay", () => {
+  it.each([
+    ["2026-12-17T18:00:00Z", "Due today"],
+    ["2026-12-20T18:29:00Z", "Due Sunday"],
+    ["2026-12-17T12:30:00Z", "Was due today"],
+    ["2026-12-14T12:30:00Z", "Was due Monday"],
+  ])("%s is %s", (iso, words) => {
+    expect(dueDay(at(iso), now)).toBe(words);
   });
 });

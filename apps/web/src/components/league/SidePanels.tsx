@@ -12,6 +12,7 @@ import {
   movementText,
   ordinal,
   pointsText,
+  standingText,
   wayText,
 } from "./words";
 
@@ -36,9 +37,11 @@ const SHOWN_AWARDS = 6;
 export function PointsPanel({
   weekKey,
   points,
+  codes,
 }: {
   weekKey: string;
   points: number;
+  codes: boolean;
 }) {
   const { data, isError } = api.engagement.history.useQuery({ limit: 50 });
   if (isError) return null;
@@ -52,7 +55,7 @@ export function PointsPanel({
     <Panel title={`Your ${pointsText(points)}`}>
       <Facts
         items={shown.map((award) => ({
-          name: awardText(award),
+          name: awardText(award, codes),
           value: award.points > 0 ? `+${award.points}` : award.points,
         }))}
       />
@@ -65,60 +68,48 @@ export function PointsPanel({
 
 type Ways = RouterOutputs["engagement"]["points"]["ways"];
 
-export function WaysPanel({ ways }: { ways: Ways }) {
+export function WaysPanel({ ways, codes }: { ways: Ways; codes: boolean }) {
   return (
     <Panel title="What brings points">
-      <Facts items={ways.map(wayText)} />
+      <Facts items={ways.map((way) => wayText(way, codes))} />
     </Panel>
   );
 }
 
-/** How the student's mentor group does next to the others, by average. */
-export function MentorGroups({ courseId }: { courseId: string }) {
-  const { data } = api.league.mentorGroup.useQuery({ courseId });
-  if (!data || data.status !== "READY" || data.otherGroups.length === 0)
-    return null;
-  const groups = [
-    { mentor: data.mentor, average: data.average, isMine: true },
-    ...data.otherGroups.map((group) => ({ ...group, isMine: false })),
-  ].sort((a, b) => b.average - a.average);
+/** The student's own group beside its own last week, never beside others. */
+export function OwnGroupPanel({ courseId }: { courseId: string }) {
+  const { data } = api.league.ownGroup.useQuery({ courseId });
+  if (!data) return null;
   return (
-    <Panel title="Mentor groups">
-      <p className="text-muted-foreground text-small mb-1.5">
-        Average points per student this week.
+    <Panel title="Your group">
+      <p>
+        <b className="font-semibold">{pointsText(data.average)} each.</b>{" "}
+        <span className="text-muted-foreground">
+          Last week {data.lastWeek}.
+        </span>
       </p>
-      <Facts
-        items={groups.map(({ mentor, average, isMine }) => ({
-          name: isMine ? (
-            <b className="text-foreground font-semibold">Your group</b>
-          ) : (
-            mentor.name
-          ),
-          value: average,
-        }))}
-      />
     </Panel>
   );
 }
 
-/** The best of the whole course. The own place shows only when it is there. */
-export function CourseTop({ courseId }: { courseId: string }) {
-  const { data } = api.league.courseTop.useQuery({ courseId });
-  if (!data || data.status !== "READY") return null;
-  const first = data.rows.slice(0, 5);
-  const isShown = first.some((row) => row.isMe);
-  const own = data.me && data.me.place <= 10 && !isShown ? [data.me] : [];
+/** One line about the student. The ranking on this page is the week. */
+export function CoursePanel({
+  courseId,
+  ways,
+}: {
+  courseId: string;
+  ways: Ways;
+}) {
+  const { data } = api.league.courseStanding.useQuery({ courseId });
+  if (!data) return null;
+  const handIn = ways.find((way) => way.kind === "ASSIGNMENT_SUBMITTED");
+  const { fact, next } = standingText(data, handIn?.points ?? null);
   return (
     <Panel title="The whole course">
-      <p className="text-muted-foreground text-small mb-1.5">
-        All points since the course began.
+      <p>
+        <b className="font-semibold">{fact}</b>{" "}
+        <span className="text-muted-foreground">{next}</span>
       </p>
-      <Facts
-        items={[...first, ...own].map((row) => ({
-          name: `${row.place}. ${row.isMe ? "You" : row.name}`,
-          value: row.points,
-        }))}
-      />
     </Panel>
   );
 }

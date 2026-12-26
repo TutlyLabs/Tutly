@@ -6,6 +6,7 @@ import {
 } from "@codesandbox/sandpack-react";
 import { useEffect, useMemo } from "react";
 
+import { AssignmentFirst } from "@/app/(protected)/playgrounds/_components/ide/AssignmentFirst";
 import IDEShell from "@/app/(protected)/playgrounds/_components/ide/IDEShell";
 import type { EditableScope } from "@/app/(protected)/playgrounds/_components/ide/ideOptions";
 import {
@@ -13,6 +14,7 @@ import {
   useIDE,
 } from "@/app/(protected)/playgrounds/_components/ide/ideStore";
 
+import type { Studio } from "../../_components/studio/StudioBar";
 import { editableFilesOf } from "./editableFiles";
 import { useInstructorMode } from "./instructorMode";
 import type { SandboxAssignment } from "./SandboxWrapper";
@@ -28,6 +30,7 @@ interface SandboxEmbedProps {
     restrictFiles?: boolean;
   };
   editableFiles?: string[];
+  studio?: Studio;
 }
 
 export function SandboxEmbed({
@@ -36,6 +39,7 @@ export function SandboxEmbed({
   template,
   config,
   editableFiles,
+  studio,
 }: SandboxEmbedProps) {
   return (
     <IDEProvider>
@@ -45,6 +49,7 @@ export function SandboxEmbed({
         template={template}
         config={config}
         editableFiles={editableFiles}
+        studio={studio}
       />
     </IDEProvider>
   );
@@ -56,6 +61,7 @@ function SandboxEmbedInner({
   template,
   config,
   editableFiles,
+  studio,
 }: SandboxEmbedProps) {
   const editableScope = useMemo<EditableScope>(() => {
     if (!assignment || isEditTemplate) {
@@ -74,7 +80,7 @@ function SandboxEmbedInner({
   return (
     <>
       <AutoOpenInitial />
-      {assignment && <DefaultToAssignmentTab />}
+      {assignment && <AssignmentFirst />}
 
       <div className="bg-background relative h-full min-h-0 w-full overflow-hidden">
         <IDEShell
@@ -84,20 +90,11 @@ function SandboxEmbedInner({
           projectName={assignment?.title ?? undefined}
           assignment={assignment ?? null}
           restrictFiles={restrictFiles}
+          studio={studio}
         />
       </div>
     </>
   );
-}
-
-function DefaultToAssignmentTab() {
-  const { setSidebarActive, state, setSidebarVisible } = useIDE();
-  useEffect(() => {
-    setSidebarActive("assignment");
-    if (!state.sidebar.visible) setSidebarVisible(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return null;
 }
 
 function AutoOpenInitial() {

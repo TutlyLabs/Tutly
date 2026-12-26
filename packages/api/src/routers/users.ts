@@ -1,10 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Db } from "@tutly/db";
 import type { Prisma, Role } from "@tutly/db/browser";
 import { hashPassword, verifyPassword } from "@tutly/auth/password";
 import { createLogger } from "@tutly/logger";
 
+import type { AuthedSessionContext } from "../trpc";
 import { requireCourseReadAccess } from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
 import {
@@ -43,6 +45,16 @@ function assertCanAssignRole(actorRole: string, requested: string) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "You cannot assign this role",
+    });
+  }
+}
+
+/** Staff viewing Tutly as somebody else never choose that person's password. */
+function assertOwnSession(session: object | null) {
+  if (session && "impersonatedBy" in session && session.impersonatedBy) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the person themselves can choose this password",
     });
   }
 }
@@ -96,6 +108,20 @@ function lastSeenFilters(filters: string[] = []) {
 const onlineSince = () => new Date(Date.now() - 2 * 60 * 1000);
 
 const logger = createLogger("api:users");
+
+/** Signs the person out everywhere but here. */
+async function endOtherSessions({
+  db,
+  session,
+}: {
+  db: Db;
+  session: AuthedSessionContext;
+}) {
+  const here = session.session?.id;
+  await db.session.deleteMany({
+    where: { userId: session.user.id, ...(here && { id: { not: here } }) },
+  });
+}
 
 export const usersRouter = createTRPCRouter({
   hasCredentialAccount: protectedProcedure.query(async ({ ctx }) => {
@@ -455,27 +481,11 @@ export const usersRouter = createTRPCRouter({
       // Cross-tenant password reset was previously possible for any instructor.
       await requireManageableUser(ctx, user.id);
 
-      const hashedPassword = await hashPassword(input.newPassword);
-
-      const existingAccountForInstructorReset = await ctx.db.account.findFirst({
-        where: { userId: user.id, providerId: "credential" },
-      });
-
-      if (existingAccountForInstructorReset) {
-        await ctx.db.account.update({
-          where: { id: existingAccountForInstructorReset.id },
-          data: { password: hashedPassword },
-        });
-      } else {
-        await ctx.db.account.create({
-          data: {
-            accountId: user.id,
-            userId: user.id,
-            providerId: "credential",
-            password: hashedPassword,
-          },
-        });
-      }
+      await saveCredentialPassword(
+        ctx.db,
+        user.id,
+        await hashPassword(input.newPassword),
+      );
 
       await ctx.db.session.deleteMany({ where: { userId: user.id } });
 
@@ -491,6 +501,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      assertOwnSession(ctx.session.session);
       const user = ctx.session.user;
       if (input.password !== input.confirmPassword) {
         throw new TRPCError({
@@ -542,11 +553,7 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      await ctx.db.session.deleteMany({
-        where: {
-          userId: user.id,
-        },
-      });
+      await endOtherSessions(ctx);
 
       return { message: "Password changed successfully" };
     }),
@@ -555,6 +562,7 @@ export const usersRouter = createTRPCRouter({
   setInitialPassword: protectedProcedure
     .input(z.object({ newPassword: newPasswordSchema }))
     .mutation(async ({ ctx, input }) => {
+      assertOwnSession(ctx.session.session);
       const user = ctx.session.user;
       if (user.passwordState !== "temporary") {
         throw new TRPCError({
@@ -588,10 +596,6 @@ export const usersRouter = createTRPCRouter({
         user.id,
         await hashPassword(input.newPassword),
       );
-      await ctx.db.user.update({
-        where: { id: user.id },
-        data: { oneTimePasswordUntil: null },
-      });
       // Ends every session, including this one; the person signs in afresh.
       await ctx.db.session.deleteMany({ where: { userId: user.id } });
 
@@ -726,6 +730,10 @@ export const usersRouter = createTRPCRouter({
       accounts,
       currentSessionId: ctx.session.session?.id ?? null,
     };
+  }),
+
+  deleteOtherSessions: protectedProcedure.mutation(async ({ ctx }) => {
+    await endOtherSessions(ctx);
   }),
 
   deleteSession: protectedProcedure

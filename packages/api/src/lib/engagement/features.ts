@@ -71,7 +71,10 @@ export async function isFeatureOnInAny(
   );
 }
 
-/** What is on in each course the caller owns, runs, mentors in or studies. */
+/**
+ * What is on in each course the caller owns, runs, mentors in or studies. An
+ * admin has all courses of the college.
+ */
 export async function featuresOfMyCourses(
   ctx: TRPCContext,
   keys: readonly EngagementFeature[] = ENGAGEMENT_FEATURES,
@@ -83,6 +86,9 @@ export async function featuresOfMyCourses(
         OR: [
           { createdById: id },
           { courseAdmins: { some: { id } } },
+          ...(role === "ADMIN" && organizationId
+            ? [{ createdBy: { organizationId } }]
+            : []),
           {
             enrolledUsers: {
               some: { OR: [{ username }, { mentorUsername: username }] },

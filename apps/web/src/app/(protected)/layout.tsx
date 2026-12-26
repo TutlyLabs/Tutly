@@ -8,8 +8,10 @@ import { LayoutProvider } from "@/providers/layout-provider";
 import Crisp from "@/components/Crisp";
 import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
 import { ProtectedShell } from "@/components/auth/ProtectedShell";
+import { UploadGuard } from "@/lib/video-upload/use-uploads";
 import { authClient } from "@/server/auth/client";
 import { api } from "@/trpc/react";
+import { moduleEnabled } from "@tutly/auth/modules";
 import { NotificationsProvider } from "@/providers/notifications-provider";
 
 export default function ProtectedLayout({
@@ -45,11 +47,15 @@ function ProtectedLayoutContent({ children }: { children: React.ReactNode }) {
           user={user}
           impersonating={Boolean(isImpersonating)}
           integrations={integrationsQ.data ?? false}
-          assistant={aiAssistantQ.data ?? false}
+          assistant={
+            Boolean(aiAssistantQ.data) &&
+            moduleEnabled(user.organization, "assistant")
+          }
         >
           <Suspense fallback={<FullPageSpinnerSkeleton />}>{children}</Suspense>
         </AppShell>
         <Crisp user={user} organization={user.organization} />
+        <UploadGuard />
       </NotificationsProvider>
     </LayoutProvider>
   );

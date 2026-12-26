@@ -4,15 +4,8 @@ import { cn } from "@tutly/utils";
 
 type Level = RouterOutputs["engagement"]["badges"]["level"];
 
-const STAGES = [
-  { name: "Bit", from: 1 },
-  { name: "Byte", from: 5 },
-  { name: "Kilo", from: 10 },
-  { name: "Mega", from: 15 },
-  { name: "Giga", from: 20 },
-  { name: "Tera", from: 25 },
-  { name: "Peta", from: 30 },
-];
+/** Levels at which a new part of the strip begins. */
+const STAGES = [1, 5, 10, 15, 20, 25, 30];
 
 const plural = (points: number) =>
   `${points.toLocaleString("en-IN")} ${points === 1 ? "point" : "points"}`;
@@ -26,11 +19,11 @@ export function LevelPanel({
   user: { id: string; image?: string | null };
 }) {
   const within = (points - startsAt) / (nextAt - startsAt);
-  const current = STAGES.findLastIndex(({ from }) => level >= from);
+  const current = STAGES.findLastIndex((from) => level >= from);
   const filled = (index: number) => {
     if (index !== current) return index < current ? 1 : 0;
-    const { from } = STAGES[index]!;
-    const until = STAGES[index + 1]?.from ?? from + 5;
+    const from = STAGES[index]!;
+    const until = STAGES[index + 1] ?? from + 5;
     return Math.min(1, (level + within - from) / (until - from));
   };
   return (
@@ -50,10 +43,10 @@ export function LevelPanel({
           </p>
         </div>
       </div>
-      <ol className="grid grid-cols-7 gap-1 md:gap-1.5" aria-label="Stages">
-        {STAGES.map(({ name, from }, index) => (
+      <ol className="grid grid-cols-7 gap-1 md:gap-1.5" aria-label="Levels">
+        {STAGES.map((from, index) => (
           <li
-            key={name}
+            key={from}
             aria-current={index === current ? "step" : undefined}
             className="min-w-0"
           >
@@ -63,17 +56,13 @@ export function LevelPanel({
                 style={{ width: `${filled(index) * 100}%` }}
               />
             </span>
-            <b
+            <span
               className={cn(
-                "block truncate text-xs font-medium md:text-[0.90625rem]",
-                index > current && "text-muted-foreground",
-                index === current && "font-semibold",
+                "text-small block font-semibold",
+                index > current && "text-muted-foreground font-medium",
               )}
             >
-              {name}
-            </b>
-            <span className="text-muted-foreground hidden text-[0.78125rem] md:block">
-              {index === current ? "You are here" : `Level ${from}`}
+              {from}
             </span>
           </li>
         ))}

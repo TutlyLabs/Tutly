@@ -371,6 +371,19 @@ describe("points against a real database", () => {
       expect(await world.awards(student)).toEqual([]);
     });
 
+    it("keeps the days that counted before the rule about videos", async () => {
+      const student = await world.addStudent();
+      const cls = await world.addClass(ist("2026-11-02"), {
+        videoType: "YOUTUBE",
+      });
+      const before = { userId: student.id, day: MONDAY, openSec: 600 };
+      await db.studyDay.create({ data: before });
+      await open(student, cls.id, WEDNESDAY, 0, 10);
+      expect(await world.activeDays(student)).toEqual([`${MONDAY} STUDY`]);
+      expect(await secondsOf(student, MONDAY)).toMatchObject({ openSec: 600 });
+      expect(await secondsOf(student, WEDNESDAY)).toBeNull();
+    });
+
     it("stops counting typed text after ten minutes a day", async () => {
       const student = await world.addStudent();
       for (const minute of [0, 6, 12, 18, 24, 30, 36, 42, 48])

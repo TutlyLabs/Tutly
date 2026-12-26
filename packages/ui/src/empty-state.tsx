@@ -2,14 +2,13 @@ import * as React from "react";
 
 import { cn } from "@tutly/utils";
 
-import { Button } from "./button";
-import { SaidHere } from "./said-here";
-
 export { EmptyPage } from "./empty-page";
+export { LoadError } from "./load-error";
 
 export type EmptyThing =
   | "books"
   | "calendar"
+  | "cup"
   | "hourglass"
   | "memo"
   | "party"
@@ -59,32 +58,6 @@ export function EmptyState({
           {action}
         </div>
       )}
-    </div>
-  );
-}
-
-/** For one part of a page that failed. The rest of the page stays. */
-export function LoadError({
-  onRetry,
-  className,
-}: {
-  onRetry: () => void;
-  className?: string;
-}) {
-  return (
-    <div
-      data-slot="panel"
-      role="alert"
-      className={cn(
-        "bg-panel rounded-box flex min-h-23 flex-wrap items-center justify-between gap-3 px-5 py-4",
-        className,
-      )}
-    >
-      <SaidHere />
-      <p>Could not load.</p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        Try again
-      </Button>
     </div>
   );
 }

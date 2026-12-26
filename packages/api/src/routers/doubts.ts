@@ -10,6 +10,7 @@ import {
   requireUser,
   requireUserInOrganization,
 } from "../lib/authorization";
+import { numbersOf } from "../lib/class-numbers";
 import { secondSchema } from "../schemas/classroom";
 import {
   classIdSchema,
@@ -154,6 +155,32 @@ export const doubtsRouter = createTRPCRouter({
       return answer;
     }),
 
+  /** Only the own words. Nobody edits what somebody else wrote. */
+  change: permissionProcedure("doubt", "create")
+    .input(
+      z.object({
+        kind: z.enum(["question", "answer"]),
+        id: idSchema,
+        text: textSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input: { kind, id, text } }) => {
+      const own = { id, userId: ctx.session.user.id };
+      const { count } =
+        kind === "question"
+          ? // The field holds an old title as well, so both become one text.
+            await ctx.db.doubt.updateMany({
+              where: own,
+              data: { title: null, description: text },
+            })
+          : await ctx.db.response.updateMany({
+              where: own,
+              data: { description: text },
+            });
+      if (count === 0) throw notFound();
+      return { id };
+    }),
+
   /** Takes the answers with it. */
   deleteQuestion: permissionProcedure("doubt", "delete")
     .input(z.object({ questionId: idSchema }))
@@ -193,7 +220,13 @@ export const doubtsRouter = createTRPCRouter({
               role: true,
             },
           },
-          course: { select: { id: true, title: true } },
+          course: {
+            select: {
+              id: true,
+              title: true,
+              createdBy: { select: { name: true } },
+            },
+          },
           class: { select: { id: true, title: true } },
           response: {
             include: {
@@ -227,6 +260,12 @@ export const doubtsRouter = createTRPCRouter({
           })
         : null;
 
-      return { doubt, communityGroupId: group?.id ?? null };
+      const classNumber =
+        doubt.courseId && doubt.class
+          ? ((await numbersOf(ctx.db, doubt.courseId)).get(doubt.class.id) ??
+            null)
+          : null;
+
+      return { doubt, classNumber, communityGroupId: group?.id ?? null };
     }),
 });

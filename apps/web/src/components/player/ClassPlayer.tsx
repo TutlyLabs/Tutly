@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check, Play } from "lucide-react";
 
 import { OfflineDownloadButton } from "@/components/OfflineDownloadButton";
@@ -37,6 +38,12 @@ export interface EndOfClass {
 const LINK =
   "whitespace-nowrap text-[#c4c4c4] underline underline-offset-3 hover:text-white";
 
+/** From a link such as "Watch from 12:40": `&at=760`. */
+function useAskedSecond() {
+  const asked = Number(useSearchParams().get("at"));
+  return Number.isInteger(asked) && asked > 0 ? asked : null;
+}
+
 /** The picture with its bar underneath, for every source that plays here. */
 export function ClassPlayer({
   classId,
@@ -46,6 +53,7 @@ export function ClassPlayer({
   viewerLabel,
   end,
   live = null,
+  canMarkDone,
   onChapters,
   className,
 }: {
@@ -58,6 +66,8 @@ export function ClassPlayer({
   end: EndOfClass;
   /** Runs now. */
   live?: { since: string } | null;
+  /** Students say themselves when they are done with a video on Drive. */
+  canMarkDone: boolean;
   onChapters?: () => void;
   className?: string;
 }) {
@@ -65,7 +75,8 @@ export function ClassPlayer({
   const { ref, mode, toggle } = useFullScreen<HTMLElement>();
   const link = recogniseLink(video.videoLink);
   const isUpload = video.videoType === "HLS";
-  const startAtSec = useKeepPlace(
+  const askedSec = useAskedSecond();
+  const keptSec = useKeepPlace(
     player,
     video.can.resume && !live ? video.id : undefined,
     isUpload
@@ -74,6 +85,7 @@ export function ClassPlayer({
         ? link.id
         : "",
   );
+  const startAtSec = askedSec ?? keptSec;
   usePlayerKeys(player, video.chapters, toggle);
   const offlineCopy = useOfflineCopy(video.id);
   const hasEnded = usePlayerState((state) => state.hasEnded);
@@ -91,7 +103,11 @@ export function ClassPlayer({
           captionsUrl={video.captionsUrl}
           startAtSec={startAtSec}
         />
-        {hasEnded ? <End {...end} /> : <Start resumeAtSec={startAtSec} />}
+        {hasEnded ? (
+          <End {...end} />
+        ) : (
+          !error && <Start resumeAtSec={startAtSec} />
+        )}
         {/* Only in the installed app. */}
         <div className="absolute top-3 right-3">
           <OfflineDownloadButton
@@ -114,6 +130,7 @@ export function ClassPlayer({
         resourceKey={link.resourceKey}
         title={title}
         canJump={video.can.jumpToChapter}
+        startAtSec={askedSec ?? 0}
       />
     ) : null;
 
@@ -141,7 +158,9 @@ export function ClassPlayer({
       {error ? (
         <PlayError words={error} url={link?.url ?? null} />
       ) : isDrive ? (
-        <DriveBar classId={classId} videoId={video.id} url={link.url} />
+        <DriveBar url={link.url}>
+          {canMarkDone && <MarkAsDone classId={classId} videoId={video.id} />}
+        </DriveBar>
       ) : (
         <PlayerBar
           chapters={video.chapters}
@@ -243,18 +262,15 @@ function PlayError({ words, url }: { words: string; url: string | null }) {
   );
 }
 
-/** Drive's player reports nothing, so being done is the student's own word. */
 function DriveBar({
-  classId,
-  videoId,
   url,
+  children,
 }: {
-  classId: string;
-  videoId: string;
   url: string;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2.5 py-2.25 pr-3 pl-4 text-[0.875rem] md:py-2.75 md:pl-5">
+    <div className="flex min-h-13.5 items-center gap-2.5 py-2.25 pr-3 pl-4 text-[0.875rem] md:min-h-14.5 md:py-2.75 md:pl-5">
       <DriveLogo width={20} />
       <span className="max-md:hidden">Google Drive</span>
       <a
@@ -265,11 +281,12 @@ function DriveBar({
       >
         Open in Drive
       </a>
-      <MarkAsDone classId={classId} videoId={videoId} />
+      {children}
     </div>
   );
 }
 
+/** Drive and Zoom report nothing, so being done is the student's own word. */
 export function MarkAsDone({
   classId,
   videoId,

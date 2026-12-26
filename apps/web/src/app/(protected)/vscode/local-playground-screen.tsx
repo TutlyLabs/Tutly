@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Check,
   Loader2,
@@ -22,6 +22,7 @@ import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
 import { toast } from "@tutly/ui/toast";
 import { PlaygroundHelpDialog } from "./playground-help-dialog";
+import { setupCommandsFor, useLocalServer } from "./use-local-server";
 
 interface PlaygroundSetupScreenProps {
   assignmentId?: string;
@@ -31,8 +32,6 @@ interface PlaygroundSetupScreenProps {
   userId: string;
   onComplete: () => void;
 }
-
-type PreflightStatus = "checking" | "success" | "error";
 
 const CommandDisplay = ({ command }: { command: string }) => {
   const parts = command.split(" ");
@@ -74,182 +73,15 @@ export function LocalPlaygroundSetupScreen({
   userId,
   onComplete,
 }: PlaygroundSetupScreenProps) {
-  const [preflightStatus, setPreflightStatus] =
-    useState<PreflightStatus>("checking");
-  const [isConnected, setIsConnected] = useState(false);
-  const [connectedDirectory, setConnectedDirectory] = useState<string | null>(
-    null,
-  );
-  const [browserSupported, setBrowserSupported] = useState(true);
+  const {
+    isConnected,
+    connectedDirectory,
+    browserSupported,
+    errorMessage,
+    updateAvailable,
+    latestCliVersion,
+  } = useLocalServer({ assignmentId, userId });
   const [copiedSteps, setCopiedSteps] = useState<Set<number>>(new Set());
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [updateAvailable, setUpdateAvailable] = useState<{
-    current: string;
-    latest: string;
-  } | null>(null);
-
-  const [latestCliVersion, setLatestCliVersion] = useState<string | null>(null);
-
-  useEffect(() => {
-    runPreflightChecks();
-
-    fetch("/api/cli/latest-version")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.version) {
-          setLatestCliVersion(data.version);
-        }
-      })
-      .catch((err) =>
-        console.error("Failed to fetch latest CLI version:", err),
-      );
-  }, [assignmentId]);
-
-  useEffect(() => {
-    if (isConnected) {
-      return;
-    }
-
-    const interval = setInterval(runPreflightChecks, 2000);
-    return () => clearInterval(interval);
-  }, [isConnected]);
-
-  const isVersionOutdated = (current: string, latest: string) => {
-    try {
-      const v1 = current.split(".").map(Number);
-      const v2 = latest.split(".").map(Number);
-      for (let i = 0; i < 3; i++) {
-        const num1 = v1[i] || 0;
-        const num2 = v2[i] || 0;
-        if (num1 < num2) return true;
-        if (num1 > num2) return false;
-      }
-      return false;
-    } catch (e) {
-      return false;
-    }
-  };
-
-  const runPreflightChecks = async () => {
-    // Check browser only once
-    if (browserSupported) {
-      const userAgent = navigator.userAgent.toLowerCase();
-      const isBrave = !!(navigator as any).brave;
-      const isSafari = /^((?!chrome|android).)*safari/i.test(userAgent);
-      if (isBrave || isSafari) setBrowserSupported(false);
-    }
-
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1000);
-
-      const response = await fetch("http://localhost:4242/api/health", {
-        headers: { "x-api-key": "tutly-dev-key" },
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data = await response.json();
-
-        // 1. Check Version
-        if (data.version) {
-          try {
-            const latestRes = await fetch("/api/cli/latest-version");
-            if (latestRes.ok) {
-              const latestData = await latestRes.json();
-              if (
-                latestData.version &&
-                isVersionOutdated(data.version, latestData.version)
-              ) {
-                setUpdateAvailable({
-                  current: data.version,
-                  latest: latestData.version,
-                });
-                setErrorMessage(
-                  `CLI update required. v${latestData.version} is available.`,
-                );
-                setIsConnected(false);
-                setPreflightStatus("error");
-                return;
-              }
-            }
-          } catch (e) {
-            // Ignore version check failure if offline or API error
-            console.error("Failed to check latest version:", e);
-          }
-        }
-
-        // 2. Verify .tutly/workspace.json if assignmentId is present
-        if (assignmentId) {
-          try {
-            const metadataRes = await fetch(
-              "http://localhost:4242/api/files/.tutly/workspace.json",
-              {
-                headers: { "x-api-key": "tutly-dev-key" },
-                signal: controller.signal,
-              },
-            );
-
-            if (!metadataRes.ok) {
-              setErrorMessage(
-                "Missing .tutly/workspace.json file. Are you in the correct directory?",
-              );
-              setIsConnected(false);
-              setPreflightStatus("error");
-              return;
-            }
-
-            const metadataFile = await metadataRes.json();
-            if (metadataFile.type !== "file" || !metadataFile.content) {
-              setErrorMessage("Invalid .tutly/workspace.json file format.");
-              setIsConnected(false);
-              setPreflightStatus("error");
-              return;
-            }
-
-            const metadata = JSON.parse(metadataFile.content);
-            if (metadata.assignmentId !== assignmentId) {
-              setErrorMessage(
-                `Incorrect assignment. Expected ${assignmentId}, found ${metadata.assignmentId}`,
-              );
-              setIsConnected(false);
-              setPreflightStatus("error");
-              return;
-            }
-
-            if (metadata.userId && metadata.userId !== userId) {
-              setErrorMessage(
-                "User mismatch. This folder belongs to another user. Please delete it and re-clone.",
-              );
-              setIsConnected(false);
-              setPreflightStatus("error");
-              return;
-            }
-          } catch (e) {
-            console.error("Failed to verify assignment metadata:", e);
-            setErrorMessage("Failed to verify assignment metadata.");
-            setIsConnected(false);
-            setPreflightStatus("error");
-            return;
-          }
-        }
-
-        setConnectedDirectory(data.directory);
-        setIsConnected(true);
-        setPreflightStatus("success");
-        setErrorMessage(null);
-        setUpdateAvailable(null);
-      } else {
-        setIsConnected(false);
-        setPreflightStatus("error");
-      }
-    } catch (error) {
-      setIsConnected(false);
-      setPreflightStatus("error");
-    }
-  };
 
   const handleCopy = (text: string, stepIndex: number) => {
     navigator.clipboard.writeText(text);
@@ -264,31 +96,7 @@ export function LocalPlaygroundSetupScreen({
     }, 2000);
   };
 
-  const setupCommands = assignmentId
-    ? [
-        {
-          command: `npx tutly assignment ${assignmentId}`,
-          label: "Download Assignment",
-        },
-        {
-          command: `npx tutly playground --directory ${assignmentId}`,
-          label: "Start Server",
-        },
-        {
-          command: `npx tutly doctor --dir ${assignmentId}`,
-          label: "Check Setup",
-        },
-      ]
-    : [
-        {
-          command: "cd /path/to/project",
-          label: "Navigate to Project",
-        },
-        {
-          command: "npx tutly playground",
-          label: "Start Server",
-        },
-      ];
+  const setupCommands = setupCommandsFor(assignmentId);
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#09090b] text-white">

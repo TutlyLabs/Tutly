@@ -92,5 +92,7 @@ describe("switching between light and dark", () => {
     await render(page());
     expect(editor().value).toBe("<h1>Mine</h1>");
     expect(look()).not.toBe(light);
+    // The app hangs its own dark colours on this class.
+    expect(look().split(" ")).not.toContain("dark");
   });
 });

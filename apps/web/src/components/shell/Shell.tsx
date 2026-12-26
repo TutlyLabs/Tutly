@@ -17,7 +17,7 @@ import {
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
 import { PlannerProvider, useHasPlan } from "@/lib/planner/PlannerProvider";
-import { useFeatures } from "@/lib/use-feature";
+import { useLeague } from "@/lib/use-feature";
 import { useLastKnown } from "@/lib/use-last-known";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
@@ -84,11 +84,8 @@ function Frame({
   const course = !isStudent || (menu?.hasCourse ?? true);
   const plan = useHasPlan();
 
-  const features = useFeatures();
-  const league = useLastKnown(
-    "menuHasLeague",
-    features.isPending ? undefined : features.has("engagement.league"),
-  );
+  const { isPending, hasPage } = useLeague(user);
+  const league = useLastKnown("menuHasLeague", isPending ? undefined : hasPage);
 
   const groups = useMemo(
     () =>

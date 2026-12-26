@@ -28,20 +28,26 @@ export const auth: ServerAuth = createServerAuth({
   useSecureCookies: process.env.NODE_ENV === "production",
   onError: (error) => console.error("password upgrade failed:", error),
   sendResetPassword: async ({ user, url }) => {
-    const userData = await db.user.findUnique({
+    const person = await db.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { name: true },
+      select: {
+        name: true,
+        username: true,
+        organization: { select: { name: true } },
+      },
     });
     const { render } = await import("@react-email/render");
     const html = await render(
       ResetPasswordEmailTemplate({
         resetLink: url,
-        name: userData?.name || "User",
+        name: person.name,
+        username: person.username,
+        college: person.organization?.name,
       }),
     );
     await enqueueAndForget(
       sendEmail,
-      { to: user.email, subject: "Reset Your Password - Tutly", html },
+      { to: user.email, subject: "A new password for Tutly", html },
       { key: url },
     );
   },

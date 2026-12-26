@@ -4,6 +4,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom, TestUser } from "./harness/factories";
 import type { Api } from "./harness/session";
+import { expectDenied } from "./harness/expect";
 import {
   createAssignment,
   createClass,
@@ -63,6 +64,88 @@ describe("notes", () => {
   });
 });
 
+describe("what a note or a bookmark belongs to", () => {
+  it("is named with its class and course", async () => {
+    const { cls, assignment, course } = room;
+    const question = await db.doubt.create({
+      data: {
+        userId: room.student.id,
+        courseId: course.id,
+        description: "Why does it wait?",
+      },
+    });
+    const saved = [
+      { category: "CLASS", objectId: cls.id },
+      { category: "ASSIGNMENT", objectId: assignment.id },
+      { category: "DOUBT", objectId: question.id },
+      { category: "CLASS", objectId: uid() },
+    ] as const;
+    await db.bookMarks.createMany({
+      data: saved.map((one) => ({ ...one, userId: room.student.id })),
+    });
+    const { items, counts } = await student.bookmarks.listBookmarks({});
+    const place = { course: { id: course.id, title: course.title } };
+    const placeOf = (id: string) =>
+      items.find(({ objectId }) => objectId === id)?.place;
+    expect(placeOf(cls.id)).toEqual({
+      ...place,
+      title: cls.title,
+      number: 1,
+      classId: cls.id,
+    });
+    expect(placeOf(assignment.id)).toEqual({
+      ...place,
+      title: assignment.title,
+      number: 1,
+      classId: cls.id,
+    });
+    expect(placeOf(question.id)).toMatchObject({
+      ...place,
+      title: "Why does it wait?",
+      number: null,
+    });
+    expect(placeOf(saved[3].objectId)).toBeNull();
+    expect(counts).toContainEqual({ category: "CLASS", count: 2 });
+  });
+
+  it("stays unknown outside the own courses", async () => {
+    const other = await createClassroom();
+    await student.bookmarks.toggleBookmark({
+      category: "CLASS",
+      objectId: other.cls.id,
+    });
+    const { items } = await student.bookmarks.listBookmarks({});
+    expect(items).toMatchObject([{ objectId: other.cls.id, place: null }]);
+  });
+
+  it("can be searched, without finding the names of the format", async () => {
+    await db.notes.create({
+      data: {
+        userId: room.student.id,
+        objectId: room.cls.id,
+        category: "CLASS",
+        descriptionJson: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Hash " },
+                { type: "text", text: "joins", marks: [{ type: "bold" }] },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const found = async (search: string) =>
+      (await student.notes.listNotes({ search })).total;
+    expect(await found("hash joins")).toBe(1);
+    expect(await found(room.cls.title.toUpperCase())).toBe(1);
+    expect(await found("paragraph")).toBe(0);
+  });
+});
+
 describe("bookmarks", () => {
   it("are paged per category and counted together", async () => {
     await db.bookMarks.createMany({
@@ -78,6 +161,96 @@ describe("bookmarks", () => {
     });
     expect(page).toMatchObject({ total: 2, totalPages: 2, saved: 3 });
     expect(page.items).toHaveLength(1);
+  });
+});
+
+describe("everything that is saved", () => {
+  const text = (words: string, more: object[] = []) => ({
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: words }] },
+      ...more,
+    ],
+  });
+  const noteOn = (objectId: string, descriptionJson: object, tags = ["exam"]) =>
+    student.notes.updateNote({
+      category: "CLASS",
+      objectId,
+      description: null,
+      descriptionJson,
+      tags,
+    });
+  const mark = (objectId: string, category: "CLASS" | "ASSIGNMENT" = "CLASS") =>
+    student.bookmarks.toggleBookmark({ category, objectId });
+
+  it("is one list, and a class with a note and a bookmark is one row", async () => {
+    const second = await createClass(room.course, { title: "Sound" });
+    await mark(room.assignment.id, "ASSIGNMENT");
+    await mark(second.id);
+    await noteOn(room.cls.id, text("Waves need something to travel in"));
+    await mark(room.cls.id);
+    const list = await student.saved.list({});
+    expect(list.items.map(({ objectId }) => objectId)).toEqual([
+      room.cls.id,
+      second.id,
+      room.assignment.id,
+    ]);
+    expect(list).toMatchObject({
+      total: 3,
+      counts: { all: 3, notes: 1, bookmarks: 3 },
+      courses: [{ id: room.course.id }],
+      tags: [{ tag: "exam", count: 1 }],
+    });
+    expect(list.items[0]).toMatchObject({ note: { tags: ["exam"] } });
+    expect(list.items[0]?.savedAt).toBeInstanceOf(Date);
+    expect(list.items[1]).toMatchObject({
+      note: null,
+      place: { title: "Sound" },
+    });
+
+    const tab = async (name: "notes" | "bookmarks") =>
+      (await student.saved.list({ tab: name })).total;
+    expect(await tab("notes")).toBe(1);
+    expect(await tab("bookmarks")).toBe(3);
+    expect((await student.saved.list({ limit: 1 })).total).toBe(3);
+  });
+
+  it("is found by name, words, tag and the name of a file", async () => {
+    const file = { type: "noteFile", attrs: { name: "water-cycle.pdf" } };
+    await noteOn(room.cls.id, text("Clouds are small drops", [file]), ["rain"]);
+    const other = await createClass(await createCourse(room.instructor), {
+      title: "Secret plans",
+    });
+    await mark(other.id);
+    const found = async (search: string) =>
+      (await student.saved.list({ search })).total;
+    expect(await found("SMALL drops")).toBe(1);
+    expect(await found(room.cls.title)).toBe(1);
+    expect(await found("rain")).toBe(1);
+    expect(await found("cycle.pdf")).toBe(1);
+    expect(await found("noteFile")).toBe(0);
+    // Its name belongs to a course the student is not in.
+    expect(await found("secret")).toBe(0);
+    const { items } = await student.saved.list({ tab: "bookmarks" });
+    expect(items).toMatchObject([{ objectId: other.id, place: null }]);
+    expect((await student.saved.list({ courseId: room.course.id })).total).toBe(
+      1,
+    );
+  });
+
+  it("changes tags without touching the text or the order", async () => {
+    await noteOn(room.cls.id, text("First"));
+    const before = (await student.saved.list({})).items[0]!.note!;
+    await student.saved.setTags({
+      objectId: room.cls.id,
+      tags: ["a", "b", "a"],
+    });
+    const after = (await student.saved.list({ tags: ["b"] })).items[0]!.note!;
+    expect(after).toEqual({ ...before, tags: ["a", "b"] });
+    const classmate = await as(room.classmate);
+    await expectDenied(
+      classmate.saved.setTags({ objectId: room.cls.id, tags: [] }),
+    );
   });
 });
 
@@ -147,6 +320,30 @@ describe("files", () => {
     const page = await student.drive.listFiles({ fileType: "NOTES", limit: 1 });
     expect(page).toMatchObject({ total: 2, totalPages: 2 });
     expect(page.items).toHaveLength(1);
+    expect(page.counts).toHaveLength(2);
+    expect(page.counts).toContainEqual({ fileType: "NOTES", count: 2 });
+  });
+
+  it("come back after a deletion, but only for the one who deleted", async () => {
+    const { id } = await db.file.create({
+      data: {
+        name: "notes.pdf",
+        internalName: uid(),
+        uploadedById: room.student.id,
+      },
+    });
+    const total = async () => (await student.drive.listFiles({})).total;
+    await student.fileupload.archiveFile({ fileId: id, reason: "" });
+    expect(await total()).toBe(0);
+    const classmate = await as(room.classmate);
+    await expectDenied(classmate.drive.restoreFile({ fileId: id }));
+    await student.drive.restoreFile({ fileId: id });
+    expect(await total()).toBe(1);
+
+    // Staff took it away: that is not for the owner to undo.
+    const instructor = await as(room.instructor);
+    await instructor.fileupload.archiveFile({ fileId: id, reason: "Not ours" });
+    await expectDenied(student.drive.restoreFile({ fileId: id }));
   });
 });
 

@@ -1,5 +1,7 @@
 import { TRPCError } from "@trpc/server";
 
+import type { Prisma } from "@tutly/db/client";
+
 import type { TRPCContext } from "../trpc";
 
 /**
@@ -24,7 +26,9 @@ export {
   requireSubmissionReviewAccess,
 } from "./workspace-access";
 
-type AuthedUser = NonNullable<NonNullable<TRPCContext["session"]>["user"]>;
+export type AuthedUser = NonNullable<
+  NonNullable<TRPCContext["session"]>["user"]
+>;
 
 const STAFF_ROLES = new Set(["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"]);
 
@@ -66,7 +70,10 @@ export function requireUser(ctx: TRPCContext): AuthedUser {
 export function requireStaff(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
   if (!isStaff(user)) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Staff access required" });
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Staff access required",
+    });
   }
   return user;
 }
@@ -144,7 +151,10 @@ type CourseForAccess = {
   courseAdmins: { id: string }[];
 };
 
-export function isCourseOwner(user: AuthedUser, course: { createdById: string }) {
+export function isCourseOwner(
+  user: AuthedUser,
+  course: { createdById: string },
+) {
   return course.createdById === user.id;
 }
 
@@ -243,7 +253,10 @@ export async function requireCourseReadAccess(
 }
 
 /** Same as above but keyed off a class, which is the id most routers hold. */
-export async function requireClassReadAccess(ctx: TRPCContext, classId: string) {
+export async function requireClassReadAccess(
+  ctx: TRPCContext,
+  classId: string,
+) {
   const cls = await ctx.db.class.findUnique({
     where: { id: classId },
     select: { id: true, courseId: true },
@@ -316,20 +329,19 @@ export async function requireVideoLinkAccess(
   if (
     !video ||
     (video.uploadedById !== user.id &&
-      !video.class.some((cls) => cls.course && canManageCourse(user, cls.course)))
+      !video.class.some(
+        (cls) => cls.course && canManageCourse(user, cls.course),
+      ))
   ) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
   }
 }
 
-/** Anyone who can read a course that the video is used in. */
-export async function requireVideoViewAccess(
-  ctx: TRPCContext,
-  videoId: string,
-) {
-  const user = requireUser(ctx);
+/** Every course that `requireCourseReadAccess` lets the user read. */
+export function readableCourses(user: AuthedUser): Prisma.CourseWhereInput {
   const { id, username, organizationId } = user;
-  const readable = {
+  if (user.role === "SUPER_ADMIN") return {};
+  return {
     OR: [
       { createdById: id },
       { courseAdmins: { some: { id } } },
@@ -343,6 +355,15 @@ export async function requireVideoViewAccess(
         : []),
     ],
   };
+}
+
+/** Anyone who can read a course that the video is used in. */
+export async function requireVideoViewAccess(
+  ctx: TRPCContext,
+  videoId: string,
+) {
+  const user = requireUser(ctx);
+  const readable = readableCourses(user);
   const video = await ctx.db.video.findFirst({
     where: {
       id: videoId,
@@ -501,7 +522,10 @@ export async function requireFileReadAccess(ctx: TRPCContext, fileId: string) {
   throw new TRPCError({ code: "NOT_FOUND", message: "File not found" });
 }
 
-export async function requireFileManageAccess(ctx: TRPCContext, fileId: string) {
+export async function requireFileManageAccess(
+  ctx: TRPCContext,
+  fileId: string,
+) {
   const user = requireUser(ctx);
   const file = await ctx.db.file.findUnique({
     where: { id: fileId },

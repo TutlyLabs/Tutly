@@ -16,10 +16,8 @@ import {
   KeyRound,
   ListChecks,
   MessagesSquare,
-  NotebookPen,
   Plug,
   Sparkles,
-  SquareTerminal,
   Target,
   Trophy,
   UsersRound,
@@ -86,12 +84,7 @@ const PLAYGROUNDS = link("Playgrounds", "/playgrounds", CodeXml, {
 const COMMUNITY = link("Community", "/community", MessagesSquare, {
   all: [{ chat: ["list"] }],
 });
-const NOTES = link("Notes", "/notes", NotebookPen, {
-  all: [{ note: ["list"] }],
-});
-const BOOKMARKS = link("Bookmarks", "/bookmarks", Bookmark, {
-  all: [{ bookmark: ["list"] }],
-});
+const SAVED = link("Saved", "/saved", Bookmark, { all: [{ note: ["list"] }] });
 // "Drive" beside a recording means the one of Google.
 const FILES = link("Files", "/drive", Folder, { all: [{ file: ["list"] }] });
 const DOWNLOADS: GatedLink = {
@@ -99,14 +92,8 @@ const DOWNLOADS: GatedLink = {
   phoneOnly: true,
 };
 
-const CODING_PROFILES = link(
-  "Coding profiles",
-  "/coding-platforms/leaderboard",
-  SquareTerminal,
-  { all: [{ codingProfile: ["list"] }], none: STAFF },
-);
 /** Only for students who learn to code. The pages stay open for everybody. */
-const ABOUT_CODE: GatedLink[] = [PLAYGROUNDS, CODING_PROFILES];
+const ABOUT_CODE: GatedLink[] = [PLAYGROUNDS];
 
 const ASSIGNMENTS = link("Assignments", "/assignments", ClipboardList, {
   all: [{ assignment: ["list"] }],
@@ -132,13 +119,12 @@ const LEARNER_NAV: GatedGroup[] = [
         none: STAFF,
       }),
       TRACKERS,
-      CODING_PROFILES,
     ],
   },
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, BOOKMARKS, FILES, DOWNLOADS],
+    links: [COMMUNITY, SAVED, FILES, DOWNLOADS],
   },
 ];
 
@@ -175,7 +161,7 @@ const STAFF_NAV: GatedGroup[] = [
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, FILES, DOWNLOADS],
+    links: [COMMUNITY, SAVED, FILES, DOWNLOADS],
   },
   {
     id: "people",
@@ -193,7 +179,6 @@ const STAFF_NAV: GatedGroup[] = [
     title: "Other",
     folded: true,
     links: [
-      BOOKMARKS,
       PLAYGROUNDS,
       // Mentors can list videos, but this page exists to re-render them.
       link("Uploaded videos", "/tutor/video-runs", Film, {
@@ -244,7 +229,7 @@ export interface NavFlags {
   course?: boolean;
   /** On for a student who is signed in themselves: a plan is private. */
   plan?: boolean;
-  /** On in a course of this person. Nothing else ranks people. */
+  /** On in a course of this person, or theirs to switch on. */
   league?: boolean;
 }
 
@@ -346,7 +331,6 @@ export function activeLink(
 
 const OUTSIDE_THE_MENU: Record<string, string> = {
   "/change-password": "Password",
-  "/coding-platforms": "Coding profiles",
   "/vscode": "Editor",
 };
 

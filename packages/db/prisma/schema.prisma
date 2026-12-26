@@ -48,6 +48,9 @@ model Organization {
   // Status
   status OrgStatus @default(PENDING)
 
+  // College feature switches; see @tutly/auth/modules
+  modules Json @default("{}")
+
   users   User[]
   domains OrganizationDomain[]
 
@@ -162,6 +165,8 @@ model User {
   groupMemberships GroupMember[]     @relation("GroupMemberships")
   messagesSent     Message[]         @relation("MessagesSent")
   reactions        MessageReaction[] @relation("Reactions")
+  messagesReported MessageReport[]   @relation("MessagesReported")
+  reportsDecided   MessageReport[]   @relation("ReportsDecided")
 
   banned     Boolean?  @default(false)
   banReason  String?
@@ -174,6 +179,8 @@ model User {
   leagueMemberships LeagueMember[]
   playgroundDrafts  PlaygroundDraft[]
   certificates      Certificate[]
+  typedMarks        TypedMark[]       @relation("TypedMarkOf")
+  marksTyped        TypedMark[]       @relation("TypedMarkBy")
   todos             Todo[]
   trackers          Tracker[]
   trackerEntries    TrackerEntry[]
@@ -340,11 +347,37 @@ model Message {
   replyTo   Message?          @relation("MessageReplies", fields: [replyToId], references: [id])
   replies   Message[]         @relation("MessageReplies")
   reactions MessageReaction[]
+  reports   MessageReport[]
   deletedAt DateTime?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
   @@index([groupId, createdAt])
+}
+
+enum ReportDecision {
+  DELETED
+  KEPT
+}
+
+/// Somebody found a message wrong. Never sent along with the message itself.
+model MessageReport {
+  id             String          @id @default(cuid())
+  messageId      String
+  message        Message         @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporterId     String
+  reporter       User            @relation("MessagesReported", fields: [reporterId], references: [id], onDelete: Cascade)
+  /// The college that decides. Empty for people without one.
+  organizationId String?
+  reason         String?         @db.Text
+  decision       ReportDecision?
+  decidedAt      DateTime?
+  decidedById    String?
+  decidedBy      User?           @relation("ReportsDecided", fields: [decidedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+
+  @@unique([messageId, reporterId])
+  @@index([organizationId, decidedAt])
 }
 
 model MessageReaction {
@@ -490,6 +523,10 @@ model Course {
   startDate DateTime  @default(now())
   endDate   DateTime?
 
+  /// As staff write it, "Nursing". An admin of its courses is the head.
+  department String?
+  semester   Int?
+
   isPublished  Boolean @default(false)
   courseAdmins User[]  @relation("CourseAdmins")
 
@@ -500,6 +537,34 @@ model Course {
   updatedAt     DateTime        @updatedAt
   ScheduleEvent ScheduleEvent[]
   chatGroups    ChatGroup[]
+
+  // The columns of the marks book that staff type into, in their order:
+  // { id, name, outOf, date, isOpen }. Written only in `lib/marks/columns.ts`.
+  markColumns Json        @default("[]")
+  typedMarks  TypedMark[]
+}
+
+/// A mark that belongs to no hand-in, such as a mid-term on paper. Marks for
+/// work in Tutly stay with the work, as `Point`.
+model TypedMark {
+  id       String @id @default(uuid())
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  columnId String
+  userId   String
+  user     User   @relation("TypedMarkOf", fields: [userId], references: [id])
+
+  // Empty: absent, which counts as 0. Without a row there is no mark yet.
+  score Float?
+
+  typedById String?
+  typedBy   User?   @relation("TypedMarkBy", fields: [typedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseId, columnId, userId])
+  @@index([userId])
 }
 
 model EnrolledUsers {
@@ -510,6 +575,9 @@ model EnrolledUsers {
 
   mentorUsername String?
   mentor         User?   @relation(name: "mentor", fields: [mentorUsername], references: [username])
+
+  /// "A" or "Morning". Everybody shares the classes, reports can be split by it.
+  section String?
 
   startDate DateTime  @default(now())
   endDate   DateTime?
@@ -1658,6 +1726,8 @@ model PlaygroundDraft {
   // What the page calls itself, so that a list needs no files.
   title     String?
   files     Json
+  // In the link, for people of the same college; null while it is private.
+  shareId   String?  @unique
   // Goes up with every change, so an old tab cannot overwrite newer work.
   version   Int      @default(1)
   updatedAt DateTime @updatedAt

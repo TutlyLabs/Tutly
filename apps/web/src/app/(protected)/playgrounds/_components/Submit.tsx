@@ -8,6 +8,7 @@ import { toast } from "@tutly/ui/toast";
 import { IoWarningOutline } from "react-icons/io5";
 import { useRouter } from "next/navigation";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import Link from "next/link";
 
@@ -16,6 +17,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -40,6 +42,7 @@ const Submit = ({
   const router = useRouter();
   const createSubmission = api.submissions.createSubmission.useMutation();
   const submissionKey = useIdempotencyKey();
+  const isNew = useLook() === "new";
 
   const handleSubmit = async () => {
     if (!user?.username || !assignmentDetails?.title) {
@@ -70,6 +73,47 @@ const Submit = ({
       setSubmitting(false);
     }
   };
+
+  if (isNew) {
+    const left =
+      assignmentDetails.maxSubmissions - assignmentDetails.submissions.length;
+    return (
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button ref={button} disabled={isSubmitting || isDone || left < 1}>
+            {isDone && <Check />}
+            {isDone
+              ? "Handed in"
+              : isSubmitting
+                ? "Handing in"
+                : left < 1
+                  ? "No tries left"
+                  : "Hand in"}
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hand in this code?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your mentor gets it as it is now.{" "}
+              {left === 1
+                ? "This is your last try."
+                : `You can hand it in ${left - 1} more ${left === 2 ? "time" : "times"} after this.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep working</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isLoading || isSubmitting}
+              onClick={handleSubmit}
+            >
+              Hand in
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+  }
 
   return (
     <AlertDialog>

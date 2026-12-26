@@ -5,6 +5,7 @@ import { rowOf } from "./download";
 const student = (lastHere: Date | null) => ({
   person: { id: "s1", username: "24DIT05007", name: "Ananya Rao", image: null },
   mentor: null,
+  section: "A",
   attended: 40,
   held: 52,
   handedIn: 12,

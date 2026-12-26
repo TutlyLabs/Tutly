@@ -4,6 +4,7 @@ import {
   EllipsisVertical,
   MessageCircle,
   UserMinus,
+  UsersRound,
 } from "lucide-react";
 
 import { useOpenChat } from "@/components/learn/MessageButton";
@@ -46,11 +47,14 @@ export function PersonMenu({
   person: { id, name },
   href,
   hrefLabel,
+  onMove,
   onRemove,
 }: {
   person: Person;
   href: string;
   hrefLabel: string;
+  /** To another section, only for students. */
+  onMove?: () => void;
   onRemove: () => void;
 }) {
   const chat = useOpenChat();
@@ -73,6 +77,12 @@ export function PersonMenu({
           <MessageCircle />
           Message
         </DropdownMenuItem>
+        {onMove && (
+          <DropdownMenuItem onSelect={onMove}>
+            <UsersRound />
+            Change the section
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onRemove}>
           <UserMinus />

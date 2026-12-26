@@ -2,29 +2,24 @@ import type { Db } from "@tutly/db";
 
 import type {
   CourseReport,
-  ReportStudent,
   ReportStudents,
   ReportStudentsInput,
 } from "../../schemas/reports";
 import type { ReportScope } from "./people";
 import { numbersOf } from "../class-numbers";
-import { unmarkedByMentor } from "../home/people";
+import { unmarkedBySection } from "../home/people";
+import { bySection } from "../staff-courses/sections";
 import { averageMark } from "../student-work";
 import { enrolledIn, markOf, studentsIn } from "./people";
-
-const AWAY_MS = 14 * 24 * 60 * 60_000;
-
-const share = (part: number, whole: number) =>
-  whole === 0 ? null : Math.round((part / whole) * 100);
-
-const sum = <T>(rows: readonly T[], of: (row: T) => number) =>
-  rows.reduce((total, row) => total + of(row), 0);
-
-const handedInBy = (students: readonly ReportStudent[]) =>
-  share(
-    sum(students, ({ handedIn }) => handedIn),
-    sum(students, ({ work }) => work),
-  );
+import {
+  attendanceOf,
+  byName,
+  handedInBy,
+  isAway,
+  isCalled,
+  share,
+  sum,
+} from "./shares";
 
 /** How a course does, or the own group of a mentor. */
 export async function courseReport(
@@ -32,16 +27,24 @@ export async function courseReport(
   scope: ReportScope,
   now = new Date(),
 ): Promise<CourseReport> {
-  const { courseId, mentorUsername } = scope;
-  const [{ students, assignments, work }, numbers, piles, classes] =
+  const { courseId, mentorUsername, section } = scope;
+  const [{ students, assignments, work }, numbers, allPiles, classes] =
     await Promise.all([
       studentsIn(db, scope, now),
       numbersOf(db, courseId),
-      unmarkedByMentor(db, [courseId], now),
+      unmarkedBySection(db, courseId, now),
       classesIn(db, scope, now),
     ]);
-  const pileOf = new Map(piles.map((pile) => [pile.mentorUsername, pile]));
-  const toMarkOf = (username: string) => pileOf.get(username)?.toMark ?? 0;
+  const piles = allPiles.filter(
+    (pile) =>
+      (!mentorUsername || pile.mentorUsername === mentorUsername) &&
+      (!section || pile.section === section),
+  );
+  const toMarkIn = (isIn: (pile: (typeof piles)[number]) => boolean) =>
+    sum(piles.filter(isIn), ({ toMark }) => toMark);
+
+  const names = new Set(students.map((student) => student.section));
+  const isSplit = !section && [...names].some((name) => name !== null);
 
   const groups = new Map<string, typeof students>();
   for (const student of students) {
@@ -52,14 +55,9 @@ export async function courseReport(
 
   return {
     students: students.length,
-    attendance: share(
-      sum(students, ({ attended }) => attended),
-      sum(students, ({ held }) => held),
-    ),
+    attendance: attendanceOf(students),
     handedIn: handedInBy(students),
-    toMark: mentorUsername
-      ? toMarkOf(mentorUsername)
-      : sum(piles, ({ toMark }) => toMark),
+    toMark: toMarkIn(() => true),
     classes: classes.map(({ isTaken, present, ...item }) => ({
       ...item,
       number: numbers.get(item.id) ?? null,
@@ -88,6 +86,18 @@ export async function courseReport(
         };
       })
       .sort((a, b) => b.givenAt.getTime() - a.givenAt.getTime()),
+    sections: (isSplit ? [...names] : [])
+      .sort((a, b) => (a === null ? 1 : b === null ? -1 : bySection(a, b)))
+      .map((name) => {
+        const own = students.filter((student) => student.section === name);
+        return {
+          name,
+          students: own.length,
+          attendance: attendanceOf(own),
+          handedIn: handedInBy(own),
+          toMark: toMarkIn((pile) => pile.section === name),
+        };
+      }),
     mentors: mentorUsername
       ? null
       : [...groups.values()]
@@ -103,7 +113,9 @@ export async function courseReport(
                 counted.length,
               ),
               handedIn: handedInBy(group),
-              toMark: toMarkOf(mentor!.username),
+              toMark: toMarkIn(
+                (pile) => pile.mentorUsername === mentor!.username,
+              ),
             };
           })
           .sort((a, b) => a.person.name.localeCompare(b.person.name)),
@@ -144,31 +156,22 @@ export async function reportStudents(
   now = new Date(),
 ): Promise<ReportStudents> {
   const everybody = await studentsIn(db, scope, now);
-  const words = search.toLowerCase();
+  const isFound = isCalled(search);
   const found = everybody.students.filter(
-    ({ person, mentor }) =>
-      (!mentorUsername || mentor?.username === mentorUsername) &&
-      [person.name, person.username].some((text) =>
-        text.toLowerCase().includes(words),
-      ),
+    (student) =>
+      (!mentorUsername || student.mentor?.username === mentorUsername) &&
+      isFound(student),
   );
-  const since = now.getTime() - AWAY_MS;
   const groups = {
     ALL: found,
     NO_MENTOR: found.filter(({ mentor }) => mentor === null),
     NEVER_HERE: found.filter(({ lastHere }) => lastHere === null),
-    NOT_HERE: found.filter(
-      ({ lastHere }) => !lastHere || lastHere.getTime() < since,
-    ),
+    NOT_HERE: found.filter((student) => isAway(student, now)),
     NOTHING_HANDED_IN: found.filter(
       ({ handedIn, work }) => work > 0 && handedIn === 0,
     ),
   };
-  const rows = groups[group].sort(
-    (a, b) =>
-      a.person.name.localeCompare(b.person.name) ||
-      a.person.username.localeCompare(b.person.username),
-  );
+  const rows = groups[group].sort(byName);
   return {
     items: rows.slice((page - 1) * limit, page * limit),
     total: rows.length,

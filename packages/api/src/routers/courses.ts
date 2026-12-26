@@ -20,6 +20,7 @@ import {
   getCourseUserSummary,
 } from "../lib/course-users";
 import { courseIdSchema, paginationSchema } from "../schemas/common";
+import { departmentSchema } from "../schemas/reports";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -249,6 +250,9 @@ export const coursesRouter = createTRPCRouter({
         title: z.string(),
         isPublished: z.boolean(),
         image: z.string().optional(),
+        /** Left out: as before. */
+        department: departmentSchema.nullish(),
+        semester: z.number().int().min(1).max(20).nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -269,6 +273,8 @@ export const coursesRouter = createTRPCRouter({
           title: input.title,
           isPublished: input.isPublished,
           image: input.image ?? null,
+          department: input.department,
+          semester: input.semester,
         },
       });
     }),
