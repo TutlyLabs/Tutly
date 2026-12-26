@@ -274,7 +274,7 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
 
   const extras: NavLink[] = [
     ...(flags.assistant
-      ? [{ title: "AI assistant", url: "/ai", icon: Sparkles }]
+      ? [{ title: "Assistant", url: "/ai", icon: Sparkles }]
       : []),
     ...(flags.integrations
       ? [{ title: "Integrations", url: "/integrations", icon: Plug }]
@@ -320,10 +320,14 @@ export function activeLink(
   groups: NavGroup[],
   pathname: string,
 ): NavLink | undefined {
-  return groups
-    .flatMap((group) => group.links)
+  const links = groups.flatMap((group) => group.links);
+  const [closest] = links
     .filter(({ url }) => pathname === url || pathname.startsWith(`${url}/`))
-    .sort((a, b) => b.url.length - a.url.length)[0];
+    .sort((a, b) => b.url.length - a.url.length);
+  // Staff open one assignment at the same address as students.
+  return closest || !pathname.startsWith("/assignments/")
+    ? closest
+    : links.find(({ url }) => url === "/tutor/assignments");
 }
 
 const OUTSIDE_THE_MENU: Record<string, string> = {

@@ -539,6 +539,34 @@ describe("the mentor's words", () => {
   });
 });
 
+describe("what is made from a page to pass on", () => {
+  it("holds what visitors see, also when the owner makes it", async () => {
+    const student = await newStudent();
+    const address = student.user.username;
+    await student.api.portfolio.add({ source: { project: PROJECT } });
+    const made = (api: Api) => api.profile.toPassOn({ address });
+
+    expect(await made(student.api)).toMatchObject({
+      isOpen: false,
+      isSelf: false,
+      work: [{ owner: null }],
+    });
+    expect(await made(classmate)).toMatchObject({ work: [{}] });
+    expect(await made(visitor)).toBeNull();
+
+    await student.api.profile.setHiddenSections({ sections: ["projects"] });
+    expect(await pageWork(student.api, address)).toHaveLength(1);
+    expect(await made(student.api)).toMatchObject({ work: [] });
+    expect(await made(mentor)).toMatchObject({ work: [] });
+
+    const handle = await openToAnyone(student);
+    expect(await visitor.profile.toPassOn({ address: handle })).toMatchObject({
+      isOpen: true,
+      work: [],
+    });
+  });
+});
+
 describe("the picture", () => {
   it("is taken when it is one, and cleaned up when replaced", async () => {
     const student = await newStudent();
