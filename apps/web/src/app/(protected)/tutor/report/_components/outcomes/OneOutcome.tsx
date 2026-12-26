@@ -20,7 +20,9 @@ export function OneOutcome({
   const row = countOutcomes(course).rows.find((it) => it.number === number);
   if (!row) return <NothingHere />;
   const { questions, tests, level, percent, counted } = row;
-  const next = level === null ? undefined : course.rules.levels[level];
+  // Above level 3 there is none.
+  const next =
+    level === null || level === 3 ? undefined : course.rules.levels[level];
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <header className="flex items-center gap-4">
