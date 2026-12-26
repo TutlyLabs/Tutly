@@ -8,6 +8,8 @@ import {
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useState } from "react";
 
+import { HTML_STARTER } from "@tutly/utils/playground-starter";
+
 import { useBundlerUrl } from "@/hooks/use-bundler-url";
 import type { SessionUser } from "@/lib/auth";
 
@@ -17,28 +19,6 @@ import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
 import { IDEProvider, useIDE } from "./ide/ideStore";
 import SubmitAssignment from "./SubmitAssignment";
-
-const defaultFiles: SandpackFiles = {
-  "/index.html": `<!DOCTYPE html>
-<html>
-  <head>
-    <title>Hello</title>
-    <link rel="stylesheet" href="/styles.css" />
-  </head>
-  <body>
-    <h1>Hello world!</h1>
-    <script src="/index.js"></script>
-  </body>
-</html>
-`,
-  "/styles.css": `body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  margin: 2rem;
-}
-`,
-  "/index.js": `console.log("Welcome to Tutly Playgrounds");
-`,
-};
 
 const titleForTemplate: Partial<Record<SandpackPredefinedTemplate, string>> = {
   static: "HTML · CSS · JS Studio",
@@ -76,7 +56,7 @@ const Playground = ({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const startingFiles = useMemo(
-    () => initialFiles ?? defaultFiles,
+    () => initialFiles ?? HTML_STARTER,
     [initialFiles],
   );
   const title = titleForTemplate[template] ?? "Studio";

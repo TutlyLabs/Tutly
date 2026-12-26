@@ -9,6 +9,13 @@ import {
   requireClassManageAccess,
   requireCourseManageAccess,
 } from "../lib/authorization";
+import {
+  copyAssignments,
+  copyOptions,
+  copySources,
+  requireCoursesOfOneCollege,
+  undoCopyAssignments,
+} from "../lib/copy-assignments";
 import { requireDeletableAssignment } from "../lib/deletions";
 import { parseDueDate } from "../lib/india-time";
 import { announce } from "../lib/notifications/announce";
@@ -16,6 +23,14 @@ import { sandpackTemplateSchema } from "../lib/sandpack-template-schema";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import { testNamesOf } from "../lib/test-names";
 import { courseIdSchema, paginationSchema, toPage } from "../schemas/common";
+import {
+  copiedAssignmentsSchema,
+  copyAssignmentsSchema,
+  copyOptionsInputSchema,
+  copyOptionsSchema,
+  copySourcesInputSchema,
+  copySourcesSchema,
+} from "../schemas/copy-assignments";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -380,5 +395,70 @@ export const attachmentsRouter = createTRPCRouter({
           courseId: input.courseId,
         },
       });
+    }),
+
+  /** The courses to copy from: those one runs in the same college. */
+  getCopySources: permissionProcedure("assignment", "create")
+    .input(copySourcesInputSchema)
+    .output(copySourcesSchema)
+    .query(async ({ ctx, input }) =>
+      copySources(
+        ctx,
+        await requireCoursesOfOneCollege(ctx, input.intoCourseIds),
+      ),
+    ),
+
+  /** The assignments of one course, with a class for each in the others. */
+  getCopyOptions: permissionProcedure("assignment", "create")
+    .input(copyOptionsInputSchema)
+    .output(copyOptionsSchema)
+    .query(async ({ ctx, input: { fromCourseId, intoCourseIds } }) => {
+      const [from, ...into] = await requireCoursesOfOneCollege(ctx, [
+        fromCourseId,
+        ...intoCourseIds,
+      ]);
+      return copyOptions(ctx.db, from!, into);
+    }),
+
+  /** All or none. Hand-ins, marks and runs stay where they are. */
+  copyAssignments: permissionProcedure("assignment", "create")
+    .input(copyAssignmentsSchema)
+    .output(copiedAssignmentsSchema)
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const [from, ...into] = await requireCoursesOfOneCollege(ctx, [
+        input.fromCourseId,
+        ...input.into.map(({ courseId }) => courseId),
+      ]);
+      const { copies, isNew } = await copyAssignments(
+        ctx.db,
+        userId,
+        from!,
+        into,
+        input,
+      );
+      if (isNew) {
+        for (const { id, courseId } of copies) {
+          announce(ctx.db, {
+            type: "ASSIGNMENT_CREATED",
+            objectId: id,
+            courseId,
+            causedById: userId,
+          });
+        }
+      }
+      return { copies };
+    }),
+
+  /** Takes the input of the copy. Refused once a student has started. */
+  undoCopyAssignments: permissionProcedure("assignment", "delete")
+    .input(copyAssignmentsSchema)
+    .output(z.object({ deleted: z.number().int() }))
+    .mutation(async ({ ctx, input }) => {
+      const into = await requireCoursesOfOneCollege(
+        ctx,
+        input.into.map(({ courseId }) => courseId),
+      );
+      return undoCopyAssignments(ctx.db, ctx.session.user.id, into, input);
     }),
 });

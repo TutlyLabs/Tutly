@@ -4,6 +4,7 @@ import path from "path";
 import {
   documentSecurityHeaders,
   OWN_HOST_PATTERN,
+  PREVIEW_POLICY,
   strictTransportSecurity,
 } from "./src/lib/security-headers";
 
@@ -31,8 +32,8 @@ const nextConfig: NextConfig = {
         },
         async rewrites() {
           return [
-            { source: "/sandpack", destination: "/sandpack/index.html" },
-            { source: "/sandpack/", destination: "/sandpack/index.html" },
+            { source: "/sandpack", destination: "/preview/relay.html" },
+            { source: "/sandpack/", destination: "/preview/relay.html" },
           ];
         },
         async headers() {
@@ -113,6 +114,14 @@ const nextConfig: NextConfig = {
             {
               source: "/sandpack/:path*",
               headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+            },
+            {
+              // Previews run on their own: also opened directly, nothing in
+              // this folder gets the origin of the app.
+              source: "/sandpack/:path+",
+              headers: [
+                { key: "Content-Security-Policy", value: PREVIEW_POLICY },
+              ],
             },
           ];
         },
