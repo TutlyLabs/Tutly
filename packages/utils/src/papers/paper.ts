@@ -46,6 +46,8 @@ export interface Paper {
   shuffleOptions: boolean;
   /** Several right answers: only all of them, or a share for each. */
   severalRight: "all" | "share";
+  /** What a hand-in of code shows while the test is being written. */
+  exerciseResults: "all" | "visible" | "none";
   watch: Watch;
   needs: Record<string, Needs>;
   /** Usernames, for those who missed the first one. Without it: everybody. */
@@ -59,6 +61,7 @@ export const EMPTY_PAPER: Paper = {
   shuffleQuestions: true,
   shuffleOptions: true,
   severalRight: "all",
+  exerciseResults: "visible",
   watch: {
     leaving: true,
     fullScreen: false,

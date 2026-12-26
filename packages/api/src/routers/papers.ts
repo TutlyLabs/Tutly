@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { openExercise } from "../lib/exercises/access";
 import { endTest, giveTime, letIn, tellEverybody } from "../lib/papers/act";
+import { addExercise } from "../lib/papers/exercises";
 import { testFront } from "../lib/papers/front";
 import { releaseResults } from "../lib/papers/release";
 import {
@@ -45,6 +47,13 @@ export const papersRouter = createTRPCRouter({
   getTest: permissionProcedure("assignment", "update")
     .input(testIdInput)
     .query(({ ctx, input }) => getTest(ctx, input.testId)),
+
+  /** Copies a coding exercise into a test. Then save the test with it. */
+  addExercise: permissionProcedure("assignment", "update")
+    .input(testIdInput.extend({ exerciseId: idSchema }))
+    .mutation(({ ctx, input }) =>
+      addExercise(ctx, input, (id) => openExercise(ctx, id)),
+    ),
 
   deleteTest: permissionProcedure("assignment", "delete")
     .input(testIdInput)

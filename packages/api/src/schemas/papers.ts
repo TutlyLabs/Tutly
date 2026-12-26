@@ -60,6 +60,7 @@ export const paperInputSchema = z.object({
   shuffleQuestions: z.boolean(),
   shuffleOptions: z.boolean(),
   severalRight: z.enum(["all", "share"]),
+  exerciseResults: z.enum(["all", "visible", "none"]).default("visible"),
   watch: watchSchema,
   needs: needsSchema,
   only: z.array(usernameSchema).max(2_000).optional(),

@@ -18,6 +18,11 @@ import { sqlTime } from "./sitting";
 const refuse = (message: string, code: "BAD_REQUEST" | "CONFLICT") =>
   new TRPCError({ code, message });
 
+const exercisesOf = (paper: Pick<StoredPaper, "parts">) =>
+  paper.parts.flatMap((part) =>
+    part.items.flatMap((item) => item.exercise ?? []),
+  );
+
 /** Questions of the college that this teacher can see. */
 async function requireKnownSources(
   ctx: TRPCContext,
@@ -27,9 +32,7 @@ async function requireKnownSources(
 ) {
   const { id } = requireUser(ctx);
   const questions = questionIdsOf(paper);
-  const exercises = paper.parts.flatMap((part) =>
-    part.items.flatMap((item) => item.exercise ?? []),
-  );
+  const exercises = exercisesOf(paper);
   const [known, own] = await Promise.all([
     questions.length === 0
       ? 0
@@ -164,6 +167,10 @@ export async function saveTest(
       select: { id: true },
     });
     if (started > 0) await moveEnds(tx, await loadTest(tx, testId));
+    else
+      await tx.attachment.deleteMany({
+        where: { partOfId: testId, id: { notIn: exercisesOf(paper) } },
+      });
   });
   forgetLiveTest(testId);
   return { id: testId };

@@ -7,10 +7,12 @@ import { endFor, isOver } from "@tutly/utils/papers";
 import type { TRPCContext } from "../../trpc";
 import type { Transaction } from "../idempotency";
 import type { Sitting } from "./sitting";
+import { enqueueAndForget } from "../../jobs/enqueue";
+import { markTest } from "../../jobs/mark-test";
 import { withLock } from "../idempotency";
 import { requireTestToWatch, timesOf } from "./access";
 import { forgetLiveTest } from "./live";
-import { closeOverdue, markSittings } from "./mark";
+import { markSittings } from "./mark";
 import { forgetRoom } from "./room";
 import { entryOf, findSitting, sqlJson, sqlTime, withEntries } from "./sitting";
 
@@ -196,11 +198,12 @@ export async function endTest(
         and ${username ? Prisma.sql`e.username = ${username}` : Prisma.sql`true`}
       returning s.id`;
   });
-  await markSittings(
-    ctx.db,
-    ended.map(({ id }) => id),
-  );
-  await closeOverdue(ctx.db, { testId, now });
+  if (username)
+    await markSittings(
+      ctx.db,
+      ended.map(({ id }) => id),
+    );
+  else await enqueueAndForget(markTest, { testId });
   forget(testId);
   return { ended: ended.length };
 }

@@ -5,7 +5,7 @@ import { enqueueAndForget } from "../../jobs/enqueue";
 import { tellMarks } from "../../jobs/tell-marks";
 import { withLock } from "../idempotency";
 import { requireTestToManage } from "./access";
-import { closeOverdue } from "./mark";
+import { closeAndMark } from "./mark";
 import { publishTotals, SOURCE } from "./totals";
 
 const refuse = (message: string) =>
@@ -28,7 +28,7 @@ export async function releaseResults(
   if (marks) {
     if (!test.closesAt || test.closesAt > now)
       throw refuse("The test is still open");
-    await closeOverdue(ctx.db, { testId, now });
+    await closeAndMark(ctx.db, { testId, now });
     const [open] = await ctx.db.$queryRaw<
       { writing: number; unread: number }[]
     >`

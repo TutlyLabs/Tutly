@@ -37,6 +37,7 @@ export function showQuestions(
   paper: Pick<StoredPaper, "parts">,
   drawn: DrawnQuestion[],
   questions: ReadonlyMap<string, AskedQuestion>,
+  exercises: ReadonlyMap<string, string>,
 ): ShownQuestion[] {
   return drawn.map((item, index) => {
     const base = {
@@ -49,7 +50,7 @@ export function showQuestions(
       return {
         ...base,
         kind: "EXERCISE",
-        text: "",
+        text: exercises.get(item.exercise) ?? "",
         exerciseId: item.exercise,
       };
     const question = item.question && questions.get(item.question);
