@@ -26,7 +26,8 @@ export function readScore(cell: string): Score | undefined {
   const text = cell.trim();
   if (ABSENT.test(text)) return null;
   const [, number] = /^(\d+(?:[.,]\d+)?)(?:\s*\/\s*\d+)?$/.exec(text) ?? [];
-  return number === undefined ? undefined : Number(number.replace(",", "."));
+  if (number === undefined) return undefined;
+  return Math.round(Number(number.replace(",", ".")) * 100) / 100;
 }
 
 const plain = (text: string) =>
@@ -94,8 +95,10 @@ export function matchPasted(
       continue;
     }
     if (!found) {
-      const suggestion = students.find((student) =>
-        who.some((cell) => isSlip(tight(cell), tight(student.username))),
+      const suggestion = students.find(
+        ({ username }) =>
+          !known.has(username) &&
+          who.some((cell) => isSlip(tight(cell), tight(username))),
       );
       doubts.push({
         kind: "stranger",

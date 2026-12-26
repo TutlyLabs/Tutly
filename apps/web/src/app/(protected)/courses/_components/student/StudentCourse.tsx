@@ -19,6 +19,7 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
 
+import { marksHref } from "../../marks/_components/hrefs";
 import { CourseHeader } from "./CourseHeader";
 import { CourseSkeleton } from "./CourseSkeleton";
 
@@ -261,10 +262,17 @@ function Totals({
         ]
       : []),
   ];
-  if (facts.length === 0) return null;
+  const { data: marks } = api.marks.own.useQuery({ courseId: course.id });
+  const hasMarks = !!marks && marks.length > 0;
+  if (facts.length === 0 && !hasMarks) return null;
   return (
     <Panel title="Your progress" className="mt-6">
       <Facts items={facts} />
+      {hasMarks && (
+        <div className="border-line mt-2 border-t pt-3.5 text-[0.90625rem] font-[550]">
+          <PanelLink href={marksHref(course.id)}>Your marks</PanelLink>
+        </div>
+      )}
       {missed > 0 && !showsMissed && (
         <div className="border-line mt-2 border-t pt-3.5 text-[0.90625rem] font-[550]">
           <PanelLink href={`${courseHref(course.id)}&show=missed`}>

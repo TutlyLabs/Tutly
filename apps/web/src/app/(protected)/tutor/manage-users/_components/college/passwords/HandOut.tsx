@@ -10,7 +10,7 @@ import { Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 import { toast } from "@tutly/ui/toast";
 
-import { asText, saveSheet } from "./save";
+import { asText, savePasswords } from "./save";
 import { Slips } from "./Slips";
 import type { FirstPassword } from "./use-make-passwords";
 
@@ -69,7 +69,7 @@ export function HandOut({
   };
   const save = async () => {
     try {
-      await saveSheet(people);
+      await savePasswords(people);
       setSafe(true);
     } catch (error) {
       toast.failed("make the file", error);

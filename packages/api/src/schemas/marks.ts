@@ -6,14 +6,14 @@ import { personSchema } from "./home";
 const count = z.number().int();
 
 export const MOST_COLUMNS = 40;
-/** Halves and quarters are written down as they are. */
-const scoreSchema = z.number().min(0).max(1000).multipleOf(0.25);
+/** Two places after the point, as a sheet has them. */
+const scoreSchema = z.number().min(0).max(1000).multipleOf(0.01);
 
 /** Something staff type marks for: a mid-term, a viva, a project. */
 export const markColumnSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(1, "Give it a name").max(60),
-  outOf: z.number().positive().max(1000).multipleOf(0.25),
+  outOf: z.number().positive().max(1000).multipleOf(0.01),
   /** "2026-12-14", or nothing. */
   date: z.iso.date().nullable(),
   /** Each student sees the own mark. */
