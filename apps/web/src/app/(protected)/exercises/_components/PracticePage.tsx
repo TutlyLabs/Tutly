@@ -272,7 +272,9 @@ function TopicRows({
         </button>
       </h2>
       {isOpen && (
-        <ul className="divide-line mb-3 divide-y md:ml-10">
+        <ul
+          className={cn("divide-line mb-3 divide-y", isStudent && "md:ml-10")}
+        >
           {exercises.map((exercise) => (
             <Row
               key={exercise.id}
@@ -332,7 +334,7 @@ function Row({
           {capital(dayName(handedInAt))}
         </span>
       ) : isNext ? (
-        <Button asChild size="sm" className="relative">
+        <Button asChild variant="secondary" size="sm" className="relative">
           <Link href={href} tabIndex={-1} aria-hidden>
             Open
           </Link>
