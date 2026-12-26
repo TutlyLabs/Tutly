@@ -36,6 +36,7 @@ export interface StaffTest {
   unread: number;
   /** In hundredths, once somebody has a total. */
   average: number | null;
+  createdAt: Date;
 }
 
 const countWork = (db: Db, ids: string[], mentor: string | null) =>
@@ -131,8 +132,7 @@ export async function staffTests(
       (a, b) =>
         order[a.stage] - order[b.stage] ||
         b.createdAt.getTime() - a.createdAt.getTime(),
-    )
-    .map(({ createdAt: _, ...row }) => row);
+    );
 }
 
 export interface StudentTest {
