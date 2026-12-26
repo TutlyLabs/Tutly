@@ -35,7 +35,7 @@ export async function openResults(ctx: TRPCContext, exerciseId: string) {
   });
 }
 
-interface StudentRow {
+export interface StudentRow {
   id: string;
   username: string;
   name: string;
