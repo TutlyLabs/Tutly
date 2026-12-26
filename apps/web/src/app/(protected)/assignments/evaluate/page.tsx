@@ -1,13 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
 import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { PageLayout } from "@/components/PageLayout";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
+import { ScreenSkeleton } from "../_components/marking/ScreenSkeleton";
 import ResizablePanelLayout from "../_components/ResizablePanelLayout";
+
+const MarkingScreen = dynamic(
+  () => import("../_components/marking/MarkingScreen"),
+  { loading: () => <ScreenSkeleton /> },
+);
 
 function decodeSandboxTemplate(value: unknown) {
   if (typeof value !== "string") return value;
@@ -22,6 +30,23 @@ function decodeSandboxTemplate(value: unknown) {
 }
 
 export default function EvaluatePage() {
+  const { user } = useAuthSession();
+  const sp = useSearchParams();
+  const assignmentId = sp.get("id");
+  const isNew = useLook() === "new";
+  if (!isNew || !user || !assignmentId || user.role === "STUDENT")
+    return <TodayEvaluatePage />;
+  return (
+    <MarkingScreen
+      key={assignmentId}
+      assignmentId={assignmentId}
+      submissionId={sp.get("submissionId") ?? undefined}
+      username={sp.get("username") ?? undefined}
+    />
+  );
+}
+
+function TodayEvaluatePage() {
   const { user } = useAuthSession();
   const sp = useSearchParams();
   const assignmentId = sp.get("id");

@@ -1,16 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
 
-import {
-  ClassRow,
-  type Outline,
-  type OutlineClass,
-} from "@/components/learn/ClassRow";
+import { ClassRow, type Outline } from "@/components/learn/ClassRow";
 import { MessageButton } from "@/components/learn/MessageButton";
 import { WorkRow } from "@/components/learn/WorkRow";
+import { FoldedWeek } from "@/components/learn/FoldedWeek";
 import { useHeading } from "@/components/shell/heading";
+import { areWeeks, toWeeks } from "@/lib/weeks";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
@@ -18,8 +15,6 @@ import { Facts, OutOf, Panel } from "@tutly/ui/panel";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
-import { cn } from "@tutly/utils";
-import { folderTitle } from "@tutly/utils/titles";
 
 import { CourseHeader } from "./CourseHeader";
 import { CourseSkeleton } from "./CourseSkeleton";
@@ -63,33 +58,11 @@ export function StudentCourse({
   );
 }
 
-interface Folder {
-  id: string;
-  title: string;
-  classes: OutlineClass[];
-}
-
-/** Folders by their newest class. Classes without one come as "Classes". */
-function toFolders(classes: OutlineClass[]): Folder[] {
-  const folders = new Map<string, Folder>();
-  for (const item of classes) {
-    const id = item.folder?.id ?? "none";
-    const folder = folders.get(id) ?? {
-      id,
-      title: item.folder ? folderTitle(item.folder.title) : "Classes",
-      classes: [],
-    };
-    folder.classes.push(item);
-    folders.set(id, folder);
-  }
-  return [...folders.values()];
-}
-
 function Classes({ outline }: { outline: Outline }) {
   const { course, classes, coming, otherWork } = outline;
   const [all, setAll] = useState(false);
   const [allFolders, setAllFolders] = useState(false);
-  const folders = useMemo(() => toFolders(classes), [classes]);
+  const folders = useMemo(() => toWeeks(classes), [classes]);
   const open = all ? folders : folders.slice(0, OPEN_FOLDERS);
   const folded = all ? [] : folders.slice(OPEN_FOLDERS);
   const closed =
@@ -146,11 +119,11 @@ function Classes({ outline }: { outline: Outline }) {
       {folded.length > 0 && (
         <div className="divide-line border-line mt-6 divide-y border-y">
           {closed.map((folder) => (
-            <FoldedFolder
-              key={folder.id}
-              courseId={course.id}
-              folder={folder}
-            />
+            <FoldedWeek key={folder.id} week={folder}>
+              {folder.classes.map((item) => (
+                <ClassRow key={item.id} courseId={course.id} item={item} />
+              ))}
+            </FoldedWeek>
           ))}
         </div>
       )}
@@ -161,7 +134,7 @@ function Classes({ outline }: { outline: Outline }) {
           onClick={() => setAllFolders(true)}
         >
           Show all {folders.length}
-          {folders.every(({ title }) => /^Week \d/.test(title)) && " weeks"}
+          {areWeeks(folders) && " weeks"}
         </Button>
       )}
       {otherWork.length > 0 && (
@@ -183,50 +156,6 @@ function Classes({ outline }: { outline: Outline }) {
         </Section>
       )}
     </>
-  );
-}
-
-function FoldedFolder({
-  courseId,
-  folder,
-}: {
-  courseId: string;
-  folder: Folder;
-}) {
-  const [open, setOpen] = useState(false);
-  const count = folder.classes.length;
-  return (
-    <div>
-      <h2>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="flex w-full cursor-pointer items-center gap-3.5 rounded-lg py-3.25 text-left"
-        >
-          <span className="text-item min-w-0 flex-1 truncate">
-            {folder.title}
-          </span>
-          <span className="text-muted-foreground text-small shrink-0">
-            {count} {count === 1 ? "class" : "classes"}
-          </span>
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              "text-muted-foreground size-4.5 shrink-0 transition-transform duration-150",
-              open && "rotate-180",
-            )}
-          />
-        </button>
-      </h2>
-      {open && (
-        <Rows className="border-line border-t">
-          {folder.classes.map((item) => (
-            <ClassRow key={item.id} courseId={courseId} item={item} />
-          ))}
-        </Rows>
-      )}
-    </div>
   );
 }
 

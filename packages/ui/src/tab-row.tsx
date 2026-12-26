@@ -73,6 +73,6 @@ export function TabRow<Name extends string>({
 
 export const TabCount = ({ children }: { children: number }) => (
   <span className="ml-1.5 text-[0.8125rem] font-medium opacity-70">
-    {children}
+    {children.toLocaleString("en-IN")}
   </span>
 );

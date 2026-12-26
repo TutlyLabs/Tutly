@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
-import { subjectOf } from "./subject";
+import { logoImage, subjectOf } from "./subject";
 
 describe("subjectOf", () => {
   it.each([
@@ -28,4 +28,12 @@ describe("subjectOf", () => {
     expect(subjectOf(title).icon).toBe(icon);
     expect(subjectOf(title).logo).toBe(logo);
   });
+});
+
+it("prefers the mark that staff chose, and ignores other pictures", () => {
+  const title = "HTML-CSS-JS 2026";
+  expect(subjectOf(title, logoImage("html5")).logo).toBe("html5");
+  expect(subjectOf(title, "https://example.test/a.png").logo).toBe(
+    "javascript",
+  );
 });

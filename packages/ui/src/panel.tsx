@@ -31,7 +31,7 @@ export function Panel({
 export function Facts({
   items,
 }: {
-  items: { name: string; value: React.ReactNode }[];
+  items: { name: React.ReactNode; value: React.ReactNode }[];
 }) {
   return (
     <dl>

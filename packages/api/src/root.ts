@@ -26,6 +26,7 @@ import { glimpseRouter } from "./routers/glimpse";
 import { holidaysRouter } from "./routers/holidays";
 import { homeRouter } from "./routers/home";
 import { leagueRouter } from "./routers/league";
+import { markingRouter } from "./routers/marking";
 import { menuRouter } from "./routers/menu";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
@@ -41,6 +42,7 @@ import { sandboxRouter } from "./routers/sandbox";
 import { scheduleRouter } from "./routers/schedule";
 import { searchRouter } from "./routers/search";
 import { serviceConnectionsRouter } from "./routers/serviceConnections";
+import { staffCoursesRouter } from "./routers/staffCourses";
 import { statisticsRouter } from "./routers/statistics";
 import { studentCourseRouter } from "./routers/studentCourse";
 import { studentWorkRouter } from "./routers/studentWork";
@@ -68,6 +70,7 @@ export const appRouter = createTRPCRouter({
   codingPlatforms: codingPlatformsRouter,
   courses: coursesRouter,
   dashboard: dashboardRouter,
+  marking: markingRouter,
   menu: menuRouter,
   studentCourse: studentCourseRouter,
   studentWork: studentWorkRouter,
@@ -100,6 +103,7 @@ export const appRouter = createTRPCRouter({
   schedule: scheduleRouter,
   search: searchRouter,
   serviceConnections: serviceConnectionsRouter,
+  staffCourses: staffCoursesRouter,
   statistics: statisticsRouter,
   submissions: submissionRouter,
   testRuns: testRunsRouter,

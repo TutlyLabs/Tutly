@@ -27,6 +27,7 @@ const PERSON = {
   image: true,
   role: true,
   organizationId: true,
+  organization: { select: { name: true } },
   isProfilePublic: true,
   createdAt: true,
   profile: true,
@@ -89,6 +90,16 @@ function pick(value: unknown, keys: readonly string[]): Row {
 const pickEach = (value: unknown, keys: readonly string[]) =>
   Array.isArray(value) ? value.map((row) => pick(row, keys)) : [];
 
+/** `null` for anything but a text with something in it. */
+export const textOrNull = (value: unknown) =>
+  (typeof value === "string" && value.trim()) || null;
+
+/** Short lines of the owner's own for the top of the page. */
+function introOf(profile: Person["profile"]) {
+  const { openTo, place } = (profile?.metadata ?? {}) as Row;
+  return { openTo: textOrNull(openTo), place: textOrNull(place) };
+}
+
 /** Only what is named here leaves the server; a new column stays hidden. */
 function profileDetails(
   profile: NonNullable<Person["profile"]>,
@@ -110,6 +121,7 @@ function profileDetails(
           "workCity",
           "startDate",
           "endDate",
+          "description",
         ])
       : [],
     socialLinks: links
@@ -265,6 +277,8 @@ async function buildPage(
     name: person.name,
     image: person.image,
     role: person.role,
+    ...introOf(person.profile),
+    college: showsCollege ? (person.organization?.name ?? null) : null,
     createdAt: person.createdAt,
     enrolledUsers: showsCollege ? person.enrolledUsers : [],
     profile:

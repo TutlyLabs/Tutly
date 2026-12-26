@@ -142,3 +142,15 @@ export function driveEmbed(
   const text = query.toString();
   return `https://drive.google.com/file/d/${id}/preview${text && `?${text}`}`;
 }
+
+/** Two links to one video, such as a short and a long one. */
+export function isSameVideo(
+  a: string | null | undefined,
+  b: string | null | undefined,
+) {
+  const [first, second] = [recogniseLink(a), recogniseLink(b)];
+  if (!first || !second) return (a?.trim() || null) === (b?.trim() || null);
+  if ("id" in first && "id" in second)
+    return first.kind === second.kind && first.id === second.id;
+  return first.url === second.url;
+}

@@ -4,14 +4,17 @@ import { cn } from "@tutly/utils";
 /** The technology a course names, or an icon for its topic. */
 export function SubjectLogo({
   course,
+  image,
   size = 44,
   className,
 }: {
   course: string;
+  /** Chosen by staff, one of our own marks. Other pictures are not shown. */
+  image?: string | null;
   size?: number;
   className?: string;
 }) {
-  const { logo, icon: Icon } = subjectOf(course);
+  const { logo, icon: Icon } = subjectOf(course, image);
   const inner = size >= 40 ? 0.62 : 0.66;
   return (
     <span
