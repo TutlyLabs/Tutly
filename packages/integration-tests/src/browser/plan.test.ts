@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "@tutly/db";
 
-import type { Classroom } from "../harness/factories";
+import type { Classroom, TestUser } from "../harness/factories";
 import { createClassroom, setPassword } from "../harness/factories";
 import { launchBrowser, startApp, visit } from "./app";
 
@@ -17,6 +17,7 @@ beforeAll(async () => {
   [app, browser] = await Promise.all([startApp(), launchBrowser()]);
   room = await createClassroom();
   await setPassword(room.student, PASSWORD);
+  await setPassword(room.classmate, PASSWORD);
 });
 
 afterAll(async () => {
@@ -24,12 +25,17 @@ afterAll(async () => {
   await app?.stop();
 });
 
+/** From the form of the page that is open. */
+async function enter(page: Page, { username }: TestUser) {
+  await page.getByLabel("Email or Username").fill(username);
+  await page.locator("input[type=password]").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
 async function signIn(page: Page) {
   // Until its requests settle, the form is server-rendered HTML without handlers.
   await page.goto("/sign-in?look=new", { waitUntil: "networkidle" });
-  await page.getByLabel("Email or Username").fill(room.student.username);
-  await page.locator("input[type=password]").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await enter(page, room.student);
   await page.waitForURL("**/dashboard");
   await page.getByText("Only you see your own todos.").waitFor();
 }
@@ -104,6 +110,77 @@ describe("the daily list of a student", () => {
         Object.keys(localStorage).filter((key) => /plan|session/.test(key)),
       );
       expect(left).toEqual([]);
+    });
+  });
+});
+
+const SYLLABUS = `# Processes and threads
+Process states
+Context switch https://example.test/switch
+# Scheduling
+Round robin`;
+
+const trackersOf = async ({ id }: TestUser) => {
+  const trackers = await db.tracker.findMany({
+    where: { userId: id, deletedAt: null },
+    include: { entries: { where: { deletedAt: null } } },
+  });
+  return trackers.map(({ title, perDay, items, entries }) => ({
+    title,
+    perDay,
+    items: (items as { title: string }[]).map((item) => item.title),
+    ticks: entries.length,
+  }));
+};
+
+describe("a tracker of a student", () => {
+  it("goes to a friend as a list at zero", async () => {
+    const list = {
+      title: "Operating systems",
+      items: ["Process states", "Context switch", "Round robin"],
+    };
+    let link = "";
+
+    await visit(browser, "own-tracker", async (page) => {
+      await signIn(page);
+      await page.getByRole("link", { name: "Trackers", exact: true }).click();
+      await page.getByRole("button", { name: "A list to finish" }).click();
+      await page.getByLabel("Name").fill(list.title);
+      await page.getByLabel("The list").fill(SYLLABUS);
+      await page.getByRole("button", { name: "Start" }).click();
+
+      await page.getByRole("checkbox", { name: "Process states" }).click();
+      await page
+        .getByRole("progressbar", { name: list.title, exact: true })
+        .and(page.locator("[aria-valuenow='1']"))
+        .waitFor();
+      await expect
+        .poll(() => trackersOf(room.student), { timeout: 20_000 })
+        .toEqual([{ ...list, perDay: 1, ticks: 1 }]);
+
+      await page.getByRole("button", { name: "Share" }).click();
+      const address = page.getByRole("dialog").getByText("/t/operating-");
+      link = (await address.innerText()).replace(/^.*?\//, "/");
+      expect(link).toMatch(/^\/t\/operating-systems-\w{7}$/);
+    });
+
+    await visit(browser, "tracker-of-a-friend", async (page) => {
+      await page.goto(`${link}?look=new`, { waitUntil: "networkidle" });
+      await page.getByRole("heading", { name: list.title }).waitFor();
+      expect(await page.locator("body").innerText()).not.toContain(
+        room.student.username,
+      );
+      await page.getByRole("button", { name: "Use this too" }).click();
+      await page.waitForURL("**/sign-in**", { waitUntil: "networkidle" });
+      await enter(page, room.classmate);
+
+      await page.waitForURL("**/trackers/shared**");
+      await page.getByRole("button", { name: "Use this too" }).click();
+      await page.waitForURL("**/trackers/detail**");
+      await page.getByText("0 of 3", { exact: true }).waitFor();
+      await expect
+        .poll(() => trackersOf(room.classmate), { timeout: 20_000 })
+        .toEqual([{ ...list, perDay: 1, ticks: 0 }]);
     });
   });
 });
