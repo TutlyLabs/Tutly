@@ -185,3 +185,58 @@ describe("a tracker of a student", () => {
     });
   });
 });
+
+describe("the focus timer of a student", () => {
+  const secondsOf = (face: string) => {
+    const [minutes = 0, seconds = 0] = face.split(":").map(Number);
+    return minutes * 60 + seconds;
+  };
+  const session = () =>
+    db.focusSession.findFirstOrThrow({ where: { userId: room.student.id } });
+
+  it("runs on every page, after a reload, and in another browser", async () => {
+    await visit(browser, "focus", async (page) => {
+      await signIn(page);
+      await page.keyboard.press("n");
+      await add(page, "Practise scales");
+      const title = page.getByRole("button", { name: "Open Practise scales" });
+      await title.hover();
+      await page
+        .getByRole("button", { name: "Focus on Practise scales" })
+        .click();
+      await page.getByText("Running since").waitFor();
+
+      const small = page.getByRole("banner").getByRole("link", {
+        name: /^\d\d:\d\d/,
+      });
+      await page.getByRole("link", { name: "Courses", exact: true }).click();
+      await page.waitForURL("**/courses");
+      await small.waitFor();
+      await page.reload();
+      await small.click();
+      await page.waitForURL("**/focus");
+      const face = page.getByRole("timer").locator("b");
+      const before = secondsOf(await face.innerText());
+      expect(before).toBeGreaterThan(23 * 60);
+      expect(before).toBeLessThan(25 * 60);
+      await expect
+        .poll(async () => secondsOf(await face.innerText()), {
+          timeout: 10_000,
+        })
+        .toBeLessThan(before);
+
+      await page.getByRole("button", { name: "Pause" }).click();
+      await page.getByText("paused", { exact: true }).waitFor();
+      await expect
+        .poll(async () => (await session()).pausedAt, { timeout: 20_000 })
+        .not.toBeNull();
+      const left = await face.innerText();
+
+      await visit(browser, "focus-elsewhere", async (other) => {
+        await signIn(other);
+        await other.getByRole("button", { name: "Go on" }).waitFor();
+        await other.getByText(left, { exact: true }).waitFor();
+      });
+    });
+  });
+});
