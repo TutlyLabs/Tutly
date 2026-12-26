@@ -274,6 +274,7 @@ export function createPlannerStore(
       if (!what) return;
       if (what === "unsent") unsent = readUnsent();
       else known = readKnown() ?? known;
+      state = { ...state, offset };
       publish(KINDS);
     },
 

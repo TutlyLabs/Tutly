@@ -61,7 +61,8 @@ tab and another device show the same timer, also without a connection.
 - A pause moves `endsAt`. `lengthSec` is the work without pauses, and the minutes
   that count.
 - The break begins by itself, the next session never does.
-- `settle` runs whenever something ends, on every device. It adds the minutes to the
+- `settle` runs whenever something ends, on every device, after asking the server for
+  news: another device may have ended the session earlier. It adds the minutes to the
   tracker as an entry with the id `<tracker>:focus:<session>`, so they count once.
 - `planner.focusOpen` is called once a minute while a page is in view. The server
   measures the time between two calls. See "Study" in `engagement.md`.

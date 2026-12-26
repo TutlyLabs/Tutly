@@ -4,10 +4,11 @@ import { useEffect } from "react";
 
 import { isOtherSoundOn, watchOtherSound } from "@/lib/focus/other-sound";
 import { useFocusSettings } from "@/lib/focus/settings";
+import { settlePlan } from "@/lib/focus/settle-plan";
 import { setSound, unlockSound } from "@/lib/focus/sound";
-import { settle } from "@/lib/focus/timer";
-import { plusMs, useTimer } from "@/lib/focus/use-focus";
-import { usePlan } from "@/lib/planner/PlannerProvider";
+import type { Phase } from "@/lib/focus/timer";
+import { useTimer } from "@/lib/focus/use-focus";
+import { usePlan, usePlanStore } from "@/lib/planner/PlannerProvider";
 import { api } from "@/trpc/react";
 
 import { WindowTimer } from "./WindowTimer";
@@ -50,22 +51,26 @@ function useUnlock(isOn: boolean) {
   }, [isOn]);
 }
 
+/** When a phase ends, and for what ended while Tutly was closed. */
+function useSettle(phase: Phase | null) {
+  const store = usePlanStore();
+  const { sessions, isOffline } = usePlan();
+  useEffect(() => {
+    void settlePlan(store);
+  }, [phase, sessions, isOffline, store]);
+}
+
 /** What has to happen on every page while the timer runs. */
 export function FocusEngine() {
   const timer = useTimer();
-  const { sessions, offset, change } = usePlan();
+  const { offset } = usePlan();
   const { sound, volume } = useFocusSettings();
   const phase = timer?.phase ?? null;
   const isRunning = phase === "RUNS";
   useProof(isRunning);
   useUnlock(timer !== null);
 
-  // When a phase ends, and for what ended while Tutly was closed.
-  useEffect(() => {
-    const due = settle(sessions, plusMs(new Date(), offset));
-    if (due.sessions?.length) change(due);
-  }, [phase, sessions, offset, change]);
-
+  useSettle(phase);
   useEffect(() => {
     if (timer) return watchOtherSound();
   }, [timer === null]); // eslint-disable-line react-hooks/exhaustive-deps

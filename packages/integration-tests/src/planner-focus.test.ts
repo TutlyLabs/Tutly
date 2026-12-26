@@ -1,5 +1,6 @@
 import type { Changes, FocusSession } from "@/lib/planner/types";
-import { pause, settle, start, timerOf } from "@/lib/focus/timer";
+import { settlePlan } from "@/lib/focus/settle-plan";
+import { end, pause, start, timerOf } from "@/lib/focus/timer";
 import { storageOf } from "@/lib/planner/storage";
 import { createPlannerStore } from "@/lib/planner/store";
 import { memoryStorage } from "@/lib/planner/test-kit";
@@ -66,6 +67,14 @@ async function studyWithTimer(minutes: number) {
 const focusSec = async () =>
   (await db.studyDay.findFirst({ where: { userId: student.id } }))?.focusSec;
 
+const GUITAR = { title: "Guitar", kind: "AMOUNT", unit: "minutes" } as const;
+/** Minutes of today in the tracker. */
+async function practised(device: ReturnType<typeof deviceOf>) {
+  await device.sync();
+  const { trackers, entries } = device.getPlan();
+  return trackedOf(trackers, entries)[0]?.days.get(TODAY);
+}
+
 describe("the focus timer", () => {
   it("is the same one on every device", async () => {
     const [laptop, phone] = [deviceOf(student), deviceOf(student)];
@@ -82,23 +91,32 @@ describe("the focus timer", () => {
 
   it("adds its minutes once, whoever notices the end", async () => {
     const devices = [deviceOf(student), deviceOf(student)] as const;
-    const guitar = {
-      title: "Guitar",
-      kind: "AMOUNT",
-      unit: "minutes",
-    } as const;
-    await devices[0].act({ trackers: [{ id: "guitar", set: guitar }] });
+    await devices[0].act({ trackers: [{ id: "guitar", set: GUITAR }] });
     await devices[0].act(starting(25, { ...TASK, trackerId: "guitar" }));
     await devices[1].sync();
     later(26 * MINUTE);
-    for (const device of devices)
-      await device.act(settle(device.getPlan().sessions, now()));
     for (const device of devices) {
+      await settlePlan(device);
       await device.sync();
-      const { trackers, entries } = device.getPlan();
-      const [tracked] = trackedOf(trackers, entries);
-      expect(tracked?.days.get(TODAY)).toBe(25);
     }
+    for (const device of devices) expect(await practised(device)).toBe(25);
+  });
+
+  it("does not add what another device has ended earlier", async () => {
+    const [laptop, phone] = [deviceOf(student), deviceOf(student)];
+    await laptop.act({ trackers: [{ id: "guitar", set: GUITAR }] });
+    await laptop.act(starting(25, { ...TASK, trackerId: "guitar" }));
+    await phone.sync();
+    later(7 * MINUTE);
+    await laptop.act(end(laptop.timer()!, now()));
+    await settlePlan(laptop);
+    await laptop.sync();
+    // The phone still believes that it ran to its end.
+    later(60 * MINUTE);
+    await settlePlan(phone);
+    await phone.sync();
+    expect(await practised(phone)).toBe(7);
+    expect(await practised(laptop)).toBe(7);
   });
 
   it("is private", async () => {
