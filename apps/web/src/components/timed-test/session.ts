@@ -67,10 +67,16 @@ export interface Keeper {
 }
 
 export interface TestState {
-  phase: "writing" | "elsewhere" | "done";
+  /** `over`: nothing can be written any more, but the server has not said so. */
+  phase: "writing" | "over" | "elsewhere" | "done";
   answers: Record<string, Given | null>;
   later: number[];
   saving: "saved" | "saving" | "offline";
+  /** Answers that are only on this device. */
+  unsent: number;
+  offlineSince: number | null;
+  /** The student wants to hand in, and it is on its way. */
+  isHandingIn: boolean;
   endsAt: number;
   messages: Message[];
   /** Minutes that were added while the page was open. */
@@ -125,6 +131,9 @@ export function createSession({
     answers: { ...paper.answers, ...unsent.answers },
     later: unsent.later ?? paper.later,
     saving: "saved",
+    unsent: Object.keys(unsent.answers).length,
+    offlineSince: null,
+    isHandingIn: false,
     endsAt: paper.endsAt.getTime(),
     messages: paper.messages,
     added: 0,
@@ -139,7 +148,13 @@ export function createSession({
   let isStopped = false;
 
   const set = (changes: Partial<TestState>) => {
-    state = { ...state, ...changes };
+    state = {
+      ...state,
+      ...changes,
+      unsent: Object.keys(unsent.answers).length,
+      offlineSince: unsent.offlineSince,
+      isHandingIn: wantsHandIn?.isTimeOver === false,
+    };
     onChange(state);
   };
   const hasUnsent = () =>
@@ -159,7 +174,8 @@ export function createSession({
     endTimer = setTimeout(
       () => {
         if (state.endsAt - now() > 0) return planEnd();
-        wantsHandIn ??= { isTimeOver: true };
+        wantsHandIn = { isTimeOver: true };
+        set({ phase: "over" });
         void flush();
       },
       Math.min(Math.max(left, 0), 6 * 60 * MINUTE),
@@ -256,6 +272,8 @@ export function createSession({
     const endsAt = answer.endsAt.getTime();
     const added = Math.round((endsAt - state.endsAt) / MINUTE);
     set({
+      // More time can also come when it was over already.
+      phase: "writing",
       endsAt,
       messages: answer.messages,
       added: added > 0 ? state.added + added : state.added,
@@ -289,6 +307,8 @@ export function createSession({
     /** `null` clears an answer. */
     answer(number: number, given: Given | null) {
       if (state.phase !== "writing" || now() >= state.endsAt) return;
+      // Whoever goes on writing has changed their mind about handing in.
+      wantsHandIn = null;
       unsent = {
         ...unsent,
         answers: { ...unsent.answers, [number]: given },
@@ -318,15 +338,21 @@ export function createSession({
         plan(event.kind === "left" ? 0 : PAUSE_MS);
     },
     handIn() {
+      if (state.phase !== "writing") return Promise.resolve();
       wantsHandIn ??= { isTimeOver: false };
+      set({});
       const waiting = running;
       // A save on its way would answer without handing in.
       return waiting ? waiting.then(flush) : flush();
     },
+    goOnWriting() {
+      if (state.phase === "writing") wantsHandIn = null;
+      set({});
+    },
     /** The internet is back, or the page is seen again. */
     wake() {
       planEnd();
-      if (state.phase === "writing") plan(0);
+      if (state.phase === "writing" || state.phase === "over") plan(0);
     },
     stop,
   };

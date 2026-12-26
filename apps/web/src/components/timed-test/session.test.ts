@@ -223,6 +223,8 @@ describe("without internet", () => {
     // The time is over, also here.
     session.answer(3, "too late");
     expect(world.state.answers).not.toHaveProperty("3");
+    expect(world.state).toMatchObject({ phase: "over", unsent: 1 });
+    expect(world.state.offlineSince).not.toBeNull();
     world.isOnline = true;
     await pass(10_000);
     expect(world.state).toMatchObject({
@@ -282,6 +284,22 @@ describe("the end", () => {
     await pass(500);
     expect(world.answers).toEqual({ "1": [1], "2": "x" });
     expect(world.state.phase).toBe("done");
+  });
+
+  it("waits for the internet to hand in, unless one goes on writing", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    world.isOnline = false;
+    void session.handIn();
+    await pass(5_000);
+    expect(world.state).toMatchObject({ phase: "writing", isHandingIn: true });
+    session.answer(1, [0]);
+    expect(world.state.isHandingIn).toBe(false);
+    world.isOnline = true;
+    session.wake();
+    await pass(1_000);
+    expect(world.state.phase).toBe("writing");
+    expect(world.answers).toEqual({ "1": [0] });
   });
 
   it("follows the server and not the clock of the device", async () => {
