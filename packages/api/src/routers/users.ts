@@ -50,6 +50,16 @@ function assertCanAssignRole(actorRole: string, requested: string) {
   }
 }
 
+/** Staff viewing Tutly as somebody else never choose that person's password. */
+function assertOwnSession(session: object | null) {
+  if (session && "impersonatedBy" in session && session.impersonatedBy) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the person themselves can choose this password",
+    });
+  }
+}
+
 const newPasswordSchema = z.string().min(8).max(128);
 
 // Safe user schema - only expose non-sensitive fields
@@ -458,27 +468,11 @@ export const usersRouter = createTRPCRouter({
       // Cross-tenant password reset was previously possible for any instructor.
       await requireManageableUser(ctx, user.id);
 
-      const hashedPassword = await hashPassword(input.newPassword);
-
-      const existingAccountForInstructorReset = await ctx.db.account.findFirst({
-        where: { userId: user.id, providerId: "credential" },
-      });
-
-      if (existingAccountForInstructorReset) {
-        await ctx.db.account.update({
-          where: { id: existingAccountForInstructorReset.id },
-          data: { password: hashedPassword },
-        });
-      } else {
-        await ctx.db.account.create({
-          data: {
-            accountId: user.id,
-            userId: user.id,
-            providerId: "credential",
-            password: hashedPassword,
-          },
-        });
-      }
+      await saveCredentialPassword(
+        ctx.db,
+        user.id,
+        await hashPassword(input.newPassword),
+      );
 
       await ctx.db.session.deleteMany({ where: { userId: user.id } });
 
@@ -494,6 +488,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      assertOwnSession(ctx.session.session);
       const user = ctx.session.user;
       if (input.password !== input.confirmPassword) {
         throw new TRPCError({
@@ -558,6 +553,7 @@ export const usersRouter = createTRPCRouter({
   setInitialPassword: protectedProcedure
     .input(z.object({ newPassword: newPasswordSchema }))
     .mutation(async ({ ctx, input }) => {
+      assertOwnSession(ctx.session.session);
       const user = ctx.session.user;
       if (user.passwordState !== "temporary") {
         throw new TRPCError({
@@ -591,10 +587,6 @@ export const usersRouter = createTRPCRouter({
         user.id,
         await hashPassword(input.newPassword),
       );
-      await ctx.db.user.update({
-        where: { id: user.id },
-        data: { oneTimePasswordUntil: null },
-      });
       // Ends every session, including this one; the person signs in afresh.
       await ctx.db.session.deleteMany({ where: { userId: user.id } });
 
