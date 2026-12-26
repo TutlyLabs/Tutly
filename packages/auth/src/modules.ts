@@ -9,6 +9,10 @@ export const MODULE_DEFAULTS = {
   assistant: false,
   /** Course-outcomes tab in Reports. */
   course_outcomes: false,
+  /** Study rooms of friends. */
+  rooms: true,
+  /** Rooms after 10 pm also for students under 18. */
+  rooms_at_night: false,
 } as const;
 
 export type ModuleName = keyof typeof MODULE_DEFAULTS;

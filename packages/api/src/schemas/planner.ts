@@ -130,6 +130,11 @@ export const focusFieldsSchema = z.object({
   forId: z.string().regex(/^[\w:.~-]{0,110}$/, "Not an id"),
   title: z.string().max(PLAN_LIMITS.title),
   trackerId: planId.nullable(),
+  /** The room it was started in, whose people then see the title. */
+  roomId: z
+    .string()
+    .regex(/^\w{1,40}$/, "Not an id")
+    .nullable(),
   startedAt: z.date().nullable(),
   endsAt: z.date().nullable(),
   lengthSec: z.number().int().min(0).max(PLAN_LIMITS.focusSec),

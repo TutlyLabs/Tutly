@@ -3,6 +3,8 @@ import type { Db } from "@tutly/db";
 import { Prisma } from "@tutly/db/client";
 
 import { isInUse } from "./college-notices/readers";
+import { idempotentId } from "./idempotency";
+import { toMessage } from "./notifications/message";
 
 type Me = Pick<SessionUser, "id" | "role" | "organizationId">;
 
@@ -31,6 +33,48 @@ export async function judgesOf(
     where u.role = 'SUPER_ADMIN' and u.id <> ${writerId} and ${isInUse}
     order by u."createdAt", u.id`;
   return { people: others, isCollege: false };
+}
+
+export const REPORT_EVENT = "CUSTOM_MESSAGE" as const;
+export const REPORTED_HREF = "/community/reported";
+
+/** Stores a report once for each reporter, and tells who judges it. */
+export async function fileReport(
+  db: Db,
+  { id: reporterId, organizationId }: Pick<Me, "id" | "organizationId">,
+  message: { id: string; senderId: string },
+  reason: string,
+): Promise<{ isNew: boolean }> {
+  const messageId = message.id;
+  const { count } = await db.messageReport.createMany({
+    data: { messageId, organizationId, reporterId, reason: reason || null },
+    skipDuplicates: true,
+  });
+  if (count === 0) return { isNew: false };
+
+  const [{ people }, decided] = await Promise.all([
+    judgesOf(db, organizationId, message.senderId),
+    db.messageReport.count({ where: { messageId, decidedAt: { not: null } } }),
+  ]);
+  await db.notification.createMany({
+    data: people
+      .filter(({ id }) => id !== reporterId)
+      .map(({ id }) => ({
+        // More reports of the same message are one notification.
+        id: idempotentId(id, "message-report", `${messageId}:${decided}`),
+        intendedForId: id,
+        eventType: REPORT_EVENT,
+        mediumSent: "NOTIFICATION" as const,
+        message: toMessage(
+          "Somebody reported a message",
+          "Have a look and decide what happens with it.",
+        ),
+        customLink: REPORTED_HREF,
+        causedObjects: { reportedMessageId: messageId },
+      })),
+    skipDuplicates: true,
+  });
+  return { isNew: true };
 }
 
 /** The reports `r` about messages `m` that this person judges. */

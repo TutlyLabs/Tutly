@@ -268,6 +268,7 @@ const NO_SESSION: FocusFields = {
   forId: "",
   title: "",
   trackerId: null,
+  roomId: null,
   startedAt: null,
   endsAt: null,
   lengthSec: 0,

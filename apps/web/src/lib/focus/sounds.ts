@@ -3,8 +3,11 @@
  * licence to ask for. The same numbers come out on every device.
  */
 
-export const SOUND_NAMES = ["rain", "river", "birds", "fan", "night"] as const;
-export type SoundName = (typeof SOUND_NAMES)[number];
+import type { RoomSound } from "@tutly/utils/rooms";
+import { ROOM_SOUNDS } from "@tutly/utils/rooms";
+
+export const SOUND_NAMES = ROOM_SOUNDS;
+export type SoundName = RoomSound;
 
 export const SOUND_RATE = 32_000;
 export const LOOP_SEC = 20;

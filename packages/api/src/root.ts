@@ -6,12 +6,11 @@ import { attendanceRouter } from "./routers/attendance";
 import { bookmarksRouter } from "./routers/bookmarks";
 import { certificatesRouter } from "./routers/certificates";
 import { chatRouter } from "./routers/chat";
-import { collegeNoticesRouter } from "./routers/collegeNotices";
-import { messageReportsRouter } from "./routers/messageReports";
 import { classesRouter } from "./routers/classes";
 import { classPageRouter } from "./routers/classPage";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
 import { collegeRouter } from "./routers/college";
+import { collegeNoticesRouter } from "./routers/collegeNotices";
 import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
@@ -32,6 +31,7 @@ import { leagueRouter } from "./routers/league";
 import { markingRouter } from "./routers/marking";
 import { marksRouter } from "./routers/marks";
 import { menuRouter } from "./routers/menu";
+import { messageReportsRouter } from "./routers/messageReports";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
 import { notificationSettingsRouter } from "./routers/notificationSettings";
@@ -45,6 +45,7 @@ import { profileRouter } from "./routers/profile";
 import { reportRouter } from "./routers/report";
 import { reportsRouter } from "./routers/reports";
 import { reviewsRouter } from "./routers/reviews";
+import { roomsRouter } from "./routers/rooms";
 import { sandboxRouter } from "./routers/sandbox";
 import { savedRouter } from "./routers/saved";
 import { scheduleRouter } from "./routers/schedule";
@@ -107,6 +108,7 @@ export const appRouter = createTRPCRouter({
   notificationSettings: notificationSettingsRouter,
   oauth: oauthRouter,
   ownCourses: ownCoursesRouter,
+  rooms: roomsRouter,
   people: peopleRouter,
   planner: plannerRouter,
   points: pointsRouter,

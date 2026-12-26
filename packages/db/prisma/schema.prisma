@@ -279,6 +279,8 @@ enum GroupType {
   CUSTOM
   /// Notices of a college. Only `lib/college-notices` may read them.
   COLLEGE
+  /// A study room of friends, see `Room`. Never in the lists of the chat.
+  ROOM
 }
 
 enum MemberRole {
@@ -315,8 +317,31 @@ model ChatGroup {
   archivedAt     DateTime?
   members        GroupMember[]
   messages       Message[]
+  room           Room?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+}
+
+/// What a study room has beyond a chat: a link, a time to meet and one timer.
+model Room {
+  groupId    String    @id
+  group      ChatGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  shareKey   String    @unique
+  linkEndsAt DateTime
+  /// "DBMS", and when they meet for it.
+  purpose    String    @default("")
+  startsAt   DateTime?
+  /// Of all together, in a week.
+  goalHours  Int       @default(30)
+  // The timer of everybody. The break follows by itself.
+  startedAt  DateTime?
+  endsAt     DateTime?
+  restSec    Int       @default(300)
+  sound      String?   @db.VarChar(20)
+  /// All devices play from here, so they are at the same second.
+  soundAt    DateTime?
+  /// Who was taken out stays out, with every link.
+  outIds     String[]  @default([])
 }
 
 model GroupMember {
@@ -329,6 +354,10 @@ model GroupMember {
   joinedAt     DateTime   @default(now())
   lastReadAt   DateTime?
   lastTypingAt DateTime?
+  // In a room: whether they come next time, and since when they are there.
+  coming       Boolean?
+  hereSince    DateTime?
+  hereAt       DateTime?
 
   @@unique([groupId, userId])
   @@index([userId])
@@ -1892,6 +1921,8 @@ model FocusSession {
   // Its name then. The todo may be deleted later.
   title     String  @default("")
   trackerId String? @db.VarChar(100)
+  // The room it was started in. Only then the others see its name.
+  roomId    String? @db.VarChar(40)
 
   startedAt DateTime?
   // Moves when it is paused or gets longer.
@@ -1915,4 +1946,5 @@ model FocusSession {
 
   @@id([userId, id])
   @@index([userId, revision])
+  @@index([roomId, startedAt])
 }

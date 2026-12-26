@@ -2,29 +2,22 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "@tutly/db";
-import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
 import type { Classroom } from "./harness/factories";
-import type { Answer, Known, Procedure } from "./harness/procedures";
+import type { Known, Procedure } from "./harness/procedures";
 import type { Api } from "./harness/session";
+import type { Walk } from "./harness/walk";
 import { askEverything } from "./harness/assistant";
-import { createWorld } from "./harness/engagement";
 import {
   createClass,
   createClassroom,
   createCourse,
-  createUser,
   enroll,
 } from "./harness/factories";
 import { useFeatureSwitches } from "./harness/feature-switches";
-import {
-  asksFor,
-  call,
-  hasChanged,
-  inputFor,
-  procedures,
-} from "./harness/procedures";
+import { asksFor, call, inputFor, procedures } from "./harness/procedures";
 import { as } from "./harness/session";
+import { changed, createWalk, queries, told } from "./harness/walk";
 
 /**
  * A course that students make for themselves is private. This walks through
@@ -57,126 +50,30 @@ const ABOUT_OTHER_THINGS = new Set([
   "ownCourses.get",
   "ownCourses.shared",
   "planner.shared",
+  // One room, for its members.
+  "rooms.get",
+  "rooms.invite",
+  "rooms.messages",
 ]);
 
 /** The ids of a course, a class and a video, by the names they are asked with. */
 const IDS = ["id", "courseId", "classId", "videoId", "objectId"];
 const LISTS = ["courseIds", "intoCourseIds", "classIds"];
 
-const queries = procedures.filter(({ type }) => type === "query");
 const TITLE = "Zither from the beginning";
-const DEPARTMENT = "Physics";
-const NEW_WITH_EVERY_CALL =
-  /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.]+Z/g;
 
 useFeatureSwitches("shared");
 
 let room: Classroom;
 let apis: Record<string, Api>;
 let owner: Api;
-/** Everything a caller could know, one set for each meaning of "id". */
-let college: Known[];
+let walk: (through?: Procedure[]) => Promise<Walk>;
 
 beforeAll(async () => {
   room = await createClassroom();
-  const { organization, course, cls, assignment, student, mentor } = room;
-  const [admin, superAdmin] = await Promise.all([
-    createUser(organization, { role: "ADMIN" }),
-    createUser(null, { role: "SUPER_ADMIN" }),
-  ]);
-  const { switchOn } = await createWorld();
-  await switchOn([...ENGAGEMENT_FEATURES], { courseId: course.id });
-  const people = {
-    instructor: room.instructor,
-    mentor,
-    admin,
-    superAdmin,
-    classmate: room.classmate,
-  };
-  apis = Object.fromEntries(
-    await Promise.all(
-      Object.entries(people).map(async ([name, user]) => [
-        name,
-        await as(user, { isUnlimited: true }),
-      ]),
-    ),
-  ) as Record<string, Api>;
-  owner = await as(student, { isUnlimited: true });
-
-  // A department needs two courses.
-  const second = await createCourse(room.instructor);
-  await db.course.updateMany({
-    where: { id: { in: [course.id, second.id] } },
-    data: { department: DEPARTMENT },
-  });
-
-  const known = {
-    department: DEPARTMENT,
-    courseId: course.id,
-    fromCourseId: course.id,
-    intoCourseIds: [second.id],
-    classId: cls.id,
-    videoId: cls.videoId,
-    assignmentId: assignment.id,
-    attachmentId: assignment.id,
-    organizationId: organization.id,
-    orgId: organization.id,
-    userId: student.id,
-    studentId: student.id,
-    username: student.username,
-    studentUsername: student.username,
-    mentorUsername: mentor.username,
-    from: new Date("2026-01-01"),
-    to: new Date("2027-12-31"),
-    weekKey: "2026-12-14",
-    // What somebody would look for.
-    query: TITLE,
-    search: TITLE,
-    q: TITLE,
-  };
-  college = [course, cls, assignment, organization, student].map(({ id }) => ({
-    ...known,
-    id,
-  }));
-  // The group of a mentor is asked for by name.
-  college.push({ ...known, id: course.id, username: mentor.username });
-  // Some ask for a name under "userId".
-  college.push({ ...known, id: course.id, userId: student.username });
+  ({ apis, walk } = await createWalk(room, TITLE));
+  owner = await as(room.student, { isUnlimited: true });
 });
-
-const inputsOf = (procedure: Procedure) => {
-  const inputs = college.map((known) => inputFor(procedure, known));
-  const texts = inputs.map((input) => JSON.stringify(input));
-  return inputs.filter((_, index) => texts.indexOf(texts[index]) === index);
-};
-
-type Walk = Map<string, Answer>;
-
-/** The answers of every query to every person, by "person procedure number". */
-async function walk(through = queries): Promise<Walk> {
-  const answers: Walk = new Map();
-  await Promise.all(
-    Object.entries(apis).map(async ([name, api]) => {
-      for (const procedure of through)
-        for (const [index, input] of inputsOf(procedure).entries())
-          answers.set(
-            `${name} ${procedure.path} ${index}`,
-            await call(api, procedure, input),
-          );
-    }),
-  );
-  return answers;
-}
-
-const changed = (first: Walk, second: Walk, after: Walk) => [
-  ...new Set(
-    [...after]
-      .filter(([key, answer]) =>
-        hasChanged(first.get(key), second.get(key), answer),
-      )
-      .map(([key]) => key.split(" ").slice(0, 2).join(" ")),
-  ),
-];
 
 /** What the owner has pages for; these would change or end the course. */
 const WITH_A_PAGE = new Set([
@@ -253,10 +150,6 @@ async function makePersonal() {
   });
   return { ...ids, taken };
 }
-
-/** The same words for both; a new row has its own id and time. */
-const told = (answer: Answer) =>
-  JSON.stringify(answer).replace(NEW_WITH_EVERY_CALL, "NEW");
 
 /** A course of the college with the same things in it. */
 async function makeControl() {

@@ -48,6 +48,10 @@
       "types": "./src/planner/index.ts",
       "default": "./src/planner/index.ts"
     },
+    "./rooms": {
+      "types": "./src/rooms.ts",
+      "default": "./src/rooms.ts"
+    },
     "./same-work": {
       "types": "./src/same-work.ts",
       "default": "./src/same-work.ts"

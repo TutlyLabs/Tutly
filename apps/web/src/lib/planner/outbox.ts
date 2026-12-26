@@ -62,6 +62,7 @@ const EMPTY: { [K in Kind]: Fields<K> } = {
     forId: "",
     title: "",
     trackerId: null,
+    roomId: null,
     startedAt: null,
     endsAt: null,
     lengthSec: 0,
