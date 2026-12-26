@@ -6,7 +6,7 @@ import { db } from "@tutly/db";
 import type { Classroom, TestUser } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { expectDenied, expectError } from "./harness/expect";
-import { createClassroom } from "./harness/factories";
+import { createClassroom, createCourse } from "./harness/factories";
 import { storedObjects, uploadTo } from "./harness/object-store";
 import { fakeService, SERVICE_SECRET, VIDEO_WORKER } from "./harness/services";
 import { as } from "./harness/session";
@@ -69,6 +69,29 @@ describe("uploading a class video", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.headers.get("x-worker-secret")).toBe(SERVICE_SECRET);
     expect(await calls[0]?.json()).toEqual({ videoId, rawObjectKey });
+  });
+
+  it("can belong to classes of two batches before it has arrived", async () => {
+    const calls = fakeService(VIDEO_WORKER);
+    const batch = await createCourse(room.instructor);
+    const { videoId } = await upload();
+    const first = await addToCourse(videoId);
+    const second = await instructor.classes.createClass({
+      courseId: batch.id,
+      classTitle: "Recorded class",
+      videoLink: null,
+      videoType: "HLS",
+      videoId,
+    });
+    await instructor.videos.uploadComplete({ videoId });
+    expect(calls).toHaveLength(1);
+    const { status, class: classes } = await findVideo(videoId);
+    expect(status).toBe("PROCESSING");
+    expect(classes.map(({ id }) => id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    );
+    // The form was left, but the class needs the video now.
+    await expect(instructor.videos.abandon({ videoId })).rejects.toThrow();
   });
 
   it("is refused before a file has arrived", async () => {
