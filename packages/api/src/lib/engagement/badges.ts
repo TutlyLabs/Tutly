@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Db } from "@tutly/db";
+import type { Prisma } from "@tutly/db/client";
 import type { BadgeId } from "@tutly/utils/engagement";
 import {
   BADGE_IDS,
@@ -36,6 +37,11 @@ const storedSchema = z.partialRecord(
 
 const readStored = (value: unknown): EarnedBadges =>
   storedSchema.catch({}).parse(value ?? {});
+
+const toStored = (badges: EarnedBadges): Prisma.InputJsonObject =>
+  Object.fromEntries(
+    Object.entries(badges).map(([id, badge]) => [id, { ...badge }]),
+  );
 
 /** What a student has earned so far, without looking for more. */
 export async function storedBadges(
@@ -201,15 +207,16 @@ async function factsOf(
 export async function badgesOf(db: Db, student: Student, now: Date) {
   const tallies = tallyBadges(await factsOf(db, student, now), dayKeyOf(now));
   const stored = await storedBadges(db, student.id);
-  let { badges, hasChanged } = mergeBadges(stored, tallies, now);
-  if (hasChanged) {
+  const found = mergeBadges(stored, tallies, now);
+  let { badges } = found;
+  if (found.hasChanged) {
     badges = await withStudents(db, [student.id], async (tx) => {
       const latest = await storedBadges(tx, student.id);
       const merged = mergeBadges(latest, tallies, now).badges;
       await tx.profile.upsert({
         where: { userId: student.id },
-        create: { userId: student.id, badges: merged },
-        update: { badges: merged },
+        create: { userId: student.id, badges: toStored(merged) },
+        update: { badges: toStored(merged) },
       });
       return merged;
     });
@@ -248,6 +255,9 @@ export async function markBadgesSeen(
       const badge = badges[id];
       if (badge) badges[id] = { ...badge, isSeen: true };
     }
-    await tx.profile.updateMany({ where: { userId }, data: { badges } });
+    await tx.profile.updateMany({
+      where: { userId },
+      data: { badges: toStored(badges) },
+    });
   });
 }
