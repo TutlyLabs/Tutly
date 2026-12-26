@@ -85,6 +85,31 @@ export async function readFilesMap(prefix: string): Promise<FilesMap | null> {
   return found ? out : null;
 }
 
+const AT_ONCE = 16;
+
+async function forEach<T>(items: T[], work: (item: T) => Promise<void>) {
+  const left = items.values();
+  const worker = async () => {
+    for (const item of left) await work(item);
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+}
+
+/** Copies files as they are stored, and leaves other files in `to` alone. */
+export async function copyFiles(
+  folders: { from: string; to: string }[],
+): Promise<void> {
+  const disk = getDisk();
+  const files: { from: string; to: string }[] = [];
+  await forEach(folders, async ({ from, to }) => {
+    for await (const obj of iterAll(from)) {
+      if (!obj.isFile) continue;
+      files.push({ from: obj.key, to: to + obj.key.slice(from.length) });
+    }
+  });
+  await forEach(files, ({ from, to }) => disk.copy(from, to));
+}
+
 export async function existsAtPrefix(prefix: string): Promise<boolean> {
   for await (const obj of iterAll(prefix)) {
     if (obj.isFile) return true;

@@ -1,4 +1,7 @@
 import { installGracefulShutdown } from "./graceful-shutdown.mjs";
+import { requireSecrets } from "./require-secrets.mjs";
+
+requireSecrets();
 
 installGracefulShutdown({
   drainMs: Number(process.env.SHUTDOWN_DRAIN_MS ?? 10_000),

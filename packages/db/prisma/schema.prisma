@@ -811,6 +811,8 @@ model submission {
   overallFeedback    String?
   // Who agreed that the student may show this feedback. A new text needs a new yes.
   feedbackSharedById String?
+  // Languages and libraries the code uses; null until a job has read it.
+  skills             Json?
 
   editTime DateTime @default(dbgenerated("(NOW() + '15 minutes'::interval)"))
 

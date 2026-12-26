@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { TRPCContext } from "../trpc";
 import { requireAssignmentReadAccess, requireUser } from "../lib/authorization";
-import { draftFilesSchema, saveDraft } from "../lib/drafts";
+import { ASSIGNMENT_DRAFT, draftFilesSchema, saveDraft } from "../lib/drafts";
 import { featuresOfMyCourses, isFeatureOn } from "../lib/engagement/features";
 import { assignmentIdSchema } from "../schemas/common";
 import { okSchema } from "../schemas/engagement";
@@ -16,11 +16,9 @@ const placeSchema = z.union([
   }),
 ]);
 
-const ASSIGNMENT = "assignment:";
-
 const keyOf = (place: z.infer<typeof placeSchema>) =>
   "assignmentId" in place
-    ? `${ASSIGNMENT}${place.assignmentId}`
+    ? `${ASSIGNMENT_DRAFT}${place.assignmentId}`
     : `free:${place.template}`;
 
 const FEATURE = "engagement.playgroundDrafts";
@@ -105,7 +103,9 @@ export const draftsRouter = createTRPCRouter({
         select: { key: true, updatedAt: true },
       });
       const assignmentIdOf = (key: string) =>
-        key.startsWith(ASSIGNMENT) ? key.slice(ASSIGNMENT.length) : null;
+        key.startsWith(ASSIGNMENT_DRAFT)
+          ? key.slice(ASSIGNMENT_DRAFT.length)
+          : null;
       const assignments = await ctx.db.attachment.findMany({
         where: {
           id: { in: drafts.flatMap(({ key }) => assignmentIdOf(key) ?? []) },

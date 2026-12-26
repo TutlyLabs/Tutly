@@ -23,10 +23,22 @@ export const menuRouter = createTRPCRouter({
       OR: [{ course }, { courseId: null, class: { course } }],
     };
 
+    // Like the page itself: a course that is over leaves nothing to do.
+    const isRunning = { OR: [{ endDate: null }, { endDate: coming }] };
+    const running: Prisma.CourseWhereInput = {
+      isPublished: true,
+      ...isRunning,
+      enrolledUsers: { some: { username, ...isRunning } },
+    };
+
     const [openWork, liveClass, dueDate, holiday] = await Promise.all([
       ctx.db.attachment.count({
         where: {
-          ...assignment,
+          attachmentType: "ASSIGNMENT",
+          OR: [
+            { course: running },
+            { courseId: null, class: { course: running } },
+          ],
           submissions: {
             none: { enrolledUser: { username }, status: "SUBMITTED" },
           },

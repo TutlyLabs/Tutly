@@ -67,6 +67,7 @@ describe("leagues against a real database", () => {
   const membersOf = (weekKey: string) =>
     db.leagueMember.findMany({
       where: { weekKey, organizationId: world.organizationId },
+      orderBy: { userId: "asc" },
       select: {
         userId: true,
         group: true,
@@ -77,13 +78,39 @@ describe("leagues against a real database", () => {
       },
     });
 
-  beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: ist(WEDNESDAY) });
+  const newCollege = async () => {
     world = await createWorld();
     await world.switchOn(
       ["engagement.points", "engagement.league", "engagement.groupBoards"],
       { courseId: world.courseId },
     );
+  };
+
+  /** Ten students of last term played in two weeks, which opens the league. */
+  const openLeague = async () => {
+    const { organizationId } = world;
+    const players = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        world.addPerson("STUDENT", organizationId),
+      ),
+    );
+    await db.leagueMember.createMany({
+      data: ["2026-06-01", "2026-06-08"].flatMap((weekKey) =>
+        players.map(({ id: userId }) => ({
+          userId,
+          weekKey,
+          organizationId,
+          group: 1,
+          finalPoints: 3,
+        })),
+      ),
+    });
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: ist(WEDNESDAY) });
+    await newCollege();
+    await openLeague();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -111,6 +138,79 @@ describe("leagues against a real database", () => {
         joined: 1,
         needed: 5,
       });
+    });
+
+    it("opens after two weeks in a row with ten players", async () => {
+      await newCollege();
+      const students = await addStudents(10);
+      const api = as(students[0]!);
+      const weeks = Array.from({ length: 7 }, (_, index) =>
+        addDays(MONDAY, 7 * index),
+      );
+      /** What the first student sees after `count` students played. */
+      const week = async (index: number, count: number) => {
+        vi.setSystemTime(ist(weeks[index]!));
+        await play(students.slice(0, count), weeks[index]);
+        await closeWeeks(db, new Date(), world.organizationId);
+        return api.current();
+      };
+      expect(await week(0, 10)).toEqual({
+        status: "NOT_OPEN",
+        weekKey: MONDAY,
+        endsAt: ist(NEXT_MONDAY, "00:00"),
+        points: 10,
+        tier: { level: 1, name: "Bronze" },
+        nextTier: { level: 2, name: "Silver" },
+        goodWeeks: 0,
+        neededWeeks: 2,
+        neededPlayers: 10,
+      });
+      expect(await week(1, 9)).toMatchObject({
+        status: "NOT_OPEN",
+        goodWeeks: 1,
+      });
+      expect(await week(2, 10)).toMatchObject({
+        status: "NOT_OPEN",
+        goodWeeks: 0,
+      });
+      expect(await week(3, 10)).toMatchObject({
+        status: "NOT_OPEN",
+        goodWeeks: 1,
+      });
+      expect(await api.lastResult()).toBeNull();
+      expect(await week(4, 10)).toMatchObject({
+        status: "JOINED",
+        tier: { level: 1 },
+      });
+      // Nobody saw the weeks before, so they have no result and moved nobody.
+      expect(await api.lastResult()).toBeNull();
+      expect((await api.history({})).items).toEqual([]);
+      const unseen = await db.leagueMember.count({
+        where: { organizationId: world.organizationId, movedUp: true },
+      });
+      expect(unseen).toBe(0);
+
+      expect(await week(5, 3)).toMatchObject({
+        status: "TOO_FEW",
+        tier: { level: 2 },
+      });
+      expect(await api.lastResult()).toMatchObject({ result: { place: 1 } });
+      expect(await week(6, 0)).toMatchObject({ status: "NOT_JOINED" });
+      expect((await api.history({})).items).toHaveLength(2);
+    });
+
+    it("lets students who joined earn on without waiting for others", async () => {
+      const [joined] = await addStudents(1);
+      await play([joined!]);
+      const { organizationId } = world;
+      await db.$transaction(async (tx) => {
+        await tx.$executeRaw`
+          select pg_advisory_xact_lock(
+            hashtextextended(${`league:${organizationId}`}, 0)
+          )`;
+        await joinLeague(db, organizationId, new Date(), [joined!.id]);
+      });
+      expect(await membersOf(MONDAY)).toHaveLength(1);
     });
 
     it("shows exact places, ties, gaps and movement", async () => {

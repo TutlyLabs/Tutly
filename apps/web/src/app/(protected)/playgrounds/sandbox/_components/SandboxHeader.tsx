@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
+import { DraftStatus } from "@/app/(protected)/playgrounds/_components/drafts/DraftStatus";
 import SubmitAssignment from "@/app/(protected)/playgrounds/_components/SubmitAssignment";
 import { templates } from "@/app/(protected)/playgrounds/templetes";
 import { api } from "@/trpc/react";
@@ -233,6 +234,7 @@ export function SandboxHeader({
           </>
         )}
 
+        <DraftStatus projectName={templateName} />
         {assignmentId && !isEditingTemplate && (
           <SubmitAssignment
             currentUser={currentUser}

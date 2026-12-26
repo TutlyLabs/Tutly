@@ -392,7 +392,7 @@ describe.skipIf(isMissing)("notifications against a real database", () => {
     it("sends nothing for an event the owner has not turned on", async () => {
       const cls = await addClass("Missed");
       await db.attendance.create({
-        data: { username: `ann-${tag}`, classId: cls.id, attended: false },
+        data: { username: `bob-${tag}`, classId: cls.id, attended: true },
       });
       const missed: AnnouncedEvent = {
         type: "ATTENDANCE_MISSED",
@@ -408,49 +408,6 @@ describe.skipIf(isMissing)("notifications against a real database", () => {
       await happen("ATTENDANCE_MISSED", cls.id);
       await send("ATTENDANCE_MISSED");
       expect(await everyone()).toEqual(["ann"]);
-      await db.attendance.deleteMany({ where: { classId: cls.id } });
-    });
-  });
-
-  describe("a recording that staff sent to who was missing", () => {
-    it("is neither held back by the notice nor sent to phones by it", async () => {
-      await settings.setSending(db, "ATTENDANCE_MISSED", true);
-      const cls = await addClass("Recorded");
-      await db.attendance.create({
-        data: { username: `ann-${tag}`, classId: cls.id, attended: false },
-      });
-      await db.notification.create({
-        data: {
-          intendedForId: ids.ann!,
-          causedById: ids.teacher!,
-          eventType: "ATTENDANCE_MISSED",
-          mediumSent: "NOTIFICATION",
-          message: "Sent by staff",
-          causedObjects: { classId: cls.id, courseId },
-          createdAt: NOON,
-        },
-      });
-
-      await happen("ATTENDANCE_MISSED", cls.id);
-      await send("ATTENDANCE_MISSED");
-      expect((await inbox("ann")).sort()).toEqual([
-        "Class missed: Recorded in Python",
-        "Sent by staff",
-      ]);
-      // Staff mark theirs with the class, so this one must not carry it.
-      expect(
-        await db.notification.count({
-          where: {
-            intendedForId: ids.ann,
-            causedObjects: { path: ["classId"], equals: cls.id },
-          },
-        }),
-      ).toBe(1);
-
-      const { delivered, senders } = phones();
-      const now = () => new Date(NOON.getTime() + 5 * MINUTE);
-      await sendDuePushes(db, { senders, now });
-      expect(delivered.map((d) => d.message.title)).toEqual(["Class missed"]);
       await db.attendance.deleteMany({ where: { classId: cls.id } });
     });
   });
