@@ -8,12 +8,14 @@ import {
   CodeXml,
   Database,
   FlaskConical,
+  Globe,
   Languages,
   Music,
   Palette,
   Scale,
   School,
   Sigma,
+  Stethoscope,
 } from "lucide-react";
 
 import { isAboutCode } from "@tutly/utils/about-code";
@@ -66,6 +68,13 @@ const SUBJECTS: {
       /\b(english|hindi|telugu|tamil|kannada|malayalam|marathi|bengali|urdu|sanskrit|french|german|spanish|japanese|languages?|grammar|ielts|toefl|communication skills)\b/i,
   },
   {
+    subject: "health",
+    name: "Nursing and health",
+    icon: Stethoscope,
+    words:
+      /\b(nursing|nurses?|midwife(ry)?|gnm|anm|medical|medicine|mbbs|clinical|patients?|pharmac(y|ology)|physiotherapy|healthcare|(community|public|mental|child) health|first aid)\b/i,
+  },
+  {
     subject: "maths",
     name: "Maths",
     icon: Sigma,
@@ -77,6 +86,13 @@ const SUBJECTS: {
     name: "Law",
     icon: Scale,
     words: /\b(laws?|legal|constitution(al)?|jurisprudence)\b/i,
+  },
+  {
+    subject: "world",
+    name: "Geography and history",
+    icon: Globe,
+    words:
+      /\b(geography|history|civics|political science|social (studies|sciences?))\b/i,
   },
   {
     subject: "science",
