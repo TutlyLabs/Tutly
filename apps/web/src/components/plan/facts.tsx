@@ -44,6 +44,8 @@ export const stepsDone = ({ steps }: Entry) =>
 
 function workFacts(work: WorkItem, now: Date, showCourse: boolean) {
   const { kind, classNumber, title, heldAt, tests, due, course } = work;
+  // Its number stands in front of the row.
+  if (work.isOwn) return [`${course.title}, your own course`];
   const ownNumber = kind === "ASSIGNMENT" ? null : numberInTitle(title);
   return [
     classNumber !== null && ownNumber === null && `Class ${classNumber}`,

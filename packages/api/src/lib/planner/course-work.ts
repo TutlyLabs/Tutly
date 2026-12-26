@@ -110,6 +110,7 @@ async function workOfCourse(
         title: item.title,
         classNumber: item.number,
         course: ref,
+        isOwn: false,
         heldAt: item.date,
         endsAt: null,
         due: null,
@@ -133,6 +134,7 @@ async function workOfCourse(
       title: item.title,
       classNumber: item.classNumber,
       course: ref,
+      isOwn: false,
       heldAt: item.givenAt,
       endsAt: null,
       // A due date without a time lasts all day.
@@ -192,6 +194,7 @@ async function liveClasses(
     kind: "LIVE",
     classNumber: null,
     course: course!,
+    isOwn: false,
     heldAt: startTime,
     endsAt: endOf({ type: "LIVE", startTime, endTime }),
     due: null,

@@ -291,6 +291,9 @@ describe("the daily list", () => {
       (await api.planner.courseWork()).items
         .filter(({ course }) => course.id === courseId)
         .map(({ classNumber, doneAt }) => [classNumber, doneAt !== null]);
+    expect((await api.planner.courseWork()).items).toContainEqual(
+      expect.objectContaining({ title: "About tables", isOwn: true }),
+    );
     expect(await own()).toEqual([[1, false]]);
     await api.classPage.setDone({ classId: classes[0]!.id, done: true });
     expect(await own()).toEqual([[1, true]]);
