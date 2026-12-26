@@ -18,6 +18,7 @@ import { runningCourses } from "./home/teaching";
 import { withLock } from "./idempotency";
 import { HAS_OWN_POINTS, IS_MARKED } from "./marked";
 import { SELF_REPORTED_TEST_TRIGGER } from "./submission-rules";
+import { feedbackChange } from "./submission-writes";
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role">;
 
@@ -287,6 +288,7 @@ interface QueueRow
   testScore: number | null;
   testMax: number | null;
   words: string | null;
+  mayShow: boolean;
   link: string | null;
   attempt: number;
   attempts: number;
@@ -322,6 +324,7 @@ export async function markingQueue(
         ${IS_MARKED} as "isMarked", not ${HAS_OWN_POINTS} as "isByTests",
         own.score as own, t.score as "testScore", t."maxScore" as "testMax",
         s."overallFeedback" as words, s."submissionLink" as link,
+        s."feedbackSharedById" is not null as "mayShow",
         (row_number() over (
           partition by s."enrolledUserId" order by s."submissionDate", s.id
         ))::int as attempt,
@@ -361,6 +364,7 @@ export async function markingQueue(
           ? null
           : { score: row.testScore, maxScore: row.testMax },
       words: row.words ?? "",
+      mayShow: row.mayShow,
       link: row.link,
       attempt: row.attempt,
       attempts: row.attempts,
@@ -390,7 +394,7 @@ export function saveMark(
   db: Db,
   viewer: Viewer,
   submission: { id: string; attachmentId: string },
-  { score: wanted, words }: SaveMark,
+  { score: wanted, words, mayShow }: SaveMark,
   now = new Date(),
 ) {
   const submissionId = submission.id;
@@ -427,9 +431,18 @@ export function saveMark(
       },
       update: review,
     });
+    const stored = await tx.submission.findUniqueOrThrow({
+      where: { id: submissionId },
+      select: { overallFeedback: true },
+    });
     await tx.submission.update({
       where: { id: submissionId },
-      data: { overallFeedback: feedback },
+      data: {
+        ...feedbackChange(stored, feedback),
+        ...(mayShow !== undefined && {
+          feedbackSharedById: mayShow && feedback ? viewer.id : null,
+        }),
+      },
     });
     const isNew = score !== null && score !== before;
     if (isNew) {
