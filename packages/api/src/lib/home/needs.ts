@@ -20,7 +20,7 @@ export interface NeedScope {
  * Students who handed something in before, but none of the last three
  * assignments that are at least a week old, and nothing newer either.
  */
-function stoppedHandingIn(db: Db, courseIds: string[], now: Date) {
+export function stoppedHandingIn(db: Db, courseIds: string[], now: Date) {
   const weekAgo = new Date(now.getTime() - WEEK_MS);
   return db.$queryRaw<
     { courseId: string; username: string; lastWork: string }[]
@@ -56,6 +56,12 @@ interface Candidate {
   rank: number;
 }
 
+/** Missed enough classes to ask, but not gone for long. */
+export const hasJustStarted = ({ missedInARow, attended }: History) =>
+  missedInARow >= MISSED_IN_A_ROW &&
+  missedInARow <= JUST_STARTED &&
+  attended > 0;
+
 async function historiesOf(
   db: Db,
   { courseIds, mentorUsername }: NeedScope,
@@ -89,12 +95,11 @@ export async function studentNeeds(
   const lastWorkOf = new Map(stopped.map((row) => [keyOf(row), row.lastWork]));
 
   const found = histories.flatMap((student): Candidate[] => {
-    const { missedInARow: inARow, attended } = student;
+    const { missedInARow: inARow } = student;
     const lastWork = lastWorkOf.get(keyOf(student));
     const isMissing = inARow >= MISSED_IN_A_ROW;
-    const isRecent = isMissing && inARow <= JUST_STARTED && attended > 0;
     const missed = { kind: "MISSED", inARow } as const;
-    if (isRecent) return [{ student, reason: missed, rank: 0 }];
+    if (hasJustStarted(student)) return [{ student, reason: missed, rank: 0 }];
     if (lastWork !== undefined) {
       const reason = { kind: "STOPPED", lastWork } as const;
       return [{ student, reason, rank: isMissing ? 2 : 1 }];

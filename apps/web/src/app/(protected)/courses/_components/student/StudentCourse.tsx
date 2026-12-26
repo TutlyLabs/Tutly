@@ -1,15 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
-import { toast } from "@tutly/ui/toast";
 
 import {
   ClassRow,
   type Outline,
   type OutlineClass,
 } from "@/components/learn/ClassRow";
+import { MessageButton } from "@/components/learn/MessageButton";
 import { WorkRow } from "@/components/learn/WorkRow";
 import { useHeading } from "@/components/shell/heading";
 import { api } from "@/trpc/react";
@@ -259,25 +258,6 @@ function People({ outline: { teacher, mentor } }: { outline: Outline }) {
         ))}
       </Rows>
     </Section>
-  );
-}
-
-function MessageButton({ userId, name }: { userId: string; name: string }) {
-  const router = useRouter();
-  const open = api.chat.createOrGetDM.useMutation({
-    onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
-    onError: () => toast.failed("open the chat"),
-  });
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      disabled={open.isPending}
-      aria-label={`Message ${name}`}
-      onClick={() => open.mutate({ targetUserId: userId })}
-    >
-      Message
-    </Button>
   );
 }
 

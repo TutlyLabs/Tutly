@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayName, dueWords, fullDate, timeOfDay } from "./when";
+import { dayName, dayParts, dueWords, fullDate, timeOfDay } from "./when";
 
 // Thursday 17 December 2026, 7:30 pm in India
 const now = new Date("2026-12-17T14:00:00Z");
@@ -17,6 +17,21 @@ describe("dayName", () => {
     ["2027-01-04T06:00:00Z", "4 January 2027"],
   ])("%s is %s", (iso, words) => {
     expect(dayName(at(iso), now)).toBe(words);
+  });
+});
+
+describe("dayParts", () => {
+  it.each([
+    ["2026-12-17T18:00:00Z", ["17", "today", "Thursday", true]],
+    ["2026-12-16T18:00:00Z", ["16", "yesterday", "Wednesday", false]],
+    ["2026-12-12T06:00:00Z", ["12", "Saturday", "December", false]],
+  ])("%s", (iso, [number, name, detail, isToday]) => {
+    expect(dayParts(at(iso as string), now)).toEqual({
+      number,
+      name,
+      detail,
+      isToday,
+    });
   });
 });
 

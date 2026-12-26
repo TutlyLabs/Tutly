@@ -107,7 +107,7 @@ export async function attendanceOverview(
   const isListed = Prisma.sql`(r.username, h."courseId") in (
     select username, "courseId" from students
   )`;
-  const [counts, classes] = await Promise.all([
+  const [counts, rows] = await Promise.all([
     db.$queryRaw<{ courseId: string; students: number }[]>`
       with ${students}
       select "courseId", count(*)::int as students
@@ -136,11 +136,11 @@ export async function attendanceOverview(
           from jsonb_array_elements(coalesce(h.report->'open', '[]')) name
         ) as open
       from held h left join counted c on c."classId" = h.id
-      where h."heldAt" <= ${now}
       order by h."heldAt" desc, h.id desc`,
   ]);
+  const numbers = classNumbers([...rows].reverse());
+  const classes = rows.filter(({ heldAt }) => heldAt <= now);
 
-  const numbers = classNumbers([...classes].reverse());
   const studentsOf = new Map(
     counts.map(({ courseId, students: count }) => [courseId, count]),
   );
