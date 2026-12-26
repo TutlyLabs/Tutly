@@ -158,6 +158,8 @@ export const saveExerciseSchema = z.object({
   tests: testsSchema,
   /** No assignment: without marks, and only in the list to practise. */
   isOnlyPractice: z.boolean().default(false),
+  /** A new one that began with an earlier one of the teacher. */
+  copyOf: assignmentIdSchema.nullable().default(null),
 });
 export type SaveExercise = z.infer<typeof saveExerciseSchema>;
 
