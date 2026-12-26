@@ -122,10 +122,10 @@ export function paperProblems(paper: Paper): string[] {
   if (items.length > PAPER_LIMITS.items)
     problems.push(`At most ${PAPER_LIMITS.items} questions are possible`);
   if (new Set(items.map((item) => item.id)).size !== items.length)
-    problems.push("Two questions of the paper have the same id");
+    problems.push("Two questions of the test have the same id");
   const sources = items.map((item) => item.question ?? item.exercise);
   if (new Set(sources).size !== sources.length)
-    problems.push("The same question is in the paper twice");
+    problems.push("The same question is in the test twice");
 
   paper.parts.forEach((part, index) => {
     const name = part.title?.trim() || `Part ${index + 1}`;
