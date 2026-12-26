@@ -16,15 +16,20 @@ function httpStatusOf(error: unknown): number | undefined {
     : undefined;
 }
 
+/** The session check shows the page for it, so it never needs a message. */
+const isPasswordMissing = (error: unknown) =>
+  error instanceof Error && error.message === "PASSWORD_CHANGE_REQUIRED";
+
 // Queries render their own empty/error states, so only mutations toast by
 // default. Both caches still stop the silent-failure case where a call site
 // forgets `onError`.
 function reportError(error: unknown) {
-  if (typeof window !== "undefined") toast.report(error);
+  if (typeof window === "undefined" || isPasswordMissing(error)) return;
+  toast.report(error);
 }
 
 export interface CreateQueryClientOptions {
-  /** Called on any 401 so the app can re-check the session. */
+  /** Re-checks the session: after a 401, or when a new password is due. */
   onUnauthorized?: () => void;
 }
 
@@ -32,7 +37,9 @@ export const createQueryClient = ({
   onUnauthorized,
 }: CreateQueryClientOptions = {}) => {
   const checkUnauthorized = (error: unknown) => {
-    if (httpStatusOf(error) === 401) onUnauthorized?.();
+    if (httpStatusOf(error) === 401 || isPasswordMissing(error)) {
+      onUnauthorized?.();
+    }
   };
 
   return new QueryClient({
