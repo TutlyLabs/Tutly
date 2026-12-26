@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { submissionMode } from "@tutly/db/browser";
+
 import type { SandpackTemplate } from "../template-policy";
 import { isTemplateOnly, mergeForAudience } from "../template-policy";
 
@@ -30,12 +32,24 @@ const TEMPLATE_OF: Partial<Record<string, string>> = {
 };
 
 /** Work of these kinds is code that runs in the browser. */
-export const RUNS_IN_BROWSER = ["HTML_CSS_JS", "REACT", "SANDBOX"];
+export const RUNS_IN_BROWSER: submissionMode[] = [
+  "HTML_CSS_JS",
+  "REACT",
+  "SANDBOX",
+];
 
 const codeOf = (file: unknown) =>
   typeof file === "string"
     ? file
     : String((file as { code?: unknown } | null)?.code ?? "");
+
+/** Files in any of the shapes they are stored in, as plain texts. */
+export const textsOf = (files: unknown): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries((files ?? {}) as Record<string, unknown>).map(
+      ([path, file]) => [path, codeOf(file)],
+    ),
+  );
 
 /**
  * The student's code on top of the starter files. Tests, solutions and hidden
@@ -47,9 +61,7 @@ export function projectOf(
   handedIn: Record<string, unknown>,
 ): Project {
   const starter = template?.files ?? {};
-  const own = Object.fromEntries(
-    Object.entries(handedIn).map(([path, file]) => [path, codeOf(file)]),
-  );
+  const own = textsOf(handedIn);
   const merged = mergeForAudience(template ?? {}, own, "student");
   const files = Object.entries(merged.files ?? {})
     .filter(([path]) => !isTemplateOnly(path, starter[path]))

@@ -12,7 +12,7 @@ export default function StatusBar({
 }: {
   localSyncFolder?: string | null;
 }) {
-  const { files } = useFiles();
+  const { files, listed } = useFiles();
   const { state } = useIDE();
 
   const activeTab = useMemo(() => {
@@ -32,7 +32,6 @@ export default function StatusBar({
   const code = activeTab ? (files[activeTab.path]?.code ?? "") : "";
   const lines = code ? code.split("\n").length : 0;
   const size = new Blob([code]).size;
-  const fileCount = Object.keys(files).filter((p) => !files[p]?.hidden).length;
 
   return (
     <div className="bg-muted/40 text-muted-foreground flex h-6 shrink-0 items-center gap-3 border-t px-3 text-[11px]">
@@ -42,7 +41,7 @@ export default function StatusBar({
       <span className="flex items-center gap-1.5">
         <Wifi className="h-3 w-3" /> Connected
       </span>
-      <span>{fileCount} files</span>
+      <span>{listed.length} files</span>
       {localSyncFolder && (
         <button
           type="button"

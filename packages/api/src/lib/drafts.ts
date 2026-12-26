@@ -5,6 +5,9 @@ import type { Db } from "@tutly/db";
 
 import { assignmentTexts, recordWriting } from "./engagement/writing";
 
+/** Before the id of the assignment, in the key of a draft. */
+export const ASSIGNMENT_DRAFT = "assignment:";
+
 export const DRAFT_LIMITS = {
   files: 100,
   pathLength: 200,

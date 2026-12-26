@@ -11,6 +11,8 @@ import {
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
+import { isolatePreview } from "./isolate-preview.mjs";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -42,6 +44,7 @@ try {
   }
   mkdirSync(targetDir, { recursive: true });
   cpSync(sourceWww, targetDir, { recursive: true });
+  isolatePreview(targetDir);
 
   const targetSize = du(targetDir);
   console.log(`✅ Copied Sandpack bundler (${formatBytes(targetSize)}).`);

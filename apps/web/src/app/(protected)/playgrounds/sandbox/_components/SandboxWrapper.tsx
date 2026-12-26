@@ -6,10 +6,14 @@ import {
   SandpackProvider,
 } from "@codesandbox/sandpack-react";
 import { useTheme } from "next-themes";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBundlerUrl } from "@/hooks/use-bundler-url";
+import type { EditorFiles } from "@/lib/drafts/files";
 import type { RouterOutputs } from "@/trpc/react";
 
+import { DraftProvider } from "../../_components/drafts/DraftProvider";
+import { isPathWritable } from "../../_components/ide/ideOptions";
+import { editableFilesOf } from "./editableFiles";
 import { InstructorModeProvider } from "./instructorMode";
 import { SandboxEmbed } from "./SandboxEmbed";
 import { SandboxHeader } from "./SandboxHeader";
@@ -107,7 +111,6 @@ export function SandboxWrapper({
 
   const sandpackProps: SandpackProps = {
     ...currentConfig,
-    files: filesForSandpack as SandpackProps["files"],
     theme: sandpackTheme,
   };
 
@@ -115,40 +118,61 @@ export function SandboxWrapper({
     currentConfig.options as unknown as { editableFiles?: unknown }
   )?.editableFiles as string[] | undefined;
 
+  const canWrite = useCallback(
+    (path: string) =>
+      isPathWritable(path, {
+        allowList: editableFilesOf(assignment, editableFilesFromTemplate),
+      }),
+    [assignment, editableFilesFromTemplate],
+  );
+  const isStudent = currentUser?.role === "STUDENT";
+  const ownWork = assignmentId && isStudent ? { assignmentId } : null;
+  const draftPlace = assignmentId ? ownWork : { template };
+
   if (!mounted) return null;
 
   return (
     <InstructorModeProvider value={showInstructorConfig}>
-      <SandpackProvider
-        {...sandpackProps}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          height: "100%",
-          minHeight: 0,
-          width: "100%",
-        }}
+      <DraftProvider
+        place={showInstructorConfig ? null : draftPlace}
+        userId={currentUser?.id}
+        starter={filesForSandpack as EditorFiles}
+        canWrite={canWrite}
       >
-        <SandboxHeader
-          assignmentId={assignmentId ?? null}
-          template={template}
-          templateName={templateName}
-          isEditTemplate={canEditTemplate}
-          isEditingTemplate={isEditingTemplate}
-          currentUser={currentUser}
-          savedTemplate={currentConfig}
-          onConfigUpdate={handleConfigUpdate}
-        />
-        <div className="min-h-0 w-full flex-1 overflow-hidden">
-          <SandboxEmbed
-            assignment={assignment}
-            isEditTemplate={canEditTemplate}
-            template={template}
-            config={config}
-            editableFiles={editableFilesFromTemplate}
-          />
-        </div>
-      </SandpackProvider>
+        {(files) => (
+          <SandpackProvider
+            {...sandpackProps}
+            files={files as SandpackProps["files"]}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              height: "100%",
+              minHeight: 0,
+              width: "100%",
+            }}
+          >
+            <SandboxHeader
+              assignmentId={assignmentId ?? null}
+              template={template}
+              templateName={templateName}
+              isEditTemplate={canEditTemplate}
+              isEditingTemplate={isEditingTemplate}
+              currentUser={currentUser}
+              savedTemplate={currentConfig}
+              onConfigUpdate={handleConfigUpdate}
+            />
+            <div className="min-h-0 w-full flex-1 overflow-hidden">
+              <SandboxEmbed
+                assignment={assignment}
+                isEditTemplate={canEditTemplate}
+                template={template}
+                config={config}
+                editableFiles={editableFilesFromTemplate}
+              />
+            </div>
+          </SandpackProvider>
+        )}
+      </DraftProvider>
     </InstructorModeProvider>
   );
 }

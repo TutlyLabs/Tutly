@@ -42,7 +42,7 @@ import {
   requireUsernameInOrganization,
 } from "../lib/authorization";
 import { recordAct } from "../lib/engagement/record-act";
-import { announce } from "../lib/notifications/announce";
+import { announceMissedClass } from "../lib/notifications/announce";
 import {
   attendanceClassSchema,
   attendanceOverviewSchema,
@@ -154,12 +154,6 @@ export const attendanceRouter = createTRPCRouter({
         input.classId,
         attendanceData,
       );
-      announce(ctx.db, {
-        type: "ATTENDANCE_MISSED",
-        objectId: input.classId,
-        courseId: cls.courseId,
-        causedById: ctx.session.user.id,
-      });
       recordAct(ctx.db, { type: "attendance.changed", classId: input.classId });
       return uploaded;
     }),
@@ -222,7 +216,7 @@ export const attendanceRouter = createTRPCRouter({
         ctx,
         input.classId,
       );
-      const { username } = ctx.session.user;
+      const { id: causedById, username } = ctx.session.user;
       const saved = await saveReport(
         ctx.db,
         { id, courseId: courseId! },
@@ -230,6 +224,7 @@ export const attendanceRouter = createTRPCRouter({
         username,
       );
       recordAct(ctx.db, { type: "attendance.changed", classId: id });
+      announceMissedClass(ctx.db, { classId: id, courseId, causedById });
       return saved;
     }),
 
@@ -251,6 +246,10 @@ export const attendanceRouter = createTRPCRouter({
         for (const classId of placed.classIds)
           recordAct(ctx.db, { type: "attendance.changed", classId, usernames });
       }
+      const { courseId } = input;
+      const causedById = ctx.session.user.id;
+      for (const classId of placed.classIds)
+        announceMissedClass(ctx.db, { classId, courseId, causedById });
       return placed;
     }),
 
@@ -277,13 +276,14 @@ export const attendanceRouter = createTRPCRouter({
       const { classId, username, attended } = input;
       const { courseId } = await requireClassManageAccess(ctx, classId);
       await requireStudentOf(ctx.db, courseId!, username);
-      const by = ctx.session.user.username;
+      const { id: causedById, username: by } = ctx.session.user;
       const saved = await setAttended(ctx.db, classId, username, attended, by);
       recordAct(ctx.db, {
         type: "attendance.changed",
         classId,
         usernames: [username],
       });
+      announceMissedClass(ctx.db, { classId, courseId, causedById });
       return saved;
     }),
 

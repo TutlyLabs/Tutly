@@ -8,6 +8,8 @@ export interface ActiveDay {
   day: DayKey;
   /** What made it active. */
   kinds: PointEventKind[];
+  /** Whether study rests on own writing and not only on an open class. */
+  hasProvenStudy: boolean;
 }
 
 /**
@@ -33,21 +35,22 @@ export const activeDaysOf = (
     join "Attachment" a
       on a.id = s."attachmentId" and a."attachmentType" = 'ASSIGNMENT'
   ), done as (
-    select 'CLASS_ATTENDED' as kind,
+    select 'CLASS_ATTENDED' as kind, false as proven,
       to_char(coalesce(c."startTime", c."createdAt")
         + interval '330 minutes', 'YYYY-MM-DD') as day
     from student
     join "Attendance" a on a.username = student.username and a.attended
     join "Class" c on c.id = a."classId"
     union
-    select 'ASSIGNMENT_SUBMITTED',
+    select 'ASSIGNMENT_SUBMITTED', false,
       to_char("submissionDate" + interval '330 minutes', 'YYYY-MM-DD')
     from handed_in where number <= allowed
     union
-    select 'STUDY', day from "StudyDay"
+    select 'STUDY', "writtenSec" >= ${POINT_LIMITS.studyProofSec}, day
+    from "StudyDay"
     where "userId" = ${userId}
-      and "writtenSec" >= ${POINT_LIMITS.studyProofSec}
       and "writtenSec" + "openSec" >= ${POINT_LIMITS.studyActiveSec}
   )
-  select day, array_agg(kind order by kind) as kinds
+  select day, array_agg(kind order by kind) as kinds,
+    bool_or(proven) as "hasProvenStudy"
   from done where day <= ${until} group by day order by day`;

@@ -18,7 +18,7 @@ type Hit = {
 };
 
 export default function SearchPanel() {
-  const { files } = useFiles();
+  const { files, listed } = useFiles();
   const { openFile } = useIDE();
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -27,9 +27,8 @@ export default function SearchPanel() {
     if (!query.trim()) return [] as { path: string; hits: Hit[] }[];
     const q = caseSensitive ? query : query.toLowerCase();
     const groups: { path: string; hits: Hit[] }[] = [];
-    for (const [path, file] of Object.entries(files)) {
-      if (file.hidden) continue;
-      const code = file.code ?? "";
+    for (const path of listed) {
+      const code = files[path]?.code ?? "";
       const haystack = caseSensitive ? code : code.toLowerCase();
       let idx = 0;
       const firstHitsForFile: Hit[] = [];
@@ -56,7 +55,7 @@ export default function SearchPanel() {
         groups.push({ path, hits: firstHitsForFile });
     }
     return groups;
-  }, [files, query, caseSensitive]);
+  }, [files, listed, query, caseSensitive]);
 
   const totalHits = results.reduce((s, g) => s + g.hits.length, 0);
 

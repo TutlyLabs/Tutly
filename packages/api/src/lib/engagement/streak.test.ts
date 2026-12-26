@@ -62,6 +62,19 @@ describe("streak", () => {
     expect(streak(days, addDays(W3, 2))).toMatchObject({ run: 1, bestRun: 5 });
   });
 
+  it("counts the weeks of a run, but not one that was free", () => {
+    const free = { calendar: closed(daysOfWeek(W2)) };
+    const days = [...on(W1, 1, 2, 3, 4), ...on(W3, 1, 2, 3, 4)];
+    expect(streak(days.slice(0, 1), W1).runWeeks).toBe(1);
+    expect(streak(days, addDays(W3, 6), free).runWeeks).toBe(2);
+    // The new week counts from its first active day.
+    expect(streak(days, W4, free)).toMatchObject({ run: 8, runWeeks: 2 });
+    expect(streak([...days, W4], W4, free).runWeeks).toBe(3);
+    // Without the free week the run ended, and a new one began.
+    expect(streak(days, addDays(W3, 6))).toMatchObject({ run: 4, runWeeks: 1 });
+    expect(streak([], W1).runWeeks).toBe(0);
+  });
+
   it("asks a run that starts late in the week only for what is left", () => {
     // Friday to Sunday are three days: 4 x 3 / 7 rounds down to 1.
     expect(streak([], addDays(W3, 4)).week.target).toBe(1);

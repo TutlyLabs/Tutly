@@ -5,6 +5,7 @@ import {
   classDayOf,
   dayKeyOf,
   markDayOf,
+  POINT_LIMITS,
   POINTS,
   sharePoints,
   submissionPoints,
@@ -160,6 +161,34 @@ export async function settleClass(
   );
 }
 
+/** Whose hand-in is among the first few of their day, which are the ones that pay. */
+async function withinDailyLimit(
+  tx: Tx,
+  assignmentId: string,
+  usernames: string[],
+): Promise<Set<string>> {
+  const rows = await tx.$queryRaw<{ username: string }[]>`
+    with first_try as (
+      select e.username, s."attachmentId", min(s."submissionDate") as at
+      from submission s
+      join "EnrolledUsers" e on e.id = s."enrolledUserId"
+      join "Attachment" a
+        on a.id = s."attachmentId" and a."attachmentType" = 'ASSIGNMENT'
+      where s.status = 'SUBMITTED' and e.username = any(${usernames}::text[])
+      group by 1, 2
+    ), numbered as (
+      select username, "attachmentId", row_number() over (
+        partition by username, (at + interval '330 minutes')::date
+        order by at, "attachmentId"
+      ) as number
+      from first_try
+    )
+    select username from numbered
+    where "attachmentId" = ${assignmentId}
+      and number <= ${POINT_LIMITS.handInsPerDay}`;
+  return new Set(rows.map((row) => row.username));
+}
+
 /** Handing in and quality. Without `usernames`, everyone who handed in. */
 export async function settleAssignment(
   db: Db,
@@ -205,11 +234,13 @@ export async function settleAssignment(
     const paidFor = ({ id: userId }: Student) =>
       ({ userId, kind: "ASSIGNMENT_SUBMITTED", refId: assignmentId }) as const;
     const held = await heldAwards(tx, students.map(paidFor));
+    const usernames = students.map((student) => student.username);
+    const isPaid = await withinDailyLimit(tx, assignmentId, usernames);
     const submissions = await tx.submission.findMany({
       where: {
         attachmentId: assignmentId,
         status: "SUBMITTED",
-        enrolledUser: { username: { in: students.map((s) => s.username) } },
+        enrolledUser: { username: { in: usernames } },
       },
       orderBy: [{ submissionDate: "asc" }, { id: "asc" }],
       select: {
@@ -232,9 +263,10 @@ export async function settleAssignment(
         (one) => one.enrolledUser.username === username,
       );
       const first = mine[0];
-      const points = first
-        ? submissionPoints(first.submissionDate, assignment.dueDate)
-        : 0;
+      const points =
+        first && isPaid.has(username)
+          ? submissionPoints(first.submissionDate, assignment.dueDate)
+          : 0;
       const paid = held.get(claimKey(paidFor(student)));
       // A due date that is set or moved later takes nothing away.
       const isKept = first && paid && paid.points > points;
@@ -253,11 +285,11 @@ export async function settleAssignment(
           points: isKept ? paid.points : points,
           basis: isKept
             ? paid.basis
-            : first
-              ? points === POINTS.submitted
+            : points === 0
+              ? null
+              : points === POINTS.submitted
                 ? "HANDED_IN"
-                : "LATE"
-              : null,
+                : "LATE",
           day: first ? dayKeyOf(first.submissionDate) : today,
         },
         {

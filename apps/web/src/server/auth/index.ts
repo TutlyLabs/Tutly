@@ -26,6 +26,7 @@ export const auth: ServerAuth = createServerAuth({
   baseURL: BETTER_AUTH_URL,
   db,
   useSecureCookies: process.env.NODE_ENV === "production",
+  onError: (error) => console.error("password upgrade failed:", error),
   sendResetPassword: async ({ user, url }) => {
     const userData = await db.user.findUnique({
       where: { id: user.id },
