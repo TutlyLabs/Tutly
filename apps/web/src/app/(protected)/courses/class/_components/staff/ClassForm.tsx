@@ -80,6 +80,9 @@ export function ClassForm({
 }) {
   const id = useId();
   const router = useRouter();
+  const { data: upload } = api.videos.canUpload.useQuery(undefined, {
+    staleTime: 60_000,
+  });
   const refresh = useRefresh();
   const { id: courseId, classList } = course;
   const weeks = useMemo(() => toWeeks(classList), [classList]);
@@ -394,14 +397,16 @@ export function ClassForm({
               )}
               {!text && !plansLive && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setUploads(true)}
-                  >
-                    <Upload aria-hidden />
-                    Upload a video
-                  </Button>
+                  {upload?.isReady && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setUploads(true)}
+                    >
+                      <Upload aria-hidden />
+                      Upload a video
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="secondary"

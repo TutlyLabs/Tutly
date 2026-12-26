@@ -45,6 +45,14 @@ const notificationsFor = (user: TestUser) =>
   db.notification.findMany({ where: { intendedForId: user.id } });
 
 describe("uploading a class video", () => {
+  it("is only offered while the video worker is there", async () => {
+    fakeService(VIDEO_WORKER, () => new Response("ok"));
+    expect(await instructor.videos.canUpload()).toEqual({ isReady: true });
+    fakeService(VIDEO_WORKER, () => new Response("down", { status: 503 }));
+    expect(await instructor.videos.canUpload()).toEqual({ isReady: false });
+    await expectDenied((await as(room.student)).videos.canUpload());
+  });
+
   it("stores the file and hands it to the video worker", async () => {
     const calls = fakeService(VIDEO_WORKER);
     const { videoId, rawObjectKey } = await upload();
