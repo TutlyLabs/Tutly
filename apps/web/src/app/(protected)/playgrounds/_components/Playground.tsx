@@ -21,6 +21,7 @@ import { DraftStatus } from "./drafts/DraftStatus";
 import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
 import { IDEProvider, useIDE } from "./ide/ideStore";
+import { sandpackThemeOf } from "./sandpack-theme";
 import { kindOf } from "./start/kinds";
 import { CopyButton, SharedBy } from "./studio/CopyButton";
 import { type Studio, StudioFrame } from "./studio/StudioBar";
@@ -70,7 +71,7 @@ const Playground = ({
   );
   const title = titleForTemplate[template] ?? "Studio";
   const isNew = useLook() === "new" || shared !== undefined;
-  const sandpackTheme = resolvedTheme === "dark" ? "dark" : "light";
+  const sandpackTheme = sandpackThemeOf(resolvedTheme);
 
   if (!mounted) return null;
 
@@ -163,7 +164,7 @@ function NewStudio({
   );
   const own: Studio = assignmentId
     ? {
-        title: data?.assignment.title ?? "",
+        title: data?.assignment.title ?? "Assignment",
         isPractice: false,
         back: `/assignments/detail?id=${assignmentId}`,
         action: handIn,

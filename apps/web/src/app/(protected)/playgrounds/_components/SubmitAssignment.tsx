@@ -3,6 +3,7 @@
 import { toast } from "@tutly/ui/toast";
 import { api } from "@/trpc/react";
 import Submit from "./Submit";
+import { Button } from "@tutly/ui/button";
 import { Skeleton } from "@tutly/ui/skeleton";
 
 const SubmitAssignment = ({
@@ -12,17 +13,28 @@ const SubmitAssignment = ({
   currentUser: any;
   assignmentId: string;
 }) => {
-  const { data: res, isPending } =
-    api.assignments.getAssignmentDetailsForSubmission.useQuery(
-      { id: assignmentId },
-      {
-        enabled: !!assignmentId,
-      },
-    );
+  const {
+    data: res,
+    isPending,
+    isError,
+    refetch,
+  } = api.assignments.getAssignmentDetailsForSubmission.useQuery(
+    { id: assignmentId },
+    {
+      enabled: !!assignmentId,
+    },
+  );
 
   if (!assignmentId) return null;
 
   if (currentUser?.role !== "STUDENT") return null;
+
+  if (isError)
+    return (
+      <Button variant="secondary" onClick={() => void refetch()}>
+        Try again
+      </Button>
+    );
 
   return res ? (
     <Submit

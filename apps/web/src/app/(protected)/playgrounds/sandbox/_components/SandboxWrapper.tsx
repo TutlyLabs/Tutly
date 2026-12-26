@@ -14,6 +14,7 @@ import type { RouterOutputs } from "@/trpc/react";
 
 import { DraftProvider } from "../../_components/drafts/DraftProvider";
 import { isPathWritable } from "../../_components/ide/ideOptions";
+import { sandpackThemeOf } from "../../_components/sandpack-theme";
 import { kindOf } from "../../_components/start/kinds";
 import { type Studio, StudioFrame } from "../../_components/studio/StudioBar";
 import SubmitAssignment from "../../_components/SubmitAssignment";
@@ -59,7 +60,7 @@ export function SandboxWrapper({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const isNew = useLook() === "new";
-  const sandpackTheme = resolvedTheme === "dark" ? "dark" : "light";
+  const sandpackTheme = sandpackThemeOf(resolvedTheme);
 
   // Instructor editing template + free playground always see the explorer.
   // Students respect options.showFileExplorer in tutly.json (defaults to off).
