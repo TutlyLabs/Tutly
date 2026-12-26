@@ -118,7 +118,8 @@ export function UploadPicture({
       viewType="video"
       storage="tutly-player"
       keyDisabled
-      className="absolute inset-0 size-full"
+      // The styles of the library are stronger than a plain class.
+      className="absolute! inset-0 size-full!"
       onClick={player.toggle}
     >
       <MediaProvider className="size-full [&_video]:size-full [&_video]:object-contain">

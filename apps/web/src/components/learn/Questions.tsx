@@ -95,7 +95,7 @@ export function Questions({
 }
 
 const FIELD =
-  "bg-soft placeholder:text-muted-foreground field-sizing-content max-h-40 min-w-0 flex-1 resize-none px-4.5 outline-none";
+  "bg-soft placeholder:text-muted-foreground field-sizing-content max-h-40 min-w-0 flex-1 resize-none px-4.5 outline-none!";
 
 function Ask({
   classId,

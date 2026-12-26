@@ -101,6 +101,8 @@ export default function StudentClass({
       <div className="mx-auto grid max-w-[73.5rem] grid-cols-[minmax(0,1fr)] max-md:-mx-4 md:gap-4 lg:grid-cols-[minmax(0,1fr)_21.75rem]">
         <Stage
           details={current}
+          courseId={course.course.id}
+          username={user.username}
           teacher={course.teacher}
           page={page}
           live={live}

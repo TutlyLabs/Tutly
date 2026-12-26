@@ -27,6 +27,8 @@ const LIVE = (
 
 export function Stage({
   details,
+  courseId,
+  username,
   teacher,
   page,
   live,
@@ -35,6 +37,8 @@ export function Stage({
   onChapters,
 }: {
   details: ClassDetails;
+  courseId: string;
+  username: string;
   teacher: Outline["teacher"];
   /** The recording can only be watched there. */
   page: string | null;
@@ -68,6 +72,8 @@ export function Stage({
     <ClassPlayer
       key={`${video.id}:${link?.url ?? video.hlsPlaylistUrl}`}
       classId={details.id}
+      courseId={courseId}
+      viewerLabel={username}
       video={video}
       title={classTitle(details.title)}
       end={end}

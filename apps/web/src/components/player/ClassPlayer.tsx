@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Play } from "lucide-react";
 import { toast } from "sonner";
 
+import { OfflineDownloadButton } from "@/components/OfflineDownloadButton";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { cn, formatDurationSeconds } from "@tutly/utils";
@@ -15,6 +16,7 @@ import { DrivePicture } from "./DrivePicture";
 import { PlayerBar } from "./PlayerBar";
 import { useFullScreen } from "./use-full-screen";
 import { useKeepPlace } from "./use-keep-place";
+import { useOfflineCopy } from "./use-offline-copy";
 import { usePlayerKeys } from "./use-player-keys";
 import { YouTubePicture } from "./YouTubePicture";
 
@@ -37,16 +39,21 @@ const LINK =
 /** The picture with its bar underneath, for every source that plays here. */
 export function ClassPlayer({
   classId,
+  courseId,
   video,
   title,
+  viewerLabel,
   end,
   live = null,
   onChapters,
   className,
 }: {
   classId: string;
+  courseId: string;
   video: ClassVideo;
   title: string;
+  /** Marks a copy that is saved for offline. */
+  viewerLabel?: string;
   end: EndOfClass;
   /** Runs now. */
   live?: { since: string } | null;
@@ -67,6 +74,7 @@ export function ClassPlayer({
         : "",
   );
   usePlayerKeys(player, video.chapters, toggle);
+  const offlineCopy = useOfflineCopy(video.id);
   const hasEnded = usePlayerState((state) => state.hasEnded);
   const error = usePlayerState((state) => state.error);
 
@@ -75,13 +83,27 @@ export function ClassPlayer({
     isUpload && video.hlsPlaylistUrl ? (
       <>
         <UploadPicture
-          src={video.hlsPlaylistUrl}
+          src={offlineCopy ?? video.hlsPlaylistUrl}
+          isLocal={offlineCopy !== null}
           title={title}
           poster={video.thumbnailUrl}
           captionsUrl={video.captionsUrl}
           startAtSec={startAtSec}
         />
         {hasEnded ? <End {...end} /> : <Start resumeAtSec={startAtSec} />}
+        {/* Only in the installed app. */}
+        <div className="absolute top-3 right-3">
+          <OfflineDownloadButton
+            videoId={video.id}
+            playlistUrl={video.hlsPlaylistUrl}
+            title={title}
+            classId={classId}
+            courseId={courseId}
+            thumbnailUrl={video.thumbnailUrl}
+            durationSec={video.duration}
+            viewerLabel={viewerLabel}
+          />
+        </div>
       </>
     ) : link?.kind === "YOUTUBE" ? (
       <YouTubePicture id={link.id} title={title} startAtSec={startAtSec} />
