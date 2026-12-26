@@ -24,6 +24,7 @@ export default function SharedPlaygroundPage() {
       retry: false,
       // What a visitor has changed must not be replaced under their hands.
       staleTime: Infinity,
+      meta: { isSaidByPage: true },
     },
   );
 

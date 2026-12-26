@@ -49,6 +49,24 @@ describe("createQueryClient", () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
+  it("leaves it to a page that says itself what is wrong", async () => {
+    vi.stubGlobal("window", {});
+    vi.mocked(toast.report).mockClear();
+    const ask = (meta?: Record<string, unknown>) =>
+      createQueryClient()
+        .fetchQuery({
+          queryKey: ["q"],
+          queryFn: () => Promise.reject(trpcError("NOT_FOUND", 404)),
+          meta,
+        })
+        .catch(() => undefined);
+    await ask({ isSaidByPage: true });
+    expect(toast.report).not.toHaveBeenCalled();
+    await ask();
+    expect(toast.report).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   describe("when calls are rate limited", () => {
     beforeEach(() => {
       vi.stubGlobal("window", {});

@@ -123,8 +123,11 @@ describe("the editor for a phone", () => {
 
   it("puts in signs, but not where nothing may be changed", async () => {
     await show("/index.html", "");
+    await type("5 ");
     act(() => handle.current!.insert("<"));
-    expect(text()).toBe("<");
+    expect(text()).toBe("5 <");
+    act(() => handle.current!.undo());
+    expect(text()).toBe("5 ");
     await show("/tests.js", "locked", true);
     act(() => handle.current!.insert(";"));
     expect(text()).toBe("locked");

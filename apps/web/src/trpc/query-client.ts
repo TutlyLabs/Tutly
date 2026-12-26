@@ -42,6 +42,8 @@ export const createQueryClient = ({
         // A query that already has data on screen refetching in the background
         // should not interrupt the user.
         if (query.state.data !== undefined) return;
+        // A dead link, for example: the whole page says so already.
+        if (query.meta?.isSaidByPage) return;
         reportError(error);
       },
     }),

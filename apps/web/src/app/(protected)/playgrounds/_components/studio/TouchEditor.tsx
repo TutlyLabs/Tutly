@@ -11,6 +11,7 @@ import {
   history,
   historyKeymap,
   indentWithTab,
+  isolateHistory,
   undo,
 } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
@@ -278,6 +279,8 @@ export default function TouchEditor({
       editor.dispatch(editor.state.replaceSelection(text), {
         userEvent: "input.type",
         scrollIntoView: true,
+        // Undo takes back one sign, not the words before it as well.
+        annotations: isolateHistory.of("full"),
       });
       editor.focus();
     },
