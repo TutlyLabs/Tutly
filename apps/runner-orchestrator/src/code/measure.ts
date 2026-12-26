@@ -64,7 +64,7 @@ const runOf = (language: Language) =>
   }) as CodeRun;
 
 const middle = (all: number[]) =>
-  all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)]!;
+  [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)]!;
 
 async function sizeOf(image: string) {
   const { stdout } = await promisify(execFile)("docker", [
