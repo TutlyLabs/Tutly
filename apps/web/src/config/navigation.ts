@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   BookOpen,
+  Braces,
   Bookmark,
   Building2,
   CalendarCheck,
@@ -104,6 +105,10 @@ const CODING_PROFILES = link(
   SquareTerminal,
   { all: [{ codingProfile: ["list"] }], none: STAFF },
 );
+/** Shows once a teacher has put an exercise there. */
+const EXERCISES = link("Exercises", "/exercises", Braces, {
+  all: [{ course: ["list"] }],
+});
 /** Only for students who learn to code. The pages stay open for everybody. */
 const ABOUT_CODE: GatedLink[] = [PLAYGROUNDS, CODING_PROFILES];
 
@@ -124,6 +129,7 @@ const LEARNER_NAV: GatedGroup[] = [
     id: "practice",
     title: "Practice",
     links: [
+      EXERCISES,
       PLAYGROUNDS,
       link("Leaderboard", "/leaderboard", Trophy, {
         all: [{ leaderboard: ["read"] }],
@@ -162,6 +168,7 @@ const STAFF_NAV: GatedGroup[] = [
       link("Submissions", "/tutor/assignments/submissions", ListChecks, {
         all: [{ submission: ["list"] }],
       }),
+      EXERCISES,
       link("Attendance", "/tutor/attendance", CalendarCheck, {
         all: [{ attendance: ["list"] }],
       }),
@@ -230,6 +237,8 @@ export interface NavFlags {
   schedule?: boolean;
   /** Off for a student who has nothing to do with code. */
   code?: boolean;
+  /** There are coding exercises to practise. */
+  exercises?: boolean;
   /** Weekly leagues are on in a course of this person. */
   league?: boolean;
 }
@@ -253,6 +262,7 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
     links: links
       .filter((link) => can(ctx, link.permission))
       .filter((link) => link !== SCHEDULE || (flags.schedule ?? true))
+      .filter((link) => link !== EXERCISES || flags.exercises)
       .filter((link) => !ABOUT_CODE.includes(link) || (flags.code ?? true))
       .map(({ permission: _permission, ...link }) =>
         flags.league && RANKINGS.has(link.url)

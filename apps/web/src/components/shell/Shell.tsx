@@ -68,6 +68,8 @@ function Frame({
   // Most students learn to code, so these links do not wait for the answer.
   const code = !isStudent || (menu?.usesCode ?? true);
 
+  const exercises = (isStudent ? menu : staffMenu)?.practice ?? false;
+
   const league = useFeatures().has("engagement.league");
 
   const groups = useMemo(
@@ -77,9 +79,10 @@ function Frame({
         assistant,
         schedule,
         code,
+        exercises,
         league,
       }),
-    [user.role, integrations, assistant, schedule, code, league],
+    [user.role, integrations, assistant, schedule, code, exercises, league],
   );
   const onDesktop = useMemo(
     () =>

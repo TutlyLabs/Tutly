@@ -47,6 +47,17 @@ describe("getNavigation", () => {
     );
   });
 
+  it("leads to the exercises once there are some", () => {
+    for (const role of ["STUDENT", "INSTRUCTOR", "MENTOR"] as const) {
+      const links = getNavigation(role, { exercises: true })
+        .flatMap((group) => group.links)
+        .map((link) => link.url);
+      expect(links.filter((url) => !urls(role).includes(url))).toEqual([
+        "/exercises",
+      ]);
+    }
+  });
+
   it("says League where one is switched on", () => {
     const names = (role: "STUDENT" | "INSTRUCTOR", league: boolean) =>
       getNavigation(role, { league })

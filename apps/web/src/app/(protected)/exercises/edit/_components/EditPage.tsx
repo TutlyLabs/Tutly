@@ -57,17 +57,25 @@ export default function EditPage({
   id,
   courseId,
   classId,
+  isPractice = false,
 }: {
   id: string | null;
   courseId: string | null;
   classId: string | null;
+  /** A new one for the list to practise. */
+  isPractice?: boolean;
 }) {
   const stored = api.exercises.forEditing.useQuery(
     { id: id ?? "" },
     { enabled: id !== null, refetchOnWindowFocus: false, staleTime: 0 },
   );
   const courses = api.staffCourses.list.useQuery();
-  useHeading(id ? "Edit exercise" : "New exercise", "/tutor/assignments");
+  useHeading(
+    id ? "Edit exercise" : "New exercise",
+    isPractice || stored.data?.isOnlyPractice
+      ? "/exercises"
+      : "/tutor/assignments",
+  );
   const failed = id ? stored : courses;
   if (failed.isError)
     return <LoadError onRetry={() => void failed.refetch()} />;
@@ -79,6 +87,7 @@ export default function EditPage({
       stored={stored.data ?? null}
       courseId={courseId ?? first?.id ?? ""}
       classId={classId}
+      isPractice={isPractice}
     />
   );
 }
@@ -95,10 +104,12 @@ function Editor({
   stored,
   courseId,
   classId,
+  isPractice,
 }: {
   stored: Stored | null;
   courseId: string;
   classId: string | null;
+  isPractice: boolean;
 }) {
   const router = useRouter();
   const isNew = stored === null;
@@ -107,14 +118,15 @@ function Editor({
   const [begun] = useState(() => readKeptForm(keepAs, stored?.updatedAt));
   const [form, setForm] = useState<Form>(() => {
     const start = before ?? emptyForm(courseId, classId);
+    const use = isNew && isPractice && { use: "PRACTICE" as const };
     // Where it goes was just chosen, the rest was begun earlier.
     return begun
       ? {
           ...start,
           ...begun,
-          ...(isNew && { courseId, ...(classId && { classId }) }),
+          ...(isNew && { courseId, ...(classId && { classId }), ...use }),
         }
-      : start;
+      : { ...start, ...use };
   });
   const [round, setRound] = useState(0);
   const [also, setAlso] = useState(true);
