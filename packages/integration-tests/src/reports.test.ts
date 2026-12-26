@@ -11,6 +11,7 @@ import {
   createClassroom,
   createCourse,
   createSubmission,
+  createUser,
   enroll,
 } from "./harness/factories";
 import { as } from "./harness/session";
@@ -205,7 +206,8 @@ describe("the table of students", () => {
         handedIn: 1,
         work: 2,
         average: null,
-        points: 0,
+        // Nothing is marked, which is not the same as no marks.
+        points: null,
       },
     ]);
     const search = room.student.username.toUpperCase();
@@ -214,6 +216,55 @@ describe("the table of students", () => {
     expect(
       (await instructor.students({ courseId, mentorUsername })).counts.ALL,
     ).toBe(1);
+  });
+});
+
+describe("the order of the table", () => {
+  it("goes by one number both ways, and who has none stays at the end", async () => {
+    await fill();
+    const newcomer = await createUser(room.organization);
+    await enroll(newcomer, room.course);
+    await db.user.update({
+      where: { id: newcomer.id },
+      data: { lastSeen: null },
+      select: { id: true },
+    });
+    const nameOf = new Map([
+      [room.student.id, "student"],
+      [room.classmate.id, "classmate"],
+      [newcomer.id, "newcomer"],
+    ]);
+    const order = async (
+      by: "ATTENDANCE" | "HANDED_IN" | "MARKS" | "LAST_HERE",
+      highestFirst: boolean,
+    ) => {
+      const sort = { by, highestFirst };
+      const { items } = await instructor.students({ courseId, sort });
+      const names = items.map(({ person }) => nameOf.get(person.id));
+      const file = await instructor.file({ courseId, sort });
+      expect(file.map(({ person }) => nameOf.get(person.id))).toEqual(names);
+      return names;
+    };
+    // The newcomer had no class yet.
+    const byAttendance = ["classmate", "student", "newcomer"];
+    expect(await order("ATTENDANCE", false)).toEqual(byAttendance);
+    expect(await order("ATTENDANCE", true)).toEqual([
+      "student",
+      "classmate",
+      "newcomer",
+    ]);
+    expect(await order("HANDED_IN", false)).toEqual([
+      "newcomer",
+      "classmate",
+      "student",
+    ]);
+    // Only the student has a mark.
+    expect((await order("MARKS", false))[0]).toBe("student");
+    expect((await order("MARKS", true))[0]).toBe("student");
+    // Never is the longest time.
+    const lastHere = await order("LAST_HERE", false);
+    expect(lastHere).toEqual(["newcomer", "classmate", "student"]);
+    expect(await order("LAST_HERE", true)).toEqual(lastHere.reverse());
   });
 });
 

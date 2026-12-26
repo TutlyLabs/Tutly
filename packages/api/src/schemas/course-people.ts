@@ -32,11 +32,12 @@ export const addPeopleInput = z.object({
   usernames: z.array(usernameSchema).min(1).max(1000),
 });
 
-/** Without the word itself: "Section A" is "A". */
+/** Without the word itself: "Section A" is "A", and so is "a". */
 export const sectionSchema = z
   .string()
   .trim()
   .transform((name) => name.replace(/^section\s+/i, "").replace(/\s+/g, " "))
+  .transform((name) => (/^[a-z]\d*$/.test(name) ? name.toUpperCase() : name))
   .pipe(z.string().min(1).max(20));
 
 export const setSectionInput = z.object({
