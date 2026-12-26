@@ -1,5 +1,12 @@
 # Tutly
 
+> [!CAUTION]
+> **This repository is archived and no longer maintained.**
+>
+> The source code is provided as is, under its existing license. It does not receive updates or security fixes and should not be used in production.
+>
+> The Tutly platform is available at [www.tutly.in](https://www.tutly.in). For support, feature requests, licensing, or partnership enquiries, please contact [support@tutly.in](mailto:support@tutly.in).
+
 Learning Management System (LMS) with attendance tracking, assignment management, interactive code playgrounds, real-time notifications, and many more.
 
 ## Links
