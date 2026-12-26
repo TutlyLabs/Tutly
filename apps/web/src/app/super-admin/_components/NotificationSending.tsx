@@ -25,6 +25,7 @@ const WHEN: Record<EventName, string> = {
   ATTENDANCE_MISSED: "When the attendance report is added",
   DIRECT_MESSAGE: "On the phone. In Tutly they always show",
   CHAT_MENTION: "On the phone. In Tutly they always show",
+  COLLEGE_NOTICE: "On the phone, when the one who writes asks for it",
 };
 
 const PLATFORMS = { ANDROID: "Android", IOS: "iPhone" };

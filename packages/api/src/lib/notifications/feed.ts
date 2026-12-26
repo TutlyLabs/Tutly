@@ -4,6 +4,7 @@ import { Prisma } from "@tutly/db/client";
 
 import type { WorkStatus } from "../student-work";
 import { classNumbers } from "../class-numbers";
+import { readStored } from "../college-notices/notices";
 import { hasRecording } from "../recording";
 import { addMarks, POINT_FIELDS, workStatus } from "../student-work";
 
@@ -52,6 +53,7 @@ export type NoticeContent =
         feedback: string | null;
       }[];
     }
+  | { kind: "notice"; title: string; text: string }
   /** Something without details, or what it was about is gone. */
   | { kind: "text"; text: string; url: string | null };
 
@@ -188,6 +190,7 @@ async function describe(
   const is = (...events: NotificationEvent[]) =>
     rows.filter((row) => events.includes(row.eventType));
   const chats = is("DIRECT_MESSAGE", "CHAT_MENTION");
+  const written = [...chats, ...is("COLLEGE_NOTICE")];
   const all = (
     events: Bundle[],
     of: (objects: unknown[]) => (string | null)[],
@@ -224,10 +227,10 @@ async function describe(
       }),
       db.message.findMany({
         where: {
-          id: { in: all(chats, (o) => [keyOf(o, "messageId")]) },
+          id: { in: all(written, (o) => [keyOf(o, "messageId")]) },
           deletedAt: null,
         },
-        select: { id: true, type: true, content: true },
+        select: { id: true, type: true, content: true, metadata: true },
       }),
       db.class.findMany({
         where: {
@@ -349,6 +352,17 @@ async function describe(
               (group.postingPolicy === "EVERYONE" || role === "ADMIN"),
           },
         };
+      }
+      case "COLLEGE_NOTICE": {
+        const notice = messageOf.get(keyOf(row.objects, "messageId") ?? "");
+        if (!notice) return plain;
+        const { title } = readStored(notice.metadata);
+        const content = {
+          kind: "notice",
+          title,
+          text: quoteOf(notice),
+        } as const;
+        return { course: null, content };
       }
       case "CLASS_CREATED":
       case "ATTENDANCE_MISSED": {

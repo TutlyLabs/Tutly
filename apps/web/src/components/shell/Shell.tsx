@@ -18,6 +18,7 @@ import {
 import type { SessionUser } from "@/lib/auth";
 import { PlannerProvider } from "@/lib/planner/PlannerProvider";
 import { useFeatures } from "@/lib/use-feature";
+import { useLastKnown } from "@/lib/use-last-known";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
@@ -80,7 +81,11 @@ function Frame({
   // Most students learn to code, so these links do not wait for the answer.
   const code = !isStudent || (menu?.usesCode ?? true);
 
-  const league = useFeatures().has("engagement.league");
+  const features = useFeatures();
+  const league = useLastKnown(
+    "menuHasLeague",
+    features.isPending ? undefined : features.has("engagement.league"),
+  );
 
   const groups = useMemo(
     () =>

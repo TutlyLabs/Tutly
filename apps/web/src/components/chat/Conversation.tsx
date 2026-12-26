@@ -2,13 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ChevronLeft,
-  EllipsisVertical,
-  Pin,
-  Search,
-} from "lucide-react";
+import { ArrowDown, EllipsisVertical, Pin, Search } from "lucide-react";
 
 import { classHref } from "@/components/learn/ClassRow";
 import { More } from "@/components/More";
@@ -35,6 +29,7 @@ import {
   ROLE_NAMES,
 } from "./chats";
 import { Composer } from "./Composer";
+import { PANE_BUTTON, paneClass, PaneHeader } from "./Pane";
 import { SearchMessages } from "./SearchMessages";
 import { StartOfChat } from "./StartOfChat";
 import { plainText } from "./text";
@@ -94,49 +89,37 @@ export function Conversation({
       data-slot="panel"
       aria-label={name}
       {...drop.target}
-      className={cn(
-        "bg-panel relative flex min-h-0 min-w-0 flex-col overflow-hidden",
-        isPhone ? "fixed inset-0 z-50" : "rounded-panel",
-      )}
+      className={paneClass(isPhone)}
     >
-      <header className="border-line max-md:bg-background flex items-center gap-3 border-b py-3 pr-2.5 pl-1.5 max-md:pt-[max(0.75rem,env(safe-area-inset-top))] md:py-3.5 md:pl-4.5">
-        {isPhone && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back to the chats"
-            className="-mr-2 grid size-10 shrink-0 cursor-pointer place-items-center"
-          >
-            <ChevronLeft className="size-6" aria-hidden />
-          </button>
-        )}
-        <ChatFace chat={chat} size={40} />
-        <div className="min-w-0 flex-1 leading-[1.3]">
-          <h1 className="truncate text-[1.03125rem] font-semibold tracking-[-0.015em]">
-            {isDirect && chat.person ? (
-              <Link
-                href={profilePath(chat.person.username)}
-                target={profileTarget}
-                className="underline-offset-4 hover:underline"
-              >
-                {name}
-              </Link>
-            ) : (
-              name
-            )}
-          </h1>
-          <p className="text-muted-foreground truncate text-[0.84375rem]">
-            {isDirect
-              ? (ROLE_NAMES[chat.person?.role ?? ""] ?? "Student")
-              : peopleWords(chat.people)}
-          </p>
-        </div>
+      <PaneHeader
+        isPhone={isPhone}
+        onBack={onBack}
+        face={<ChatFace chat={chat} size={40} />}
+        title={
+          isDirect && chat.person ? (
+            <Link
+              href={profilePath(chat.person.username)}
+              target={profileTarget}
+              className="underline-offset-4 hover:underline"
+            >
+              {name}
+            </Link>
+          ) : (
+            name
+          )
+        }
+        sub={
+          isDirect
+            ? (ROLE_NAMES[chat.person?.role ?? ""] ?? "Student")
+            : peopleWords(chat.people)
+        }
+      >
         <button
           type="button"
           onClick={() => setSearching((is) => !is)}
           aria-label="Search this chat"
           aria-pressed={isSearching}
-          className={ROUND}
+          className={PANE_BUTTON}
         >
           <Search className="size-4.75" aria-hidden />
         </button>
@@ -145,12 +128,12 @@ export function Conversation({
             type="button"
             onClick={() => setShowInfo(true)}
             aria-label="About this group"
-            className={ROUND}
+            className={PANE_BUTTON}
           >
             <EllipsisVertical className="size-4.75" aria-hidden />
           </button>
         )}
-      </header>
+      </PaneHeader>
 
       {isSearching ? (
         <SearchMessages
@@ -246,9 +229,6 @@ export function Conversation({
     </section>
   );
 }
-
-const ROUND =
-  "hover:bg-track grid size-9.5 shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-150";
 
 /** Turned around, so it starts at the end and stays there without a script. */
 function Scroller({

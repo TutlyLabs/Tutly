@@ -187,6 +187,13 @@ export function noticeWords({
         action: "Open",
       };
     }
+    case "notice":
+      return {
+        title: content.title,
+        about: content.text.replace(/\s+/g, " "),
+        href: "/community?g=notices",
+        action: "Open",
+      };
     case "text": {
       const [title, ...rest] = content.text.split(": ");
       const href = safeHref(content.url);
