@@ -1,8 +1,4 @@
-const PATTERNS = {
-  YOUTUBE:
-    /(?:youtube\.com\/(?:[^/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-  DRIVE: /\/file\/d\/([^/]+)/,
-};
+import { recogniseLink } from "@tutly/utils/video-link";
 
 export interface EmbeddedVideo {
   type: "YOUTUBE" | "DRIVE";
@@ -15,17 +11,10 @@ export function embeddedVideo(
   link: string | null | undefined,
   type: string | null | undefined,
 ): EmbeddedVideo | null {
-  if (!link || (type !== "YOUTUBE" && type !== "DRIVE")) return null;
-  const id = PATTERNS[type].exec(link)?.[1];
-  if (!id) return null;
-  return {
-    type,
-    id,
-    url:
-      type === "DRIVE"
-        ? `https://drive.google.com/file/d/${id}/view`
-        : `https://www.youtube.com/watch?v=${id}`,
-  };
+  const found = recogniseLink(link);
+  if (found?.kind !== "YOUTUBE" && found?.kind !== "DRIVE") return null;
+  if (found.kind !== type) return null;
+  return { type: found.kind, id: found.id, url: found.url };
 }
 
 /** Where to watch a recording that cannot play here, such as one on Zoom. */

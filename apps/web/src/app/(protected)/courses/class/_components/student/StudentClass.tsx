@@ -1,15 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Bookmark, ExternalLink, MessageCircle } from "lucide-react";
 import { toast } from "@tutly/ui/toast";
 
 import {
   allClassesWords,
+  classHref,
   ClassRow,
   type Outline,
   type OutlineClass,
 } from "@/components/learn/ClassRow";
+import { Questions, useQuestions } from "@/components/learn/Questions";
+import { Chapters, ChapterSheet } from "@/components/player/Chapters";
+import type { EndOfClass } from "@/components/player/ClassPlayer";
+import { PlayerProvider } from "@/components/player/context";
+import { createPlayer } from "@/components/player/player-store";
 import { useHeading } from "@/components/shell/heading";
 import { ROUND } from "@/components/shell/TopBar";
 import type { SessionUser } from "@/lib/auth";
@@ -44,7 +51,11 @@ export default function StudentClass({
   courseId: string;
   classId: string;
 }) {
+  const [player] = useState(createPlayer);
+  const [showsChapters, setShowsChapters] = useState(false);
+  const [asks, setAsks] = useState(false);
   const details = api.classes.getClassDetails.useQuery({ id: classId });
+  const questions = useQuestions(classId);
   const outline = api.studentCourse.outline.useQuery({ courseId });
   useHeading(
     outline.data?.course.title ?? "Courses",
@@ -77,39 +88,107 @@ export default function StudentClass({
     course.classes.find((item) => item.id === classId) ??
     course.coming.find((item) => item.id === classId);
 
-  return (
-    <div className="mx-auto grid max-w-[73.5rem] grid-cols-[minmax(0,1fr)] max-md:-mx-4 md:gap-4 lg:grid-cols-[minmax(0,1fr)_21.75rem]">
-      <Stage
-        user={user}
-        details={current}
-        course={course}
-        video={video}
-        page={page}
-        live={live}
-        hasRecording={hasRecording}
-      />
-      <ClassPanel
-        user={user}
-        details={current}
-        outline={course}
-        className="order-3 max-md:mx-4 lg:order-none"
-      />
-      <Title
-        user={user}
-        details={current}
-        outline={course}
-        entry={entry}
-        videoUrl={live ? null : (video?.url ?? null)}
-        className="order-2 max-md:mx-4 lg:order-none lg:col-span-2"
-      />
-      <div className="order-4 max-md:mx-4 lg:order-none lg:col-span-2 lg:grid lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:gap-12">
-        <div className="min-w-0">
-          <Around outline={course} classId={classId} />
-        </div>
-        {course.chatId && <Ask outline={course} chatId={course.chatId} />}
-      </div>
-    </div>
+  const { can, chapters } = current.video;
+  // What belongs to this class takes the wide column, the others move aside.
+  const showsQuestions = asks || (questions.data?.total ?? 0) > 0;
+  const isWide = chapters.length > 0 || showsQuestions;
+  const others = (
+    <Around outline={course} classId={classId} isBeside={isWide} />
   );
+
+  return (
+    <PlayerProvider value={player}>
+      <div className="mx-auto grid max-w-[73.5rem] grid-cols-[minmax(0,1fr)] max-md:-mx-4 md:gap-4 lg:grid-cols-[minmax(0,1fr)_21.75rem]">
+        <Stage
+          details={current}
+          courseId={course.course.id}
+          username={user.username}
+          teacher={course.teacher}
+          page={page}
+          live={live}
+          hasRecording={hasRecording}
+          end={endOf(course, entry)}
+          onChapters={() => setShowsChapters(true)}
+        />
+        <ClassPanel
+          user={user}
+          details={current}
+          outline={course}
+          className="order-3 max-md:mx-4 lg:order-none"
+        />
+        <Title
+          user={user}
+          details={current}
+          outline={course}
+          entry={entry}
+          // Drive has the link in its bar.
+          videoUrl={
+            live || video?.type === "DRIVE" ? null : (video?.url ?? null)
+          }
+          className="order-2 max-md:mx-4 lg:order-none lg:col-span-2"
+        />
+        <div className="order-4 max-md:mx-4 lg:order-none lg:col-span-2 lg:grid lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:gap-12">
+          <div className="min-w-0">
+            {isWide ? (
+              <>
+                <Chapters video={current.video} />
+                <Questions
+                  classId={classId}
+                  user={user}
+                  knowsTime={can.resume}
+                  canJump={can.jumpToChapter}
+                />
+              </>
+            ) : (
+              others
+            )}
+          </div>
+          <aside>
+            {isWide ? (
+              others
+            ) : (
+              <Panel title="Questions" className="mt-9">
+                <p className="text-muted-foreground text-[0.90625rem] leading-[1.45]">
+                  Nobody has asked yet. {course.teacher.name} and your
+                  classmates see your question.
+                </p>
+                <Button
+                  variant="secondary"
+                  className="mt-3.5 w-full"
+                  onClick={() => setAsks(true)}
+                >
+                  <MessageCircle />
+                  Ask a question
+                </Button>
+              </Panel>
+            )}
+          </aside>
+        </div>
+      </div>
+      <ChapterSheet
+        video={current.video}
+        isOpen={showsChapters}
+        onOpenChange={setShowsChapters}
+      />
+    </PlayerProvider>
+  );
+}
+
+/** What the page says when the video is over. */
+function endOf(
+  { course, classes }: Outline,
+  entry: OutlineClass | undefined,
+): EndOfClass {
+  const index = classes.findIndex((item) => item.id === entry?.id);
+  const next = index > 0 ? classes[index - 1] : undefined;
+  const open = entry?.work.find((item) => item.status.kind === "todo");
+  return {
+    title: entry?.number
+      ? `Class ${entry.number} is done`
+      : "This class is done",
+    text: open && `${open.title} is still open.`,
+    nextHref: next && classHref(course.id, next.id),
+  };
 }
 
 function Title({
@@ -243,11 +322,21 @@ function BookmarkButton({
 }
 
 /** The class after this one first, then the ones before it. */
-function Around({ outline, classId }: { outline: Outline; classId: string }) {
+function Around({
+  outline,
+  classId,
+  isBeside,
+}: {
+  outline: Outline;
+  classId: string;
+  /** In the narrow column. */
+  isBeside: boolean;
+}) {
   const { course, classes } = outline;
   const index = classes.findIndex((item) => item.id === classId);
   const after = index > 0 ? classes[index - 1] : undefined;
-  const before = classes.slice(index + 1, index + 1 + AROUND);
+  const count = isBeside ? AROUND - 1 : AROUND;
+  const before = classes.slice(index + 1, index + 1 + count);
   const all = (
     <SectionAction asChild>
       <Link href={`/courses/detail?id=${course.id}`}>
@@ -255,52 +344,31 @@ function Around({ outline, classId }: { outline: Outline; classId: string }) {
       </Link>
     </SectionAction>
   );
+  // Their work has no room in the narrow column.
+  const shown = (item: OutlineClass) =>
+    isBeside ? { ...item, work: [] } : item;
   return (
     <>
       {after && (
-        <Section title="Next class" aside={all}>
+        <Section title="Next class" aside={!isBeside && all}>
           <Rows>
-            <ClassRow courseId={course.id} item={after} next />
+            <ClassRow
+              courseId={course.id}
+              item={shown(after)}
+              next={!isBeside}
+            />
           </Rows>
         </Section>
       )}
       {before.length > 0 && (
-        <Section title="Earlier classes" aside={!after && all}>
+        <Section title="Earlier classes" aside={(isBeside || !after) && all}>
           <Rows>
             {before.map((item) => (
-              <ClassRow key={item.id} courseId={course.id} item={item} />
+              <ClassRow key={item.id} courseId={course.id} item={shown(item)} />
             ))}
           </Rows>
         </Section>
       )}
     </>
-  );
-}
-
-function Ask({
-  outline: { teacher, students },
-  chatId,
-}: {
-  outline: Outline;
-  chatId: string;
-}) {
-  const classmates = students - 1;
-  return (
-    <aside>
-      <Panel title="Questions" className="mt-9">
-        <p className="text-muted-foreground text-[0.90625rem] leading-[1.45]">
-          Ask in the course chat. {teacher.name}
-          {classmates > 0 &&
-            ` and ${classmates} ${classmates === 1 ? "classmate" : "classmates"}`}{" "}
-          can answer.
-        </p>
-        <Button asChild variant="secondary" className="mt-3.5 w-full">
-          <Link href={`/community?g=${chatId}`}>
-            <MessageCircle />
-            Ask a question
-          </Link>
-        </Button>
-      </Panel>
-    </aside>
   );
 }
