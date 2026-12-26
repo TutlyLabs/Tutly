@@ -3,6 +3,7 @@ import { cn } from "@tutly/utils";
 
 import { namedInput, TableView, TextBox } from "./boxes";
 import { crashWords } from "./explain";
+import { TwoTables } from "./TwoTables";
 import type { OpenedExercise } from "./use-code-run";
 import { limitWords, nearMiss, tableDifference } from "./words";
 
@@ -40,11 +41,13 @@ export function TestDetails({
   example,
   result,
   language,
+  answerTitle = "Yours",
 }: {
-  exercise: OpenedExercise;
-  example: Example;
+  exercise: Pick<OpenedExercise, "signature" | "limits">;
+  example: Pick<Example, "id" | "input" | "expected">;
   result?: Partial<TestResult>;
   language: Language;
+  answerTitle?: string;
 }) {
   const { expected } = example;
   const inputBox = (className: string) => (
@@ -131,23 +134,22 @@ export function TestDetails({
     return (
       <div>
         {!isRight && <Says title={words} />}
-        <div className={cn("grid gap-2 md:grid-cols-2", !isRight && "mt-2.5")}>
-          {(["expected", "answer"] as const).map((side) => (
-            <div
-              key={side}
-              className="bg-panel md:bg-background min-w-0 rounded-xl px-3.5 pt-2.25 pb-3"
-            >
-              <p className="text-muted-foreground mb-0.5 text-[0.8125rem]">
-                {side === "expected" ? "Expected" : "Yours"}
-              </p>
-              <TableView
-                isWide
-                table={side === "expected" ? expected : result.table!}
-                marked={isRight ? undefined : marked[side]}
-              />
-            </div>
-          ))}
-        </div>
+        <TwoTables
+          key={example.id}
+          className={cn(!isRight && "mt-2.5")}
+          tables={[
+            {
+              title: "Expected",
+              table: expected,
+              marked: isRight ? undefined : marked.expected,
+            },
+            {
+              title: answerTitle,
+              table: result.table,
+              marked: isRight ? undefined : marked.answer,
+            },
+          ]}
+        />
       </div>
     );
   }
@@ -177,7 +179,7 @@ export function TestDetails({
         />
         {answer !== undefined && (
           <TextBox
-            title="Yours"
+            title={answerTitle}
             text={answer}
             mark={result?.difference?.answer}
             className={BOX}

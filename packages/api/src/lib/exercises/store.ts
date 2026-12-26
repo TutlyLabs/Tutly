@@ -9,7 +9,10 @@ import type {
   SaveExercise,
 } from "../../schemas/exercise";
 import type { Transaction } from "../idempotency";
+import type { Recheck } from "./recheck";
 import { exerciseSchema, storedTestSchema } from "../../schemas/exercise";
+import { changesResults, readRecheck } from "./recheck";
+import { HAND_IN } from "./results";
 
 type Reader = Pick<Db, "attachment"> | Transaction;
 
@@ -28,6 +31,7 @@ export async function loadExercise(db: Reader, id: string) {
       details: true,
       detailsJson: true,
       dueDate: true,
+      updatedAt: true,
       maxSubmissions: true,
       courseId: true,
       classId: true,
@@ -119,24 +123,50 @@ export async function saveExercise(
     attachmentType: "ASSIGNMENT" as const,
     submissionMode: "CODE" as const,
   };
+  const recheck = id ? await recheckAfter(tx, id, { exercise, tests }) : null;
   const saved = id
     ? await tx.attachment.update({ where: { id }, data })
     : await tx.attachment.create({ data });
-  await writeConfig(tx, saved.id, exercise);
+  await writeConfig(tx, saved.id, exercise, recheck);
   await saveTests(tx, saved.id, tests);
   return saved;
 }
 
-const writeConfig = (
+/** Older hand-ins keep their points until somebody runs them again. */
+async function recheckAfter(
+  tx: Transaction,
+  id: string,
+  changed: Pick<SaveExercise, "exercise" | "tests">,
+): Promise<Recheck> {
+  const [before, recheck, handIns] = await Promise.all([
+    loadExercise(tx, id),
+    readRecheck(tx, id),
+    tx.submissionTestRun.count({
+      where: { assignmentId: id, trigger: HAND_IN },
+    }),
+  ]);
+  return handIns > 0 && changesResults(before, changed)
+    ? { testsChangedAt: new Date(), runAgainAt: null }
+    : recheck;
+}
+
+function writeConfig(
   tx: Transaction,
   assignmentId: string,
   exercise: Exercise,
-) =>
-  tx.assignmentConfig.upsert({
+  recheck: Recheck | null = null,
+) {
+  const stored = {
+    ...exercise,
+    testsChangedAt: recheck?.testsChangedAt?.toISOString() ?? null,
+    runAgainAt: recheck?.runAgainAt?.toISOString() ?? null,
+  };
+  return tx.assignmentConfig.upsert({
     where: { assignmentId },
-    create: { assignmentId, exercise },
-    update: { exercise },
+    create: { assignmentId, exercise: stored },
+    update: { exercise: stored },
   });
+}
 
 /** Text, tests, limits, starter code and solution, without any hand-in. */
 export async function copyExercise(
@@ -172,4 +202,58 @@ export async function copyExercise(
     })),
   });
   return copy;
+}
+
+const MOST_OWN = 60;
+
+/** Everything the teacher has written, in whichever course, newest first. */
+export async function listOwnExercises(
+  db: Pick<Db, "attachment">,
+  userId: string,
+  search: string,
+) {
+  const rows = await db.attachment.findMany({
+    where: {
+      submissionMode: "CODE",
+      attachmentType: "ASSIGNMENT",
+      partOfId: null,
+      course: {
+        OR: [
+          { createdById: userId },
+          { courseAdmins: { some: { id: userId } } },
+        ],
+      },
+      ...(search && {
+        title: { contains: search, mode: "insensitive" as const },
+      }),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: MOST_OWN,
+    select: {
+      id: true,
+      title: true,
+      createdAt: true,
+      course: { select: { id: true, title: true } },
+      class: { select: { title: true } },
+      workspaceConfig: { select: { exercise: true } },
+      _count: { select: { testCases: true } },
+    },
+  });
+  return rows.flatMap(({ workspaceConfig, _count, course, ...row }) => {
+    const exercise = exerciseSchema.safeParse(workspaceConfig?.exercise);
+    if (!exercise.success || !course) return [];
+    const { kind, topics, difficulty, languages } = exercise.data;
+    return [
+      {
+        ...row,
+        course,
+        class: row.class?.title ?? null,
+        tests: _count.testCases,
+        kind,
+        topics,
+        difficulty,
+        languages,
+      },
+    ];
+  });
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { runInBrowser, runsInBrowser, stopInBrowser } from "@/lib/code-runner";
+import { runOnServer } from "@/lib/code-runner/server";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { InputProblem, toCodeRun } from "@tutly/utils/code-functions";
 import type { CodeResult, Language } from "@tutly/utils/code-run";
@@ -17,9 +18,6 @@ export type Run =
   | { state: "failed"; message: string; isOwn: boolean };
 
 const AWAY = "Your code could not be run. Try again in a minute.";
-const PAUSE_MS = 600;
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 const messageOf = (error: unknown) => {
   const code = (error as { data?: { code?: string } } | null)?.data?.code;
   // Only these are written for people.
@@ -31,8 +29,23 @@ const messageOf = (error: unknown) => {
     : AWAY;
 };
 
+/** Tries an exercise out before it is published. Nothing is stored. */
+export interface Preview {
+  run: (
+    language: Language,
+    code: string,
+    options: {
+      /** With the hidden ones, as handing in does. */
+      all?: boolean;
+      input?: string;
+      say: (ahead: number | null) => boolean;
+    },
+  ) => Promise<CodeResult | null>;
+  tests: { isHidden: boolean; points: number; hint: string | null }[];
+}
+
 /** "Run": in the browser where that works, otherwise on the server. */
-export function useCodeRun(exercise: OpenedExercise) {
+export function useCodeRun(exercise: OpenedExercise, preview?: Preview) {
   const [run, setRun] = useState<Run>({ state: "none" });
   const start = api.exercises.run.useMutation({
     // The result says it.
@@ -50,36 +63,27 @@ export function useCodeRun(exercise: OpenedExercise) {
   );
 
   const onServer = useCallback(
-    async (
+    (
       language: Language,
       code: string,
       input: string | undefined,
       say: (ahead: number | null) => boolean,
-    ): Promise<CodeResult | null> => {
-      const { id } = exercise;
-      // Forgotten after a restart of the runner: then once more from the start.
-      for (let tries = 0; tries < 2; tries++) {
-        const { runId } = await start.mutateAsync({
-          id,
-          language,
-          code,
-          ...(input !== undefined && { input }),
-        });
-        for (;;) {
-          const answer = await utils.exercises.runState.fetch(
-            { runId },
-            { staleTime: 0 },
-          );
-          if (!answer) break;
-          if (answer.state === "DONE") return answer.result;
-          if (!say(answer.state === "WAITING" ? answer.ahead : null))
-            return null;
-          await pause(PAUSE_MS);
-        }
-      }
-      throw new Error(AWAY);
-    },
-    [exercise, start, utils],
+    ) =>
+      preview
+        ? preview.run(language, code, { input, say })
+        : runOnServer({
+            say,
+            start: () =>
+              start.mutateAsync({
+                id: exercise.id,
+                language,
+                code,
+                ...(input !== undefined && { input }),
+              }),
+            read: (runId) =>
+              utils.exercises.runState.fetch({ runId }, { staleTime: 0 }),
+          }),
+    [exercise, preview, start, utils],
   );
 
   const execute = useCallback(

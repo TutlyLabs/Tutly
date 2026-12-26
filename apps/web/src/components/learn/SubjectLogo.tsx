@@ -1,3 +1,6 @@
+"use client";
+
+import { useCourseMark } from "@/components/learn/course-marks";
 import { subjectOf } from "@/lib/subject";
 import { cn } from "@tutly/utils";
 
@@ -9,12 +12,19 @@ export function SubjectLogo({
   className,
 }: {
   course: string;
-  /** Chosen by staff, one of our own marks. Other pictures are not shown. */
+  /**
+   * One of our own marks, other pictures are not shown. `null`: the title
+   * decides. Left out: what staff chose for the course with this title.
+   */
   image?: string | null;
   size?: number;
   className?: string;
 }) {
-  const { logo, icon: Icon } = subjectOf(course, image);
+  const chosen = useCourseMark(course);
+  const { logo, icon: Icon } = subjectOf(
+    course,
+    image === undefined ? chosen : image,
+  );
   const inner = size >= 40 ? 0.62 : 0.66;
   return (
     <span

@@ -112,7 +112,7 @@ const TestIcon = ({ isPassed }: { isPassed: boolean | null }) =>
   );
 
 /** Down the side for a few tests, in lines of small ones for many. */
-function TestTabs({
+export function TestTabs({
   tests,
   value,
   onChange,
@@ -213,11 +213,11 @@ function Tests({
   );
 }
 
-function NotStarted({
+export function NotStarted({
   exercise,
   run,
 }: {
-  exercise: OpenedExercise;
+  exercise: Pick<OpenedExercise, "kind">;
   run: Pick<Extract<Run, { state: "done" }>, "result" | "language">;
 }) {
   const { result, language } = run;
@@ -242,6 +242,9 @@ function NotStarted({
     </div>
   );
 }
+
+export const didNotStart = (tests: { outcome: string }[]) =>
+  tests.every(({ outcome }) => outcome === "NOT_RUN");
 
 function HandedIn({
   exercise,
@@ -293,11 +296,7 @@ function HandedIn({
             ? ", the best so far"
             : ""
         }`;
-  if (
-    attempt.compile &&
-    passed === 0 &&
-    tests.every((t) => t.outcome === "NOT_RUN")
-  )
+  if (attempt.compile && didNotStart(tests))
     return (
       <>
         <Head title="It does not start yet" aside={points} />

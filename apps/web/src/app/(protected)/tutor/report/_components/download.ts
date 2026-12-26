@@ -1,7 +1,7 @@
-import { toCsv } from "@/lib/csv";
 import { loadWithRetry } from "@/lib/load-with-retry";
-import { capital, dayName } from "@/lib/when";
+import { fileName, saveCsvFile } from "@/lib/save-csv";
 import type { RouterOutputs } from "@/trpc/react";
+import { dayKeyOf } from "@tutly/utils/engagement";
 
 export type ReportStudent = RouterOutputs["reports"]["file"][number];
 
@@ -18,7 +18,7 @@ const HEAD = [
   "Last here",
 ];
 
-const rowOf = (student: ReportStudent) => [
+export const rowOf = (student: ReportStudent) => [
   student.person.name,
   student.person.username,
   student.mentor?.name ?? null,
@@ -28,24 +28,12 @@ const rowOf = (student: ReportStudent) => [
   student.work,
   student.average,
   student.points,
-  student.lastHere && capital(dayName(student.lastHere)),
+  // A file is read on another day, so it never says "yesterday".
+  student.lastHere && dayKeyOf(student.lastHere),
 ];
 
-const fileName = (title: string, ending: string) =>
-  `${title.replace(/[^\p{L}\p{N}]+/gu, "-")}-${new Date().toISOString().slice(0, 10)}.${ending}`;
-
-export function saveCsv(title: string, students: ReportStudent[]) {
-  // The mark at the start tells a sheet that names are in UTF-8.
-  const text = `\uFEFF${toCsv([HEAD, ...students.map(rowOf)])}`;
-  const url = URL.createObjectURL(
-    new Blob([text], { type: "text/csv;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName(title, "csv");
-  link.click();
-  URL.revokeObjectURL(url);
-}
+export const saveCsv = (title: string, students: ReportStudent[]) =>
+  saveCsvFile(title, [HEAD, ...students.map(rowOf)]);
 
 export async function savePdf(title: string, students: ReportStudent[]) {
   const [{ jsPDF }, { autoTable }] = await loadWithRetry(() =>
@@ -53,7 +41,7 @@ export async function savePdf(title: string, students: ReportStudent[]) {
   );
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   doc.setFontSize(13);
-  doc.text(title, 10, 12);
+  doc.text(`${title}, ${dayKeyOf(new Date())}`, 10, 12);
   autoTable(doc, {
     head: [HEAD],
     body: students.map((student) => rowOf(student).map((cell) => cell ?? "")),

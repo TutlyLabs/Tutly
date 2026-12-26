@@ -139,6 +139,19 @@ describe("who sees what", () => {
 });
 
 describe("what happened lately", () => {
+  it("leaves out a class that still runs", async () => {
+    const now = Date.now();
+    await createLive("Now", new Date(now - 60_000), new Date(now + 60_000));
+    await createLive("Over", new Date(now - 90_000), new Date(now - 30_000));
+    const { home } = await as(room.student);
+    const all = await home.lately({ courseId: room.course.id, all: true });
+    const titles = all.flatMap((item) =>
+      item.kind === "CLASS" ? item.class.title : [],
+    );
+    expect(titles).toContain("Over");
+    expect(titles).not.toContain("Now");
+  });
+
   it("names the newest class as well when all is asked for", async () => {
     const { home } = await as(room.student);
     const kinds = async (all?: boolean) =>

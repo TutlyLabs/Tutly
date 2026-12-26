@@ -9,12 +9,16 @@ import type { Transaction } from "../idempotency";
 import type { LoadedExercise } from "./store";
 import { withLock } from "../idempotency";
 import { buildRun, starterOf } from "./build-run";
-import { countPoints, handInSummarySchema, toSummary } from "./results";
+import { hasOutdated, readRecheck } from "./recheck";
+import {
+  countPoints,
+  HAND_IN,
+  handInSummarySchema,
+  toSummary,
+} from "./results";
 import { readSavedCode } from "./saved-code";
 import { loadExercise } from "./store";
 
-/** `trigger` of a run that a student handed in. */
-export const HAND_IN = "hand-in";
 const MOST_HAND_INS = 200;
 const OPEN = ["QUEUED" as const, "RUNNING" as const];
 
@@ -202,6 +206,11 @@ export async function runOfHandIn(
   return buildRun(exercise, language, code, tests);
 }
 
+const codeOf = (outputSummary: unknown) => {
+  const { language, code } = handInSummarySchema.parse(outputSummary);
+  return { language, code };
+};
+
 /** Stores the answer of the runner. The best hand-in is the one that counts. */
 export async function recordHandIn(
   db: Db,
@@ -246,44 +255,58 @@ export async function recordHandIn(
         },
       });
       const done = { ok: true as const, runId, run };
-      if (isBroken) return done;
 
       const { submissionId, assignmentId } = run;
       const key = {
         submissionId_category: { submissionId, category: "TESTS" as const },
       };
-      const best = await tx.point.findUnique({
-        where: key,
-        select: { score: true },
+      const { testsChangedAt } = await readRecheck(tx, assignmentId);
+      if (await hasOutdated(tx, submissionId, testsChangedAt)) {
+        // Older ones still run again. Until then nobody loses points.
+        const best = await tx.point.findUnique({
+          where: key,
+          select: { score: true },
+        });
+        if (isBroken || (best && best.score > counts.score)) return done;
+      }
+      const counted = await tx.submissionTestRun.findFirst({
+        where: {
+          submissionId,
+          trigger: HAND_IN,
+          status: { in: ["PASSED", "FAILED"] },
+          ...(testsChangedAt && { completedAt: { gte: testsChangedAt } }),
+        },
+        orderBy: [{ score: "desc" }, { attempt: "desc" }],
+        select: { id: true, score: true, maxScore: true, outputSummary: true },
       });
-      if (best && best.score > counts.score) return done;
-
-      const { score, maxScore } = counts;
+      if (!counted) return done;
+      const { score, maxScore } = counted;
       const point = {
         score,
         maxScore,
         source: "tests",
-        testRunId: runId,
+        testRunId: counted.id,
       };
       await tx.point.upsert({
         where: key,
         create: { submissionId, category: "TESTS", ...point },
         update: point,
       });
-      const review = {
-        status: "AUTO_SCORED" as const,
-        autoScore: score,
-        maxScore,
-        testRunId: runId,
-      };
+      const review = { autoScore: score, maxScore, testRunId: counted.id };
       await tx.submissionReview.upsert({
         where: { submissionId },
-        create: { submissionId, assignmentId, ...review },
+        create: {
+          submissionId,
+          assignmentId,
+          status: "AUTO_SCORED",
+          ...review,
+        },
+        // Somebody may have looked at it since.
         update: review,
       });
       await tx.submission.update({
         where: { id: submissionId },
-        data: { data: { language, code } },
+        data: { data: codeOf(counted.outputSummary) },
       });
       return done;
     },

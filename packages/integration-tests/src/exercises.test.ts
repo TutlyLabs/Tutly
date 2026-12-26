@@ -1,17 +1,15 @@
-import { NextRequest } from "next/server";
-import * as callbackRoute from "@/app/api/test-runner/callback/route";
-import * as claimRoute from "@/app/api/test-runner/claim/route";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CodeResult, CodeRun, RunOutcome } from "@tutly/utils/code-run";
+import type { CodeRun } from "@tutly/utils/code-run";
 import { bestOf, handInSaved } from "@tutly/api/lib/exercises/hand-in";
 import { copyExercise } from "@tutly/api/lib/exercises/store";
 import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
+import { check, post } from "./harness/exercises";
 import { createClassroom } from "./harness/factories";
-import { fakeService, SERVICE_SECRET, TEST_RUNNER } from "./harness/services";
+import { fakeService, TEST_RUNNER } from "./harness/services";
 import { anonymous, as } from "./harness/session";
 
 let room: Classroom;
@@ -54,44 +52,6 @@ const sumExercise = (changes: Partial<Save> = {}): Save => ({
 
 const save = async (changes: Partial<Save> = {}) =>
   (await instructor.exercises.save(sumExercise(changes))).id;
-
-/** What the runner sends. */
-const post = async (
-  route: { POST: (request: NextRequest) => Promise<Response> },
-  body: object,
-) => {
-  const response = await route.POST(
-    new NextRequest("http://localhost:3000/api/test-runner", {
-      method: "POST",
-      headers: { "x-service-token": SERVICE_SECRET },
-      body: JSON.stringify(body),
-    }),
-  );
-  return {
-    status: response.status,
-    body: (await response.json()) as {
-      claimed?: boolean;
-      run?: { codeRun: CodeRun };
-    },
-  };
-};
-
-/** Plays the runner for one hand-in. */
-async function check(testRunId: string, outcomes: RunOutcome[]) {
-  const { body } = await post(claimRoute, { testRunId });
-  const { codeRun } = body.run!;
-  const codeResult: CodeResult = {
-    status: "DONE",
-    results: codeRun.tests.map(({ id }, index) => ({
-      id,
-      outcome: outcomes[index]!,
-      timeMs: 12,
-      stdout: `output ${index + 1}`,
-    })),
-  };
-  await post(callbackRoute, { testRunId, codeResult });
-  return codeRun;
-}
 
 const handIn = (id: string, code = "print(3)", api = student) =>
   api.exercises.handIn({ id, language: "python", code });
@@ -187,28 +147,42 @@ describe("writing an exercise", () => {
   });
 });
 
-describe("another batch", () => {
-  it("gets a whole exercise, with solution and hidden tests", async () => {
-    const id = await save({ classId: room.cls.id });
-    const other = await instructor.courses.createCourse({
-      title: "Batch-2",
-      isPublished: true,
+describe("before publishing, and again", () => {
+  it("shows what a student will find, without storing anything", async () => {
+    const { exercise, tests, title, courseId } = sumExercise();
+    const before = await db.attachment.count();
+    const seen = await instructor.exercises.preview({
+      courseId,
+      title,
+      exercise,
+      tests,
     });
-    const courseId = other.id;
-    const { copies } = await instructor.attachments.copyAssignments({
-      fromCourseId: room.course.id,
-      into: [{ courseId, assignments: [{ id, classId: null }] }],
-      idempotencyKey: "copy-into-the-other-batch",
+    expect(seen).toMatchObject({
+      title,
+      hiddenTests: 1,
+      examples: [{ input: "1 2\n" }],
+      attempts: [],
     });
-    const [copy, original] = await Promise.all([
-      instructor.exercises.forEditing({ id: copies[0]!.id }),
-      instructor.exercises.forEditing({ id }),
+    expect(JSON.stringify(seen)).not.toContain(SECRET_INPUT);
+    expect(await db.attachment.count()).toBe(before);
+    await expect(
+      student.exercises.preview({ courseId, title, exercise, tests }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("lists the teacher's own exercises, not those of others", async () => {
+    await save({ title: "Add the numbers" });
+    await save({ title: "Count words" });
+    const own = await instructor.exercises.own({});
+    expect(own.map(({ title }) => title)).toEqual([
+      "Count words",
+      "Add the numbers",
     ]);
-    expect(copy.courseId).toBe(courseId);
-    expect(copy.exercise).toEqual(original.exercise);
-    expect(copy.tests.map(({ input, isHidden }) => [input, isHidden])).toEqual(
-      original.tests.map(({ input, isHidden }) => [input, isHidden]),
-    );
+    expect(own[0]).toMatchObject({ tests: 2, kind: "PROGRAM" });
+    expect(JSON.stringify(own)).not.toContain("the solution");
+    expect(await instructor.exercises.own({ search: "WORDS" })).toHaveLength(1);
+    const stranger = await as((await createClassroom()).instructor);
+    expect(await stranger.exercises.own({})).toEqual([]);
   });
 });
 
@@ -424,7 +398,7 @@ describe("handing in", () => {
   it("keeps the hand-in when the runner breaks, without a mark", async () => {
     const id = await save();
     const attempt = await handIn(id);
-    await post(callbackRoute, {
+    await post("callback", {
       testRunId: attempt.id,
       codeResult: { status: "RUNNER_ERROR", results: [] },
     });
@@ -442,8 +416,8 @@ describe("handing in", () => {
     const id = await save();
     const { id: attemptId } = await handIn(id, "prin(");
     const note = { file: "main.py", line: 1, message: "bad", isError: true };
-    await post(claimRoute, { testRunId: attemptId });
-    await post(callbackRoute, {
+    await post("claim", { testRunId: attemptId });
+    await post("callback", {
       testRunId: attemptId,
       codeResult: {
         status: "DID_NOT_COMPILE",

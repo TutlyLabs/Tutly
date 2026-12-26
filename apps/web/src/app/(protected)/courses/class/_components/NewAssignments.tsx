@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "@tutly/ui/toast";
 import * as z from "zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import RichTextEditor from "@/components/editor/LazyRichTextEditor";
@@ -285,9 +286,19 @@ const NewAttachmentPage = ({
           &ldquo;{attachment.title}&rdquo; is a coding exercise. It is edited on
           its own page.
         </p>
-        <Button variant="secondary" onClick={onCancel ?? (() => router.back())}>
-          Close
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild>
+            <Link href={`/exercises/edit?id=${attachment.id}`}>
+              Edit the exercise
+            </Link>
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={onCancel ?? (() => router.back())}
+          >
+            Close
+          </Button>
+        </div>
       </div>
     );
   }
@@ -295,6 +306,17 @@ const NewAttachmentPage = ({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {!isEditing && (
+          <p className="text-muted-foreground text-sm">
+            For a program that tests check, in C, Java, Python or SQL,{" "}
+            <Link
+              href={`/exercises/edit?${new URLSearchParams({ courseId: courseId ?? "", classId: classId ?? "" })}`}
+              className="text-foreground font-medium underline underline-offset-3"
+            >
+              write a coding exercise
+            </Link>
+          </p>
+        )}
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-3">
           <FormField
             name="title"

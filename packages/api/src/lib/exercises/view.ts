@@ -5,8 +5,7 @@ import { limitsFor } from "@tutly/utils/code-run";
 import type { OpenedExercise } from "./access";
 import type { LoadedExercise } from "./store";
 import { starterOf } from "./build-run";
-import { HAND_IN } from "./hand-in";
-import { handInSummarySchema, showTests } from "./results";
+import { HAND_IN, handInSummarySchema, showTests } from "./results";
 
 /**
  * What everyone who solves the exercise gets, staff as well. The solution, the
@@ -22,6 +21,8 @@ export function toSolve({ exercise, tests, ...about }: LoadedExercise) {
     ...about,
     kind,
     languages,
+    /** Of the solution, for a student who has not chosen one yet. */
+    usualLanguage: exercise.solution?.language ?? null,
     signature,
     compare,
     topics,

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Briefcase, ChevronRight } from "lucide-react";
 
+import { BadgePicture } from "@/components/badges/BadgePicture";
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { certificatePath } from "@/lib/work-path";
 import { Row, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 import { cn } from "@tutly/utils";
+import { BADGES } from "@tutly/utils/engagement";
 
 import type { Page } from "./types";
 import { Expandable } from "./Expandable";
@@ -24,6 +26,7 @@ import {
 
 const FIRST_SKILLS = 6;
 const FIRST_ON_PHONE = 3;
+const FIRST_BADGES = 3;
 
 /** `action` stands beside the title on the owner's own page. */
 interface Part {
@@ -113,6 +116,37 @@ export function Experience({ page, action }: Part) {
           </li>
         ))}
       </Rows>
+    </Section>
+  );
+}
+
+export function Badges({ page: { badges } }: { page: Page }) {
+  if (badges.length === 0) return null;
+  const wall = (
+    <ul className="mt-3 grid grid-cols-3 gap-x-1.5 gap-y-4 text-center">
+      {badges.map(({ id, count }, index) => (
+        <li
+          key={id}
+          className={cn(
+            "flex min-w-0 flex-col items-center gap-1.5",
+            index >= FIRST_BADGES && WAITS,
+          )}
+        >
+          <BadgePicture id={id} count={count} size={72} />
+          <span className="text-[0.8125rem] leading-[1.3] font-[550] text-balance">
+            {BADGES[id].name}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <Section title="Badges">
+      {badges.length > FIRST_BADGES ? (
+        <Expandable total={badges.length}>{wall}</Expandable>
+      ) : (
+        wall
+      )}
     </Section>
   );
 }

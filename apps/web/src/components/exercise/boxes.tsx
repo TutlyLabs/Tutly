@@ -79,30 +79,47 @@ export const namedInput = (
 
 const MOST_ROWS = 50;
 
+/** The names stay on top and the first column at the side. */
+const STAYS =
+  "[&_:is(td,th):first-child]:sticky [&_:is(td,th):first-child]:left-0 [&_:is(td,th)]:bg-inherit [&_th]:sticky [&_th]:top-0 [&_th]:z-1 [&_th:first-child]:z-2";
+
 export function TableView({
   table: { columns, rows },
   marked,
   isWide,
+  ground,
+  ref,
+  onScroll,
 }: {
   table: SqlTable;
   marked?: Set<number>;
   isWide?: boolean;
+  /** The colour behind it, for a table that scrolls in a box of its own. */
+  ground?: string;
+  ref?: React.Ref<HTMLDivElement>;
+  onScroll?: React.UIEventHandler<HTMLDivElement>;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div
+      ref={ref}
+      onScroll={onScroll}
+      tabIndex={ground ? 0 : undefined}
+      className={cn(ground ? "max-h-76 overflow-auto" : "overflow-x-auto")}
+    >
       <table
         className={cn(
           CODE_TEXT,
-          "border-collapse text-left",
+          "border-separate border-spacing-0 text-left",
           isWide && "w-full",
+          ground && STAYS,
         )}
       >
         <thead>
-          <tr>
+          <tr className={ground}>
             {columns.map((column, index) => (
               <th
                 key={index}
-                className="border-line text-muted-foreground border-b py-1.25 pr-4.5 font-sans text-[0.8125rem] font-medium first:pl-1.5"
+                className="border-line text-muted-foreground border-b py-1.25 pr-4.5 font-sans text-[0.8125rem] font-medium whitespace-nowrap first:pl-1.5"
               >
                 {column}
               </th>
@@ -111,7 +128,14 @@ export function TableView({
         </thead>
         <tbody className={cn(isWide && "[&>tr:last-child>td]:border-0")}>
           {rows.slice(0, MOST_ROWS).map((row, index) => (
-            <tr key={index} className={cn(marked?.has(index) && "bg-track")}>
+            <tr
+              key={index}
+              data-differs={marked?.has(index) || undefined}
+              className={cn(
+                ground,
+                marked?.has(index) && "bg-track md:bg-track",
+              )}
+            >
               {row.map((value, column) => (
                 <td
                   key={column}

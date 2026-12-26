@@ -1,4 +1,5 @@
 import { withStandins } from "@/app/(protected)/playgrounds/_components/ide/staticPreview";
+import { isTestPath } from "@tutly/api/lib/template-policy";
 
 const EMPTY = "<!DOCTYPE html><html><head></head><body></body></html>";
 
@@ -25,7 +26,8 @@ export function buildStaticPage(
   firstScript = "",
 ): string {
   const parts = Object.entries(files).filter(
-    ([path]) => path !== "/index.html" && path !== "/package.json",
+    ([path]) =>
+      path !== "/index.html" && path !== "/package.json" && !isTestPath(path),
   );
   const styles = parts
     .filter(([path]) => path.endsWith(".css"))
