@@ -1,3 +1,5 @@
+import type { VideoType } from "@tutly/db";
+
 import { classNumbers } from "./class-numbers";
 
 /** Rules shared by the pages a student sees: class order, numbers and marks. */
@@ -15,6 +17,7 @@ interface ClassRow {
     videoLink: string | null;
     hlsPlaylistUrl: string | null;
     status: string;
+    videoType: VideoType;
   };
 }
 
