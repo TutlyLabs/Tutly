@@ -333,6 +333,24 @@ describe("points against a real database", () => {
       ).toBe(0);
     });
 
+    it.each([
+      ["on Drive", { videoType: "DRIVE" as const }, true],
+      ["on YouTube", { videoType: "YOUTUBE" as const }, false],
+      ["on Zoom", { videoType: "ZOOM" as const }, false],
+      ["not there yet", { videoLink: null }, false],
+    ])("knows a class whose recording is %s", async (_place, video, counts) => {
+      const student = await world.addStudent();
+      const cls = await world.addClass(ist("2026-11-02"));
+      await db.video.update({ where: { id: cls.videoId }, data: video });
+      await open(student, cls.id, WEDNESDAY, 0, 10);
+      expect(await world.activeDays(student)).toEqual(
+        counts ? [`${WEDNESDAY} STUDY`] : [],
+      );
+      // What somebody writes about it counts everywhere.
+      await write(student, cls.id, WEDNESDAY, 20);
+      expect((await secondsOf(student, WEDNESDAY))?.writtenSec).toBe(100);
+    });
+
     it("counts two open classes, and a gap, only once", async () => {
       const student = await world.addStudent();
       const [first, second] = [
@@ -366,7 +384,7 @@ describe("points against a real database", () => {
 
       await db.video.update({
         where: { id: cls.videoId },
-        data: { videoType: "HLS" },
+        data: { videoType: "HLS", hlsPlaylistUrl: "https://example.test/hls" },
       });
       const before = await db.videoProgress.findFirst({
         where: { userId: student.id },

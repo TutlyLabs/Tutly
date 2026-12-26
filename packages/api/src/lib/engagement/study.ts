@@ -13,6 +13,7 @@ import {
 import type { Earned } from "./awards";
 import type { Tx } from "./ledger";
 import type { RecordedAct } from "./record-act";
+import { hasRecording } from "../recording";
 import { settleComeback } from "./comeback";
 import { settle, withStudents } from "./ledger";
 import { isInReach, reachOf } from "./reach";
@@ -22,6 +23,9 @@ export const MEASURABLE = ["HLS", "YOUTUBE"] as const satisfies VideoType[];
 
 const isMeasurable = (type: VideoType) =>
   MEASURABLE.some((known) => known === type);
+
+/** YouTube allows no reward for watching, so there only notes and work count. */
+const WATCHED_HERE: VideoType[] = ["HLS", "DRIVE"];
 
 /** The basis of points for a class that was open while its notes were written. */
 const openClassBasis = (classId: string) => `CLASS_OPEN:${classId}`;
@@ -141,7 +145,16 @@ const classWithVideo = (db: Db, classId: string) =>
       id: true,
       courseId: true,
       videoId: true,
-      video: { select: { videoType: true } },
+      classType: true,
+      meetingUrl: true,
+      video: {
+        select: {
+          videoType: true,
+          videoLink: true,
+          hlsPlaylistUrl: true,
+          status: true,
+        },
+      },
     },
   });
 
@@ -172,8 +185,8 @@ export async function settleSavedWork(
 }
 
 /**
- * A class page that is open and in use. It counts for the day and earns nothing
- * by itself. Where the player can be measured, the time is not kept per class.
+ * A class with a recording on Tutly or Drive that is open and in use. It counts
+ * for the day and earns nothing by itself. Where the player can be measured, the time is not kept per class.
  */
 export async function settleOpenClass(
   db: Db,
@@ -182,7 +195,8 @@ export async function settleOpenClass(
 ): Promise<Earned[]> {
   const { userId, classId } = act;
   const cls = await classWithVideo(db, classId);
-  if (!cls?.courseId) return [];
+  if (!cls?.courseId || !hasRecording(cls, cls.video)) return [];
+  if (!WATCHED_HERE.includes(cls.video.videoType)) return [];
   const student = await learnerIn(db, userId, cls.courseId);
   if (!student) return [];
   const unmeasured = isMeasurable(cls.video.videoType) ? null : cls;
