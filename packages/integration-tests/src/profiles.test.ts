@@ -409,3 +409,51 @@ describe("handles", () => {
     expect(others).not.toContain(best);
   });
 });
+
+describe("the lines at the top", () => {
+  const INTRO = {
+    headline: "I build small things.",
+    branch: "CSE",
+    academicYear: "2028",
+    place: "Hyderabad",
+    openTo: "Open to internships",
+  };
+
+  it("are saved without touching what lives beside them", async () => {
+    const { user, api } = await newStudent();
+    await api.profile.setIntro(INTRO);
+    const { place, openTo } = INTRO;
+    expect(await pageFor(classmate, user.username)).toMatchObject({
+      place,
+      openTo,
+      profile: {
+        headline: INTRO.headline,
+        academicDetails: { branch: "CSE", academicYear: "2028" },
+        metadata: { projects: [{ title: "Board" }] },
+      },
+    });
+    const stored = await db.profile.findUniqueOrThrow({
+      where: { userId: user.id },
+    });
+    expect(stored.academicDetails).toMatchObject({ cgpa: "9.99" });
+    expect(stored.metadata).toMatchObject({ other: "secret-other" });
+  });
+
+  it("can be emptied, and work for a profile that does not exist yet", async () => {
+    const user = await createUser(room.organization);
+    const api = await as(user);
+    await api.profile.setIntro(INTRO);
+    await api.profile.setIntro({
+      headline: "",
+      branch: "",
+      academicYear: "",
+      place: "",
+      openTo: "",
+    });
+    expect(await pageFor(classmate, user.username)).toMatchObject({
+      place: null,
+      openTo: null,
+      profile: { headline: null },
+    });
+  });
+});
