@@ -3,6 +3,35 @@ export interface ComparedLine {
   text: string;
 }
 
+/** Lines that stay the same and are left out. */
+export interface Gap {
+  kind: "gap";
+  count: number;
+}
+
+const AROUND = 3;
+/** Fewer than this are shown, a gap would take as much room. */
+const SMALLEST_GAP = 4;
+
+/** Only what changed, with a few lines around it. */
+export function foldSame(lines: ComparedLine[]): (ComparedLine | Gap)[] {
+  const isNear = lines.map((_, index) =>
+    lines
+      .slice(Math.max(0, index - AROUND), index + AROUND + 1)
+      .some(({ kind }) => kind !== "same"),
+  );
+  const shown: (ComparedLine | Gap)[] = [];
+  for (let at = 0; at < lines.length; ) {
+    let end = at;
+    while (end < lines.length && !isNear[end]) end++;
+    if (end - at >= SMALLEST_GAP) shown.push({ kind: "gap", count: end - at });
+    else shown.push(...lines.slice(at, end));
+    at = end;
+    while (at < lines.length && isNear[at]) shown.push(lines[at++]!);
+  }
+  return shown;
+}
+
 /** More lines than this are compared as a whole, to stay quick. */
 const MOST = 1500;
 

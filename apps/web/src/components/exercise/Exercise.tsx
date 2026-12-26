@@ -36,7 +36,8 @@ import { HandIns } from "./HandIns";
 import type { SaveStatus } from "./saver";
 import { type OpenedExercise, type Preview, useCodeRun } from "./use-code-run";
 import { useHandIn, usePreviewHandIn } from "./use-hand-in";
-import { useSavedCode, type SavedCode } from "./use-saved-code";
+import { useSavedCode, whereCodeIs, type SavedCode } from "./use-saved-code";
+import { HOW_TO_BEGIN } from "./words";
 
 const CodeEditor = lazy(
   () => import("./CodeEditor"),
@@ -77,12 +78,17 @@ export function Exercise(props: ExerciseProps) {
   const installed = api.exercises.languages.useQuery(undefined, {
     staleTime: 5 * 60_000,
   });
-  if (exercise.isError)
+  // Later a failed look at the server changes nothing: people are writing here.
+  if (!exercise.data && exercise.isError)
     return (
-      <LoadError
-        onRetry={() => void exercise.refetch()}
-        className="mx-4 md:mx-6"
-      />
+      <div className="px-4 py-6 md:px-10">
+        <LoadError
+          onRetry={() => void exercise.refetch()}
+          className="mx-auto max-w-[46rem]"
+        >
+          The exercise could not be loaded. {whereCodeIs(props.id)}
+        </LoadError>
+      </div>
     );
   if (!exercise.data || installed.isLoading) return <ExerciseSkeleton />;
 
@@ -487,6 +493,9 @@ export function Workbench({
           onChange={code.write}
           label={`Your code in ${LANGUAGES[language].name}`}
           marks={stableMarks}
+          hint={
+            exercise.kind === "FUNCTION" ? undefined : HOW_TO_BEGIN[language]
+          }
           size={SIZES[size] - (isPhone ? 1 : 0)}
           readOnly={isOver}
           noPaste={noPaste}

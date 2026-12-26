@@ -41,6 +41,7 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  placeholder,
   WidgetType,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
@@ -135,6 +136,11 @@ const theme = EditorView.theme({
     backgroundColor: "var(--track)",
     outline: "1px solid var(--input)",
   },
+  ".cm-placeholder": {
+    color: "var(--muted-foreground)",
+    fontFamily: "var(--font-sans)",
+    whiteSpace: "normal",
+  },
   ".cm-bad": {
     textDecoration: "underline wavy var(--danger) 1.2px",
     textUnderlineOffset: "5px",
@@ -148,7 +154,12 @@ const theme = EditorView.theme({
     whiteSpace: "normal",
   },
   "@media (max-width: 767px)": {
-    ".cm-says": { display: "inline-block", width: "100%", marginLeft: "0" },
+    // A little less than the line, or what follows begins a new one.
+    ".cm-says": {
+      display: "inline-block",
+      width: "calc(100% - 8px)",
+      marginLeft: "0",
+    },
   },
   ".cm-tooltip": {
     border: "none",
@@ -278,6 +289,8 @@ export interface CodeEditorProps {
   /** Pixels. */
   size?: number;
   readOnly?: boolean;
+  /** One grey line while it is empty. */
+  hint?: string;
   /** Text copied in this editor stays allowed. */
   noPaste?: boolean;
   onPaste?: (paste: { length: number; isBlocked: boolean }) => void;
@@ -299,6 +312,7 @@ export default function CodeEditor(props: CodeEditorProps) {
   const parts = useRef({
     language: new Compartment(),
     readOnly: new Compartment(),
+    hint: new Compartment(),
   });
 
   useEffect(() => {
@@ -307,7 +321,7 @@ export default function CodeEditor(props: CodeEditorProps) {
       action?.();
       return action !== undefined;
     };
-    const { language, readOnly } = parts.current;
+    const { language, readOnly, hint } = parts.current;
     const editor = new EditorView({
       parent: place.current!,
       state: EditorState.create({
@@ -362,6 +376,7 @@ export default function CodeEditor(props: CodeEditorProps) {
           theme,
           language.of([]),
           readOnly.of([]),
+          hint.of([]),
         ],
       }),
     });
@@ -418,6 +433,13 @@ export default function CodeEditor(props: CodeEditorProps) {
       ]),
     });
   }, [readOnly]);
+
+  const { hint } = props;
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: parts.current.hint.reconfigure(hint ? placeholder(hint) : []),
+    });
+  }, [hint]);
 
   useImperativeHandle(ref, () => ({
     insert: (text) => {

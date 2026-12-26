@@ -64,9 +64,12 @@ export function EmptyState({
 export function LoadError({
   onRetry,
   className,
+  children = "Could not load.",
 }: {
   onRetry: () => void;
   className?: string;
+  /** What could not be loaded, when it is most of the page. */
+  children?: React.ReactNode;
 }) {
   return (
     <div
@@ -77,7 +80,7 @@ export function LoadError({
         className,
       )}
     >
-      <p>Could not load.</p>
+      <p>{children}</p>
       <Button variant="secondary" size="sm" onClick={onRetry}>
         Try again
       </Button>

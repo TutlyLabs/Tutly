@@ -12,7 +12,7 @@ import { cn } from "@tutly/utils";
 import { LANGUAGES } from "@tutly/utils/code-run";
 
 import { CODE_TEXT } from "./boxes";
-import { compareLines } from "./compare-lines";
+import { compareLines, foldSame } from "./compare-lines";
 import { attemptsLeft } from "./ExerciseResult";
 import type { OpenedExercise } from "./use-code-run";
 
@@ -64,26 +64,38 @@ export function Changes({ from, to }: { from: Attempt; to: Attempt }) {
         "bg-panel overflow-x-auto rounded-xl py-2.5 text-[0.8125rem]",
       )}
     >
-      {lines.map(({ kind, text }, index) => (
-        <div
-          key={index}
-          className={cn(
-            "min-w-max px-3.5",
-            kind === "gone" && "text-muted-foreground line-through",
-            kind === "new" && "bg-track",
-          )}
-        >
-          <span aria-hidden className="mr-3 inline-block w-2 select-none">
-            {kind === "gone" ? "−" : kind === "new" ? "+" : ""}
-          </span>
-          {kind !== "same" && (
-            <span className="sr-only">
-              {kind === "gone" ? "Taken out: " : "New: "}
+      {foldSame(lines).map((line, index) => {
+        if (line.kind === "gap")
+          return (
+            <div
+              key={index}
+              className="text-muted-foreground my-1 px-3.5 py-1 font-sans"
+            >
+              {line.count} lines stay the same
+            </div>
+          );
+        const { kind, text } = line;
+        return (
+          <div
+            key={index}
+            className={cn(
+              "min-w-max px-3.5",
+              kind === "gone" && "text-muted-foreground line-through",
+              kind === "new" && "bg-track",
+            )}
+          >
+            <span aria-hidden className="mr-3 inline-block w-2 select-none">
+              {kind === "gone" ? "−" : kind === "new" ? "+" : ""}
             </span>
-          )}
-          {text || " "}
-        </div>
-      ))}
+            {kind !== "same" && (
+              <span className="sr-only">
+                {kind === "gone" ? "Taken out: " : "New: "}
+              </span>
+            )}
+            {text || " "}
+          </div>
+        );
+      })}
     </pre>
   );
 }
