@@ -1,10 +1,42 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { cursorSchema, toCursorPage } from "../schemas/common";
+import { countUnread, readFeed } from "../lib/notifications/feed";
+import { cursorSchema, idSchema, toCursorPage } from "../schemas/common";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 export const notificationsRouter = createTRPCRouter({
+  /** One row for each day and thing, with all that is needed to show and act. */
+  feed: protectedProcedure
+    .input(
+      z.object({
+        unreadOnly: z.boolean().default(false),
+        limit: z.number().int().min(1).max(50).default(20),
+        cursor: z.object({ at: z.date(), id: idSchema }).nullish(),
+      }),
+    )
+    .query(({ ctx, input: { cursor, ...input } }) =>
+      readFeed(ctx.db, ctx.session.user, { ...input, before: cursor ?? null }),
+    ),
+
+  /** Counts the rows of the feed, not every single message. */
+  unread: protectedProcedure.query(async ({ ctx }) => ({
+    count: await countUnread(ctx.db, ctx.session.user.id),
+  })),
+
+  markSeen: protectedProcedure
+    .input(z.object({ ids: z.array(idSchema).min(1).max(1_000) }))
+    .mutation(async ({ ctx, input }) => {
+      await ctx.db.notification.updateMany({
+        where: {
+          id: { in: input.ids },
+          intendedForId: ctx.session.user.id,
+          readAt: null,
+        },
+        data: { readAt: new Date() },
+      });
+    }),
+
   getUnreadCount: protectedProcedure.query(async ({ ctx }) => ({
     count: await ctx.db.notification.count({
       where: { intendedForId: ctx.session.user.id, readAt: null },
