@@ -18,5 +18,8 @@ export const reportHref = (
   return `/tutor/report?${params.toString()}`;
 };
 
+export const departmentHref = (department: string, tab: ReportTab) =>
+  `/tutor/report?${new URLSearchParams({ department, tab }).toString()}`;
+
 export const studentHref = (courseId: string, username: string) =>
   `/tutor/report/student?${new URLSearchParams({ id: courseId, username }).toString()}`;

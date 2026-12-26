@@ -9,7 +9,9 @@ import {
   createAssignment,
   createClass,
   createClassroom,
+  createCourse,
   createSubmission,
+  enroll,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -342,5 +344,100 @@ describe("the sections of a course", () => {
     });
     const [course] = await (await as(room.mentor)).staffCourses.list();
     expect(course?.sections).toEqual([]);
+  });
+});
+
+describe("a whole department", () => {
+  const nursing = "Nursing";
+  /** A second course of the same college, with the first student in it. */
+  async function second() {
+    const other = await createCourse(room.instructor);
+    await enroll(room.student, other);
+    await db.enrolledUsers.updateMany({
+      where: { courseId: other.id },
+      data: { startDate: daysAgo(60), section: "B" },
+    });
+    const cls = await createClass(other, { createdAt: daysAgo(9) });
+    await attend(cls, [], [room.student]);
+    await db.course.update({
+      where: { id: courseId },
+      data: { department: nursing, semester: 1 },
+    });
+    await db.course.update({
+      where: { id: other.id },
+      data: { department: nursing, semester: 3 },
+    });
+    return other;
+  }
+  const makeHead = async (courseIds: string[]) => {
+    await db.user.update({
+      where: { id: room.instructor.id },
+      data: { adminForCourses: { connect: courseIds.map((id) => ({ id })) } },
+      select: { id: true },
+    });
+    return (await as(room.instructor)).reports;
+  };
+
+  it("is for the admin of its courses, and for no other teacher", async () => {
+    const other = await second();
+    expect(await instructor.departments()).toEqual([]);
+    await expectDenied(instructor.department({ department: nursing }));
+    await expectDenied(mentor.departmentFile({ department: nursing }));
+    // One course is not a department.
+    expect(await (await makeHead([courseId])).departments()).toEqual([]);
+    expect(await (await makeHead([other.id])).departments()).toEqual([nursing]);
+    const stranger = (await as((await createClassroom()).instructor)).reports;
+    await expectDenied(stranger.department({ department: nursing }));
+  });
+
+  it("counts each student once, by semester", async () => {
+    await fill();
+    const other = await second();
+    const head = await makeHead([courseId, other.id]);
+    const report = await head.department({ department: nursing });
+    expect(report).toMatchObject({
+      students: 2,
+      // Three of four places in the first course, none of one in the second.
+      attendance: 60,
+      toMark: 2,
+      semesters: [
+        {
+          semester: 1,
+          students: 2,
+          courses: [{ id: courseId, students: 2, attendance: 75, toMark: 2 }],
+        },
+        {
+          semester: 3,
+          students: 1,
+          courses: [{ id: other.id, attendance: 0, handedIn: null }],
+        },
+      ],
+    });
+    const { items, counts } = await head.departmentStudents({
+      department: nursing,
+    });
+    expect(counts).toEqual({ ALL: 2, NOT_HERE: 1, LOW: 2 });
+    expect(
+      items.find(({ person }) => person.id === room.student.id),
+    ).toMatchObject({
+      courseId: other.id,
+      semester: 3,
+      section: "B",
+      attended: 2,
+      held: 3,
+    });
+  });
+
+  it("is written on the page of a course", async () => {
+    const { courses, staffCourses } = await as(room.instructor);
+    const input = { id: courseId, title: "Nursing 1", isPublished: true };
+    await courses.updateCourse({ ...input, department: nursing, semester: 1 });
+    // Today's page does not know about it, and leaves it alone.
+    await courses.updateCourse(input);
+    expect(await staffCourses.page({ courseId })).toMatchObject({
+      department: nursing,
+      semester: 1,
+      departments: [nursing],
+    });
   });
 });

@@ -63,6 +63,8 @@ function Form({ course }: { course: CoursePage }) {
   const refresh = useRefresh();
   const [title, setTitle] = useState(course.title);
   const [image, setImage] = useState(course.image);
+  const [department, setDepartment] = useState(course.department ?? "");
+  const [semester, setSemester] = useState(String(course.semester ?? ""));
   const [isOpen, setIsOpen] = useState(course.isOpen);
   const [isOver, setIsOver] = useState(course.isOver);
   const update = api.courses.updateCourse.useMutation();
@@ -76,6 +78,8 @@ function Form({ course }: { course: CoursePage }) {
         title: title.trim(),
         isPublished: isOpen,
         image: image ?? undefined,
+        department: department.trim() || null,
+        semester: Number(semester) || null,
       });
       if (isOver !== course.isOver) {
         await setOver.mutateAsync({ courseId: course.id, isOver });
@@ -109,6 +113,44 @@ function Form({ course }: { course: CoursePage }) {
           className="mt-2"
         />
         <Logos title={title} image={image} onChange={setImage} />
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+          <div>
+            <Label htmlFor={`${id}-department`}>Department</Label>
+            <Input
+              id={`${id}-department`}
+              value={department}
+              maxLength={100}
+              list={`${id}-departments`}
+              autoComplete="off"
+              aria-describedby={`${id}-place`}
+              onChange={(event) => setDepartment(event.currentTarget.value)}
+              className="mt-2"
+            />
+            <datalist id={`${id}-departments`}>
+              {course.departments.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+          <div>
+            <Label htmlFor={`${id}-semester`}>Semester</Label>
+            <Input
+              id={`${id}-semester`}
+              value={semester}
+              inputMode="numeric"
+              maxLength={2}
+              autoComplete="off"
+              onChange={(event) =>
+                setSemester(event.currentTarget.value.replace(/\D/g, ""))
+              }
+              className="mt-2"
+            />
+          </div>
+        </div>
+        <p id={`${id}-place`} className="text-muted-foreground text-small mt-2">
+          For colleges with departments. Their heads then see all their courses
+          together in Reports.
+        </p>
         <h2 className="text-section mt-7 mb-1">Students</h2>
         <Rows>
           <Row

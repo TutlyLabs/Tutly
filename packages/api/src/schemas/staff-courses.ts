@@ -38,6 +38,10 @@ export const staffCoursePageSchema = staffCourseSchema.extend({
   canManage: z.boolean(),
   /** Only the one who created a course can delete it. */
   canDelete: z.boolean(),
+  department: z.string().nullable(),
+  semester: count.nullable(),
+  /** Of all courses of the college, to write it the same way. */
+  departments: z.array(z.string()),
   assignments: count,
   mentorList: z.array(z.object({ person: personSchema, students: count })),
   /** Coming ones too, the latest first. */
