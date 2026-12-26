@@ -49,6 +49,10 @@ export const PROCEDURE_LIMITS: Record<string, RateLimitRule> = {
   "testRuns.enqueueOfficial": rule("code-execution-staff", 120, 5 * MINUTE),
   "testRuns.rerunAllForAssignment": rule("bulk-rerun", 10, 10 * MINUTE),
 
+  "exercises.run": rule("exercise-run", 90, 5 * MINUTE),
+  "exercises.handIn": codeExecution,
+  "exercises.tryOut": rule("exercise-try", 120, 5 * MINUTE),
+
   "fileupload.createFileAndGetUploadUrl": upload,
   "videos.requestUpload": upload,
 
