@@ -9,6 +9,9 @@ const createPrismaClient = () => {
     omit: {
       user: { oneTimePassword: true },
       class: { attendanceReport: true },
+      attachment: { paper: true },
+      submission: { sitting: true },
+      question: { answer: true },
     },
   });
 };

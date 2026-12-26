@@ -172,7 +172,7 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       details: str,
       attachmentType: {
         type: "enum",
-        values: ["ASSIGNMENT", "GITHUB", "ZOOM", "OTHERS"],
+        values: ["ASSIGNMENT", "GITHUB", "ZOOM", "OTHERS", "TEST"],
       },
       link: str,
       maxSubmissions: int,

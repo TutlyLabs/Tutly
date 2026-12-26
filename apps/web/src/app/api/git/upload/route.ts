@@ -46,7 +46,7 @@ async function handlePost(req: NextRequest) {
     }
 
     const target = await db.attachment.findUnique({
-      where: { id: assignmentId },
+      where: { id: assignmentId, attachmentType: { not: "TEST" } },
       select: { courseId: true },
     });
     if (!target?.courseId) {

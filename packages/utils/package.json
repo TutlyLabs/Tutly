@@ -32,6 +32,10 @@
       "types": "./src/format.ts",
       "default": "./src/format.ts"
     },
+    "./papers": {
+      "types": "./src/papers/index.ts",
+      "default": "./src/papers/index.ts"
+    },
     "./titles": {
       "types": "./src/titles.ts",
       "default": "./src/titles.ts"

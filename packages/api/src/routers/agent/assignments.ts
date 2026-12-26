@@ -45,14 +45,17 @@ export const agentAssignmentsRouter = createTRPCRouter({
       }
 
       const assignments = await ctx.db.attachment.findMany({
-        where: input.classId
-          ? { classId: input.classId }
-          : {
-              OR: [
-                { courseId: input.courseId },
-                { class: { courseId: input.courseId } },
-              ],
-            },
+        where: {
+          attachmentType: { not: "TEST" },
+          ...(input.classId
+            ? { classId: input.classId }
+            : {
+                OR: [
+                  { courseId: input.courseId },
+                  { class: { courseId: input.courseId } },
+                ],
+              }),
+        },
         orderBy: { createdAt: "asc" },
         select: {
           id: true,
