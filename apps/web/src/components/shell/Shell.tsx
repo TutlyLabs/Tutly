@@ -10,6 +10,7 @@ import { LayoutContent } from "@/components/LayoutContent";
 import { CourseMarksProvider } from "@/components/learn/course-marks";
 import {
   activeLink,
+  getAccountLinks,
   getNavigation,
   pageTitle,
   type NavFlags,
@@ -85,7 +86,10 @@ function Frame({
   );
   // Nothing is left out here, so that every page can be found.
   const everything = useMemo(
-    () => getNavigation(user.role, { integrations, assistant, league }),
+    () => [
+      ...getNavigation(user.role, { integrations, assistant, league }),
+      { id: "account", links: getAccountLinks(user.role) },
+    ],
     [user.role, integrations, assistant, league],
   );
   const onDesktop = useMemo(
@@ -98,7 +102,7 @@ function Frame({
   );
   const activeUrl = activeLink(groups, pathname)?.url;
   const heading = useHeadingOverride();
-  const { title, back } = heading ?? pageTitle(groups, pathname);
+  const { title, back } = heading ?? pageTitle(everything, pathname);
   const home = groups[0]?.links[0]?.url ?? "/dashboard";
 
   const { data: unread } = api.chat.getUnreadCount.useQuery(undefined, {
