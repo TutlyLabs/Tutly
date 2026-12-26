@@ -6,8 +6,8 @@ export interface Toolchain {
   image: "c" | "python" | "java" | "node" | "go";
   version: string[];
   /** Builds or only checks. Its errors mean that nothing runs. */
-  build?: (files: string[], code: string) => string[];
-  run: (limits: RunLimits) => string[];
+  build?: (_files: string[], _code: string) => string[];
+  run: (_limits: RunLimits) => string[];
   /** What the language itself needs on top of the program. */
   ownMemoryMb: number;
   /** Says so itself when its memory is full. */

@@ -39,8 +39,8 @@ export async function sweepQueued({
   isTracked,
   add,
 }: {
-  isTracked: (testRunId: string) => boolean;
-  add: (testRunId: string) => Promise<void>;
+  isTracked: (_testRunId: string) => boolean;
+  add: (_testRunId: string) => Promise<void>;
 }): Promise<void> {
   const rows = await db.submissionTestRun.findMany({
     where: {

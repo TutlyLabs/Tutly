@@ -37,7 +37,7 @@ function prepare(image: Image) {
 
 export async function withBox<T>(
   image: Image,
-  work: (box: Box) => Promise<T>,
+  work: (_box: Box) => Promise<T>,
 ): Promise<T> {
   let box = await waiting.get(image)?.catch(() => undefined);
   waiting.delete(image);

@@ -19,8 +19,8 @@ interface Try {
 }
 
 interface Work {
-  handIn: (testRunId: string) => Promise<void>;
-  run: (run: CodeRun) => Promise<CodeResult>;
+  handIn: (_testRunId: string) => Promise<void>;
+  run: (_run: CodeRun) => Promise<CodeResult>;
 }
 
 /**
