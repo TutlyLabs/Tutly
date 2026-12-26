@@ -773,6 +773,9 @@ importers:
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      harfbuzzjs:
+        specifier: 1.6.4
+        version: 1.6.4
       hls.js:
         specifier: ^1.7.4
         version: 1.7.4
@@ -10334,6 +10337,9 @@ packages:
   hard-rejection@2.1.0:
     resolution: {integrity: sha512-VIZB+ibDhx7ObhAe7OVtoEbuP4h/MuOTHJ+J8h/eBXotJYl0fBgR72xDFCKgIh22OJZIOVNxBMWuhAr10r8HdA==}
     engines: {node: '>=6'}
+
+  harfbuzzjs@1.6.4:
+    resolution: {integrity: sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ==}
 
   has-ansi@2.0.0:
     resolution: {integrity: sha512-C8vBJ8DwUCx19vhm7urhTuUsr4/IyP6l4VzNQDv+ryHQObW3TTTp9yB68WpYgRe2bbaGuZ/se74IqFeVnMnLZg==}
@@ -25153,6 +25159,8 @@ snapshots:
       - utf-8-validate
 
   hard-rejection@2.1.0: {}
+
+  harfbuzzjs@1.6.4: {}
 
   has-ansi@2.0.0:
     dependencies:

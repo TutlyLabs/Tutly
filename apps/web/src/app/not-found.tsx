@@ -1,7 +1,20 @@
+"use client";
+
 import Link from "next/link";
 import { Compass } from "lucide-react";
 
+import { AlonePage } from "@/components/states/BrokenPage";
+import { NothingHere } from "@/components/states/PageError";
+import { useLook } from "@/lib/use-look";
+
 export default function NotFound() {
+  if (useLook() === "new") {
+    return (
+      <AlonePage>
+        <NothingHere home="/" />
+      </AlonePage>
+    );
+  }
   return (
     <div className="bg-background flex min-h-screen flex-col items-center justify-center px-6 py-12">
       <div className="bg-primary/10 text-primary mb-5 flex h-16 w-16 items-center justify-center rounded-2xl">

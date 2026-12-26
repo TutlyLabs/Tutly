@@ -38,6 +38,37 @@ describe("MarkdownPreview", () => {
   );
 });
 
+describe("an answer of the assistant", () => {
+  const answer = (content: string) =>
+    renderToStaticMarkup(<MarkdownPreview content={content} isAnswer />);
+
+  it("keeps words, tables and links to pages of Tutly", () => {
+    const html = answer(
+      "**3 mentors** in [Web](/courses/detail?id=c1)\n\n| Name |\n| - |\n| Arjun, < 5 |",
+    );
+    expect(html).toContain("<strong>3 mentors</strong>");
+    expect(html).toContain('href="/courses/detail?id=c1"');
+    expect(html).toContain("<table>");
+    expect(html).toContain("&lt; 5");
+  });
+
+  it.each([
+    "![x](https://evil.test/?marks=8)",
+    "![x][1]\n\n[1]: https://evil.test/?marks=8",
+    "[x](https://evil.test/?marks=8)",
+    "[x](//evil.test/?marks=8)",
+    "<https://evil.test/?marks=8>",
+    '<img src="https://evil.test/?marks=8">',
+    '<p style="background:url(https://evil.test/?marks=8)">x</p>',
+    "![x](https://evil.test/?marks=8 {10x20})",
+  ])("loads nothing and leads nowhere else: %s", (content) => {
+    expect(answer(content)).not.toMatch(
+      /(?:src|href|style|srcset|poster)="[^"]*evil/,
+    );
+    expect(answer(content)).not.toContain("<img");
+  });
+});
+
 describe("safeMarkdownUrl", () => {
   it.each([
     "https://example.com/a?b=c:d",

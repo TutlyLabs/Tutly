@@ -25,7 +25,6 @@ import type { DaysOf } from "./MonthCard";
 import { ComingUp, OneDay } from "./Agenda";
 import { DayStrip, stripWeeks } from "./DayStrip";
 import { HolidayDialog } from "./HolidayDialog";
-import { HolidaysPanel } from "./HolidaysPanel";
 import { daysOfMonth, monthOf, monthTitle, onDays, rangeOf } from "./items";
 import { MonthButtons, MonthCard } from "./MonthCard";
 import { MonthGrid } from "./MonthGrid";
@@ -130,7 +129,6 @@ function Loaded({ data, now }: { data: ScheduleData; now: Date }) {
   }
 
   const rows = { showCourse: courses.length > 1, onEdit: setEditing };
-  const holidays = items.filter((item) => item.kind === "holiday");
   const openDay = (day: DayKey) =>
     go({
       view: "agenda",
@@ -188,7 +186,14 @@ function Loaded({ data, now }: { data: ScheduleData; now: Date }) {
             )}
             {!place.day ? (
               <>
-                <ComingUp {...rows} items={items} from={now} />
+                <ComingUp
+                  {...rows}
+                  items={items}
+                  from={now}
+                  onAddHoliday={
+                    canAddHoliday ? () => setEditing("new") : undefined
+                  }
+                />
                 {lately.items.length > 0 && <LatelyDays items={lately.items} />}
               </>
             ) : around.isError ? (
@@ -210,8 +215,8 @@ function Loaded({ data, now }: { data: ScheduleData; now: Date }) {
               </div>
             )}
           </div>
-          <aside className="space-y-4 max-lg:mt-9 lg:mt-7">
-            {!isPhone && (
+          {!isPhone && (
+            <aside className="max-lg:mt-9 lg:mt-7">
               <MonthCard
                 month={place.month}
                 {...{ today, byDay }}
@@ -219,14 +224,8 @@ function Loaded({ data, now }: { data: ScheduleData; now: Date }) {
                 onMonth={(month) => go({ month })}
                 onDay={openDay}
               />
-            )}
-            <HolidaysPanel
-              holidays={holidays}
-              canAdd={canAddHoliday}
-              onAdd={() => setEditing("new")}
-              onEdit={setEditing}
-            />
-          </aside>
+            </aside>
+          )}
         </div>
       )}
       <HolidayDialog editing={editing} onClose={() => setEditing(null)} />

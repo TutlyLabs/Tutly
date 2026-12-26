@@ -2,15 +2,18 @@ import { z } from "zod";
 
 import { createLogger } from "@tutly/logger";
 
+import type { QueryResults } from "../lib/aiQueryDsl";
 import {
   compileQuery,
   describeAllowlist,
+  describeLimits,
   geminiResponseSchema,
   MAX_TAKE,
   queryDslSchema,
   QueryValidationError,
   runCompiledQuery,
 } from "../lib/aiQueryDsl";
+import { linkNames } from "../lib/assistant-links";
 import { geminiFetch as fetch } from "../lib/gemini-client";
 import { ServiceUnavailableError } from "../lib/outbound";
 import { createTRPCRouter, staffProcedure } from "../trpc";
@@ -104,11 +107,16 @@ export const aiQueryRouter = createTRPCRouter({
       z.object({
         userQuery: z.string(),
         previousContext: z.string().optional(),
-        selectedModel: z.string().optional().default("gemini-2.0-flash"),
+        selectedModel: z
+          .string()
+          .regex(/^(?:models\/)?[\w.-]+$/)
+          .default("gemini-2.0-flash"),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { userQuery, previousContext, selectedModel } = input;
+      const { userQuery, previousContext } = input;
+      // The address of a model starts with "models/", the default did not.
+      const selectedModel = `models/${input.selectedModel.replace(/^models\//, "")}`;
       const currentUser = ctx.session.user;
 
       try {
@@ -214,6 +222,7 @@ QUERY OBJECT:
 - operation: "findMany" (list rows), "findFirst" (one row), "count" (how many), or "aggregate" (numeric summary). Reads only; there is no way to write data.
 - select: array of field names on the chosen model. Omit for a sensible default.
 - include: array of { relation, select, take } to pull in related rows one level deep.
+- When you name fields, always include "id" for a course or an attachment and "username" for a user, so that the answer can link to them. Never ask for "email" or "mobile" unless the question is about them.
 - countRelations: array of to-many relation names to return counts for (use this for "how many students in each course").
 - where: { combinator: "AND" | "OR", conditions: [...], relationConditions: [...] }.
   - conditions: { field, op, value } or { field, op, values } for "in"/"notIn". Operators: equals, not, in, notIn, lt, lte, gt, gte, contains, startsWith, endsWith, isNull, isNotNull. Every value is written as a string; the server converts it to the field's real type.
@@ -283,9 +292,9 @@ USER QUESTION: "${userQuery}"`;
 
         const describedQuery = JSON.stringify(dsl, null, 2);
 
-        let queryResults: unknown;
+        let results: QueryResults;
         try {
-          queryResults = await runCompiledQuery(ctx.db, plan);
+          results = await runCompiledQuery(ctx.db, plan);
         } catch (error) {
           // Prisma error text names tables, columns and constraint values, so
           // it is logged but never returned to the client.
@@ -300,6 +309,7 @@ USER QUESTION: "${userQuery}"`;
           };
         }
 
+        const { rows: queryResults, total, cutLists } = results;
         const interpretationPrompt = `You are a helpful AI assistant for Tutly, a learning management system.
 
 Current user: ${currentUser.name} (${currentUser.username}) - Role: ${currentUser.role}
@@ -311,6 +321,7 @@ ${describedQuery}
 
 Query results:
 ${JSON.stringify(queryResults, null, 2)}
+${describeLimits(results)}
 
 ${previousContext ? `Previous context: ${previousContext}` : ""}
 
@@ -322,14 +333,14 @@ If the query results show a list of courses and the user's original question was
 4. **Provide an example of how to ask** (e.g., "Show me mentors in [Course Name]")
 
 RESPONSE FORMAT REQUIREMENTS:
-- Use markdown formatting for better readability
-- Use headers (##, ###) to organize information but keep them concise
-- **Choose the best format for the data**: bullet points, numbered lists, or tables
-- Use **bold** for important information
-- Use \`code\` for technical terms, field names, or values
-- Use blockquotes (>) for highlighting key insights
-- Keep responses conversational and helpful
-- Use small, concise formatting - avoid large headers
+- Answer only what was asked, in as few words as possible. Add no observations, advice or comparisons that nobody asked for.
+- Never judge a person, and never say that somebody is slow, weak or behind.
+- Never guess whether somebody is a he or a she. Use the name, or "their".
+- Write plain markdown: a sentence, a list, or a table. No headings, no quotes, no emojis.
+- Use **bold** for at most one number or name.
+- Never put names, titles or values in \`backticks\`.
+- Write the name of a course as [title](course:ID), of an assignment as [title](assignment:ID) and of a person as [name](person:USERNAME), when the results contain that id or username. Never write any other link.
+- In tables, align columns of numbers to the right with ---:
 
 TIMESTAMP FORMATTING:
 - **ALWAYS convert all timestamps to IST (Indian Standard Time)**
@@ -338,21 +349,22 @@ TIMESTAMP FORMATTING:
 - Apply this to ALL date and time fields in the query results
 
 FORMATTING GUIDELINES:
-- Use tables when you have 3+ records with the same structure (like student lists, course rosters, assignment results)
-- Use bullet points for simple key-value pairs or short lists
-- Use numbered lists for step-by-step information or hierarchical data
-- For single values or counts, use simple statements with bold emphasis
-
-Based on the query results, provide a helpful, conversational response to the user's question. Interpret the data meaningfully and offer insights. Choose the most appropriate formatting (tables, lists, or bullet points) based on the data structure.`;
+- Use a table for three or more records with the same structure, with only the columns that were asked for.
+- Use a list for a few names, and one sentence for a single value or count.`;
 
         const assistantResponse =
-          (await callGemini(interpretationPrompt, 2048, 0.7)) ||
-          "I couldn't generate a response.";
+          linkNames(
+            await callGemini(interpretationPrompt, 2048, 0.2),
+            queryResults,
+          ) || "I couldn't generate a response.";
 
         return {
           ok: true,
           query: describedQuery,
           data: queryResults,
+          /** Of all, when the list was cut. */
+          total,
+          isPartial: total !== null || cutLists.length > 0,
           response: assistantResponse,
           userQuery,
         };

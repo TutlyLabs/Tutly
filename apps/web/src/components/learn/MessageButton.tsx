@@ -8,7 +8,15 @@ import { toast } from "@tutly/ui/toast";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 
-/** Opens the chat with one person. */
+/** Opens the chat with one person, from a button or a menu. */
+export function useOpenChat() {
+  const router = useRouter();
+  return api.chat.createOrGetDM.useMutation({
+    onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
+    onError: () => toast.failed("open the chat"),
+  });
+}
+
 export function MessageButton({
   userId,
   name,
@@ -19,11 +27,7 @@ export function MessageButton({
   /** Over the whole width of a panel. */
   wide?: boolean;
 }) {
-  const router = useRouter();
-  const open = api.chat.createOrGetDM.useMutation({
-    onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
-    onError: () => toast.failed("open the chat"),
-  });
+  const open = useOpenChat();
   return (
     <Button
       variant="secondary"

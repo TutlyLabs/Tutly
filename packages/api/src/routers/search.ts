@@ -2,11 +2,22 @@ import { z } from "zod";
 
 import { createLogger } from "@tutly/logger";
 
+import { find, toFindAgain } from "../lib/search";
+import { findInput, foundSchema } from "../schemas/search";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
 const logger = createLogger("api:search");
 
 export const searchRouter = createTRPCRouter({
+  find: protectedProcedure
+    .input(findInput)
+    .output(foundSchema)
+    .query(({ ctx, input }) => find(ctx.db, ctx.session.user, input.query)),
+
+  toFindAgain: protectedProcedure
+    .output(foundSchema.pick({ classes: true, assignments: true }))
+    .query(({ ctx }) => toFindAgain(ctx.db, ctx.session.user)),
+
   globalSearch: protectedProcedure
     .input(
       z.object({

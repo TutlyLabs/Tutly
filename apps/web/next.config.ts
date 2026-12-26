@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   typescript: { ignoreBuildErrors: true },
-  serverExternalPackages: ["bullmq", "ioredis"],
+  serverExternalPackages: ["bullmq", "harfbuzzjs", "ioredis"],
 
   ...(isCapacitor
     ? {}

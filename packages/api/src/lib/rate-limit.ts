@@ -55,6 +55,7 @@ export const PROCEDURE_LIMITS: Record<string, RateLimitRule> = {
   "portfolio.update": upload,
   "portfolio.setPicture": upload,
 
+  "search.find": rule("search", 120, MINUTE),
   "search.globalSearch": rule("search", 120, MINUTE),
 
   "codingPlatforms.getPlatformScores": rule("coding-scores", 30, 5 * MINUTE),
