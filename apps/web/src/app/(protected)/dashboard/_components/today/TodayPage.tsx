@@ -129,6 +129,7 @@ export default function TodayPage() {
         opened={opened}
         entries={entries}
         toggle={toggle}
+        onOpen={setOpened}
         onClose={() => setOpened(null)}
       />
     </div>

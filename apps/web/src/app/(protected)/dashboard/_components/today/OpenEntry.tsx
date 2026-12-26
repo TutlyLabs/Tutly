@@ -14,11 +14,13 @@ export function OpenEntry({
   opened,
   entries,
   toggle,
+  onOpen,
   onClose,
 }: {
   opened: Opened | null;
   entries: readonly Entry[];
   toggle: (entry: Entry) => void;
+  onOpen: (opened: Opened) => void;
   onClose: () => void;
 }) {
   const isPhone = useIsMobile();
@@ -27,13 +29,17 @@ export function OpenEntry({
   if (opened.what === "move")
     return <MoveSheet entry={entry} onClose={onClose} />;
   if (!entry.todo || entry.work) return null;
-  const Details = isPhone ? TodoSheet : TodoDialog;
+  const shared = {
+    entry,
+    todo: entry.todo,
+    onToggle: toggle,
+    onClose,
+  };
+  if (!isPhone) return <TodoDialog {...shared} />;
   return (
-    <Details
-      entry={entry}
-      todo={entry.todo}
-      onToggle={toggle}
-      onClose={onClose}
+    <TodoSheet
+      {...shared}
+      onMove={() => onOpen({ id: entry.id, what: "move" })}
     />
   );
 }
