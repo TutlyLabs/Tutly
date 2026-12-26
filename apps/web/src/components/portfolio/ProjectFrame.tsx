@@ -25,6 +25,14 @@ function Watch({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/**
+ * `RunProject` covers the project until it runs. The cover of the runner misses
+ * the end when a project starts twice, and would lie on it for good.
+ */
+export const ONLY_ERRORS = {
+  "sp-preview-container": "[&>div:not(.sp-error)]:hidden!",
+};
+
 /** A project with packages. It is put together in the browser. */
 export default function ProjectFrame({
   project,
@@ -41,6 +49,7 @@ export default function ProjectFrame({
       bundlerURL:
         bundlerUrl && !withDialogs ? withoutWindows(bundlerUrl) : bundlerUrl,
       externalResources: project.externalResources,
+      classes: ONLY_ERRORS,
     }),
     [bundlerUrl, withDialogs, project.externalResources],
   );
