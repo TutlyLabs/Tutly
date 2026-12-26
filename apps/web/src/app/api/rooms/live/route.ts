@@ -7,6 +7,7 @@ import { liveRooms } from "@tutly/api/lib/rooms/live";
 import { resolveSession } from "@tutly/auth/api-key-session";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
+import { temporaryPasswordBlock } from "@/lib/auth/temporary-password-gate";
 import { withRequestContext } from "@/lib/request-context";
 import { auth } from "@/server/auth";
 
@@ -26,6 +27,8 @@ export const GET = withRequestContext(async (request: NextRequest) => {
     onError: (err) => logger.error({ err }, "session resolution failed"),
   });
   if (!user || !session) return new Response(null, { status: 401 });
+  const passwordBlock = temporaryPasswordBlock({ user });
+  if (passwordBlock) return passwordBlock;
 
   try {
     const context = await createTRPCContext({
