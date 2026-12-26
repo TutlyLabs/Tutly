@@ -36,7 +36,7 @@ describe("what stands above a result", () => {
 
 describe("an answer that is nearly right", () => {
   it.each([
-    ["", "4", "Your code printed nothing"],
+    ["", "4", "It printed nothing"],
     ["1 2\n3", "1 2 3", "Right, except for the spaces and line breaks"],
     ["yes", "YES", "Right, except for capital letters"],
     ["b\na", "a\nb", "The right lines, in the wrong order"],
@@ -55,9 +55,9 @@ describe("two tables", () => {
   const expected = table(["n"], ["a"], ["b"]);
 
   it.each<[SqlTable, string]>([
-    [table([]), "Your query gives no table"],
-    [table(["n", "m"], ["a", 1]), "The answer has 1 column, yours has 2"],
-    [table(["n"], ["a"]), "The answer has 2 rows, yours has 1"],
+    [table([]), "The query gives no table"],
+    [table(["n", "m"], ["a", 1]), "It should have 1 column, it has 2"],
+    [table(["n"], ["a"]), "It should have 2 rows, it has 1"],
     [table(["n"], ["b"], ["a"]), "The right rows, in the wrong order"],
     [table(["n"], ["a"], ["c"]), "One row is different"],
   ])("%j", (answer, words) => {

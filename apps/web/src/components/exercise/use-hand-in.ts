@@ -60,7 +60,9 @@ export function useHandIn(exerciseId: string) {
         const code = (error as { data?: { code?: string } }).data?.code;
         setProblem(
           error instanceof Error &&
-            (code === "BAD_REQUEST" || code === "TOO_MANY_REQUESTS")
+            ["BAD_REQUEST", "TOO_MANY_REQUESTS", "FORBIDDEN"].includes(
+              code ?? "",
+            )
             ? error.message
             : "Not handed in. Try again.",
         );

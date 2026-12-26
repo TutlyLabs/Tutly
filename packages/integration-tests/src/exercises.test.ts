@@ -1,17 +1,14 @@
-import { NextRequest } from "next/server";
-import * as callbackRoute from "@/app/api/test-runner/callback/route";
-import * as claimRoute from "@/app/api/test-runner/claim/route";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CodeResult, CodeRun, RunOutcome } from "@tutly/utils/code-run";
 import { bestOf, handInSaved } from "@tutly/api/lib/exercises/hand-in";
 import { copyExercise } from "@tutly/api/lib/exercises/store";
 import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
+import { check, post } from "./harness/exercises";
 import { createClassroom } from "./harness/factories";
-import { fakeService, SERVICE_SECRET, TEST_RUNNER } from "./harness/services";
+import { fakeService, TEST_RUNNER } from "./harness/services";
 import { anonymous, as } from "./harness/session";
 
 let room: Classroom;
@@ -54,44 +51,6 @@ const sumExercise = (changes: Partial<Save> = {}): Save => ({
 
 const save = async (changes: Partial<Save> = {}) =>
   (await instructor.exercises.save(sumExercise(changes))).id;
-
-/** What the runner sends. */
-const post = async (
-  route: { POST: (request: NextRequest) => Promise<Response> },
-  body: object,
-) => {
-  const response = await route.POST(
-    new NextRequest("http://localhost:3000/api/test-runner", {
-      method: "POST",
-      headers: { "x-service-token": SERVICE_SECRET },
-      body: JSON.stringify(body),
-    }),
-  );
-  return {
-    status: response.status,
-    body: (await response.json()) as {
-      claimed?: boolean;
-      run?: { codeRun: CodeRun };
-    },
-  };
-};
-
-/** Plays the runner for one hand-in. */
-async function check(testRunId: string, outcomes: RunOutcome[]) {
-  const { body } = await post(claimRoute, { testRunId });
-  const { codeRun } = body.run!;
-  const codeResult: CodeResult = {
-    status: "DONE",
-    results: codeRun.tests.map(({ id }, index) => ({
-      id,
-      outcome: outcomes[index]!,
-      timeMs: 12,
-      stdout: `output ${index + 1}`,
-    })),
-  };
-  await post(callbackRoute, { testRunId, codeResult });
-  return codeRun;
-}
 
 const handIn = (id: string, code = "print(3)", api = student) =>
   api.exercises.handIn({ id, language: "python", code });
@@ -438,7 +397,7 @@ describe("handing in", () => {
   it("keeps the hand-in when the runner breaks, without a mark", async () => {
     const id = await save();
     const attempt = await handIn(id);
-    await post(callbackRoute, {
+    await post("callback", {
       testRunId: attempt.id,
       codeResult: { status: "RUNNER_ERROR", results: [] },
     });
@@ -456,8 +415,8 @@ describe("handing in", () => {
     const id = await save();
     const { id: attemptId } = await handIn(id, "prin(");
     const note = { file: "main.py", line: 1, message: "bad", isError: true };
-    await post(claimRoute, { testRunId: attemptId });
-    await post(callbackRoute, {
+    await post("claim", { testRunId: attemptId });
+    await post("callback", {
       testRunId: attemptId,
       codeResult: {
         status: "DID_NOT_COMPILE",

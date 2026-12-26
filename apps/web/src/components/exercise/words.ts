@@ -54,7 +54,7 @@ const linesOf = (text: string) =>
 
 /** Nearly right is worth saying. `null` when it is not near. */
 export function nearMiss(answer: string, expected: string): string | null {
-  if (!answer.trim()) return "Your code printed nothing";
+  if (!answer.trim()) return "It printed nothing";
   if (plain(answer) === plain(expected))
     return "Right, except for the spaces and line breaks";
   if (plain(answer).toLowerCase() === plain(expected).toLowerCase())
@@ -83,11 +83,11 @@ export function tableDifference(answer: SqlTable, expected: SqlTable) {
     expected: differs(theirs, own),
   };
   const words = () => {
-    if (answer.columns.length === 0) return "Your query gives no table";
+    if (answer.columns.length === 0) return "The query gives no table";
     if (answer.columns.length !== expected.columns.length)
-      return `The answer has ${many(expected.columns.length, "column")}, yours has ${answer.columns.length}`;
+      return `It should have ${many(expected.columns.length, "column")}, it has ${answer.columns.length}`;
     if (own.length !== theirs.length)
-      return `The answer has ${many(theirs.length, "row")}, yours has ${own.length}`;
+      return `It should have ${many(theirs.length, "row")}, it has ${own.length}`;
     if (sorted(own) === sorted(theirs))
       return "The right rows, in the wrong order";
     return marked.answer.size === 1

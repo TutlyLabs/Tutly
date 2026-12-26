@@ -22,6 +22,10 @@ const PAUSE_MS = 1200;
 const APART_MS = 2500;
 const RETRY_MS = 6000;
 
+/** The time of a test is over. The page around it says so. */
+const isRefused = (error: unknown) =>
+  (error as { data?: { code?: string } } | null)?.data?.code === "FORBIDDEN";
+
 /** Saves by itself: after a pause, one at a time, and again when it failed. */
 export function createSaver({
   save,
@@ -58,8 +62,12 @@ export function createSaver({
       version = answer.version;
       if (next) plan(PAUSE_MS);
       else onStatus("saved", version);
-    } catch {
+    } catch (error) {
       next ??= snapshot;
+      if (isRefused(error)) {
+        isStopped = true;
+        return;
+      }
       onStatus("failed", version);
       plan(RETRY_MS);
     }
