@@ -13,7 +13,7 @@ const LOGOS: [RegExp, string][] = [
   [/\bmern\b|\breact\b/i, "react"],
   [/\bnext[. ]?js\b/i, "nextjs"],
   [/\bnode(\.?js)?\b/i, "nodejs"],
-  [/\bspring\b/i, "spring"],
+  [/\bspring (boot|framework)\b/i, "spring"],
   [/\btypescript\b/i, "typescript"],
   [/\bjavascript\b|\bjs\b/i, "javascript"],
   [/\bjava\b/i, "java"],
@@ -44,18 +44,6 @@ const TOPICS: [RegExp, LucideIcon][] = [
 export interface Subject {
   logo?: string;
   icon: LucideIcon;
-}
-
-/** Playgrounds and coding platforms only help in such a course. */
-export function isAboutCode(courseTitle: string) {
-  const { logo, icon } = subjectOf(courseTitle);
-  return (
-    Boolean(logo) ||
-    [Binary, CodeXml, Database].includes(icon) ||
-    /\b(cod(e|ing)|program(s|ming|mer)?|software|app development)\b/i.test(
-      courseTitle,
-    )
-  );
 }
 
 /** What a course is about, as far as its own title says it. */

@@ -25,7 +25,7 @@ const CommandPalette = dynamic(() =>
   import("@/components/CommandPalette").then((m) => m.CommandPalette),
 );
 
-export interface ShellProps extends Omit<NavFlags, "schedule"> {
+export interface ShellProps extends Omit<NavFlags, "schedule" | "code"> {
   user: SessionUser;
   impersonating?: boolean;
   children: React.ReactNode;
@@ -61,10 +61,12 @@ function Frame({
   });
   // Nothing is planned in most courses, so students see it only when it is.
   const schedule = !isStudent || (menu?.planned ?? false);
+  // Most students learn to code, so these links do not wait for the answer.
+  const code = !isStudent || (menu?.usesCode ?? true);
 
   const groups = useMemo(
-    () => getNavigation(user.role, { integrations, assistant, schedule }),
-    [user.role, integrations, assistant, schedule],
+    () => getNavigation(user.role, { integrations, assistant, schedule, code }),
+    [user.role, integrations, assistant, schedule, code],
   );
   const onDesktop = useMemo(
     () =>
