@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 import { ClassRow, type Outline } from "@/components/learn/ClassRow";
 import { MessageButton } from "@/components/learn/MessageButton";
+import { PanelLink } from "@/components/learn/PanelLink";
 import { WorkRow } from "@/components/learn/WorkRow";
 import { FoldedWeek } from "@/components/learn/FoldedWeek";
 import { useHeading } from "@/components/shell/heading";
@@ -23,6 +26,10 @@ const OPEN_FOLDERS = 2;
 const FIRST_ROWS = 10;
 const CLOSED_FOLDERS = 3;
 
+const courseHref = (id: string) => `/courses/detail?id=${id}`;
+const missedIn = ({ classes }: Outline) =>
+  classes.filter((item) => item.attended === false);
+
 export function StudentCourse({
   courseId,
   single,
@@ -35,6 +42,7 @@ export function StudentCourse({
   const { data, isError, refetch } = api.studentCourse.outline.useQuery({
     courseId,
   });
+  const wantsMissed = useSearchParams().get("show") === "missed";
   if (!data) {
     return isError ? (
       <LoadError onRetry={() => void refetch()} />
@@ -42,19 +50,46 @@ export function StudentCourse({
       <CourseSkeleton />
     );
   }
+  const showsMissed = wantsMissed && missedIn(data).length > 0;
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <CourseHeader outline={data} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:gap-12">
         <div className="min-w-0">
-          <Classes outline={data} />
+          {showsMissed ? <Missed outline={data} /> : <Classes outline={data} />}
         </div>
         <aside>
           <People outline={data} />
-          <Totals outline={data} />
+          <Totals outline={data} showsMissed={showsMissed} />
         </aside>
       </div>
     </div>
+  );
+}
+
+/** To catch up, the latest first. */
+function Missed({ outline }: { outline: Outline }) {
+  const { course, classes } = outline;
+  return (
+    <Section
+      title="Classes you missed"
+      aside={
+        <SectionAction asChild>
+          <Link href={courseHref(course.id)}>All {classes.length} classes</Link>
+        </SectionAction>
+      }
+    >
+      <Rows>
+        {missedIn(outline).map((item) => (
+          // The heading says already that it was missed.
+          <ClassRow
+            key={item.id}
+            courseId={course.id}
+            item={{ ...item, attended: null }}
+          />
+        ))}
+      </Rows>
+    </Section>
   );
 }
 
@@ -190,7 +225,15 @@ function People({ outline: { teacher, mentor } }: { outline: Outline }) {
   );
 }
 
-function Totals({ outline: { classes, totals } }: { outline: Outline }) {
+function Totals({
+  outline,
+  showsMissed,
+}: {
+  outline: Outline;
+  showsMissed: boolean;
+}) {
+  const { course, classes, totals } = outline;
+  const missed = missedIn(outline).length;
   const taken = classes.filter((item) => item.attended !== null);
   const attended = taken.filter((item) => item.attended).length;
   const facts = [
@@ -222,6 +265,15 @@ function Totals({ outline: { classes, totals } }: { outline: Outline }) {
   return (
     <Panel title="Your progress" className="mt-6">
       <Facts items={facts} />
+      {missed > 0 && !showsMissed && (
+        <div className="border-line mt-2 border-t pt-3.5 text-[0.90625rem] font-[550]">
+          <PanelLink href={`${courseHref(course.id)}&show=missed`}>
+            {missed === 1
+              ? "The class you missed"
+              : `The ${missed} classes you missed`}
+          </PanelLink>
+        </div>
+      )}
     </Panel>
   );
 }
