@@ -71,6 +71,7 @@ export const PROCEDURE_LIMITS: Record<string, RateLimitRule> = {
 
   "users.bulkUpsert": rule("bulk-import", 20, 10 * MINUTE),
   "userImports.start": rule("bulk-import", 20, 10 * MINUTE),
+  "questions.import": rule("question-import", 30, 10 * MINUTE),
   "users.changePassword": rule("change-password", 10, 15 * MINUTE),
   "users.instructor_resetPassword": rule("staff-reset", 60, 5 * MINUTE),
 };

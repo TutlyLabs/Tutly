@@ -20,12 +20,13 @@ export interface QuestionStats {
   average: number | null;
   /** How often each option was chosen. */
   chosen: Record<string, number>;
+  /** A wrong option that most of the best third chose. */
+  preferred: string | null;
   note: "HARD" | "CHECK_ANSWER" | null;
 }
 
 /** With fewer answers a number says more about chance than the question. */
 const ENOUGH = 10;
-const HARD = 0.35;
 
 const averageOf = (list: Outcome[]) =>
   list.length === 0
@@ -37,9 +38,9 @@ const averageOf = (list: Outcome[]) =>
       ) / list.length;
 
 /**
- * How a question went. `CHECK_ANSWER`: the best third of the class mostly gave
- * another answer, or did worse than the weakest third. Then usually the key is
- * wrong and not the class.
+ * How a question went. `HARD`: fewer than half had it right. `CHECK_ANSWER`:
+ * most of the best third chose another option, then usually the key is wrong
+ * and not the class.
  */
 export function questionStats(
   outcomes: Outcome[],
@@ -49,32 +50,29 @@ export function questionStats(
   const chosen: Record<string, number> = {};
   for (const { chosen: ids = [] } of outcomes)
     for (const id of ids) chosen[id] = (chosen[id] ?? 0) + 1;
-  const average = averageOf(marked);
 
+  const right = marked.filter(({ points, max }) => points === max && max > 0);
   let note: QuestionStats["note"] = null;
-  if (average !== null && marked.length >= ENOUGH) {
-    const byResult = [...marked].sort((a, b) => b.overall - a.overall);
-    const third = Math.ceil(byResult.length / 3);
-    const best = byResult.slice(0, third);
-    const weakest = byResult.slice(-third);
-    const countOf = (id: string) =>
-      best.filter((outcome) => outcome.chosen?.includes(id)).length;
-    const right = Math.max(0, ...rightIds.map(countOf));
+  let preferred: string | null = null;
+  if (marked.length >= ENOUGH) {
+    const best = [...marked]
+      .sort((a, b) => b.overall - a.overall)
+      .slice(0, Math.ceil(marked.length / 3));
     const others = Object.keys(chosen).filter((id) => !rightIds.includes(id));
-    const isOtherPreferred =
-      rightIds.length > 0 &&
-      others.some((id) => countOf(id) > right && countOf(id) > third / 2);
-    const isUpsideDown =
-      (averageOf(best) ?? 0) + 0.15 < (averageOf(weakest) ?? 0);
-    if (isOtherPreferred || isUpsideDown) note = "CHECK_ANSWER";
-    else if (average < HARD) note = "HARD";
+    const mostOf = (id: string) =>
+      best.filter((outcome) => outcome.chosen?.includes(id)).length >
+      best.length / 2;
+    if (rightIds.length > 0) preferred = others.find(mostOf) ?? null;
+    if (preferred) note = "CHECK_ANSWER";
+    else if (right.length < marked.length / 2) note = "HARD";
   }
   return {
     asked: outcomes.length,
     empty: outcomes.filter(({ isEmpty }) => isEmpty).length,
-    right: marked.filter(({ points, max }) => points === max && max > 0).length,
-    average,
+    right: right.length,
+    average: averageOf(marked),
     chosen,
+    preferred,
     note,
   };
 }
