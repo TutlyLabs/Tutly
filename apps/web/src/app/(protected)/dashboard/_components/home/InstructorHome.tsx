@@ -17,6 +17,7 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 
+import { addListHref } from "../../../tutor/manage-users/_components/college/hrefs";
 import { AddBar } from "./AddBar";
 import { RecentClasses } from "./RecentClasses";
 import { StaffHomeSkeleton } from "./StaffHomeSkeleton";
@@ -189,9 +190,9 @@ function FirstSteps({ courseId }: { courseId: string }) {
     {
       icon: Users,
       title: "Bring your students",
-      text: "Import them from a sheet, or add them one by one",
-      action: "Open",
-      href: "/tutor/manage-users",
+      text: "Paste names and roll numbers from any sheet",
+      action: "Paste",
+      href: addListHref(courseId),
     },
     {
       icon: UserRoundPlus,
