@@ -56,15 +56,6 @@ services:
       - 3001:3001
     networks:
       - app_network
-  # Only needed for RUNNER_MODE=jest: --profile build-only build jest-runner-image
-  jest-runner-image:
-    image: tutly-jest-runner:1
-    build:
-      context: .
-      dockerfile: ./apps/runner-orchestrator/Dockerfile.jest
-    command: ["--version"]
-    profiles: ["build-only"]
-
   runner-orchestrator:
     container_name: runner-orchestrator
     build:
@@ -81,8 +72,6 @@ services:
       - app_network
     environment:
       USE_DOCKER: "true"
-      RUNNER_MODE: ${RUNNER_MODE:-browser}
-      JEST_IMAGE: tutly-jest-runner:1
       WORK_DIR: /var/lib/tutly-runner
       WORK_DIR_HOST: /var/lib/tutly-runner
     volumes:

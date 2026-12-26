@@ -1,6 +1,5 @@
 "use client";
 
-import { isTRPCClientError } from "@trpc/client";
 import day from "dayjs";
 import * as React from "react";
 import { useState, useEffect, useRef } from "react";
@@ -65,6 +64,7 @@ import { DeadlineLockedBanner } from "./DeadlineLockedBanner";
 import { MarkInput } from "./MarkInput";
 import { MissingStudents } from "./MissingStudents";
 import { ScoreFormulaHint } from "./ScoreFormulaHint";
+import { WorkspaceSubmissionSection } from "./WorkspaceSubmissionSection";
 
 interface GitFsConfig {
   assignmentId?: string;
@@ -693,75 +693,6 @@ const StudentAssignmentSubmission = ({
             })}
           </TableBody>
         </Table>
-      </div>
-    </div>
-  );
-};
-
-const WorkspaceSubmissionSection = ({ assignment }: { assignment: any }) => {
-  const [isOpening, setIsOpening] = useState(false);
-  const startWorkspace = api.submissions.startWorkspace.useMutation();
-
-  const openWorkspace = async () => {
-    setIsOpening(true);
-    try {
-      const started = await startWorkspace.mutateAsync({
-        assignmentId: assignment.id,
-        provider: "LOCAL",
-      });
-      const query = new URLSearchParams({
-        assignmentId: assignment.id,
-      });
-      if (started.workspaceToken) {
-        query.set("workspaceToken", started.workspaceToken);
-      }
-
-      const response = await fetch(`/api/config?${query.toString()}`);
-      const data = await response.json();
-      if (!response.ok || !data.config) {
-        toast.failed("open the editor", data.error);
-        return;
-      }
-
-      window.open(
-        `/vscode?config=${encodeURIComponent(data.config)}`,
-        "_blank",
-      );
-    } catch (error) {
-      // tRPC failures already toast via the global mutation handler.
-      if (!isTRPCClientError(error)) toast.failed("open the workspace");
-    } finally {
-      setIsOpening(false);
-    }
-  };
-
-  return (
-    <div className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <div className="text-foreground text-sm font-semibold">
-          Workspace assignment
-        </div>
-        <div className="text-muted-foreground text-xs">
-          Local or SSH execution, visible tests, previews, autosave, and final
-          submission.
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            navigator.clipboard.writeText(
-              `npx tutly assignment ${assignment.id}`,
-            )
-          }
-        >
-          Copy CLI setup
-        </Button>
-        <Button type="button" onClick={openWorkspace} disabled={isOpening}>
-          <FiTerminal className="mr-2 h-4 w-4" />
-          {isOpening ? "Opening..." : "Open VS Code"}
-        </Button>
       </div>
     </div>
   );

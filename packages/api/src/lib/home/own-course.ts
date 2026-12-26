@@ -23,7 +23,7 @@ export const PERSON = {
 } as const;
 
 /** The student's courses, newest first, each once. */
-async function enrolledCourses(db: Db, username: string, now: Date) {
+export async function enrolledCourses(db: Db, username: string, now: Date) {
   const enrolments = await db.enrolledUsers.findMany({
     where: { username, course: { isPublished: true } },
     select: {
@@ -71,7 +71,7 @@ interface Person {
   image: string | null;
 }
 
-interface OwnCourse {
+export interface OwnCourse {
   id: string;
   title: string;
   teacher: Person;

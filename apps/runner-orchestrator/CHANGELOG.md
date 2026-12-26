@@ -1,5 +1,11 @@
 # runner-orchestrator
 
+## 0.4.3
+
+### Patch Changes
+
+- [#316](https://github.com/TutlyLabs/Tutly/pull/316) [`1d5e333`](https://github.com/TutlyLabs/Tutly/commit/1d5e333f55f760c8597cb2cec033534cdef32f6b) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tests an instructor hides with the "Hidden" switch stay hidden: their names, messages and number no longer reach students, and hiding a second file is saved.
+
 ## 0.4.2
 
 ### Patch Changes

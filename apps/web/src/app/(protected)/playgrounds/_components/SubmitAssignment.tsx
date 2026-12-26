@@ -27,7 +27,6 @@ const SubmitAssignment = ({
   return res ? (
     <Submit
       user={currentUser}
-      mentorDetails={res.mentorDetails}
       assignmentDetails={res.assignment}
       isLoading={isPending}
     />

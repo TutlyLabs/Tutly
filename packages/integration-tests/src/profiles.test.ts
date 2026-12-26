@@ -169,6 +169,13 @@ describe("a page for anyone", () => {
       taughtCourses: [],
       work: [],
       certificates: [],
+      proof: {
+        skills: [],
+        unread: 0,
+        reviewed: null,
+        activeDays: null,
+        year: null,
+      },
       stats: null,
       instructorStats: null,
       activityHeatmap: [{ date: expect.any(String) as string, count: 1 }],

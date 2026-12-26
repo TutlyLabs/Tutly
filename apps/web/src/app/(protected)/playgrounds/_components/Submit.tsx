@@ -26,12 +26,10 @@ import { Button } from "@tutly/ui/button";
 const Submit = ({
   user,
   assignmentDetails,
-  mentorDetails,
   isLoading,
 }: {
   user: any;
   assignmentDetails: any;
-  mentorDetails: any;
   isLoading?: boolean;
 }) => {
   const [isSubmitting, setSubmitting] = useState(false);
@@ -44,7 +42,7 @@ const Submit = ({
   const submissionKey = useIdempotencyKey();
 
   const handleSubmit = async () => {
-    if (!user?.username || !user.email || !assignmentDetails?.title) {
+    if (!user?.username || !assignmentDetails?.title) {
       toast.failed("hand it in");
       return;
     }
@@ -59,7 +57,6 @@ const Submit = ({
 
       await createSubmission.mutateAsync({
         assignmentDetails,
-        mentorDetails,
         files,
         idempotencyKey: submissionKey.keyFor([assignmentDetails.id, files]),
       });

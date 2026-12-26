@@ -171,14 +171,16 @@ export const assignmentsRouter = createTRPCRouter({
         });
       }
 
-      if (!assignment.class?.courseId) {
+      // An assignment can belong to a course without belonging to a class.
+      const courseId = assignment.courseId ?? assignment.class?.courseId;
+      if (!courseId) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
       }
 
       const mentorDetails = await ctx.db.enrolledUsers.findFirst({
         where: {
           username: currentUser.username,
-          courseId: assignment.class.courseId,
+          courseId,
         },
         select: {
           mentor: {
@@ -199,7 +201,7 @@ export const assignmentsRouter = createTRPCRouter({
           sandboxTemplate: await loadSandboxTemplate(assignment.id, {
             full: canManageAssignment(currentUser, access),
           }),
-          class: {
+          class: assignment.class && {
             id: assignment.class.id,
             title: assignment.class.title,
             courseId: assignment.class.courseId,

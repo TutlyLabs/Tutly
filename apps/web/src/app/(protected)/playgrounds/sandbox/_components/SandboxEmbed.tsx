@@ -13,6 +13,7 @@ import {
   useIDE,
 } from "@/app/(protected)/playgrounds/_components/ide/ideStore";
 
+import { editableFilesOf } from "./editableFiles";
 import { useInstructorMode } from "./instructorMode";
 import type { SandboxAssignment } from "./SandboxWrapper";
 
@@ -60,19 +61,8 @@ function SandboxEmbedInner({
     if (!assignment || isEditTemplate) {
       return { projectName: assignment?.title ?? undefined };
     }
-    const meta = (assignment.detailsJson as any) ?? {};
-    const fromTemplate = Array.isArray(editableFiles) ? editableFiles : null;
-    const fromMeta = Array.isArray(meta.editableFiles)
-      ? (meta.editableFiles as string[])
-      : null;
-    const allow =
-      fromTemplate && fromTemplate.length > 0
-        ? fromTemplate
-        : fromMeta && fromMeta.length > 0
-          ? fromMeta
-          : null;
     return {
-      allowList: allow,
+      allowList: editableFilesOf(assignment, editableFiles),
       templatePaths: null,
       projectName: assignment.title || "assignment",
     };
