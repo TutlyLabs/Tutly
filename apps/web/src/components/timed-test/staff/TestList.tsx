@@ -52,7 +52,8 @@ export function standing(
   canEdit: boolean,
   now = new Date(),
 ): { when: string; note?: string; action?: string; href: string } {
-  const { id, stage, opensAt, closesAt, writing, unread, average } = test;
+  const { id, stage, opensAt, closesAt, writing, handedIn, unread, average } =
+    test;
   switch (stage) {
     case "open":
       return {
@@ -60,7 +61,9 @@ export function standing(
         note:
           writing > 0
             ? `${plural(writing, "student")} ${writing === 1 ? "is" : "are"} writing`
-            : "Nobody is writing yet",
+            : handedIn > 0
+              ? `${plural(handedIn, "student")} handed in`
+              : "Nobody is writing yet",
         action: "Open the room",
         href: roomHref(id),
       };

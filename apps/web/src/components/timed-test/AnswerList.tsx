@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Code, X } from "lucide-react";
+import { Check, Code, Hourglass, X } from "lucide-react";
 
 import type { Given, Mark } from "@tutly/utils/papers";
 import { Button } from "@tutly/ui/button";
@@ -91,6 +91,8 @@ export function AnswerRow({
       >
         {isRight ? (
           <Check className="size-4" aria-label="Right" />
+        ) : mark === null ? (
+          <Hourglass className="size-4" aria-label="Not read yet" />
         ) : (
           <X className="size-4" aria-label="Not right" />
         )}

@@ -99,7 +99,10 @@ function Reading({
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target : null;
       const isTyping = Boolean(target?.closest("input, textarea"));
-      if (event.key === "Enter" && !target?.closest("button, a")) {
+      // The tab that led here and the marks keep the focus after a click.
+      const button = target?.closest("a, button");
+      const isFree = !button || button.matches("[role=tab], [role=radio]");
+      if (event.key === "Enter" && isFree) {
         event.preventDefault();
         next();
         return;
