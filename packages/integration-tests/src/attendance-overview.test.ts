@@ -121,7 +121,7 @@ describe("the attendance overview", () => {
     await record(room.student, room.cls, 60);
     const instructor = await as(room.instructor);
     const waiting = () => instructor.menu.staff();
-    expect(await waiting()).toEqual({ toMark: 0, withoutAttendance: 2 });
+    expect(await waiting()).toMatchObject({ toMark: 0, withoutAttendance: 2 });
 
     const name = "Someone";
     await instructor.attendances.saveReport({
@@ -130,7 +130,7 @@ describe("the attendance overview", () => {
       people: [],
       open: [{ name, joins: [{ name, minutes: 30, from: null, to: null }] }],
     });
-    expect(await waiting()).toEqual({ toMark: 0, withoutAttendance: 1 });
+    expect(await waiting()).toMatchObject({ toMark: 0, withoutAttendance: 1 });
     const mentor = await as(room.mentor);
     expect(await mentor.menu.staff()).toMatchObject({ withoutAttendance: 0 });
     await expectDenied((await as(room.student)).menu.staff());

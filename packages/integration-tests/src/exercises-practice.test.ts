@@ -130,6 +130,10 @@ describe("the list to practise", () => {
     expect(work.map((row) => row.id)).not.toContain(id);
     const [mine] = await instructor.exercises.own({});
     expect(mine?.id).toBe(id);
+    const forAgents = await instructor.agent.assignments.list({
+      courseId: room.course.id,
+    });
+    expect(forAgents.map((row) => row.id)).not.toContain(id);
   });
 
   it("can be an assignment as well", async () => {

@@ -31,7 +31,9 @@ export const agentCoursesRouter = createTRPCRouter({
         _count: {
           select: {
             classes: true,
-            attachments: { where: { attachmentType: { not: "TEST" } } },
+            attachments: {
+              where: { attachmentType: { notIn: ["TEST", "PRACTICE"] } },
+            },
             enrolledUsers: true,
           },
         },
