@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -19,7 +19,8 @@ globalThis.self = globalThis;
 delete globalThis.process; delete globalThis.require; delete globalThis.module;
 self.postMessage = (value) => parentPort.postMessage(value);
 self.addEventListener = () => {};
-parentPort.on("message", (data) => self.onmessage({ data }));
+// As in a browser, a message that nobody waits for is no mistake.
+parentPort.on("message", (data) => self.onmessage?.({ data }));
 `;
 
 const startWorker: StartWorker = ({ source, input, timeoutMs, onSaid }) =>
@@ -71,12 +72,15 @@ const inBrowser = async (code: string, stdin = "") => {
   return result && result.results[0]!;
 };
 
+/** Through a real pipe, because a socket cannot be opened as /dev/stdin. */
 const inNode = (code: string, input = "") => {
   writeFileSync(path.join(folder, "main.js"), code);
-  return spawnSync("node", ["main.js"], {
+  writeFileSync(path.join(folder, "input"), input);
+  return execFileSync("sh", ["-c", "cat input | node main.js"], {
     cwd: folder,
-    input,
     encoding: "utf8",
+    // Without the colours that some machines ask for.
+    env: { PATH: process.env.PATH, NO_COLOR: "1" } as never,
   });
 };
 
@@ -126,11 +130,9 @@ describe("JavaScript in the browser prints what Node prints", () => {
       `const name = "x", status = 2, top = 3, self = 4, location = 5; console.log(name, status, top, self, location);`,
     ],
   ])("%s", async (_, code) => {
-    const node = inNode(code, INPUT);
-    expect(node.status).toBe(0);
     expect(await inBrowser(code, INPUT)).toMatchObject({
       outcome: "RAN",
-      stdout: node.stdout,
+      stdout: inNode(code, INPUT),
     });
   });
 

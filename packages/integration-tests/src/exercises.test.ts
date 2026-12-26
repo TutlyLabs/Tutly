@@ -187,6 +187,31 @@ describe("writing an exercise", () => {
   });
 });
 
+describe("another batch", () => {
+  it("gets a whole exercise, with solution and hidden tests", async () => {
+    const id = await save({ classId: room.cls.id });
+    const other = await instructor.courses.createCourse({
+      title: "Batch-2",
+      isPublished: true,
+    });
+    const courseId = other.id;
+    const { copies } = await instructor.attachments.copyAssignments({
+      fromCourseId: room.course.id,
+      into: [{ courseId, assignments: [{ id, classId: null }] }],
+      idempotencyKey: "copy-into-the-other-batch",
+    });
+    const [copy, original] = await Promise.all([
+      instructor.exercises.forEditing({ id: copies[0]!.id }),
+      instructor.exercises.forEditing({ id }),
+    ]);
+    expect(copy.courseId).toBe(courseId);
+    expect(copy.exercise).toEqual(original.exercise);
+    expect(copy.tests.map(({ input, isHidden }) => [input, isHidden])).toEqual(
+      original.tests.map(({ input, isHidden }) => [input, isHidden]),
+    );
+  });
+});
+
 describe("solving an exercise", () => {
   it("shows the examples, and nothing of the solution or hidden tests", async () => {
     const id = await save();
