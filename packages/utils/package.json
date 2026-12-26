@@ -24,6 +24,10 @@
       "types": "./src/code-run/index.ts",
       "default": "./src/code-run/index.ts"
     },
+    "./about-code": {
+      "types": "./src/about-code.ts",
+      "default": "./src/about-code.ts"
+    },
     "./codesandbox": {
       "types": "./src/codesandbox.ts",
       "default": "./src/codesandbox.ts"

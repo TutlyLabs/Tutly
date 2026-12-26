@@ -31,6 +31,18 @@ describe("getNavigation", () => {
     ).toEqual(urls("STUDENT").filter((url) => url !== "/schedule"));
   });
 
+  it("leaves out what is only for code in another subject", () => {
+    const links = getNavigation("STUDENT", { code: false });
+    expect(
+      links.flatMap((group) => group.links).map((link) => link.url),
+    ).toEqual(
+      urls("STUDENT").filter(
+        (url) =>
+          !["/playgrounds", "/coding-platforms/leaderboard"].includes(url),
+      ),
+    );
+  });
+
   it("never shows staff pages to a learner", () => {
     expect(
       urls("STUDENT").filter((url) => /^\/(tutor|super-admin)/.test(url)),
