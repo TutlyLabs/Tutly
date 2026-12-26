@@ -90,7 +90,7 @@ describe("marking", () => {
     });
     expect(await instructor.marking.list({ tab: "marked" })).toMatchObject({
       total: 1,
-      items: [{ isByTests: true, marks: { score: 6, maxScore: 6 } }],
+      items: [{ isByTests: true, own: null, tests: { passed: 6, total: 6 } }],
     });
     expect(await instructor.marking.overview()).toMatchObject({
       toMark: 1,
