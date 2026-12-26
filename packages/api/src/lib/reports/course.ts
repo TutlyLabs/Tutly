@@ -155,6 +155,8 @@ export async function reportStudents(
   const since = now.getTime() - AWAY_MS;
   const groups = {
     ALL: found,
+    NO_MENTOR: found.filter(({ mentor }) => mentor === null),
+    NEVER_HERE: found.filter(({ lastHere }) => lastHere === null),
     NOT_HERE: found.filter(
       ({ lastHere }) => !lastHere || lastHere.getTime() < since,
     ),
@@ -172,6 +174,8 @@ export async function reportStudents(
     total: rows.length,
     counts: {
       ALL: groups.ALL.length,
+      NO_MENTOR: groups.NO_MENTOR.length,
+      NEVER_HERE: groups.NEVER_HERE.length,
       NOT_HERE: groups.NOT_HERE.length,
       NOTHING_HANDED_IN: groups.NOTHING_HANDED_IN.length,
     },
