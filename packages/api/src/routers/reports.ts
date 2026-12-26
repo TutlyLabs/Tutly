@@ -6,11 +6,13 @@ import {
   requireUser,
 } from "../lib/authorization";
 import { courseReport, reportStudents } from "../lib/reports/course";
+import { studentsIn } from "../lib/reports/people";
 import { studentReport } from "../lib/reports/student";
 import { courseIdSchema, usernameSchema } from "../schemas/common";
 import {
   courseReportSchema,
   oneStudentSchema,
+  reportFileSchema,
   reportStudentsInput,
   reportStudentsSchema,
 } from "../schemas/reports";
@@ -37,6 +39,11 @@ export const reportsRouter = createTRPCRouter({
     .input(reportStudentsInput)
     .output(reportStudentsSchema)
     .query(({ ctx, input }) => reportStudents(ctx.db, ctx.scope, input)),
+
+  file: staff.output(reportFileSchema).query(async ({ ctx }) => {
+    const { students } = await studentsIn(ctx.db, ctx.scope, new Date());
+    return students;
+  }),
 
   student: staff
     .input(z.object({ username: usernameSchema }))

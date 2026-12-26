@@ -4,8 +4,10 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 import { Navigate } from "@/components/auth/Navigate";
+import { useLook } from "@/lib/use-look";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
+import { reportHref, studentHref } from "../../report/_components/hrefs";
 import { Barchart } from "../_components/barchart";
 import { Linechart } from "../_components/linechart";
 import { Piechart } from "../_components/piechart";
@@ -17,7 +19,27 @@ import { EvaluationStats } from "../_components/evaluationStats";
 import { Skeleton } from "@tutly/ui/skeleton";
 import MenteeCount from "../_components/MenteeCount";
 
+/** In the new look the reports are one place. */
 export default function StatisticsDetailPage() {
+  const sp = useSearchParams();
+  const look = useLook();
+  const [id, mentor, student] = ["id", "mentor", "student"].map((key) =>
+    sp.get(key),
+  );
+  const target =
+    id && student
+      ? studentHref(id, student)
+      : id && mentor
+        ? reportHref(id, "students", mentor)
+        : `/tutor/report${id ? `?id=${id}` : ""}`;
+  return look === "new" ? (
+    <Navigate to={target} />
+  ) : (
+    <TodayStatisticsDetailPage />
+  );
+}
+
+function TodayStatisticsDetailPage() {
   const sp = useSearchParams();
   const courseId = sp.get("id") ?? "";
   const mentorUsername = sp.get("mentor") ?? undefined;

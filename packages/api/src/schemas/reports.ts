@@ -103,6 +103,9 @@ export const oneStudentSchema = reportStudentSchema.extend({
   ),
 });
 
+/** Everybody at once, for a file. */
+export const reportFileSchema = z.array(reportStudentSchema);
+
 export type CourseReport = z.infer<typeof courseReportSchema>;
 export type ReportStudent = z.infer<typeof reportStudentSchema>;
 export type ReportStudents = z.infer<typeof reportStudentsSchema>;
