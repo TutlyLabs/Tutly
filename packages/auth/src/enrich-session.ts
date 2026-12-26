@@ -55,6 +55,7 @@ export async function enrichSession({
   // a brief database blip must never look like "signed out".
   const prismaUser = await db.user.findUnique({
     where: { id: user.id },
+    omit: { oneTimePasswordUntil: false },
     include: {
       organization: true,
       adminForCourses: true,
@@ -95,9 +96,11 @@ export async function enrichSession({
 
   const safeUser: SessionUser & {
     oneTimePassword?: string;
+    oneTimePasswordUntil?: Date | null;
     sessions?: unknown;
   } = { ...prismaUser, passwordState };
   delete safeUser.oneTimePassword;
+  delete safeUser.oneTimePasswordUntil;
   delete safeUser.sessions;
 
   return { user: safeUser, session };
