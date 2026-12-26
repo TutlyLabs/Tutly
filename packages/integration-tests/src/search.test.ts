@@ -57,7 +57,7 @@ describe("search", () => {
   });
 
   it("shows nothing of other courses, or of one that is not open", async () => {
-    const { student, instructor, course } = room;
+    const { student, mentor, instructor, course } = room;
     const elsewhere = await createClassroom();
     const count = async (user: TestUser) => {
       const [byCourse, byClass] = await Promise.all([
@@ -78,6 +78,7 @@ describe("search", () => {
       data: { isPublished: false },
     });
     expect(await count(student)).toEqual([false, false]);
+    expect(await count(mentor)).toEqual([false, false]);
     expect(await count(instructor)).toEqual([true, true]);
   });
 
