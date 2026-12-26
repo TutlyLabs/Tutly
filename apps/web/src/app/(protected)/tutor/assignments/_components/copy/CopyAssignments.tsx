@@ -421,7 +421,7 @@ function OpenRow({
           onChange={(on) => onChange(on ? suggested : undefined)}
         />
         <span className="min-w-0">
-          <span className="text-item block md:truncate">{item.title}</span>
+          <span className="text-item block lg:truncate">{item.title}</span>
           <Parts className="text-muted-foreground text-small">
             {factsOf(item)}
           </Parts>
@@ -468,7 +468,7 @@ function ThereRow({ item }: { item: CopyItem }) {
         </span>
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-item md:truncate">{item.title}</p>
+        <p className="text-item lg:truncate">{item.title}</p>
         <Parts className="text-small">{factsOf(item)}</Parts>
       </div>
       {alreadyThere?.class && (
