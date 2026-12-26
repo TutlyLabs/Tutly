@@ -257,6 +257,12 @@ export function CommandPalette({
           action: () => router.push("/playgrounds"),
           keywords: ["code", "practice", "editor"],
         },
+        {
+          icon: CodeIcon,
+          label: "Coding profiles",
+          action: () => router.push("/coding-platforms/leaderboard"),
+          keywords: ["leetcode", "codechef", "codeforces", "hackerrank"],
+        },
       );
     }
 

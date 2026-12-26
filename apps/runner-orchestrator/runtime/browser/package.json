@@ -7,7 +7,6 @@
   "dependencies": {
     "@codesandbox/sandpack-client": "2.19.8",
     "express": "^5.2.1",
-    "express-rate-limit": "^7.4.1",
     "playwright": "1.60.0"
   },
   "devDependencies": {

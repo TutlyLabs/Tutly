@@ -12,6 +12,8 @@ import { excerpt } from "./text";
 
 const DAYS = 14;
 const SHOWN = 5;
+/** For a page that shows nothing else. */
+const ALL = { days: 60, shown: 12 };
 const MAX_TEXT = 280;
 
 type Work = Awaited<ReturnType<typeof readCourse>>["work"][number];
@@ -100,12 +102,13 @@ const answersTo = (db: Db, userId: string, courseId: string, since: Date) =>
 
 /**
  * What happened in the last two weeks, the latest first. It leaves out what the
- * page shows already, as the next class to watch or as work to do.
+ * page shows already, as the next class to watch or as work to do, unless `all`.
  */
 export async function latelyFor(
   db: Db,
   learner: Learner,
   courseId: string,
+  all = false,
   now = new Date(),
 ): Promise<Lately> {
   const { username, id: userId } = learner;
@@ -113,7 +116,7 @@ export async function latelyFor(
   if (!chosen) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Not in this course" });
   }
-  const since = startOfDay(addDays(dayKeyOf(now), -DAYS));
+  const since = startOfDay(addDays(dayKeyOf(now), -(all ? ALL.days : DAYS)));
   const mentorId = chosen.mentor?.id ?? null;
   const [{ classes, work, watch }, messages, answers] = await Promise.all([
     readCourse(db, learner, chosen, now),
@@ -121,7 +124,7 @@ export async function latelyFor(
     answersTo(db, userId, courseId, since),
   ]);
 
-  const isWatched = new Set(watch.map(({ id }) => id));
+  const isWatched = new Set(all ? [] : watch.map(({ id }) => id));
   const items: Lately = [
     ...work.flatMap((item) => {
       const mark = lastMark(item);
@@ -167,7 +170,7 @@ export async function latelyFor(
   const shown = items
     .filter(({ at }) => at >= since && at <= now)
     .sort((a, b) => b.at.getTime() - a.at.getTime())
-    .slice(0, SHOWN);
+    .slice(0, all ? ALL.shown : SHOWN);
 
   const tests = await latestTests(
     db,

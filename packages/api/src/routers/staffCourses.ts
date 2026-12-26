@@ -1,0 +1,59 @@
+import { z } from "zod";
+
+import {
+  canManageCourse,
+  requireCourseManageAccess,
+  requireCourseReadAccess,
+  requireUser,
+} from "../lib/authorization";
+import { moveClasses } from "../lib/staff-courses/move";
+import { staffCoursePage, staffCourses } from "../lib/staff-courses/read";
+import { courseIdSchema } from "../schemas/common";
+import { okSchema } from "../schemas/engagement";
+import {
+  moveClassesSchema,
+  staffCoursePageSchema,
+  staffCourseSchema,
+} from "../schemas/staff-courses";
+import { createTRPCRouter, permissionProcedure } from "../trpc";
+
+/** Mentors and those who run courses, never students. */
+const staff = permissionProcedure("enrollment", "list");
+
+export const staffCoursesRouter = createTRPCRouter({
+  list: staff
+    .output(z.array(staffCourseSchema))
+    .query(({ ctx }) => staffCourses(ctx.db, ctx.session.user)),
+
+  page: staff
+    .input(z.object({ courseId: courseIdSchema }))
+    .output(staffCoursePageSchema)
+    .query(async ({ ctx, input: { courseId } }) => {
+      const course = await requireCourseReadAccess(ctx, courseId);
+      const canManage = canManageCourse(requireUser(ctx), course);
+      return staffCoursePage(ctx.db, ctx.session.user, courseId, canManage);
+    }),
+
+  /** Says nothing in the course chat and tells nobody. */
+  moveClasses: permissionProcedure("class", "update")
+    .input(moveClassesSchema)
+    .mutation(async ({ ctx, input }) => {
+      for (const id of new Set([input.courseId, ...input.alsoIn])) {
+        await requireCourseManageAccess(ctx, id);
+      }
+      return moveClasses(ctx.db, input);
+    }),
+
+  /** A finished course stands under "Older". Everybody can still open it. */
+  setOver: permissionProcedure("course", "update")
+    .input(z.object({ courseId: courseIdSchema, isOver: z.boolean() }))
+    .output(okSchema)
+    .mutation(async ({ ctx, input: { courseId, isOver } }) => {
+      await requireCourseManageAccess(ctx, courseId);
+      await ctx.db.course.update({
+        where: { id: courseId },
+        data: { endDate: isOver ? new Date() : null },
+      });
+      return { ok: true as const };
+    }),
+});

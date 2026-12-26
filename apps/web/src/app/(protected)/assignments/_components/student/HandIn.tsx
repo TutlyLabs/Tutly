@@ -20,7 +20,7 @@ import {
 import type { Work } from "./StudentAssignment";
 import { GitSubmissionSection } from "../GitSubmissionSection";
 import { useOpenWorkspace } from "../WorkspaceSubmissionSection";
-import { TestList } from "./Tests";
+import { TestList, type TestLine } from "./Tests";
 
 const DEMO = "https://www.youtube.com/watch?v=KImR86tLwx4";
 
@@ -45,7 +45,7 @@ export function HandInPanel({
   work: Work;
   hasSandbox: boolean;
 }) {
-  const { dueDate, addedAt, testNames, maxAttempts } = work;
+  const { dueDate, addedAt, testNames, maxAttempts, draftId } = work;
   const due = dueDate && dueWords(dueDate);
   const way = wayOf(work, hasSandbox);
   return (
@@ -69,12 +69,7 @@ export function HandInPanel({
       </p>
       {testNames.length > 0 && (
         <div className="border-line mt-3.5 border-t pt-3.5">
-          <h3 className="mb-1 font-semibold">
-            {testNames.length === 1
-              ? "One test checks it"
-              : `${testNames.length} tests check it`}
-          </h3>
-          <TestList tests={testNames.map((title) => ({ title }))} />
+          <OwnTests names={testNames} draftId={draftId} />
         </div>
       )}
       <Ways work={work} hasSandbox={hasSandbox} />
@@ -86,6 +81,38 @@ export function HandInPanel({
         </p>
       )}
     </Panel>
+  );
+}
+
+/** Before the first run only the names, then what passes and what does not. */
+function OwnTests({
+  names,
+  draftId,
+}: {
+  names: string[];
+  draftId: string | null;
+}) {
+  const { data } = api.testRuns.getForSubmission.useQuery(
+    { submissionId: draftId ?? "", limit: 1 },
+    { enabled: draftId !== null },
+  );
+  const run = data?.[0];
+  const { results = [] } = (run?.outputSummary ?? {}) as {
+    results?: TestLine[];
+  };
+  return (
+    <>
+      <h3 className="mb-1 font-semibold">
+        {run && run.visibleTotal > 0
+          ? `${run.visiblePassed} of ${run.visibleTotal} tests pass`
+          : names.length === 1
+            ? "One test checks it"
+            : `${names.length} tests check it`}
+      </h3>
+      <TestList
+        tests={results.length > 0 ? results : names.map((title) => ({ title }))}
+      />
+    </>
   );
 }
 
