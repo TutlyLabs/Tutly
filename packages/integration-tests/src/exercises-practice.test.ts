@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { db } from "@tutly/db";
+
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { check } from "./harness/exercises";
@@ -93,6 +95,24 @@ describe("the list to practise", () => {
       ]);
     const outsider = await as(room.outsider);
     expect((await outsider.exercises.practice()).exercises).toEqual([]);
+  });
+
+  it("saves code however many drafts there are already", async () => {
+    const id = await save();
+    await db.playgroundDraft.createMany({
+      data: Array.from({ length: 210 }, (_, index) => ({
+        userId: room.student.id,
+        key: `free:react:n${index}`,
+        files: {},
+      })),
+    });
+    const saved = await student.exercises.saveCode({
+      id,
+      language: "python",
+      codes: { python: "pri" },
+      basedOn: null,
+    });
+    expect(saved).toMatchObject({ status: "SAVED", version: 1 });
   });
 
   it("is no assignment: not to do, not for marks", async () => {
