@@ -430,7 +430,7 @@ export const portfolioRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input: { address, id: workId, reason } }) => {
       const open = await openProfile(ctx, address);
-      if (!open || !canTakeDown(ctx, open.person)) notFound();
+      if (!open || !canTakeDown(ctx, open.viewer, open.person)) notFound();
       const takenDown = reason
         ? { at: new Date().toISOString(), reason }
         : null;
