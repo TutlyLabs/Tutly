@@ -6,6 +6,7 @@ import { importUsers } from "./import-users";
 import { notifyChatMessage } from "./notify-chat-message";
 import { readMissingTestNames } from "./read-test-names";
 import { refreshCodingScore } from "./refresh-coding-score";
+import { removeFiles } from "./remove-deleted-files";
 import { sendEmail } from "./send-email";
 import { sendPushes } from "./send-pushes";
 import { sweepNotifications } from "./sweep-notifications";
@@ -19,6 +20,7 @@ export const jobs = [
   notifyChatMessage,
   readMissingTestNames,
   refreshCodingScore,
+  removeFiles,
   sendEmail,
   sendPushes,
   sweepNotifications,
