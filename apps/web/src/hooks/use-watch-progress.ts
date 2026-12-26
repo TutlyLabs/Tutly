@@ -35,6 +35,8 @@ export function useWatchProgress(videoId: string | undefined, link: string) {
   // Fails at once when offline, so that the next report can carry it along.
   const { mutateAsync } = api.videos.saveProgress.useMutation({
     networkMode: "always",
+    // Nothing is lost, so nobody is told.
+    onError: () => undefined,
   });
   const [tracker] = useState(() => createWatchTracker());
 
