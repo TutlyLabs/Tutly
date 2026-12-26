@@ -158,26 +158,34 @@ export const draftsRouter = createTRPCRouter({
         }),
         lastHandedIn(ctx, ids),
       ]);
-      return drafts.flatMap(({ key, place, title, updatedAt: savedAt }) => {
-        if (!("assignmentId" in place))
-          return [{ key, place, title, assignment: null, savedAt }];
-        const { assignmentId } = place;
-        const finishedAt = handedIn.get(assignmentId);
-        if (finishedAt && finishedAt >= savedAt) return [];
+      const assignmentOf = (assignmentId: string) => {
         const found = assignments.find(({ id }) => id === assignmentId);
-        const from = found?.course ?? found?.class?.course;
-        // `null` when the assignment is gone.
-        const assignment = found
-          ? {
-              id: found.id,
-              title: found.title,
-              submissionMode: found.submissionMode,
-              courseId: from?.id ?? null,
-              course: from?.title ?? null,
-            }
-          : null;
-        return [{ key, place, title, assignment, savedAt }];
-      });
+        if (!found) return null;
+        const { id, title, submissionMode, class: cls } = found;
+        const from = found.course ?? cls?.course;
+        return {
+          id,
+          title,
+          submissionMode,
+          courseId: from?.id ?? null,
+          course: from?.title ?? null,
+        };
+      };
+      return drafts
+        .filter(({ place, updatedAt }) => {
+          if (!("assignmentId" in place)) return true;
+          const finishedAt = handedIn.get(place.assignmentId);
+          return !finishedAt || finishedAt < updatedAt;
+        })
+        .map(({ key, place, title, updatedAt }) => ({
+          key,
+          place,
+          title,
+          // `null` for practice, or when the assignment is gone.
+          assignment:
+            "assignmentId" in place ? assignmentOf(place.assignmentId) : null,
+          savedAt: updatedAt,
+        }));
     }),
 
   /**
