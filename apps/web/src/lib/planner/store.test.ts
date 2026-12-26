@@ -13,6 +13,7 @@ const refusal = (code: string) =>
 
 const answer = (more: Partial<SyncAnswer> = {}): SyncAnswer => ({
   cursor: "9",
+  now: new Date(),
   isAll: false,
   todos: [],
   trackers: [],
@@ -46,6 +47,23 @@ function setup() {
 const titles = (store: ReturnType<typeof createPlannerStore>) =>
   store.getPlan().todos.map(({ title }) => title);
 const add = (id: string) => [{ id, set: { title: id } }];
+
+describe("a device with a wrong clock", () => {
+  const HOUR = 60 * 60_000;
+  it.each([
+    ["learns how wrong it is", 2 * HOUR, 2 * HOUR],
+    ["does not mind a slow answer", 600, 0],
+  ])("%s", async (_name, ahead, offset) => {
+    const { open, send } = setup();
+    const now = new Date(Date.now() + ahead);
+    send.mockResolvedValueOnce(answer({ now, isAll: true }));
+    const store = open();
+    await store.sync();
+    expect(store.getPlan().offset).toBe(offset);
+    // Known again before the first answer after a reload.
+    expect(open().getPlan().offset).toBe(offset);
+  });
+});
 
 describe("a change", () => {
   it("is there at once, and sent a moment later", async () => {

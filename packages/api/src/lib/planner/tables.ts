@@ -32,6 +32,8 @@ export interface NewRow<F> extends Merged<F> {
 /** What the sync needs to know about one kind of row. */
 export interface Table<F extends object> {
   empty: F;
+  /** Its times are those of the server already, see `offset` on the device. */
+  isExact?: true;
   /** A late edit of something that is long gone does not bring it back. */
   isWhole: (id: string, fields: F) => boolean;
   read: (tx: Transaction, userId: string, ids: string[]) => Promise<Row<F>[]>;
@@ -284,6 +286,7 @@ const sessionData = ({ fields, ...row }: NewRow<FocusFields>) => ({
 
 export const sessionTable: Table<FocusFields> = {
   empty: NO_SESSION,
+  isExact: true,
   isWhole: (_, { startedAt, endsAt }) => startedAt !== null && endsAt !== null,
   read: async (tx, userId, ids) =>
     asSessions(

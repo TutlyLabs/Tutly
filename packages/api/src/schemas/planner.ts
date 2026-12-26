@@ -164,6 +164,8 @@ export type SyncInput = z.infer<typeof syncInputSchema>;
 
 export const syncOutputSchema = z.object({
   cursor: z.string(),
+  /** The clock of the server, for a device whose clock is wrong. */
+  now: z.date(),
   /** This is all there is: forget the others. */
   isAll: z.boolean(),
   todos: z.array(todoSchema),

@@ -33,6 +33,8 @@ export interface Plan extends Lists {
   unsent: number;
   /** Signed in as somebody else: their plan is not shown. */
   isClosed: boolean;
+  /** Milliseconds to add to the clock of this device, usually none. */
+  offset: number;
 }
 
 type KnownRows = { [K in Kind]: ReadonlyMap<string, Rows[K]> };
@@ -45,6 +47,13 @@ const codeOf = (error: unknown): string | undefined => {
 };
 const isRefusal = (error: unknown) =>
   ["BAD_REQUEST", "PRECONDITION_FAILED"].includes(codeOf(error) ?? "");
+
+/** How wrong the clock of this device is, as far as one can tell. */
+function offsetOf(answered: Date, sentAt: number, now: number): number {
+  const offset = answered.getTime() - (sentAt + now) / 2;
+  const doubt = (now - sentAt) / 2 + 1000;
+  return Math.abs(offset) > doubt ? Math.round(offset) : 0;
+}
 
 /** One row that waits to be sent. */
 interface Waiting {
@@ -69,11 +78,13 @@ export function createPlannerStore(
     const stored = storage.readKnown();
     if (!stored) return null;
     cursor = stored.cursor;
+    offset = stored.offset ?? 0;
     return forKinds<KnownRows>((kind) => byId<Rows[typeof kind]>(stored[kind]));
   };
   const readUnsent = () => forKinds<UnsentRows>(storage.readUnsent);
 
   let cursor: string | null = null;
+  let offset = 0;
   const stored = readKnown();
   let known = stored ?? forKinds<KnownRows>(() => new Map());
   let unsent = readUnsent();
@@ -81,6 +92,7 @@ export function createPlannerStore(
     isReady: stored !== null,
     isOffline: false,
     isClosed: false,
+    offset,
   };
 
   const listeners = new Set<() => void>();
@@ -135,11 +147,9 @@ export function createPlannerStore(
         .filter((row) => row.kind === kind)
         .map(({ id, unsent: { set, at } }) => ({ id, set, at })),
     );
-    const answer = await send({
-      cursor,
-      sentAt: Date.now(),
-      ...changes,
-    } as SyncRequest);
+    const sentAt = Date.now();
+    const answer = await send({ cursor, sentAt, ...changes } as SyncRequest);
+    offset = offsetOf(answer.now, sentAt, Date.now());
     const { isAll } = answer;
     const news: { [K in Kind]: Rows[K][] } = answer;
     known = forKinds<KnownRows>((kind) =>
@@ -156,6 +166,7 @@ export function createPlannerStore(
     if (changed.length > 0) {
       storage.writeKnown({
         cursor,
+        offset,
         ...forKinds<{ [K in Kind]: Rows[K][] }>((kind) => [
           ...known[kind].values(),
         ]),
@@ -165,7 +176,7 @@ export function createPlannerStore(
       const now: Unsent = unsent[kind].get(id) ?? sent;
       setUnsent(kind, id, withoutSent(now, sent));
     }
-    state = { isReady: true, isOffline: false, isClosed: false };
+    state = { isReady: true, isOffline: false, isClosed: false, offset };
     publish(changed);
   }
 
@@ -205,7 +216,12 @@ export function createPlannerStore(
         (error: unknown) => {
           const code = codeOf(error);
           const isClosed = code === "FORBIDDEN" || code === "UNAUTHORIZED";
-          state = { isReady: true, isOffline: code === undefined, isClosed };
+          state = {
+            ...state,
+            isReady: true,
+            isOffline: code === undefined,
+            isClosed,
+          };
           publish([]);
           if (isClosed) return;
           schedule(retryMs);

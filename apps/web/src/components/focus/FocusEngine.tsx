@@ -6,7 +6,7 @@ import { isOtherSoundOn, watchOtherSound } from "@/lib/focus/other-sound";
 import { useFocusSettings } from "@/lib/focus/settings";
 import { setSound, unlockSound } from "@/lib/focus/sound";
 import { settle } from "@/lib/focus/timer";
-import { useTimer } from "@/lib/focus/use-focus";
+import { plusMs, useTimer } from "@/lib/focus/use-focus";
 import { usePlan } from "@/lib/planner/PlannerProvider";
 import { api } from "@/trpc/react";
 
@@ -53,7 +53,7 @@ function useUnlock(isOn: boolean) {
 /** What has to happen on every page while the timer runs. */
 export function FocusEngine() {
   const timer = useTimer();
-  const { sessions, change } = usePlan();
+  const { sessions, offset, change } = usePlan();
   const { sound, volume } = useFocusSettings();
   const phase = timer?.phase ?? null;
   const isRunning = phase === "RUNS";
@@ -62,9 +62,9 @@ export function FocusEngine() {
 
   // When a phase ends, and for what ended while Tutly was closed.
   useEffect(() => {
-    const due = settle(sessions, new Date());
+    const due = settle(sessions, plusMs(new Date(), offset));
     if (due.sessions?.length) change(due);
-  }, [phase, sessions, change]);
+  }, [phase, sessions, offset, change]);
 
   useEffect(() => {
     if (timer) return watchOtherSound();
@@ -72,7 +72,7 @@ export function FocusEngine() {
 
   // Asked again each second, because the timer moves each second.
   const isQuiet = !isRunning || sound === null || isOtherSoundOn();
-  const end = isRunning ? (timer.until?.getTime() ?? null) : null;
+  const end = isRunning && timer.until ? timer.until.getTime() - offset : null;
   useEffect(() => {
     setSound(
       isQuiet || !sound ? null : { name: sound, volume },

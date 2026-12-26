@@ -25,18 +25,22 @@ import { useSecond } from "./use-second";
 /** A todo can say how long it takes; more than an hour needs a break. */
 const LONGEST_MINUTES = 60;
 
+/** The times of a session are those of the server, on every device. */
+export const plusMs = (at: Date, ms: number) => new Date(at.getTime() + ms);
+
 /** The timer that runs, renewed each second. `null` without one. */
 export function useTimer(): Timer | null {
-  const { sessions } = usePlan();
+  const { sessions, offset } = usePlan();
   const now = useSecond(openSession(sessions) !== null);
-  return timerOf(sessions, now);
+  return timerOf(sessions, plusMs(now, offset));
 }
 
 export function useFocusActions() {
-  const { sessions, change } = usePlan();
+  const { sessions, offset, change } = usePlan();
   return useMemo(() => {
+    const clock = () => plusMs(new Date(), offset);
     const act = (step: (timer: Timer, now: Date) => Changes) => () => {
-      const now = new Date();
+      const now = clock();
       const timer = timerOf(sessions, now);
       if (!timer) return;
       void haptics.light();
@@ -44,7 +48,7 @@ export function useFocusActions() {
       change(step(timer, now));
     };
     const begin = (task: Task, minutes = focusSettings().minutes) => {
-      const now = new Date();
+      const now = clock();
       const { rest } = focusSettings();
       void haptics.light();
       // Browsers allow a sound only after a press like this one.
@@ -58,7 +62,7 @@ export function useFocusActions() {
       },
       /** The same thing for the same time. */
       again() {
-        const timer = timerOf(sessions, new Date());
+        const timer = timerOf(sessions, clock());
         if (!timer) return;
         const { forId, title, trackerId, lengthSec } = timer.session;
         begin({ forId, title, trackerId }, Math.round(lengthSec / 60));
@@ -70,5 +74,5 @@ export function useFocusActions() {
       endRest: act(endRest),
       answer: act(answer),
     };
-  }, [sessions, change]);
+  }, [sessions, offset, change]);
 }

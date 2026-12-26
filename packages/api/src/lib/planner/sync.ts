@@ -27,7 +27,13 @@ async function applyChanges<F extends object>(
   const changed = new Set<string>();
   for (const change of changes) {
     const before = known.get(change.id) ?? null;
-    const merged = mergeChange(table.empty, before, change, clock);
+    const merged = mergeChange(
+      table.empty,
+      before,
+      change,
+      clock,
+      table.isExact,
+    );
     if (!merged) continue;
     known.set(change.id, merged);
     changed.add(change.id);
@@ -96,6 +102,7 @@ export function syncPlan(
       isAll ? table.all(tx, userId, now) : table.newer(tx, userId, since);
     return {
       cursor: `${revision}.${dayKeyOf(now)}`,
+      now,
       isAll,
       todos: forDevice(await read(todoTable)),
       trackers: forDevice(await read(trackerTable)),
