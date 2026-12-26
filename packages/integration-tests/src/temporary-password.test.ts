@@ -157,7 +157,7 @@ describe("temporary passwords", () => {
       return browser.api.users;
     };
     const newPassword = "chosen-by-staff-1";
-    const message = "Only the person themselves can choose this password";
+    const message = "Only the person themselves can change this";
 
     await expect(
       (await viewAs(waiting.id)).setInitialPassword.mutate({ newPassword }),
