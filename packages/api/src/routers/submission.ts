@@ -59,12 +59,7 @@ import {
   workspaceArtifactBucket,
 } from "../lib/workspace-artifacts";
 import { defaultWorkspaceConfig } from "../lib/workspace-config";
-import {
-  assignmentIdSchema,
-  courseIdSchema,
-  sandpackFilesSchema,
-  usernameSchema,
-} from "../schemas/common";
+import { assignmentIdSchema, sandpackFilesSchema } from "../schemas/common";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -166,20 +161,11 @@ export const submissionRouter = createTRPCRouter({
   createSubmission: protectedProcedure
     .input(
       z.object({
-        assignmentDetails: z.object({
-          id: assignmentIdSchema,
-          maxSubmissions: z.number(),
-          class: z.object({
-            courseId: courseIdSchema,
-          }),
-        }),
+        // Only the id counts. Course, mentor and limit are read on the server.
+        assignmentDetails: z.looseObject({ id: assignmentIdSchema }),
+        mentorDetails: z.unknown().optional(),
         idempotencyKey: idempotencyKeySchema,
         files: sandpackFilesSchema,
-        mentorDetails: z.object({
-          mentor: z.object({
-            username: usernameSchema,
-          }),
-        }),
       }),
     )
     .mutation(async ({ ctx, input }) => {
