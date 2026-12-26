@@ -39,6 +39,15 @@ export function dayName(date: Date, now = new Date()) {
   return year(date) === year(now) ? dayMonth(date) : dayMonthYear(date);
 }
 
+/** "25 December", "14 to 16 January", "30 December to 2 January 2027" */
+export function daySpan(first: Date, last: Date, now = new Date()) {
+  const end = year(last) === year(now) ? dayMonth(last) : dayMonthYear(last);
+  if (daysBetween(first, last) <= 0) return end;
+  const isSameMonth =
+    month(first) === month(last) && year(first) === year(last);
+  return `${isSameMonth ? dayOfMonth(first) : dayMonth(first)} to ${end}`;
+}
+
 /** "24", "today", "Thursday", or "19", "Saturday", "December". */
 export function dayParts(date: Date, now = new Date()) {
   const near = daysBetween(now, date);

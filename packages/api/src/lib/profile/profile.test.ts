@@ -71,6 +71,7 @@ describe("who sees what", () => {
     isProfilePublic = true,
   ): Visibility => ({
     isProfilePublic,
+    organization: null,
     profile: {
       audience: "COLLEGE",
       hiddenSections: [],

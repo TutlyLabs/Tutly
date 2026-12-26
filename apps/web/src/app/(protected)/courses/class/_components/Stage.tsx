@@ -171,8 +171,12 @@ function Preparing({
     {
       refetchInterval: (query) => {
         const status = query.state.data?.status ?? video.status;
-        if (status === "READY")
+        if (status === "READY") {
           void utils.classes.getClassDetails.invalidate({ id });
+          // They say too whether there is a recording.
+          void utils.staffCourses.page.invalidate();
+          void utils.studentCourse.outline.invalidate();
+        }
         return status === "READY" || status === "FAILED" ? false : 10_000;
       },
     },

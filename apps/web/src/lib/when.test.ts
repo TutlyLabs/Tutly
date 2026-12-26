@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   dayName,
   dayParts,
+  daySpan,
   dueDay,
   dueWords,
   fullDate,
@@ -24,6 +25,17 @@ describe("dayName", () => {
     ["2027-01-04T06:00:00Z", "4 January 2027"],
   ])("%s is %s", (iso, words) => {
     expect(dayName(at(iso), now)).toBe(words);
+  });
+});
+
+describe("daySpan", () => {
+  it.each([
+    ["2026-12-25", "2026-12-25", "25 December"],
+    ["2026-12-14", "2026-12-16", "14 to 16 December"],
+    ["2026-11-30", "2026-12-02", "30 November to 2 December"],
+    ["2026-12-30", "2027-01-02", "30 December to 2 January 2027"],
+  ])("%s until %s is %s", (first, last, words) => {
+    expect(daySpan(at(first), at(last), now)).toBe(words);
   });
 });
 

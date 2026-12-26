@@ -41,5 +41,7 @@ export function otherServiceProblem(code: string) {
   if (code === "access_denied") return undefined;
   if (code === "signup_disabled")
     return "Nobody here has that address. Sign in with your roll number.";
+  if (code === "WAY_IN_IS_OFF")
+    return "Your college does not use this. Sign in with your password.";
   return "That did not work. Try again, or sign in with your password.";
 }

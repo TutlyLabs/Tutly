@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import type { Prisma } from "@tutly/db/client";
+import { moduleEnabled } from "@tutly/auth/modules";
 
 import type { HandleProblem } from "../lib/profile/handle";
 import type { TRPCContext } from "../trpc";
@@ -73,6 +74,7 @@ export const profileRouter = createTRPCRouter({
       where: { id: ctx.session.user.id },
       select: {
         isProfilePublic: true,
+        organization: { select: { modules: true } },
         profile: {
           select: {
             handle: true,
@@ -91,6 +93,7 @@ export const profileRouter = createTRPCRouter({
         user.profile?.hiddenSections.includes(section),
       ),
       under18: isUnder18(user.profile?.dateOfBirth ?? null, now),
+      staysInCollege: !moduleEnabled(user.organization, "public_profiles"),
     };
   }),
 
@@ -185,6 +188,8 @@ export const profileRouter = createTRPCRouter({
     .mutation(async ({ ctx, input: { audience } }) => {
       const userId = ctx.session.user.id;
       if (audience === "ANYONE") {
+        if (!moduleEnabled(ctx.session.user.organization, "public_profiles"))
+          refuse("Your college keeps profiles inside the college");
         const profile = await ctx.db.profile.findUnique({
           where: { userId },
           select: { handle: true, dateOfBirth: true },

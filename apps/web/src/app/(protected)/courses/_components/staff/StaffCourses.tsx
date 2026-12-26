@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronRight, Plus } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
-import { useCan } from "@/lib/permissions/client";
+import { useCan, useKeepsRight } from "@/lib/permissions/client";
 import { plural } from "@/lib/plural";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
@@ -25,7 +25,9 @@ type StaffCourse = RouterOutputs["staffCourses"]["list"][number];
 
 export default function StaffCourses() {
   const { data, isError, refetch } = api.staffCourses.list.useQuery();
-  const canCreate = useCan("course", "create");
+  const mayCreate = useCan("course", "create");
+  const keepsCreating = useKeepsRight("instructors_make_courses");
+  const canCreate = mayCreate && keepsCreating;
   const params = useSearchParams();
   const [adding, setAdding] = useState(params.get("modal") === "create");
   if (!data) {
@@ -66,7 +68,9 @@ export default function StaffCourses() {
           </Section>
         ) : (
           <EmptyState thing="books" title="No course yet">
-            The instructor of a course chooses who you look after.
+            {mayCreate
+              ? "The admin of your college makes the courses."
+              : "The instructor of a course chooses who you look after."}
           </EmptyState>
         )}
         {dialog}

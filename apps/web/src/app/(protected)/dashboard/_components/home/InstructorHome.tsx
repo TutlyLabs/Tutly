@@ -9,6 +9,7 @@ import { CoursePicker, scopesOf } from "@/components/learn/CoursePicker";
 import { newWorkHref } from "@/components/teach/work-links";
 import { groupCourses, inTeachingOrder } from "@/lib/batches";
 import { hasName } from "@/lib/class-names";
+import { useKeepsRight } from "@/lib/permissions/client";
 import { capital, dayName } from "@/lib/when";
 import { QUESTIONS_HREF } from "@/components/questions/words";
 import { api } from "@/trpc/react";
@@ -26,6 +27,7 @@ import { LookAt, ToMark, Unnamed } from "./StaffPanels";
 
 export default function InstructorHome() {
   const teaching = api.home.teaching.useQuery();
+  const canCreate = useKeepsRight("instructors_make_courses");
   const [chosen, setChosen] = useState<string>();
   const router = useRouter();
 
@@ -51,12 +53,16 @@ export default function InstructorHome() {
           thing="books"
           title="No course yet"
           action={
-            <Button asChild>
-              <Link href="/courses?modal=create">Add a course</Link>
-            </Button>
+            canCreate && (
+              <Button asChild>
+                <Link href="/courses?modal=create">Add a course</Link>
+              </Button>
+            )
           }
         >
-          Classes, assignments and students all belong to a course.
+          {canCreate
+            ? "Classes, assignments and students all belong to a course."
+            : "The admin of your college makes the courses."}
         </EmptyState>
       </div>
     );

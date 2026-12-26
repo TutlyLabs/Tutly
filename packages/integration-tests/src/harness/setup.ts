@@ -49,6 +49,8 @@ async function prepareWorker() {
     VIDEO_WORKER_SECRET: SERVICE_SECRET,
     WORKER_SECRET: SERVICE_SECRET,
     WORK_DIR: `${inject("storageDir")}/video-worker`,
+    GITHUB_CLIENT_ID: "integration-tests",
+    GITHUB_CLIENT_SECRET: "integration-tests",
     GITEA_API_URL: GIT_HOST,
     GITEA_ADMIN_TOKEN: "integration-tests-git-token",
   });

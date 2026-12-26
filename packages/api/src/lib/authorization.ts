@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 
+import type { InstructorRight } from "@tutly/auth/modules";
 import type { Prisma } from "@tutly/db/client";
+import { keepsRight } from "@tutly/auth/modules";
 import { runsCourses } from "@tutly/auth/roles";
 
 import type { TRPCContext } from "../trpc";
@@ -215,8 +217,18 @@ export async function requireCourseManageAccess(
   return course;
 }
 
+/** For what a college can keep to its admin. */
+export function requireRight(ctx: TRPCContext, right: InstructorRight) {
+  if (keepsRight(requireUser(ctx), right)) return;
+  throw new TRPCError({
+    code: "FORBIDDEN",
+    message: "Only the admin of your college can do this",
+  });
+}
+
 export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
+  requireRight(ctx, "instructors_make_courses");
   if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",

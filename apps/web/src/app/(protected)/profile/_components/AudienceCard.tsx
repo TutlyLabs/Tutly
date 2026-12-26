@@ -125,9 +125,11 @@ export function Choices({ settings }: { settings: Settings }) {
     {
       value: "ANYONE",
       label: "Anyone with the link",
-      text: settings.under18
-        ? "You can choose this from the age of 18."
-        : "Also people without a Tutly account.",
+      text: settings.staysInCollege
+        ? "Your college keeps profiles inside the college."
+        : settings.under18
+          ? "You can choose this from the age of 18."
+          : "Also people without a Tutly account.",
     },
   ];
 
@@ -144,7 +146,8 @@ export function Choices({ settings }: { settings: Settings }) {
         }}
       >
         {options.map(({ value, label, text }) => {
-          const isDisabled = value === "ANYONE" && settings.under18;
+          const isDisabled =
+            value === "ANYONE" && (settings.under18 || settings.staysInCollege);
           return (
             <label
               key={value}

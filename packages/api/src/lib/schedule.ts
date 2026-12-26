@@ -135,7 +135,7 @@ async function holidaysIn(
   courses: Map<string, Course>,
   { from, to }: Range,
 ) {
-  const { organizationId, role } = user;
+  const { organizationId } = user;
   const rows = await db.holidays.findMany({
     where: {
       startDate: { lt: to },
@@ -153,19 +153,46 @@ async function holidaysIn(
           : []),
       ],
     },
-    include: {
-      course: {
-        select: {
-          id: true,
-          createdById: true,
-          courseAdmins: { select: { id: true } },
-        },
+    ...holidayRows,
+  });
+  return rows.map((row) => toHoliday(user, row));
+}
+
+/** Of the whole college, also those that are over. */
+export async function holidaysOfCollege(
+  db: Db,
+  user: SessionUser,
+  organizationId: string,
+) {
+  const rows = await db.holidays.findMany({
+    where: {
+      courseId: null,
+      OR: [{ organizationId: null }, { organizationId }],
+    },
+    ...holidayRows,
+  });
+  return rows.map((row) => toHoliday(user, row));
+}
+
+const holidayRows = {
+  include: {
+    course: {
+      select: {
+        id: true,
+        createdById: true,
+        courseAdmins: { select: { id: true } },
       },
     },
-    orderBy: [{ startDate: "asc" }, { id: "asc" }],
-  });
-  const mayEdit = hasPermission(role, { holiday: ["update"] });
-  return rows.map(({ course, ...row }) => ({
+  },
+  orderBy: [{ startDate: "asc" }, { id: "asc" }],
+} satisfies Prisma.HolidaysFindManyArgs;
+
+function toHoliday(
+  user: SessionUser,
+  { course, ...row }: Prisma.HolidaysGetPayload<typeof holidayRows>,
+) {
+  const { organizationId, role } = user;
+  return {
     kind: "holiday" as const,
     id: row.id,
     title: row.reason,
@@ -174,13 +201,13 @@ async function holidaysIn(
     end: row.endDate > row.startDate ? row.endDate : row.startDate,
     courseId: row.courseId,
     canEdit:
-      mayEdit &&
+      hasPermission(role, { holiday: ["update"] }) &&
       (role === "SUPER_ADMIN" ||
         (course
           ? canManageCourse(user, course)
           : row.organizationId !== null &&
             row.organizationId === organizationId)),
-  }));
+  };
 }
 
 /** A holiday lasts to the end of its last day in India. */

@@ -572,7 +572,14 @@ export function ClassForm({
         >
           <Facts
             items={[
-              { name: "Course", value: course.title },
+              {
+                name: "Course",
+                value: (
+                  <span className="block max-w-50 text-right">
+                    {course.title}
+                  </span>
+                ),
+              },
               { name: "Week", value: weekName.replace(/^Week /, "") || "None" },
               isLive
                 ? {

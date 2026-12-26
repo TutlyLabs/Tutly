@@ -38,7 +38,7 @@ export function NoteBar({
   useAboveKeyboard(bar, isOnKeyboard);
 
   return (
-    <div className="-mb-3.5 min-h-15 lg:sticky lg:bottom-0">
+    <div className="-mb-3.5 min-h-15 lg:sticky lg:-bottom-3.5">
       <div
         ref={bar}
         // A tap on a tool leaves the keyboard open.

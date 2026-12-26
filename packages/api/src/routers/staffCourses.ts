@@ -8,6 +8,7 @@ import {
   requireClassReadAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
+  requireRight,
   requireUser,
 } from "../lib/authorization";
 import { classResults } from "../lib/staff-courses/class-results";
@@ -144,11 +145,10 @@ export const staffCoursesRouter = createTRPCRouter({
     .output(outsidersSchema)
     .query(({ ctx, input }) => outsiders(ctx.db, ctx.college, input)),
 
-  addPeople: manager
-    .input(addPeopleInput)
-    .mutation(({ ctx, input }) =>
-      addPeople(ctx.db, ctx.college, ctx.session.user.id, input),
-    ),
+  addPeople: manager.input(addPeopleInput).mutation(({ ctx, input }) => {
+    requireRight(ctx, "instructors_add_people");
+    return addPeople(ctx.db, ctx.college, ctx.session.user.id, input);
+  }),
 
   giveMentors: manager
     .input(giveMentorsInput)

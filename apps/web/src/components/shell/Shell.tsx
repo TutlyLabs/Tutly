@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
+import { moduleEnabled } from "@tutly/auth/modules";
+
 import { useNewBadges } from "@/components/badges/use-new-badges";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
@@ -27,11 +29,12 @@ import { OfflineLine } from "./OfflineLine";
 import { Sidebar } from "./Sidebar";
 import { TabBar } from "./TabBar";
 import { TopBar } from "./TopBar";
+import { UsedByCollege } from "./UsedByCollege";
 
 const Search = dynamic(() => import("./Search").then((m) => m.Search));
 
 export interface ShellProps
-  extends Omit<NavFlags, "schedule" | "code" | "league"> {
+  extends Omit<NavFlags, "schedule" | "code" | "league" | "files"> {
   user: SessionUser;
   impersonating?: boolean;
   children: React.ReactNode;
@@ -71,7 +74,12 @@ function Frame({
   // Nothing is planned in most courses, so students see it only when it is.
   const schedule = !isStudent || (menu?.planned ?? false);
   // Most students learn to code, so these links do not wait for the answer.
-  const code = !isStudent || (menu?.usesCode ?? true);
+  const isLearningCode = !isStudent || (menu?.usesCode ?? true);
+
+  // What the college does not use is in nobody's menu.
+  const collegeCodes = moduleEnabled(user.organization, "code");
+  const files = moduleEnabled(user.organization, "files");
+  const code = collegeCodes && isLearningCode;
 
   const { isPending, hasPage } = useLeague(user);
   const league = useLastKnown("menuHasLeague", isPending ? undefined : hasPage);
@@ -84,16 +92,23 @@ function Frame({
         schedule,
         code,
         league,
+        files,
       }),
-    [user.role, integrations, assistant, schedule, code, league],
+    [user.role, integrations, assistant, schedule, code, league, files],
   );
   // Nothing is left out here, so that every page can be found.
   const everything = useMemo(
     () => [
-      ...getNavigation(user.role, { integrations, assistant, league }),
+      ...getNavigation(user.role, {
+        integrations,
+        assistant,
+        league,
+        files,
+        code: collegeCodes,
+      }),
       { id: "account", links: getAccountLinks(user.role) },
     ],
-    [user.role, integrations, assistant, league],
+    [user.role, integrations, assistant, league, files, collegeCodes],
   );
   const onDesktop = useMemo(
     () =>
@@ -171,7 +186,11 @@ function Frame({
           />
         )}
         <OfflineLine />
-        <LayoutContent>{children}</LayoutContent>
+        <LayoutContent>
+          <UsedByCollege user={user} pathname={pathname}>
+            {children}
+          </UsedByCollege>
+        </LayoutContent>
       </div>
       {!hideSidebar && (
         <TabBar

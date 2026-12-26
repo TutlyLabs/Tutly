@@ -235,9 +235,13 @@ describe("role hierarchy", () => {
     expect(superAdmin.size).toBeGreaterThan(admin.size);
   });
 
-  it("ADMIN is at least as strong as INSTRUCTOR", () => {
+  it("ADMIN is an INSTRUCTOR who also runs the college", () => {
     expect(grantSet(ROLE_GRANTS.ADMIN)).toEqual(
-      grantSet(ROLE_GRANTS.INSTRUCTOR),
+      new Set([
+        ...grantSet(ROLE_GRANTS.INSTRUCTOR),
+        "college:read",
+        "college:update",
+      ]),
     );
   });
 });

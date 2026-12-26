@@ -51,6 +51,9 @@ model Organization {
   // College feature switches; see @tutly/auth/modules
   modules Json @default("{}")
 
+  // Name and position. Without one a certificate names the instructor.
+  certificateSigner String?
+
   users   User[]
   domains OrganizationDomain[]
 
@@ -1746,6 +1749,7 @@ model Certificate {
   courseTitle String
   college     String?
   instructor  String?
+  signer      String?
   classes     Int
   assignments Int
   // Whether each of the assignments had a score by then.

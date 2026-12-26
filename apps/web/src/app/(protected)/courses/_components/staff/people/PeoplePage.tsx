@@ -9,11 +9,12 @@ import { Navigate } from "@/components/auth/Navigate";
 import { useHeading } from "@/components/shell/heading";
 import { PageError } from "@/components/states/PageError";
 import { SearchBox } from "@/components/teach/SearchBox";
+import { useKeepsRight } from "@/lib/permissions/client";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
-import { LoadError } from "@tutly/ui/empty-state";
+import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { TabRow } from "@tutly/ui/tab-row";
 
 import { reportHref } from "../../../../tutor/report/_components/hrefs";
@@ -72,7 +73,9 @@ function People({ course }: { course: CoursePage }) {
     show === "mentors" ? show : (list?.name ?? LISTS[0].name);
   const showsMentors = now === "mentors";
 
+  const mayAdd = useKeepsRight("instructors_add_people");
   const [adding, setAdding] = useState<NewRole>();
+  const addMentor = mayAdd ? () => setAdding("MENTOR") : undefined;
   const [moving, setMoving] = useState<Moving>();
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 300);
@@ -109,7 +112,7 @@ function People({ course }: { course: CoursePage }) {
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <CourseTop course={course}>
-        {!isFirst && (
+        {!isFirst && mayAdd && (
           <Button
             // The filled button there is the one that gives them a mentor.
             variant={now === "no-mentor" ? "secondary" : "default"}
@@ -156,10 +159,14 @@ function People({ course }: { course: CoursePage }) {
           )}
         </div>
       )}
-      {isFirst ? (
+      {isFirst && !mayAdd ? (
+        <EmptyState thing="books" title="Nobody here yet">
+          The admin of your college adds the people.
+        </EmptyState>
+      ) : isFirst ? (
         <FirstPeople needsMentors={hasNobody} onAdd={setAdding} />
       ) : showsMentors ? (
-        <Mentors courseId={courseId} onAdd={() => setAdding("MENTOR")} />
+        <Mentors courseId={courseId} onAdd={addMentor} />
       ) : !data ? (
         isError ? (
           <LoadError onRetry={() => void refetch()} />
@@ -181,7 +188,7 @@ function People({ course }: { course: CoursePage }) {
           course={course}
           students={data.items}
           total={data.total}
-          onAddMentor={() => setAdding("MENTOR")}
+          onAddMentor={addMentor}
         />
       ) : (
         <Students
@@ -193,7 +200,7 @@ function People({ course }: { course: CoursePage }) {
           page={page}
           onPage={setPage}
           onShowAll={showsAll ? undefined : () => setShowsAll(true)}
-          onAddMentor={() => setAdding("MENTOR")}
+          onAddMentor={addMentor}
         />
       )}
       <AddPeople
