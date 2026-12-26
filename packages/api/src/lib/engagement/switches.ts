@@ -1,7 +1,25 @@
 import type { Db } from "@tutly/db";
 import type { EngagementFeature } from "@tutly/utils/engagement";
 import { Prisma } from "@tutly/db/client";
-import { ENGAGEMENT_FEATURES, FEATURE_NEEDS } from "@tutly/utils/engagement";
+import {
+  COURSE_SWITCHES,
+  ENGAGEMENT_FEATURES,
+  FEATURE_NEEDS,
+} from "@tutly/utils/engagement";
+
+/** What instructors can switch: released, with all it cannot do without. */
+export async function releasedSwitches(db: Db) {
+  const flags = await db.featureFlag.findMany({
+    where: { key: { in: [...ENGAGEMENT_FEATURES] }, enabled: true },
+    select: { key: true, courseIds: true, organizationIds: true },
+  });
+  const flagOf = (key: string) => flags.find((flag) => flag.key === key);
+  return COURSE_SWITCHES.flatMap((feature) => {
+    const flag = flagOf(feature);
+    const needs = FEATURE_NEEDS[feature] ?? [];
+    return flag && needs.every(flagOf) ? [{ feature, flag }] : [];
+  });
+}
 
 type Place = { courseId: string } | { organizationId: string };
 

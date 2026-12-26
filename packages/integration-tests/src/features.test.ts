@@ -89,6 +89,7 @@ describe("switching a feature on", () => {
       code: "NOT_FOUND",
     });
     expect(await switches()).toEqual([]);
+    expect(await instructor.features.canSwitch()).toBe(false);
     for (const one of all)
       await superAdmin.features.release({ feature: one, enabled: true });
     expect(await switches()).toEqual([
@@ -96,6 +97,8 @@ describe("switching a feature on", () => {
       "streak false",
       "badges false",
     ]);
+    expect(await instructor.features.canSwitch()).toBe(true);
+    await expectDenied((await as(room.mentor)).features.canSwitch());
 
     await set("engagement.league", true);
     await set("engagement.badges", true);
@@ -125,8 +128,12 @@ describe("switching a feature on", () => {
       await createUser(room.organization, { role: "ADMIN" }),
     );
     await superAdmin.features.release({ feature, enabled: true });
+    expect(await isOn(admin, room.course.id)).toBe(false);
     await admin.features.set({ feature, on: true });
     expect(await isOn(student, room.course.id)).toBe(true);
+    // An admin has every course of the college, and no other.
+    expect(await isOn(admin, room.course.id)).toBe(true);
+    expect(await isOn(admin, elsewhere.course.id)).toBe(false);
     expect(await isOn(await as(elsewhere.student), elsewhere.course.id)).toBe(
       false,
     );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Ellipsis } from "lucide-react";
 
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
@@ -31,13 +32,13 @@ import { pointsText } from "./words";
 type BoardRow = RouterOutputs["league"]["courseTop"][number];
 type Unusual = RouterOutputs["league"]["audit"][number];
 
-/** Points where they are switched on, and always the marks. */
+/** The week and the marks where the League is on, and always the switches. */
 export function StaffLeague({
   user,
 }: {
   user: { username: string; role: string };
 }) {
-  const { isPending, has, hasIn } = useFeatures();
+  const { isPending, hasIn } = useFeatures();
   const filters = api.leaderboard.getFilters.useQuery();
   const { course, picker } = useCourse(filters.data);
   if (filters.isError)
@@ -47,63 +48,52 @@ export function StaffLeague({
   if (!course) return <NoCourse />;
   const { id: courseId } = course;
   const isMentor = user.role === "MENTOR";
-  const marks = (
-    <CourseMarks
-      // Another course has other mentors and begins on its first page.
-      key={courseId}
-      courseId={courseId}
-      mentors={filters.data.mentors}
-      username={user.username}
-      isMentor={isMentor}
-    />
-  );
   return (
     <div className="max-w-[52rem]">
-      <PhoneTitle>
-        {has("engagement.league") ? "League" : "Leaderboard"}
-      </PhoneTitle>
+      <PhoneTitle>League</PhoneTitle>
       {picker}
-      {hasIn(courseId, "engagement.points") ? (
+      {hasIn(courseId, "engagement.league") ? (
         <Tabs defaultValue="points">
           <TabsList className="mb-5">
             <TabsTrigger value="points">Points</TabsTrigger>
             <TabsTrigger value="marks">Marks</TabsTrigger>
           </TabsList>
           <TabsContent value="points">
-            <Points courseId={courseId} isMentor={isMentor} />
+            {isMentor ? (
+              <OwnGroup courseId={courseId} />
+            ) : (
+              <>
+                <WholeCourse courseId={courseId} />
+                <WorthALook courseId={courseId} />
+              </>
+            )}
           </TabsContent>
-          <TabsContent value="marks">{marks}</TabsContent>
+          <TabsContent value="marks">
+            <CourseMarks
+              // Another course has other mentors and begins on its first page.
+              key={courseId}
+              courseId={courseId}
+              mentors={filters.data.mentors}
+              username={user.username}
+              isMentor={isMentor}
+            />
+          </TabsContent>
         </Tabs>
       ) : (
-        marks
+        <EmptyState
+          thing="hourglass"
+          title="The League is off in this course"
+          action={
+            <Button variant="secondary" asChild>
+              <Link href="/tutor/report">Open Reports</Link>
+            </Button>
+          }
+        >
+          Students see no ranking. You compare marks in Reports.
+        </EmptyState>
       )}
       {!isMentor && <CourseSwitches courseId={courseId} />}
     </div>
-  );
-}
-
-function Points({
-  courseId,
-  isMentor,
-}: {
-  courseId: string;
-  isMentor: boolean;
-}) {
-  const { hasIn } = useFeatures();
-  const isOn = hasIn(courseId, "engagement.league");
-  return (
-    <>
-      {!isOn ? (
-        <EmptyState thing="hourglass" title="The League is off in this course">
-          Students earn points for their level, and nobody is compared.
-        </EmptyState>
-      ) : isMentor ? (
-        <OwnGroup courseId={courseId} />
-      ) : (
-        <WholeCourse courseId={courseId} />
-      )}
-      {!isMentor && isOn && <WorthALook courseId={courseId} />}
-    </>
   );
 }
 

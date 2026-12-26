@@ -233,7 +233,7 @@ export interface NavFlags {
   schedule?: boolean;
   /** Off for a student who has nothing to do with code. */
   code?: boolean;
-  /** On in a course of this person. Nothing else ranks people. */
+  /** On in a course of this person, or theirs to switch on. */
   league?: boolean;
 }
 

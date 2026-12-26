@@ -1,16 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import {
-  COURSE_SWITCHES,
-  ENGAGEMENT_FEATURES,
-  FEATURE_NEEDS,
-} from "@tutly/utils/engagement";
+import { COURSE_SWITCHES, ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
 import { requireCourseManageAccess } from "../lib/authorization";
 import { featuresOfMyCourses } from "../lib/engagement/features";
 import { recordAct } from "../lib/engagement/record-act";
-import { switchFeature } from "../lib/engagement/switches";
+import { releasedSwitches, switchFeature } from "../lib/engagement/switches";
 import { courseIdSchema } from "../schemas/common";
 import {
   createTRPCRouter,
@@ -23,6 +19,11 @@ const featureSchema = z.enum(ENGAGEMENT_FEATURES);
 export const featuresRouter = createTRPCRouter({
   mine: permissionProcedure("featureFlag", "read").query(({ ctx }) =>
     featuresOfMyCourses(ctx),
+  ),
+
+  /** Whether anything has been released that the caller could switch. */
+  canSwitch: permissionProcedure("featureFlag", "update").query(
+    async ({ ctx }) => (await releasedSwitches(ctx.db)).length > 0,
   ),
 
   /** The switches of one course, for its staff. Only what has been released. */
@@ -41,19 +42,12 @@ export const featuresRouter = createTRPCRouter({
     .query(async ({ ctx, input: { courseId } }) => {
       await requireCourseManageAccess(ctx, courseId);
       const { organizationId } = ctx.session.user;
-      const flags = await ctx.db.featureFlag.findMany({
-        where: { key: { in: [...ENGAGEMENT_FEATURES] }, enabled: true },
-        select: { key: true, courseIds: true, organizationIds: true },
-      });
-      const flagOf = (key: string) => flags.find((flag) => flag.key === key);
-      return COURSE_SWITCHES.flatMap((feature) => {
-        const flag = flagOf(feature);
-        const needs = FEATURE_NEEDS[feature] ?? [];
-        if (!flag || !needs.every(flagOf)) return [];
+      const released = await releasedSwitches(ctx.db);
+      return released.map(({ feature, flag }) => {
         const isForCollege =
           !!organizationId && flag.organizationIds.includes(organizationId);
         const isOn = isForCollege || flag.courseIds.includes(courseId);
-        return [{ feature, isOn, isForCollege }];
+        return { feature, isOn, isForCollege };
       });
     }),
 
