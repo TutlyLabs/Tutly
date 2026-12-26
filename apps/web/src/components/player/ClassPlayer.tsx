@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Check, Play } from "lucide-react";
-import { toast } from "sonner";
 
 import { OfflineDownloadButton } from "@/components/OfflineDownloadButton";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
+import { toast } from "@tutly/ui/toast";
 import { cn, formatDurationSeconds } from "@tutly/utils";
 import { recogniseLink } from "@tutly/utils/video-link";
 
@@ -291,7 +291,7 @@ export function MarkAsDone({
         ...last,
         completedAt: doneAt,
       })),
-    onError: () => toast.error("Could not save that. Try again."),
+    onError: () => toast.failed("save that"),
   });
   if (data === undefined) return null;
   if (data?.completedAt) {

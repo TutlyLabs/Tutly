@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { useOptionalPlayer } from "@/components/player/context";
 import { TimeButton } from "@/components/player/TimeButton";
@@ -22,6 +21,7 @@ import {
 import { Button } from "@tutly/ui/button";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Section, SectionAction } from "@tutly/ui/section";
+import { toast } from "@tutly/ui/toast";
 import { cn, formatDurationSeconds } from "@tutly/utils";
 
 export type Question = RouterOutputs["doubts"]["ofClass"]["items"][number];
@@ -117,7 +117,7 @@ function Ask({
       setAtSec(null);
       await utils.doubts.ofClass.invalidate({ classId });
     },
-    onError: () => toast.error("Could not send your question. Try again."),
+    onError: () => toast.failed("send your question"),
   });
   const send = () => {
     if (!text.trim() || ask.isPending) return;
@@ -299,7 +299,7 @@ function Reply({
       setText("");
       await utils.doubts.ofClass.invalidate({ classId });
     },
-    onError: () => toast.error("Could not send your answer. Try again."),
+    onError: () => toast.failed("send your answer"),
   });
   return (
     <form
@@ -338,7 +338,7 @@ function Delete({
   const utils = api.useUtils();
   const done = {
     onSuccess: () => utils.doubts.ofClass.invalidate({ classId }),
-    onError: () => toast.error("Could not delete it. Try again."),
+    onError: () => toast.failed("delete it"),
   };
   const question = api.doubts.deleteQuestion.useMutation(done);
   const answer = api.doubts.deleteAnswer.useMutation(done);

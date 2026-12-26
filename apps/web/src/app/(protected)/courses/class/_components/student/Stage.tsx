@@ -1,7 +1,6 @@
 "use client";
 
 import { Copy } from "lucide-react";
-import { toast } from "sonner";
 
 import type { Outline } from "@/components/learn/ClassRow";
 import {
@@ -14,6 +13,7 @@ import { capital, dayName, timeOfDay } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { Panel } from "@tutly/ui/panel";
+import { toast } from "@tutly/ui/toast";
 import { classTitle } from "@tutly/utils/titles";
 import { recogniseLink } from "@tutly/utils/video-link";
 
@@ -248,7 +248,7 @@ function CopyLine({ name, value }: { name: string; value: string | null }) {
       type="button"
       onClick={() => {
         void navigator.clipboard.writeText(value);
-        toast.success(`${name} copied`);
+        toast.copied(name);
       }}
       className="hover:text-foreground flex cursor-pointer items-center gap-1.5 py-0.5"
     >
