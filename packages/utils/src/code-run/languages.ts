@@ -70,7 +70,7 @@ export type ProgramLanguage = Exclude<Language, "sql">;
 export const LANGUAGE_IDS = Object.keys(LANGUAGES) as Language[];
 
 export const isLanguage = (value: unknown): value is Language =>
-  typeof value === "string" && Object.hasOwn(LANGUAGES, value);
+  LANGUAGE_IDS.some((id) => id === value);
 
 const DEFAULT_SECONDS = 2;
 const OUTPUT_KB = 256;

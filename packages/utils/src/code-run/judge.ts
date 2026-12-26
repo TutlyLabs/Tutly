@@ -13,7 +13,7 @@ export function splitAnswer(stdout: string): {
 } {
   const at = stdout.lastIndexOf(ANSWER_MARK);
   if (at < 0) return { answer: stdout };
-  const printed = stdout.slice(0, at).replaceAll(ANSWER_MARK, "");
+  const printed = stdout.slice(0, at).split(ANSWER_MARK).join("");
   return {
     answer: stdout.slice(at + ANSWER_MARK.length),
     ...(printed && { printed }),
@@ -37,14 +37,18 @@ function isClose(a: string, b: string, tolerance: number) {
 }
 
 /** Where two texts start to differ, from 0, or -1. */
-function firstDifference(answer: string, expected: string, tolerance?: number) {
+function firstDifference(
+  answer: string,
+  expected: string,
+  tolerance?: number,
+): number {
   if (answer === expected) return -1;
   if (tolerance !== undefined) return differenceOfNumbers();
   const length = Math.min(answer.length, expected.length);
   for (let i = 0; i < length; i++) if (answer[i] !== expected[i]) return i;
   return length;
 
-  function differenceOfNumbers() {
+  function differenceOfNumbers(): number {
     const a = [...answer.matchAll(NUMBER)];
     const b = [...expected.matchAll(NUMBER)];
     let endA = 0;
@@ -64,6 +68,8 @@ function firstDifference(answer: string, expected: string, tolerance?: number) {
   }
 }
 
+const lastOf = <T>(items: T[]): T | undefined => items[items.length - 1];
+
 function piecesOf(text: string, by: Compare["by"]): Piece[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   if (by === "words") {
@@ -78,13 +84,13 @@ function piecesOf(text: string, by: Compare["by"]): Piece[] {
     text: by === "lines" ? line.trimEnd() : line,
     place: { line: index + 1, column: 1 },
   }));
-  if (by === "lines") while (pieces.at(-1)?.text === "") pieces.pop();
+  if (by === "lines") while (lastOf(pieces)?.text === "") pieces.pop();
   return pieces;
 }
 
 /** The end of the text, for something that is missing there. */
 const placeAfter = (pieces: Piece[], by: Compare["by"]): TextPlace => {
-  const last = pieces.at(-1);
+  const last = lastOf(pieces);
   if (!last) return { line: 1, column: 1 };
   return by === "words"
     ? { line: last.place.line, column: last.place.column + last.text.length }
