@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Archive, Check, CircleDashed, Send } from "lucide-react";
+import { Check, CircleDashed, Send } from "lucide-react";
 
 import { CoursePicker } from "@/components/learn/CoursePicker";
 import { capital, dayName, timeOfDay } from "@/lib/when";
@@ -13,6 +13,7 @@ import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
+import { cn } from "@tutly/utils";
 
 import { LastClass, PresentLines } from "./MentorPanels";
 import { StaffHomeSkeleton } from "./StaffHomeSkeleton";
@@ -56,7 +57,12 @@ export default function MentorHome() {
         onChange={setChosen}
       >
         {group.chatId && (
-          <Button asChild size="sm" variant="secondary">
+          <Button
+            asChild
+            size="sm"
+            variant="secondary"
+            className="max-md:h-11 max-md:w-full"
+          >
             <Link href={`/community?g=${group.chatId}`}>
               <Send />
               Message all
@@ -94,7 +100,7 @@ type HandIn = RouterOutputs["home"]["toMark"]["items"][number];
 function ToMark({ courseId }: { courseId: string }) {
   const { data } = api.home.toMark.useQuery({ courseId });
   if (!data) return null;
-  const { total, older, items } = data;
+  const { total, items } = data;
   return (
     <Section
       title="To mark"
@@ -122,25 +128,6 @@ function ToMark({ courseId }: { courseId: string }) {
           />
         )}
       </Rows>
-      {older > 0 && (
-        <div className="border-line rounded-panel mt-6 flex items-center gap-3.5 border px-4 py-3.5">
-          <Archive
-            className="text-muted-foreground size-5 shrink-0"
-            aria-hidden
-          />
-          <p className="min-w-0 flex-1 text-[0.9375rem] font-semibold">
-            {older === 1
-              ? "1 older hand-in has no mark"
-              : `${older} older hand-ins have no mark`}
-            <span className="text-muted-foreground text-small block font-normal">
-              From more than 30 days ago
-            </span>
-          </p>
-          <SectionAction asChild>
-            <Link href={SUBMISSIONS}>Look at them</Link>
-          </SectionAction>
-        </div>
-      )}
     </Section>
   );
 }
@@ -150,26 +137,18 @@ function HandInRow({
 }: {
   item: HandIn;
 }) {
-  const passed = tests && tests.passed === tests.total;
   return (
     <Row
+      className="max-md:items-start"
       lead={<PersonAvatar accountId={person.id} src={person.image} size={42} />}
       title={person.name}
       facts={[
         work.topic ?? work.title,
         `${capital(dayName(submittedAt))}, ${timeOfDay(submittedAt)}`,
       ]}
+      below={tests && <Tests {...tests} className="mt-1 md:hidden" />}
     >
-      {tests && (
-        <span className="text-muted-foreground text-small flex items-center gap-1.5 max-md:hidden">
-          {passed ? (
-            <Check className="text-success size-4" aria-hidden />
-          ) : (
-            <CircleDashed className="size-4" aria-hidden />
-          )}
-          {tests.passed} of {tests.total} tests
-        </span>
-      )}
+      {tests && <Tests {...tests} className="max-md:hidden" />}
       <Button asChild size="sm" variant="secondary">
         <Link
           href={`/assignments/evaluate?id=${work.id}&submissionId=${submissionId}`}
@@ -179,5 +158,27 @@ function HandInRow({
         </Link>
       </Button>
     </Row>
+  );
+}
+
+function Tests({
+  passed,
+  total,
+  className,
+}: NonNullable<HandIn["tests"]> & { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "text-muted-foreground text-small flex items-center gap-1.5",
+        className,
+      )}
+    >
+      {passed === total ? (
+        <Check className="text-success size-4" aria-hidden />
+      ) : (
+        <CircleDashed className="size-4" aria-hidden />
+      )}
+      {passed} of {total} tests
+    </span>
   );
 }

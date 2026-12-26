@@ -11,9 +11,14 @@ export const sendEmail = defineJob({
   name: "email.send",
   lane: "email",
   sensitive: true,
-  input: z.object({ to: z.string(), subject: z.string(), html: z.string() }),
+  input: z.object({
+    to: z.string(),
+    subject: z.string(),
+    html: z.string(),
+    replyTo: z.string().optional(),
+  }),
 
-  async run({ to, subject, html }, { jobId }) {
+  async run({ to, subject, html, replyTo }, { jobId }) {
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) throw new PermanentJobError("RESEND_API_KEY is not set");
 
@@ -25,7 +30,13 @@ export const sendEmail = defineJob({
         // The provider sends one email per key, so a retry cannot send two.
         "Idempotency-Key": jobId,
       },
-      body: JSON.stringify({ from: SENDER, to: [to], subject, html }),
+      body: JSON.stringify({
+        from: SENDER,
+        to: [to],
+        subject,
+        html,
+        reply_to: replyTo,
+      }),
     });
     if (response.ok) return;
 

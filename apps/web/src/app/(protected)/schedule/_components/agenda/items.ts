@@ -121,15 +121,6 @@ export function canJoin(item: ScheduleItem, now: Date) {
   return now.getTime() >= start - EARLY && now.getTime() <= end;
 }
 
-/** "25 December", "1 to 2 January", or "25 December to 1 January". */
-export function daysWords({ start, end }: Pick<Holiday, "start" | "end">) {
-  const [first, last] = [dayKeyOf(start), dayKeyOf(end)];
-  if (first === last) return shortDate(start);
-  const isOneMonth = monthOf(first) === monthOf(last);
-  const from = isOneMonth ? Number(first.slice(8)) : shortDate(start);
-  return `${from} to ${shortDate(end)}`;
-}
-
 const formatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kolkata",
   day: "numeric",

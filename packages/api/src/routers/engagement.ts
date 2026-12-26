@@ -138,6 +138,8 @@ export const engagementRouter = createTRPCRouter({
           /** Without a class this week, missing the target costs nothing. */
           hasClasses: z.boolean(),
         }),
+        /** Whether a class can make a day count, or all are on YouTube. */
+        doClassesCount: z.boolean(),
         /** What `study` needs to make a day active. */
         studyGoal: z.object({
           activeSec: z.number().int(),
@@ -151,7 +153,10 @@ export const engagementRouter = createTRPCRouter({
    * Call about once a minute while a class page is visible and in use. The
    * server measures the time and ignores classes whose player reports itself.
    */
-  classOpen: classProcedure("engagement", "update", "engagement.points")
+  classOpen: classProcedure("engagement", "update", [
+    "engagement.points",
+    "engagement.streak",
+  ])
     .output(okSchema)
     .mutation(({ ctx, input }) => {
       const { classId } = input;

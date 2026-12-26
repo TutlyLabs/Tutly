@@ -29,17 +29,20 @@ function Watch({ onReady }: { onReady: () => void }) {
 export default function ProjectFrame({
   project,
   onReady,
+  withDialogs,
 }: {
   project: Project;
   onReady: () => void;
+  withDialogs: boolean;
 }) {
   const bundlerUrl = useBundlerUrl();
   const options = useMemo(
     () => ({
-      bundlerURL: bundlerUrl && withoutWindows(bundlerUrl),
+      bundlerURL:
+        bundlerUrl && !withDialogs ? withoutWindows(bundlerUrl) : bundlerUrl,
       externalResources: project.externalResources,
     }),
-    [bundlerUrl, project.externalResources],
+    [bundlerUrl, withDialogs, project.externalResources],
   );
   // The address of the bundler is only known in the browser.
   const [isMounted, setMounted] = useState(false);

@@ -122,7 +122,7 @@ function HolidayForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{holiday ? "Change holiday" : "New holiday"}</DialogTitle>
+        <DialogTitle>{holiday ? "Edit holiday" : "New holiday"}</DialogTitle>
         <DialogDescription>
           {holiday?.courseId
             ? "Students of this course see it."
