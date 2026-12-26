@@ -405,7 +405,7 @@ function EntryView({
   marked: string | null;
   onReply: (message: Message) => void;
   onJump: (messageId: string) => void;
-  onChanged: () => void;
+  onChanged: () => Promise<void>;
 }) {
   if (entry.kind === "day") {
     return (

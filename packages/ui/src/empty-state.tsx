@@ -4,6 +4,8 @@ import { cn } from "@tutly/utils";
 
 import { Button } from "./button";
 
+export { EmptyPage } from "./empty-page";
+
 export type EmptyThing =
   | "books"
   | "calendar"

@@ -8,6 +8,7 @@ import {
   countReactions,
   eventWords,
   lastWords,
+  toggleMine,
 } from "./chats";
 import { plainText, readMessage } from "./text";
 
@@ -100,6 +101,9 @@ describe("the words of a chat", () => {
         "u1",
       ),
     ).toBe("New class: Class 52");
+    expect(eventWords("Mentor cohort created with ARJUN MENON.")).toBe(
+      "Arjun’s group began",
+    );
     expect(eventWords("➕ Sana was added to the group")).toBe(
       "Sana was added to the group",
     );
@@ -150,6 +154,21 @@ describe("arranging", () => {
       ...["day", "said a", "day", "said bc", "me d", "new", "said e"],
       ...["said f", "event", "said h"],
     ]);
+  });
+
+  it("shows an own reaction before the server has answered", () => {
+    const thumb = {
+      emoji: "👍",
+      count: 2,
+      isMine: false,
+      names: "Kabir, Sana",
+    };
+    const [mine] = toggleMine([thumb], "👍");
+    expect(mine).toMatchObject({ count: 3, isMine: true });
+    expect(toggleMine([mine!], "👍")).toEqual([thumb]);
+    const [first] = toggleMine([], "🙏");
+    expect(first).toMatchObject({ emoji: "🙏", count: 1, isMine: true });
+    expect(toggleMine([first!], "🙏")).toEqual([]);
   });
 
   it("counts reactions by sign", () => {

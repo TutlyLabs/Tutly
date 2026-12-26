@@ -7,11 +7,10 @@ import { classTitle, numberInTitle } from "@tutly/utils/titles";
 export type Notice = RouterOutputs["notifications"]["feed"]["items"][number];
 
 export interface NoticeWords {
-  /** The sentence. What stands out is bold. */
-  text: { words: string; strong?: boolean }[];
-  /** Facts below it, set apart by dots. */
-  facts: string[];
-  quote: string | null;
+  /** What happened. */
+  title: string;
+  /** What it is about. It stands behind the time. */
+  about: string | null;
   href: string | null;
   /** The thing to do. "Reply" writes in the row, all others lead somewhere. */
   action: "Reply" | "Watch" | "Start" | "Continue" | "Open" | null;
@@ -43,8 +42,20 @@ function whenDue(dueDate: Date) {
   return `Due ${inside}, ${detail}`;
 }
 
-const strong = (words: string) => ({ words, strong: true });
-const plain = (words: string) => ({ words });
+/** "Assignment 11: a form that validates" is a number and a name. */
+function splitTitle(title: string): [string, string | null] {
+  const parts = /^([\p{L}]+ ?\d+(?:\.\d+)?): (.+)$/u.exec(title.trim());
+  return parts?.[1] && parts[2] ? [parts[1], parts[2]] : [title.trim(), null];
+}
+
+/** One sentence, so only its first word has a capital. */
+const join = (...parts: (string | null | false | undefined)[]) =>
+  parts
+    .filter((part): part is string => typeof part === "string" && part !== "")
+    .map((part, index) =>
+      index === 0 ? part : `${part.charAt(0).toLowerCase()}${part.slice(1)}`,
+    )
+    .join(", ") || null;
 
 const courseHref = (course: Outline["course"] | Notice["course"]) =>
   course ? `/courses/detail?id=${course.id}` : "/courses";
@@ -56,29 +67,28 @@ export function safeHref(url: string | null) {
   return /^https:\/\//i.test(url) ? url : null;
 }
 
-export function noticeWords(
-  { content, count, person, course }: Notice,
-  /** Names the course, for somebody with more than one. */
-  showCourse: boolean,
-): NoticeWords {
-  const inCourse = showCourse && course ? [course.title] : [];
-
+export function noticeWords({
+  content,
+  count,
+  person,
+  course,
+}: Notice): NoticeWords {
   switch (content.kind) {
     case "message":
     case "mention": {
       const { groupId, group, quote, canReply } = content;
-      const from = strong(person?.name ?? "Somebody");
+      const from = person?.name ?? "Somebody";
       const once = count === 1;
-      const text =
-        content.kind === "message"
-          ? [from, plain(once ? "wrote to you" : `sent you ${count} messages`)]
-          : once
-            ? [from, plain("mentioned you in"), strong(group)]
-            : [plain(`You were mentioned ${count} times in`), strong(group)];
       return {
-        text,
-        facts: [],
-        quote,
+        title:
+          content.kind === "message"
+            ? once
+              ? `${from} wrote to you`
+              : `${from}, ${count} messages`
+            : once
+              ? `${from} mentioned you in ${group}`
+              : `You were mentioned ${count} times in ${group}`,
+        about: quote,
         href: `/community?g=${groupId}`,
         action: canReply ? "Reply" : "Open",
       };
@@ -86,46 +96,39 @@ export function noticeWords(
     case "class":
     case "missed":
     case "recording": {
-      const [first] = content.classes;
-      const one = count === 1 && first;
-      const what = strong(
-        one
-          ? classTitle(first.title)
-          : `${count} ${content.kind === "recording" ? "recordings" : content.kind === "class" ? "new classes" : "classes"}`,
-      );
-      const text = {
-        class: one ? [plain("New class:"), what] : [what],
-        missed: [plain("You missed"), what],
-        recording: [
-          strong(person?.name ?? "Your mentor"),
-          plain(one ? "sent you the recording of" : "sent you"),
-          what,
-        ],
-      }[content.kind];
-      const canWatch = content.classes.some((cls) => cls.hasRecording);
+      const { kind, classes } = content;
+      const [first] = classes;
+      const one = count === 1 ? first : undefined;
+      const things = {
+        class: "new classes",
+        missed: "classes",
+        recording: "recordings",
+      }[kind];
+      const what = one ? classTitle(one.title) : `${count} ${things}`;
+      const canWatch = classes.some((cls) => cls.hasRecording);
       const number =
-        one && first.number && numberInTitle(first.title) === null
-          ? [`Class ${first.number}`]
-          : [];
+        one?.number && numberInTitle(one.title) === null
+          ? `Class ${one.number}`
+          : null;
+      const from = person?.name ?? "Your mentor";
       return {
-        text,
-        facts: [
-          ...(one
+        title: {
+          class: one ? `New: ${what}` : what,
+          missed: `You missed ${what}`,
+          recording: one
+            ? `${from} sent you the recording of ${what}`
+            : `${from} sent you ${what}`,
+        }[kind],
+        about: join(
+          one
             ? number
-            : [
-                classNames(
-                  content.classes.map((c) => c.title),
-                  count,
-                ),
-              ]),
-          ...(one && content.kind === "missed" && canWatch
-            ? ["The recording is up"]
-            : []),
-          ...inCourse,
-        ],
-        quote: null,
-        href:
-          one && course ? classHref(course.id, first.id) : courseHref(course),
+            : classNames(
+                classes.map(({ title }) => title),
+                count,
+              ),
+          one && kind === "missed" && canWatch && "The recording is up",
+        ),
+        href: one && course ? classHref(course.id, one.id) : courseHref(course),
         action: one && canWatch ? "Watch" : "Open",
       };
     }
@@ -133,31 +136,27 @@ export function noticeWords(
       const [first] = content.work;
       if (count > 1 || !first) {
         return {
-          text: [strong(`${count} new assignments`)],
-          facts: [
+          title: `${count} new assignments`,
+          about: join(
             names(
-              content.work.map((item) => item.title),
+              content.work.map((item) => splitTitle(item.title)[0]),
               count,
             ),
-            ...inCourse,
-          ],
-          quote: null,
+          ),
           href: "/assignments",
           action: "Open",
         };
       }
-      const { title, dueDate, status } = first;
+      const { dueDate, status } = first;
+      const [title, about] = splitTitle(first.title);
       return {
-        text: [plain("New assignment:"), strong(title)],
-        facts: [
-          ...(status.kind === "todo" && dueDate ? [whenDue(dueDate)] : []),
-          ...(status.kind === "waiting" ? ["Handed in"] : []),
-          ...(status.kind === "marked"
-            ? [markWords(status.score, status.maxScore)]
-            : []),
-          ...inCourse,
-        ],
-        quote: null,
+        title: `New: ${title}`,
+        about: join(
+          about,
+          status.kind === "todo" && dueDate && whenDue(dueDate),
+          status.kind === "waiting" && "Handed in",
+          status.kind === "marked" && markWords(status.score, status.maxScore),
+        ),
         href: `/assignments/detail?id=${first.id}`,
         action:
           status.kind !== "todo"
@@ -169,23 +168,22 @@ export function noticeWords(
     }
     case "marked": {
       const [first] = content.work;
-      const one = count === 1 && first;
-      const what = strong(one ? first.title : `${count} assignments`);
+      const one = count === 1 ? first : undefined;
+      const what = one ? splitTitle(one.title)[0] : `${count} assignments`;
       return {
-        text: person
-          ? [strong(person.name), plain("marked"), what]
-          : [what, plain(one ? "was marked" : "were marked")],
-        facts: [
+        title: person
+          ? `${person.name} marked ${what}`
+          : `${what} ${one ? "was" : "were"} marked`,
+        about: join(
           one
-            ? markWords(first.score, first.maxScore)
+            ? markWords(one.score, one.maxScore)
             : names(
-                content.work.map((item) => item.title),
+                content.work.map((item) => splitTitle(item.title)[0]),
                 count,
               ),
-          ...inCourse,
-        ],
-        quote: one ? first.feedback : null,
-        href: one ? `/assignments/detail?id=${first.id}` : "/assignments",
+          one?.feedback && `“${one.feedback}”`,
+        ),
+        href: one ? `/assignments/detail?id=${one.id}` : "/assignments",
         action: "Open",
       };
     }
@@ -193,9 +191,8 @@ export function noticeWords(
       const [title, ...rest] = content.text.split(": ");
       const href = safeHref(content.url);
       return {
-        text: [strong(title || "Notification")],
-        facts: rest.length > 0 ? [rest.join(": ")] : [],
-        quote: null,
+        title: title || "Notification",
+        about: rest.join(": ") || null,
         href,
         action: href ? "Open" : null,
       };
@@ -203,25 +200,18 @@ export function noticeWords(
   }
 }
 
-export type NoticeGroup = "Today" | "Yesterday" | "This week" | "Earlier";
-
-const DAY = 24 * 60 * 60_000;
+export type NoticeGroup = "Today" | "Yesterday" | "Earlier";
 
 export function groupOf(at: Date, now = new Date()): NoticeGroup {
   const day = dayName(at, now);
   if (day === "today") return "Today";
-  if (day === "yesterday") return "Yesterday";
-  return now.getTime() - at.getTime() < 7 * DAY && !/\d/.test(day)
-    ? "This week"
-    : "Earlier";
+  return day === "yesterday" ? "Yesterday" : "Earlier";
 }
 
 /** The time of a recent one, the day of an older one. */
 export function noticeTime(at: Date, now = new Date()) {
   const group = groupOf(at, now);
-  return group === "Today" || group === "Yesterday"
-    ? timeOfDay(at)
-    : capital(dayName(at, now));
+  return group === "Earlier" ? capital(dayName(at, now)) : timeOfDay(at);
 }
 
 export function groupNotices(items: Notice[], now = new Date()) {

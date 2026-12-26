@@ -8,6 +8,7 @@ import { toast } from "@tutly/ui/toast";
 
 import { ClassMark } from "@/components/learn/ClassMark";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { groupCourses } from "@/lib/batches";
 import { hasName, namedTogether } from "@/lib/class-names";
 import { capital, dayName } from "@/lib/when";
@@ -21,7 +22,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
-import { EmptyState, LoadError } from "@tutly/ui/empty-state";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Panel } from "@tutly/ui/panel";
 import { Progress } from "@tutly/ui/progress";
 import { Rows } from "@tutly/ui/row";
@@ -38,11 +39,11 @@ const FIRST = 12;
 
 export function ClassNames({ courseId }: { courseId: string }) {
   useHeading("Class names", "/dashboard");
-  const { data, isError, refetch } = api.home.teaching.useQuery();
+  const { data, error, refetch } = api.home.teaching.useQuery();
   const groups = useMemo(() => groupCourses(data?.courses ?? []), [data]);
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <NamesSkeleton />
     );

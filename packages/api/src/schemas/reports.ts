@@ -10,7 +10,13 @@ const percent = count.nullable();
 /** Out of 10. */
 const mark = z.number().nullable();
 
-export const REPORT_GROUPS = ["ALL", "NOT_HERE", "NOTHING_HANDED_IN"] as const;
+export const REPORT_GROUPS = [
+  "ALL",
+  "NO_MENTOR",
+  "NOT_HERE",
+  "NEVER_HERE",
+  "NOTHING_HANDED_IN",
+] as const;
 
 export const reportStudentsInput = paginationSchema.extend({
   courseId: courseIdSchema,

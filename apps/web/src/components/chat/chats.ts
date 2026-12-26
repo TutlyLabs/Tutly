@@ -31,9 +31,13 @@ export function chatName({
 export const peopleWords = (count: number) =>
   `${count} ${count === 1 ? "person" : "people"}`;
 
+const BEGINNING = /^Mentor cohort created with (.+)\.$/;
+
 /** Events are stored with a picture sign in front. */
 export function eventWords(content: string) {
   const text = content.replace(/^[^\p{L}\p{N}]+/u, "");
+  const mentor = BEGINNING.exec(text)?.[1];
+  if (mentor) return `${firstName(mentor)}’s group began`;
   const added = /^New class added: (.+)$/.exec(text)?.[1];
   return added ? `New class: ${classTitle(added)}` : text;
 }
@@ -134,4 +138,20 @@ export function countReactions(
     });
   }
   return [...found.values()];
+}
+
+/** How it looks once the server knows: one more of mine, or one less. */
+export function toggleMine(reactions: Reaction[], emoji: string): Reaction[] {
+  const known = reactions.find((reaction) => reaction.emoji === emoji);
+  if (!known) {
+    return [...reactions, { emoji, count: 1, isMine: true, names: "You" }];
+  }
+  const count = known.count + (known.isMine ? -1 : 1);
+  return count === 0
+    ? reactions.filter((reaction) => reaction !== known)
+    : reactions.map((reaction) =>
+        reaction === known
+          ? { ...known, count, isMine: !known.isMine }
+          : reaction,
+      );
 }

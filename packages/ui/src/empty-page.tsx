@@ -12,7 +12,7 @@ export function EmptyPage({
 }: {
   thing: EmptyThing;
   title: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
 }) {
@@ -31,9 +31,11 @@ export function EmptyPage({
         height={112}
       />
       <h2 className="text-title mt-4.5">{title}</h2>
-      <p className="text-muted-foreground mt-1.5 max-w-100 text-base">
-        {children}
-      </p>
+      {children && (
+        <p className="text-muted-foreground mt-1.5 max-w-100 text-base text-balance">
+          {children}
+        </p>
+      )}
       {action && <div className="mt-5.5">{action}</div>}
     </section>
   );
