@@ -178,8 +178,12 @@ function Letter({
           onClick={() => void send()}
         >
           {isSent ? <Check /> : <Send />}
-          <span role="status">{isSent ? "Sent" : "Send in Tutly"}</span>
+          {isSent ? "Sent" : "Send in Tutly"}
         </Button>
+        {/* Inside the button it would take away its name. */}
+        <span role="status" className="sr-only">
+          {isSent && "Sent"}
+        </span>
         <Button asChild variant="secondary">
           <a
             href={whatsappLink(data.mobile, text)}

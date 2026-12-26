@@ -283,7 +283,10 @@ export const usersRouter = createTRPCRouter({
           oneTimePassword = await setTemporaryPassword(tx, createdUser.id);
         }
 
-        return { ...createdUser, oneTimePassword };
+        return {
+          ...createdUser,
+          ...(oneTimePassword ? { oneTimePassword } : {}),
+        };
       });
       return storingIdentity(creation);
     }),

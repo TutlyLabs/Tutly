@@ -35,6 +35,10 @@ function holidayText(days: Week["days"], pace: number, target: number) {
   return `${which}, so you need ${inWords(less).toLowerCase()} ${less === 1 ? "day" : "days"} less.`;
 }
 
+/** How a day gets its tick. A "test" means an exam to whoever does not code. */
+export const howToTick = (codes: boolean) =>
+  `${codes ? "Run a test" : "Write notes"} or hand something in, and the day gets a tick.`;
+
 /**
  * What is there and what comes next, never what could be lost. `fact` stands in
  * front, a little stronger.
@@ -42,6 +46,8 @@ function holidayText(days: Week["days"], pace: number, target: number) {
 export function weekLine(
   { pace, bestRun, week }: Pick<Streak, "pace" | "bestRun" | "week">,
   today: string,
+  /** What stands below the line, and what the student learns. */
+  { hasEasyThing, codes }: { hasEasyThing: boolean; codes: boolean },
 ): { fact: string | null; next: string } {
   const { target, activeDays: done, days, hasClasses } = week;
   if (target === 0)
@@ -51,7 +57,9 @@ export function weekLine(
   if (bestRun === 0) {
     return {
       fact: null,
-      next: "Learn something today and it gets its first tick.",
+      next: hasEasyThing
+        ? "Start with this and today gets its first tick."
+        : howToTick(codes),
     };
   }
   const fact = `${done} of ${target} days.`;
