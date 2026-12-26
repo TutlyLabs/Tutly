@@ -2,6 +2,7 @@
 
 import { Share2 } from "lucide-react";
 
+import { copyLink, profileUrl } from "@/lib/profile-link";
 import { Button } from "@tutly/ui/button";
 import { toast } from "@tutly/ui/toast";
 
@@ -14,14 +15,13 @@ export function ShareButton({
   address: string;
 }) {
   const share = async () => {
-    const url = `${window.location.origin}/u/${address}`;
+    const url = profileUrl(address);
     if (navigator.share) {
       // Closing the menu is not an error.
       await navigator.share({ title: name, url }).catch(() => undefined);
       return;
     }
-    await navigator.clipboard.writeText(url);
-    toast.copied("link");
+    if ((await copyLink(url)) === "copied") toast.copied("link");
   };
   return (
     <Button variant="secondary" onClick={() => void share()}>

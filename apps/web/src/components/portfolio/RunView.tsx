@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
+import { publicPath } from "@/lib/work-path";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 
 import type { Page, Project, Work } from "./types";
@@ -23,7 +24,7 @@ export function RunView({
     <div className="bg-background flex h-dvh flex-col">
       <header className="border-line flex h-13 shrink-0 items-center gap-2.5 border-b pr-3 pl-2 md:pr-4.5 md:pl-3">
         <Link
-          href={`/u/${address}`}
+          href={publicPath(address)}
           aria-label={`Back to ${page.name}`}
           className="hover:bg-soft grid size-9 shrink-0 place-items-center rounded-full"
         >
