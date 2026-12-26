@@ -100,6 +100,9 @@ describe("the words of a chat", () => {
         "u1",
       ),
     ).toBe("New class: Class 52");
+    expect(eventWords("Mentor cohort created with ARJUN MENON.")).toBe(
+      "Arjun’s group began",
+    );
     expect(eventWords("➕ Sana was added to the group")).toBe(
       "Sana was added to the group",
     );
