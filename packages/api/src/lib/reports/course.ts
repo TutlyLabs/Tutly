@@ -13,8 +13,8 @@ import { averageMark } from "../student-work";
 import { enrolledIn, markOf, studentsIn } from "./people";
 import {
   attendanceOf,
-  byName,
   handedInBy,
+  inOrder,
   isAway,
   isCalled,
   share,
@@ -148,11 +148,11 @@ const classesIn = (db: Db, scope: ReportScope, now: Date) => db.$queryRaw<
     and coalesce(k."startTime", k."createdAt") <= ${now}
   group by k.id order by "heldAt", k.id`;
 
-/** One page of the table, by name. */
+/** One page of the table. */
 export async function reportStudents(
   db: Db,
   scope: ReportScope,
-  { group, mentorUsername, search, page, limit }: ReportStudentsInput,
+  { group, mentorUsername, search, sort, page, limit }: ReportStudentsInput,
   now = new Date(),
 ): Promise<ReportStudents> {
   const everybody = await studentsIn(db, scope, now);
@@ -171,7 +171,7 @@ export async function reportStudents(
       ({ handedIn, work }) => work > 0 && handedIn === 0,
     ),
   };
-  const rows = groups[group].sort(byName);
+  const rows = inOrder(groups[group], sort);
   return {
     items: rows.slice((page - 1) * limit, page * limit),
     total: rows.length,

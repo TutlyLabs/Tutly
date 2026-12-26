@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { Course, Organization } from "@tutly/db";
+import type { Organization } from "@tutly/db";
 import { db } from "@tutly/db";
 
 import type { TestUser } from "./harness/factories";
@@ -17,7 +17,7 @@ describe("holidays", () => {
   let college: Organization;
   let staff: TestUser;
   let student: TestUser;
-  let course: Course;
+  let course: Awaited<ReturnType<typeof createCourse>>;
   let otherStaff: TestUser;
   let otherStudent: TestUser;
   let superAdmin: TestUser;
