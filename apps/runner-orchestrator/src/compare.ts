@@ -80,7 +80,7 @@ const finished = await db.submissionTestRun.findMany({
 });
 const seen = new Set<string>();
 const runs = finished
-  .filter(({ submissionId }) => {
+  .filter(({ submissionId }: { submissionId: string }) => {
     if (seen.has(submissionId)) return false;
     seen.add(submissionId);
     return true;
