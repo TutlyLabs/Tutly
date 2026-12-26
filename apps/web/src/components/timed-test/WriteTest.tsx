@@ -38,6 +38,7 @@ import { HandInDialog } from "./HandInDialog";
 import type { OpenPaper, TestSession, TestState } from "./session";
 import { keyOf, spotsOf } from "./spots";
 import { leaveFullScreen } from "./start";
+import { useCodeSaved } from "./use-code-saved";
 import type { useTestServer } from "./use-writing";
 import { useTimeLeft, useWriting } from "./use-writing";
 import { createPasteRule, watchLeaving } from "./watch";
@@ -49,6 +50,8 @@ export interface WritingPaper extends OpenPaper {
   parts: (string | null)[];
   questions: ShownQuestion[];
   watch: { leaving: boolean; fullScreen: boolean; noPaste: boolean };
+  /** When it was opened first, which can be before this page. */
+  startedAt: Date;
 }
 
 const many = (count: number, one: string) =>
@@ -58,10 +61,12 @@ const many = (count: number, one: string) =>
 function TheEnd({
   state,
   teacher,
+  hasCode,
   onClose,
 }: {
   state: TestState;
   teacher: string;
+  hasCode: boolean;
   onClose: () => void;
 }) {
   const { handedIn, late, unsent, offlineSince } = state;
@@ -85,6 +90,7 @@ function TheEnd({
         {unsent > 0
           ? `${many(unsent, "answer")} ${unsent === 1 ? "is" : "are"} still on this device, because there is no internet. Leave this page open, ${unsent === 1 ? "it is" : "they are"} sent as soon as it is back.`
           : "There is no internet, but all your answers have arrived. Your test is handed in by itself."}
+        {hasCode && " The last saved version of your code counts."}
       </WholePage>
     );
 
@@ -422,6 +428,8 @@ function Writing({
   const [isAsking, setIsAsking] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const left = useTimeLeft(session, state.endsAt);
+  const code = useCodeSaved(here, left);
+  const [isCodeStuck, setIsCodeStuck] = useState(false);
   const question = questions[here - 1]!;
   const spots = spotsOf(questions, state.answers, state.later);
   const empty = spots.filter(({ isAnswered }) => !isAnswered);
@@ -448,6 +456,7 @@ function Writing({
 
   const open = (number: number) => {
     if (number < 1 || number > questions.length) return;
+    if (number !== here) code.settle();
     setHere(number);
     setIsListOpen(false);
     top.current?.closest("main")?.scrollTo({ top: 0 });
@@ -524,14 +533,21 @@ function Writing({
   if (state.phase === "done" && state.handedIn?.by === "student")
     return <Leave onLeave={onDone} />;
   if (state.phase === "over" || state.phase === "done")
-    return <TheEnd state={state} teacher={teacher} onClose={onDone} />;
+    return (
+      <TheEnd
+        state={state}
+        teacher={teacher}
+        hasCode={questions.some(({ kind }) => kind === "EXERCISE")}
+        onClose={onDone}
+      />
+    );
 
   const line = (
     <TopLine
       title={paper.title}
       left={left}
-      whole={Math.max(1, state.endsAt - paper.now.getTime())}
-      saving={state.saving}
+      whole={Math.max(1, state.endsAt - paper.startedAt.getTime())}
+      saving={isCodeStuck ? "offline" : state.saving}
       {...(isWhole && {
         onList: () => setIsListOpen(true),
         onHandIn: isTrial ? undefined : () => setIsAsking(true),
@@ -571,6 +587,8 @@ function Writing({
   );
   const onExercise = (event: ExerciseEvent) => {
     if (event.kind === "saved") answer("saved");
+    if (event.kind === "saved" || event.kind === "notSaved")
+      setIsCodeStuck(event.kind === "notSaved");
     if (event.kind === "paste") report({ ...event, question: here });
   };
 
@@ -625,11 +643,12 @@ function Writing({
           <div className="min-h-0 flex-1">
             <Exercise
               key={question.exerciseId}
+              ref={code.work}
               id={question.exerciseId!}
               endsAt={deviceEnd}
               noPaste={watch.noPaste}
-              where={
-                <p className="text-muted-foreground mt-2 text-[0.90625rem]">
+              intro={
+                <p className="text-muted-foreground mt-2 mb-1.5 text-[0.90625rem]">
                   {where}
                 </p>
               }
@@ -694,9 +713,12 @@ function Writing({
         left={left}
         spots={spots}
         onOpen={open}
-        onHandIn={() => {
+        onHandIn={async () => {
+          const unsaved = await code.unsaved();
+          if (unsaved.length > 0) return unsaved;
           setIsAsking(false);
           if (!isTrial) void session.current?.handIn();
+          return [];
         }}
       />
     </div>

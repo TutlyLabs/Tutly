@@ -44,7 +44,7 @@ function Ring({ share, isLast }: { share: number; isLast: boolean }) {
         className={isLast ? "stroke-background" : "stroke-foreground"}
         strokeLinecap="round"
         strokeDasharray={AROUND}
-        strokeDashoffset={AROUND * Math.min(1, Math.max(0, share))}
+        strokeDashoffset={AROUND * (1 - Math.min(1, Math.max(0, share)))}
       />
     </svg>
   );
@@ -122,7 +122,7 @@ export function TopLine({
             aria-hidden
           />
         )}
-        <span className="max-md:sr-only">
+        <span className={isOffline ? "max-md:sr-only" : "max-[22rem]:sr-only"}>
           {isOffline
             ? "On this device"
             : saving === "saving"

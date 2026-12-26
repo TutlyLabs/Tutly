@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { Button } from "@tutly/ui/button";
 import {
   Dialog,
@@ -32,14 +34,26 @@ export function HandInDialog({
   left: number;
   spots: Spot[];
   onOpen: (number: number) => void;
-  onHandIn: () => void;
+  /** Resolves with the questions whose code is not saved, if there are any. */
+  onHandIn: () => Promise<number[]>;
 }) {
+  const [isSaving, setIsSaving] = useState(false);
+  const [unsaved, setUnsaved] = useState<number[]>([]);
+  const close = () => {
+    setUnsaved([]);
+    onClose();
+  };
+  const handIn = async () => {
+    setIsSaving(true);
+    setUnsaved(await onHandIn());
+    setIsSaving(false);
+  };
   const rows = [
     { name: "Empty", spots: spots.filter(({ isAnswered }) => !isAnswered) },
     { name: "For later", spots: spots.filter(({ isLater }) => isLater) },
   ].filter((row) => row.spots.length > 0);
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Hand in your test?</DialogTitle>
@@ -60,7 +74,7 @@ export function HandInDialog({
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    onClose();
+                    close();
                     onOpen(first!.number);
                   }}
                 >
@@ -72,11 +86,20 @@ export function HandInDialog({
         ) : (
           <p>Every question has an answer.</p>
         )}
+        {unsaved.length > 0 && (
+          <p role="alert">
+            Your last change to the code in question {unsaved.join(" and ")} has
+            not arrived yet, so nothing was handed in. Open the question with
+            internet, then try again.
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             Go on writing
           </Button>
-          <Button onClick={onHandIn}>Hand in</Button>
+          <Button disabled={isSaving} onClick={() => void handIn()}>
+            {isSaving ? "Saving" : "Hand in"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

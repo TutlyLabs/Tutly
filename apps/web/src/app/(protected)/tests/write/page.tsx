@@ -15,7 +15,12 @@ export default function WriteTestPage() {
   if (!id || (user && user.role !== "STUDENT"))
     return <Navigate to="/assignments" />;
   return (
-    <PageLayout hideHeader hideSidebar hideCrisp className="look:!p-0 !p-0">
+    <PageLayout
+      hideHeader
+      hideSidebar
+      hideCrisp
+      className="look:!p-0 look:!mt-0 !p-0"
+    >
       {user && <OpenTest key={id} testId={id} userId={user.id} />}
     </PageLayout>
   );
