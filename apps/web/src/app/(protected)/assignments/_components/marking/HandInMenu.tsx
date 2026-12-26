@@ -53,7 +53,7 @@ export function HandInMenu({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`More for the work of ${person.name}`}
-          className="text-muted-foreground hover:text-foreground relative ml-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-full after:absolute after:-inset-1 max-md:mr-9"
+          className="text-muted-foreground hover:text-foreground relative ml-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-full after:absolute after:-inset-1 max-md:-mt-2 max-md:mr-9 max-md:self-start"
         >
           <EllipsisVertical className="size-4.75" />
         </DropdownMenuTrigger>

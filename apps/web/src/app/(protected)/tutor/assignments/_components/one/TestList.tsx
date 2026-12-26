@@ -121,7 +121,7 @@ function TestRow({ test: { name, isHidden, passed, total } }: { test: Test }) {
   const hasRun = total > 0;
   return (
     <Row
-      className={TEST_ROW}
+      className={hasRun ? TEST_ROW : undefined}
       lead={<RowMark>{hasRun ? <Check /> : <CircleDashed />}</RowMark>}
       title={capital(name)}
       facts={hasRun ? undefined : "Nobody has run it yet"}
