@@ -86,6 +86,8 @@ export const createQueryClient = ({
       },
       dehydrate: {
         serializeData: SuperJSON.serialize,
+        // The app saves this on the device, and a waiting change holds form input.
+        shouldDehydrateMutation: () => false,
         shouldDehydrateQuery: (query) =>
           defaultShouldDehydrateQuery(query) ||
           query.state.status === "pending",
