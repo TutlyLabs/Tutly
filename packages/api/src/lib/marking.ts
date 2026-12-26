@@ -20,7 +20,7 @@ import { HAS_OWN_POINTS, IS_MARKED } from "./marked";
 import { SELF_REPORTED_TEST_TRIGGER } from "./submission-rules";
 import { feedbackChange } from "./submission-writes";
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 const SENTENCES = 6;
 const MAX_SENTENCE = 80;
@@ -433,15 +433,19 @@ export function saveMark(
     });
     const stored = await tx.submission.findUniqueOrThrow({
       where: { id: submissionId },
-      select: { overallFeedback: true },
+      select: { overallFeedback: true, feedbackSharedById: true },
     });
+    // Who only changes the mark has not agreed to the words of somebody else.
+    const isAgreed =
+      stored.feedbackSharedById !== null && stored.overallFeedback === feedback;
     await tx.submission.update({
       where: { id: submissionId },
       data: {
         ...feedbackChange(stored, feedback),
-        ...(mayShow !== undefined && {
-          feedbackSharedById: mayShow && feedback ? viewer.id : null,
-        }),
+        ...(mayShow !== undefined &&
+          !(mayShow && isAgreed) && {
+            feedbackSharedById: mayShow && feedback ? viewer.id : null,
+          }),
       },
     });
     const isNew = score !== null && score !== before;

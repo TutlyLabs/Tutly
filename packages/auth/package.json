@@ -20,6 +20,14 @@
       "types": "./src/usernames.ts",
       "default": "./src/usernames.ts"
     },
+    "./roles": {
+      "types": "./src/roles.ts",
+      "default": "./src/roles.ts"
+    },
+    "./own-session": {
+      "types": "./src/own-session.ts",
+      "default": "./src/own-session.ts"
+    },
     "./session": {
       "types": "./src/session.ts",
       "default": "./src/session.ts"

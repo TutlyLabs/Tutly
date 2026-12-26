@@ -15,11 +15,11 @@ import {
   whatIsMissing,
 } from "@/lib/class-draft";
 import { missedWords, toAllBatches } from "@/lib/to-all-batches";
-import { refusal, uploads } from "@/lib/video-upload/uploads";
+import { refusal, uploads, type VideoUpload } from "@/lib/video-upload/uploads";
 import { ALLOWED_MIMES } from "@/lib/video-upload/transfer";
 import { useCanUpload } from "@/lib/video-upload/use-can-upload";
 import { useStartUpload, useUpload } from "@/lib/video-upload/use-uploads";
-import { uploadShare } from "@/lib/video-upload/words";
+import { waitingWords } from "@/lib/video-upload/words";
 import { nextWeekTitle, toWeeks } from "@/lib/weeks";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -57,12 +57,13 @@ const timeOf = (date: Date | null) =>
 
 const videoWords = (
   link: FoundLink | null,
-  /** How much of it is there, when it is on its way. */
-  upload: number | boolean,
+  upload: VideoUpload | null,
+  isUploaded: boolean,
   isPrivate: boolean,
 ) => {
-  if (typeof upload === "number") return `Upload, ${upload}%`;
-  if (upload) return "Upload";
+  if (upload && upload.state !== "DONE")
+    return waitingWords(upload, "UPLOADING");
+  if (upload || isUploaded) return "Upload";
   if (isPrivate) return "Not shared yet";
   switch (link?.kind) {
     case "YOUTUBE":
@@ -206,7 +207,8 @@ export function ClassForm({
   const utils = api.useUtils();
   const create = api.classes.createClass.useMutation();
   const update = api.classes.updateClass.useMutation();
-  const isSaving = create.isPending || update.isPending;
+  // Several requests make one class, and a second tap would add it again.
+  const [isSaving, setIsSaving] = useState(false);
 
   /** The same week in another batch, or a new one with that name. */
   const weekIn = async (target: string) => {
@@ -231,6 +233,7 @@ export function ClassForm({
   };
 
   const save = async () => {
+    setIsSaving(true);
     const shared = {
       classTitle: finalTitle,
       // Noon, so that the day is the same on every clock nearby.
@@ -289,6 +292,7 @@ export function ClassForm({
       refresh();
       router.push(`/courses/class?id=${courseId}&classId=${first.id}`);
     } catch (error) {
+      setIsSaving(false);
       toast.failed(existing ? "save the class" : "add the class", error);
     }
   };
@@ -399,7 +403,7 @@ export function ClassForm({
                   value={text}
                   autoComplete="off"
                   inputMode="url"
-                  placeholder="Paste a link: YouTube, Drive, Zoom or Meet"
+                  placeholder="YouTube, Drive, Zoom or Meet"
                   onChange={(event) => paste(event.currentTarget.value)}
                   className="pr-10"
                 />
@@ -579,7 +583,8 @@ export function ClassForm({
                     name: "Video",
                     value: videoWords(
                       link,
-                      upload ? uploadShare(upload) : uploadedId !== null,
+                      upload,
+                      uploadedId !== null,
                       found?.access === "PRIVATE",
                     ),
                   },
@@ -598,7 +603,9 @@ export function ClassForm({
           </Button>
           {!existing && (
             <p className="text-muted-foreground text-small mt-3 text-center">
-              Students see it at once, and the course chat says so.
+              {upload && !isLive && upload.state !== "DONE"
+                ? "Students see the class at once, and the video when it is ready."
+                : "Students see it at once, and the course chat says so."}
             </p>
           )}
         </Panel>

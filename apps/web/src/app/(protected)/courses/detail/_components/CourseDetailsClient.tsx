@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -109,8 +110,7 @@ export default function CourseDetailsClient({
   const isStudent = user.role === "STUDENT";
   const isCourseAdmin =
     user.adminForCourses?.some((c) => c.id === courseId) ?? false;
-  const canAddClass =
-    user.role === "INSTRUCTOR" || user.role === "ADMIN" || isCourseAdmin;
+  const canAddClass = runsCourses(user.role) || isCourseAdmin;
 
   const { data: courseResp, isLoading: courseLoading } =
     api.courses.getCourseByCourseId.useQuery({ id: courseId });

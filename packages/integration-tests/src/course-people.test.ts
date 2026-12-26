@@ -223,6 +223,15 @@ describe("sections", () => {
       lines: [classmate.username],
     });
     expect(await sectionOf(classmate)).toBe("A");
+    for (const [typed, stored] of [
+      ["section b2", "B2"],
+      ["Morning", "Morning"],
+      ["a", "A"],
+    ] as const) {
+      const lines = [classmate.username];
+      await instructor.setSection({ courseId, section: typed, lines });
+      expect(await sectionOf(classmate)).toBe(stored);
+    }
     const [course] = await instructor.list();
     expect(course?.sections).toEqual(["A"]);
 

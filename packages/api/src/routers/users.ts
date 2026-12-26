@@ -4,10 +4,14 @@ import { z } from "zod";
 import type { Db } from "@tutly/db";
 import type { Prisma, Role } from "@tutly/db/browser";
 import { hashPassword, verifyPassword } from "@tutly/auth/password";
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import { createLogger } from "@tutly/logger";
 
 import type { AuthedSessionContext } from "../trpc";
-import { requireCourseReadAccess } from "../lib/authorization";
+import {
+  requireCourseReadAccess,
+  requireOwnSession,
+} from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
 import {
   assertCanManageAccount,
@@ -45,16 +49,6 @@ function assertCanAssignRole(actorRole: string, requested: string) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "You cannot assign this role",
-    });
-  }
-}
-
-/** Staff viewing Tutly as somebody else never choose that person's password. */
-function assertOwnSession(session: object | null) {
-  if (session && "impersonatedBy" in session && session.impersonatedBy) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Only the person themselves can choose this password",
     });
   }
 }
@@ -501,8 +495,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      assertOwnSession(ctx.session.session);
-      const user = ctx.session.user;
+      const user = requireOwnSession(ctx);
       if (input.password !== input.confirmPassword) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -562,8 +555,7 @@ export const usersRouter = createTRPCRouter({
   setInitialPassword: protectedProcedure
     .input(z.object({ newPassword: newPasswordSchema }))
     .mutation(async ({ ctx, input }) => {
-      assertOwnSession(ctx.session.session);
-      const user = ctx.session.user;
+      const user = requireOwnSession(ctx);
       if (user.passwordState !== "temporary") {
         throw new TRPCError({
           code: "FORBIDDEN",
@@ -733,6 +725,7 @@ export const usersRouter = createTRPCRouter({
   }),
 
   deleteOtherSessions: protectedProcedure.mutation(async ({ ctx }) => {
+    requireOwnSession(ctx);
     await endOtherSessions(ctx);
   }),
 
@@ -743,7 +736,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const currentUser = ctx.session.user;
+      const currentUser = requireOwnSession(ctx);
 
       const session = await ctx.db.session.findFirst({
         where: {
@@ -778,7 +771,7 @@ export const usersRouter = createTRPCRouter({
       const currentUser = ctx.session.user;
       const { search, filter, page, limit } = input;
 
-      if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+      if (!worksWithStudents(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "You do not have access to this data",
@@ -891,14 +884,14 @@ export const usersRouter = createTRPCRouter({
       const currentUser = ctx.session.user;
       const { search, sort, direction, filter, page, limit } = input;
 
-      if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+      if (!worksWithStudents(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "You do not have access to this data",
         });
       }
 
-      const isInstructor = currentUser.role === "INSTRUCTOR";
+      const isInstructor = runsCourses(currentUser.role);
       // Instructors see everyone in the organisation, enrolled or not.
       const where = {
         AND: userTableFilters(filter),

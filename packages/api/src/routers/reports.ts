@@ -15,6 +15,7 @@ import {
 } from "../lib/reports/department";
 import { mentorGroup } from "../lib/reports/mentor";
 import { studentsIn } from "../lib/reports/people";
+import { inOrder } from "../lib/reports/shares";
 import { studentReport } from "../lib/reports/student";
 import { courseIdSchema, usernameSchema } from "../schemas/common";
 import { sectionSchema } from "../schemas/course-people";
@@ -30,6 +31,7 @@ import {
   reportFileSchema,
   reportStudentsInput,
   reportStudentsSchema,
+  studentSortSchema,
 } from "../schemas/reports";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -86,10 +88,14 @@ export const reportsRouter = createTRPCRouter({
     .output(reportStudentsSchema)
     .query(({ ctx, input }) => reportStudents(ctx.db, ctx.scope, input)),
 
-  file: staff.output(reportFileSchema).query(async ({ ctx }) => {
-    const { students } = await studentsIn(ctx.db, ctx.scope, new Date());
-    return students;
-  }),
+  /** In the order of the page. */
+  file: staff
+    .input(z.object({ sort: studentSortSchema.optional() }))
+    .output(reportFileSchema)
+    .query(async ({ ctx, input }) => {
+      const { students } = await studentsIn(ctx.db, ctx.scope, new Date());
+      return inOrder(students, input.sort);
+    }),
 
   /** Only for those who run the course: it has the number of the mentor. */
   mentor: permissionProcedure("enrollment", "list")

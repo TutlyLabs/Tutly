@@ -154,6 +154,28 @@ describe("a program that uses Tutly for somebody", () => {
   });
 });
 
+describe("staff viewing as somebody", () => {
+  it("see the programs and devices, and end none of them", async () => {
+    const { organizationId } = await db.user.findUniqueOrThrow({
+      where: { id: person.id },
+    });
+    const student = await createUser({ id: organizationId! });
+    const viewing = new Browser();
+    await viewing.signIn(person.username, PASSWORD);
+    await viewing.auth("/admin/impersonate-user", { userId: student.id });
+    const { oauth, users } = viewing.api;
+
+    expect(await oauth.programs.query()).toEqual([]);
+    const { currentSessionId } = await users.getUserSessions.query();
+    for (const call of [
+      () => oauth.removeProgram.mutate({ clientId: "any" }),
+      () => users.deleteOtherSessions.mutate(),
+      () => users.deleteSession.mutate({ sessionId: currentSessionId! }),
+    ])
+      await expect(call()).rejects.toThrow("Only the person themselves");
+  });
+});
+
 describe("other devices", () => {
   const isIn = async (device: Browser) =>
     device.api.users.getUserProfile.query().then(

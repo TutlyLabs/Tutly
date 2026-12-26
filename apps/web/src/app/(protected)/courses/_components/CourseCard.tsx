@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useState } from "react";
 import { FaUsersGear } from "react-icons/fa6";
 import { IoMdBookmarks } from "react-icons/io";
@@ -28,8 +29,7 @@ export default function CourseCard({ course, currentUser }: any) {
       ? router.push("/courses")
       : router.push(`/courses/detail?id=${course.id}`);
 
-  const isInstructor =
-    currentUser.role === "INSTRUCTOR" && !currentUser.isAdmin;
+  const isInstructor = runsCourses(currentUser.role) && !currentUser.isAdmin;
 
   return (
     <Card className="bg-card group flex h-full flex-col overflow-hidden rounded-xl border shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
@@ -46,7 +46,7 @@ export default function CourseCard({ course, currentUser }: any) {
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
-        {!course.isPublished && currentUser?.role === "INSTRUCTOR" && (
+        {!course.isPublished && runsCourses(currentUser?.role) && (
           <span className="absolute top-2 left-2 rounded-md bg-red-500/90 px-2 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur">
             Draft
           </span>
@@ -106,6 +106,7 @@ export default function CourseCard({ course, currentUser }: any) {
                 isPublished: course.isPublished,
                 image: course.image,
               }}
+              canDelete={course.createdById === currentUser.id}
             />
           </div>
         )}

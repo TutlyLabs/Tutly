@@ -15,6 +15,8 @@ export interface PlayerState {
   isMuted: boolean;
   /** `null` when there are none, or when the player cannot switch them. */
   captionsOn: boolean | null;
+  /** Somebody speaks a voice note. It goes on afterwards. */
+  isHeld: boolean;
   /** Why the video cannot play here. */
   error: string | null;
 }
@@ -46,6 +48,7 @@ const START: PlayerState = {
   volume: 1,
   isMuted: false,
   captionsOn: null,
+  isHeld: false,
   error: null,
 };
 

@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import type { Prisma } from "@tutly/db/client";
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import { db } from "@tutly/db";
 import { readSandpackTemplate, readSubmission } from "@tutly/storage";
 
@@ -88,7 +89,7 @@ function findBoardCourses(ctx: TRPCContext) {
   return ctx.db.course.findMany({
     where: {
       enrolledUsers: { some: { username } },
-      ...(role !== "INSTRUCTOR" && { isPublished: true }),
+      ...(!runsCourses(role) && { isPublished: true }),
     },
     select: { id: true, title: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -102,9 +103,6 @@ function findCoursesOf(ctx: TRPCContext, username: string) {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
 }
-
-/** Other staff roles have never seen submissions on the review screens. */
-const isReviewer = (role: string) => role === "INSTRUCTOR" || role === "MENTOR";
 
 const workspaceTestCaseInput = z.object({
   id: z.string().optional(),
@@ -309,7 +307,7 @@ export const assignmentsRouter = createTRPCRouter({
         input.assignmentId,
       );
       const courseId = assignment.course?.id ?? assignment.class?.course?.id;
-      if (!courseId || !isReviewer(ctx.session.user.role)) {
+      if (!courseId || !worksWithStudents(ctx.session.user.role)) {
         return toPage([], 0, input);
       }
       return getMissingStudents(ctx.db, ctx.session.user, {
@@ -332,7 +330,7 @@ export const assignmentsRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       await requireAssignmentReadAccess(ctx, input.assignmentId);
-      if (!isReviewer(ctx.session.user.role)) {
+      if (!worksWithStudents(ctx.session.user.role)) {
         return {
           ...toPage([], 0, { page: 1, limit: input.limit }),
           unevaluated: 0,
@@ -395,8 +393,9 @@ export const assignmentsRouter = createTRPCRouter({
     });
 
     const publishedCourses = coursesData.filter((course) => course.isPublished);
-    const courses =
-      currentUser.role === "INSTRUCTOR" ? coursesData : publishedCourses;
+    const courses = runsCourses(currentUser.role)
+      ? coursesData
+      : publishedCourses;
 
     const isInstructorScope = currentUser.role !== "STUDENT";
 
@@ -534,8 +533,8 @@ export const assignmentsRouter = createTRPCRouter({
         searchQuery,
       } = input;
 
-      const isInstructor = currentUser.role === "INSTRUCTOR";
-      const isPaged = isReviewer(currentUser.role);
+      const isInstructor = runsCourses(currentUser.role);
+      const isPaged = worksWithStudents(currentUser.role);
       const mentorUsername = isInstructor
         ? selectedMentor && selectedMentor !== "all"
           ? selectedMentor
@@ -636,12 +635,11 @@ export const assignmentsRouter = createTRPCRouter({
         a.enrolledUser.username.localeCompare(b.enrolledUser.username),
       );
 
-      const isCourseAdmin =
-        currentUser.role === "INSTRUCTOR"
-          ? currentUser.id === assignmentData.course?.createdById
-          : currentUser.adminForCourses.some(
-              (course) => course.id === assignmentData.course?.id,
-            );
+      const isCourseAdmin = runsCourses(currentUser.role)
+        ? currentUser.id === assignmentData.course?.createdById
+        : currentUser.adminForCourses.some(
+            (course) => course.id === assignmentData.course?.id,
+          );
 
       const totalPages = Math.ceil(totalCount / limit);
 
@@ -703,7 +701,7 @@ export const assignmentsRouter = createTRPCRouter({
           }),
         },
       } satisfies Prisma.submissionWhereInput;
-      const canReview = isReviewer(currentUser.role);
+      const canReview = worksWithStudents(currentUser.role);
       const userSelect = {
         select: { id: true, name: true, username: true, image: true },
       };

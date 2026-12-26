@@ -1,15 +1,13 @@
 import { formatDurationSeconds } from "@tutly/utils";
 
-interface Node {
-  type?: string;
-  text?: string;
-  attrs?: { second?: unknown; src?: unknown };
-  content?: Node[];
-}
+import { type NoteNode as Node, savedFile } from "./note-files";
 
 const INSIDE_A_LINE = new Set(["text", "videoTime", "hardBreak"]);
 
-function read({ type, text, attrs, content = [] }: Node): string {
+function read(node: Node): string {
+  // A file stands below the words, with its own sign.
+  if (savedFile(node)) return "";
+  const { type, text, attrs, content = [] } = node;
   if (type === "videoTime" && typeof attrs?.second === "number")
     return formatDurationSeconds(attrs.second);
   if (type === "hardBreak") return " ";

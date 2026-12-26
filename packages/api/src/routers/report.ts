@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { worksWithStudents } from "@tutly/auth/roles";
+
 import type { TRPCContext } from "../trpc";
 import { requireCourseReadAccess, requireUser } from "../lib/authorization";
 import {
@@ -15,7 +17,7 @@ export type { ReportData } from "../lib/report";
 
 async function requireReportAccess(ctx: TRPCContext, courseId: string) {
   const currentUser = requireUser(ctx);
-  if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+  if (!worksWithStudents(currentUser.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "You are not authorized to generate report",
@@ -76,7 +78,7 @@ export const reportRouter = createTRPCRouter({
       }
 
       // Check if user has appropriate role
-      if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+      if (!worksWithStudents(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Unauthorized access",

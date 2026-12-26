@@ -43,13 +43,13 @@ describe("ProtectedShell", () => {
 
   it("asks for an own password after the first one", () => {
     const page = render("temporary");
-    expect(page).toContain("Choose your password");
+    expect(page).toContain("Choose your own password");
     expect(page).not.toContain("the app");
   });
 
   it("offers no form when the first password has run out", () => {
     const page = render("expired");
-    expect(page).toContain("Ask your college for a new one");
+    expect(page).toContain("Your college can make you a new one");
     expect(page).not.toContain("<form");
   });
 

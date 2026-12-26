@@ -34,6 +34,20 @@ describe("noteText", () => {
     ).toBe("3:32 Copy the old list one two");
   });
 
+  it("leaves out the names of files, which stand below it", () => {
+    const file = { fileId: "1", name: "sheet.pdf", kind: "FILE", size: 1 };
+    const content = [
+      paragraph(text("See the sheet")),
+      { ...paragraph(text("sheet.pdf")), attrs: { noteFile: file } },
+    ];
+    expect(
+      noteText({
+        description: null,
+        descriptionJson: { type: "doc", content },
+      }),
+    ).toBe("See the sheet");
+  });
+
   it("reads notes from before the editor", () => {
     expect(
       noteText({

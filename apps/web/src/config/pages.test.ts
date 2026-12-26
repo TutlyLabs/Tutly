@@ -16,7 +16,7 @@ describe("pages in the search", () => {
       ...menu,
       "/notifications",
       "/profile",
-      "/change-password",
+      "/sessions",
     ]);
   });
 

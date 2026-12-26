@@ -92,7 +92,9 @@ describe("getNavigation", () => {
       "Attendance",
       "Reports",
       "League",
+      "Uploaded videos",
       "Community",
+      "Playgrounds",
       "Saved",
       "Files",
       "Downloads",
@@ -170,7 +172,7 @@ describe("pageTitle", () => {
   it.each([
     ["/courses", { title: "Courses" }],
     ["/courses/detail", { title: "Courses", back: "/courses" }],
-    ["/change-password", { title: "Password" }],
+    ["/sessions", { title: "Sign-in" }],
     ["/profile", { title: "Profile" }],
   ])("names %s", (pathname, expected) => {
     expect(pageTitle(groups, pathname)).toEqual(expected);

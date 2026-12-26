@@ -1,5 +1,11 @@
 # video-worker
 
+## 0.2.0
+
+### Minor Changes
+
+- [#433](https://github.com/TutlyLabs/Tutly/pull/433) [`811dd32`](https://github.com/TutlyLabs/Tutly/commit/811dd327f3fb8d25152443de1af24da352ad2002) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - An uploaded class is ready in seconds when it comes from a meeting or a recorder: it is only repackaged. Everything else is encoded once, to 720p, on one processor core. A failed upload is kept for a week, so that "Try again" works.
+
 ## 0.1.3
 
 ### Patch Changes

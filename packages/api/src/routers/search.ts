@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import { createLogger } from "@tutly/logger";
 
 import { find, toFindAgain } from "../lib/search";
+import { ofTheCollege } from "../lib/seen-courses";
 import { findInput, foundSchema } from "../schemas/search";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
@@ -58,29 +60,29 @@ export const searchRouter = createTRPCRouter({
         // Get user's accessible course IDs once (optimization)
         const getUserCourseIds = async () => {
           return await ctx.db.course.findMany({
-            where:
-              currentUser.role === "INSTRUCTOR"
-                ? {
-                    OR: [
-                      { createdById: currentUser.id },
-                      {
-                        enrolledUsers: {
-                          some: { username: currentUser.username },
-                        },
-                      },
-                    ],
-                  }
-                : currentUser.role === "MENTOR"
-                  ? {
-                      enrolledUsers: {
-                        some: { mentorUsername: currentUser.username },
-                      },
-                    }
-                  : {
+            where: runsCourses(currentUser.role)
+              ? {
+                  OR: [
+                    { createdById: currentUser.id },
+                    ...ofTheCollege(currentUser),
+                    {
                       enrolledUsers: {
                         some: { username: currentUser.username },
                       },
                     },
+                  ],
+                }
+              : currentUser.role === "MENTOR"
+                ? {
+                    enrolledUsers: {
+                      some: { mentorUsername: currentUser.username },
+                    },
+                  }
+                : {
+                    enrolledUsers: {
+                      some: { username: currentUser.username },
+                    },
+                  },
             select: { id: true },
           });
         };
@@ -138,11 +140,12 @@ export const searchRouter = createTRPCRouter({
               };
 
               // Filter by role
-              if (currentUser.role === "INSTRUCTOR") {
+              if (runsCourses(currentUser.role)) {
                 coursesQuery.where = {
                   ...coursesQuery.where,
                   OR: [
                     { createdById: currentUser.id },
+                    ...ofTheCollege(currentUser),
                     {
                       enrolledUsers: {
                         some: {
@@ -324,8 +327,7 @@ export const searchRouter = createTRPCRouter({
             // Search Users (only for instructors and mentors)
             if (
               (categories.includes("all") || categories.includes("users")) &&
-              (currentUser.role === "INSTRUCTOR" ||
-                currentUser.role === "MENTOR")
+              worksWithStudents(currentUser.role)
             ) {
               if (courseIds.length > 0) {
                 results.users = await ctx.db.user.findMany({
@@ -484,29 +486,29 @@ export const searchRouter = createTRPCRouter({
 
     // Get user's courses
     const userCourses = await ctx.db.course.findMany({
-      where:
-        currentUser.role === "INSTRUCTOR"
-          ? {
-              OR: [
-                { createdById: currentUser.id },
-                {
-                  enrolledUsers: {
-                    some: { username: currentUser.username },
-                  },
-                },
-              ],
-            }
-          : currentUser.role === "MENTOR"
-            ? {
-                enrolledUsers: {
-                  some: { mentorUsername: currentUser.username },
-                },
-              }
-            : {
+      where: runsCourses(currentUser.role)
+        ? {
+            OR: [
+              { createdById: currentUser.id },
+              ...ofTheCollege(currentUser),
+              {
                 enrolledUsers: {
                   some: { username: currentUser.username },
                 },
               },
+            ],
+          }
+        : currentUser.role === "MENTOR"
+          ? {
+              enrolledUsers: {
+                some: { mentorUsername: currentUser.username },
+              },
+            }
+          : {
+              enrolledUsers: {
+                some: { username: currentUser.username },
+              },
+            },
       take: 5,
       select: {
         id: true,
@@ -516,7 +518,7 @@ export const searchRouter = createTRPCRouter({
         _count: {
           select: {
             classes: true,
-            enrolledUsers: currentUser.role === "INSTRUCTOR",
+            enrolledUsers: runsCourses(currentUser.role),
           },
         },
         ...(currentUser.role === "MENTOR" && {

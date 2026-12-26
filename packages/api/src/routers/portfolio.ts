@@ -23,6 +23,7 @@ import {
   projectProblem,
   projectSchema,
 } from "../lib/profile/project";
+import { firstThat, rankForStart, START } from "../lib/profile/start";
 import {
   courseOf,
   deletePicture,
@@ -103,6 +104,45 @@ function requireSound(project: Project) {
   const problem = projectProblem(project);
   if (problem) refuse(problem);
   return project;
+}
+
+async function offersOf(ctx: Ctx) {
+  const handIns = await ctx.db.submission.findMany({
+    where: handInsOf(ctx.session.user.username),
+    select: HAND_IN,
+    orderBy: { submissionDate: "desc" },
+    distinct: ["attachmentId"],
+    take: 200,
+  });
+  const now = new Date();
+  return handIns.flatMap((handIn) => {
+    const kind = kindOf(handIn);
+    if (!kind) return [];
+    const offer = {
+      submissionId: handIn.id,
+      title: handIn.assignment.title,
+      course: courseOf(handIn),
+      handedInAt: handIn.submissionDate,
+      ...proofOf(handIn),
+      kind,
+      /** A plain page can be shown before it is chosen. */
+      isPage: handIn.assignment.submissionMode === "HTML_CSS_JS",
+      skills: skillNames.parse(handIn.skills),
+      waitsFor: waitsFor(handIn, now),
+    };
+    return { handIn, offer };
+  });
+}
+
+async function hasSomethingToShow(ctx: Ctx, handIn: HandIn) {
+  if (kindOf(handIn) === "LINK") return true;
+  try {
+    return projectProblem(await projectOfHandIn(ctx, handIn)) === null;
+  } catch (error) {
+    // Files in a shape that nobody can run. An outage is not one of these.
+    if (error instanceof z.ZodError) return false;
+    throw error;
+  }
 }
 
 /** Changes the list as it is now, so two open tabs do not undo each other. */
@@ -192,31 +232,19 @@ export const portfolioRouter = createTRPCRouter({
   }),
 
   /** Hand-ins to choose from, the latest one of each assignment. */
-  handIns: protectedProcedure.query(async ({ ctx }) => {
-    const handIns = await ctx.db.submission.findMany({
-      where: handInsOf(ctx.session.user.username),
-      select: HAND_IN,
-      orderBy: { submissionDate: "desc" },
-      distinct: ["attachmentId"],
-      take: 200,
-    });
-    const now = new Date();
-    return handIns.flatMap((handIn) => {
-      const kind = kindOf(handIn);
-      if (!kind) return [];
-      return {
-        submissionId: handIn.id,
-        title: handIn.assignment.title,
-        course: courseOf(handIn),
-        handedInAt: handIn.submissionDate,
-        ...proofOf(handIn),
-        kind,
-        /** A plain page can be shown before it is chosen. */
-        isPage: handIn.assignment.submissionMode === "HTML_CSS_JS",
-        skills: skillNames.parse(handIn.skills),
-        waitsFor: waitsFor(handIn, now),
-      };
-    });
+  handIns: protectedProcedure.query(async ({ ctx }) =>
+    (await offersOf(ctx)).map(({ offer }) => offer),
+  ),
+
+  /** What a first page can start with: the best hand-ins that show something. */
+  start: protectedProcedure.query(async ({ ctx }) => {
+    const best = rankForStart(await offersOf(ctx), ({ offer }) => offer);
+    const found = await firstThat(
+      best.slice(0, START.looked),
+      START.shown,
+      (of) => hasSomethingToShow(ctx, of.handIn),
+    );
+    return found.map(({ offer }) => offer);
   }),
 
   /** The code of an own hand-in, to look at it before choosing. */
