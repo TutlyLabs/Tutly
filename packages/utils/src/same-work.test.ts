@@ -1,9 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { findSameAssignments } from "./copy-assignments";
-
-vi.mock("server-only", () => ({}));
-vi.mock("@tutly/storage", () => ({}));
+import { findSameWork } from "./same-work";
 
 const at = (id: string, title: string, number: number | null) => ({
   id,
@@ -16,10 +13,7 @@ const same = (
   existing: ReturnType<typeof at>[],
 ) =>
   Object.fromEntries(
-    [...findSameAssignments(sources, existing)].map(([id, other]) => [
-      id,
-      other.id,
-    ]),
+    [...findSameWork(sources, existing)].map(([id, other]) => [id, other.id]),
   );
 
 describe("the same assignment in another course", () => {

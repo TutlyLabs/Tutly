@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 import { Navigate } from "@/components/auth/Navigate";
+import { useLook } from "@/lib/use-look";
 import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
 import { ScrollArea, ScrollBar } from "@tutly/ui/scroll-area";
 import { api } from "@/trpc/react";
@@ -14,6 +15,15 @@ import StudentStats from "../../tutor/statistics/_components/studentStats";
 import { Skeleton } from "@tutly/ui/skeleton";
 
 export default function StatisticsDetailPage() {
+  const id = useSearchParams().get("id");
+  return useLook() === "new" ? (
+    <Navigate to={id ? `/courses/detail?id=${id}` : "/courses"} />
+  ) : (
+    <TodayStatisticsDetailPage />
+  );
+}
+
+function TodayStatisticsDetailPage() {
   const courseId = useSearchParams().get("id") ?? "";
   const q = api.courses.getAllCourses.useQuery();
 

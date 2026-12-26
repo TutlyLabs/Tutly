@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 
 import { MessageButton } from "@/components/learn/MessageButton";
-import { SubTabs } from "@/components/teach/SubTabs";
 import type { Need, NeedReason } from "@/lib/needs";
 import { reasonDetail, reasonLabel } from "@/lib/needs";
 import { api } from "@/trpc/react";
@@ -12,6 +11,7 @@ import { LoadError } from "@tutly/ui/empty-state";
 import { LastClasses } from "@tutly/ui/last-classes";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
+import { TabRow } from "@tutly/ui/tab-row";
 
 import { RowsSkeleton } from "../../../courses/_components/student/CourseSkeleton";
 
@@ -55,7 +55,8 @@ export function WhoNeedsYou({ courseId }: { courseId: string }) {
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="text-section">Who needs you</h2>
         {tabs.length > 1 && (
-          <SubTabs
+          <TabRow
+            quiet
             label="Reason"
             tabs={tabs}
             value={filter}
