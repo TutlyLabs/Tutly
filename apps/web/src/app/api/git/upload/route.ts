@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { temporaryPasswordBlock } from "@/lib/auth/temporary-password-gate";
 import { recordAct } from "@tutly/api/lib/engagement/record-act";
 import {
   rateLimitResponse,
@@ -22,6 +23,9 @@ async function handlePost(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const passwordBlock = temporaryPasswordBlock(session);
+    if (passwordBlock) return passwordBlock;
 
     const limited = await rateLimitResponse(
       REPOSITORY_UPLOAD_LIMIT,

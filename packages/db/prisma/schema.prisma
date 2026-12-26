@@ -109,6 +109,10 @@ model User {
 
   oneTimePassword String @default(dbgenerated("substring(md5(random()::text), 1, 8)"))
 
+  // When set, the credential is a temporary password valid until this moment;
+  // empty means the account has its own password.
+  oneTimePasswordUntil DateTime?
+
   pushSubscriptions PushSubscription[]
   deviceTokens      DeviceToken[]
 
@@ -136,6 +140,8 @@ model User {
   notificationsOff NotificationEvent[] @default([])
   /// Events that are shown in the app but stay off the phone.
   phoneOff         NotificationEvent[] @default([])
+  /// The phone of this person may ring at night as well.
+  quietHoursOff    Boolean             @default(false)
   bookMarks           BookMarks[]
   notes               Notes[]
 
@@ -264,6 +270,8 @@ enum GroupType {
   MENTOR
   DIRECT
   CUSTOM
+  /// Notices of a college. Only `lib/college-notices` may read them.
+  COLLEGE
 }
 
 enum MemberRole {
@@ -439,6 +447,7 @@ enum NotificationEvent {
   CUSTOM_MESSAGE
   CHAT_MENTION
   DIRECT_MESSAGE
+  COLLEGE_NOTICE
 }
 
 model Notification {

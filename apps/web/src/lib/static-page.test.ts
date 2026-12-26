@@ -33,4 +33,10 @@ describe("buildStaticPage", () => {
     expect(page(`<head>${font}</head>`)).toContain(font);
     expect(buildStaticPage({ "/a.js": "run()" })).toContain("run()");
   });
+
+  it("does not run the tests of the assignment", () => {
+    const html = buildStaticPage({ "/a.js": "run()", "/a.test.js": "it()" });
+    expect(html).toContain("run()");
+    expect(html).not.toContain("it()");
+  });
 });

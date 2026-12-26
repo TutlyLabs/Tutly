@@ -11,6 +11,8 @@ import { Button } from "@tutly/ui/button";
 import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
+import type { Page } from "../types";
+import { ResumeLink, resumeWaitsFor } from "../ResumeLink";
 import { EditDialog } from "./EditDialog";
 
 export type Settings = RouterOutputs["profile"]["settings"];
@@ -25,16 +27,17 @@ export const linkText = (handle: string) =>
   shareUrl(handle).replace(/^https?:\/\//, "");
 
 export function ShareDialog({
-  name,
+  page,
   settings,
   onChangeAudience,
   onClose,
 }: {
-  name: string;
+  page: Page;
   settings: Settings;
   onChangeAudience: () => void;
   onClose: () => void;
 }) {
+  const { name } = page;
   const { handle, audience } = settings;
   // The picture is drawn from the page as it is now.
   const [version] = useState(() => Date.now());
@@ -59,6 +62,7 @@ export function ShareDialog({
   const url = shareUrl(handle);
   const picture = `${url}/share.png?t=${version}`;
   const who = WHO[audience];
+  const waits = resumeWaitsFor(page);
   return (
     <EditDialog title="Share your page" onClose={onClose}>
       <div className={cn(!hasPicture && "hidden")}>
@@ -127,7 +131,9 @@ export function ShareDialog({
             The picture alone
           </a>
         </Button>
+        {!waits && <ResumeLink name={name} address={handle} />}
       </div>
+      {waits && <p className="text-muted-foreground text-small">{waits}</p>}
     </EditDialog>
   );
 }

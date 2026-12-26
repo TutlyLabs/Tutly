@@ -7,7 +7,7 @@ const createPrismaClient = () => {
   return new PrismaClient({
     adapter,
     omit: {
-      user: { oneTimePassword: true },
+      user: { oneTimePassword: true, oneTimePasswordUntil: true },
       class: { attendanceReport: true },
     },
   });

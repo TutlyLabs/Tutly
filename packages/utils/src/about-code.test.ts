@@ -9,6 +9,7 @@ it.each([
   ["Relational Databases and SQL", true],
   ["Programming in C", true],
   ["C++ basics", true],
+  ["Computer Science", true],
   ["Introduction to Python", true],
   ["Spoken English 2026", false],
   ["Placement training: aptitude", false],
