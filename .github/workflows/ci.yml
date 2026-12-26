@@ -176,6 +176,9 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tutly_api_tests
           TEST_REDIS_URL: redis://localhost:6379
 
+      - name: Test runner in Chrome
+        run: pnpm turbo run test:runtime $AFFECTED
+
       # Not --affected: it also covers the app, which it does not depend on.
       - name: Integration tests
         run: pnpm turbo run test:integration

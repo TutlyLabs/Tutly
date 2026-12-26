@@ -6,6 +6,11 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
+    },
+    "test:runtime": {
+      "inputs": ["runtime/browser/**", "package.json"],
+      "outputs": [],
+      "passThroughEnv": ["BROWSER_RUNTIME_DIR", "BROWSER_PATH", "CI", "TMPDIR"]
     }
   }
 }
