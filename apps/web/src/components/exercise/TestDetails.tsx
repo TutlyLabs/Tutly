@@ -145,6 +145,9 @@ export function TestDetails({
       );
   }
 
+  // Not sent in a test that keeps its results for later.
+  if (expected === undefined)
+    return <Says title="Press Run to see your rows." />;
   if (typeof expected !== "string") {
     if (!result?.table)
       return (

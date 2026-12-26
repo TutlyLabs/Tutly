@@ -78,6 +78,8 @@ export interface ExerciseProps {
    * counts, and nothing can be written after this.
    */
   endsAt?: Date;
+  /** What the test is called, for sentences like "after Unit test 2". */
+  testName?: string;
   /** In a test: above the title, instead of the facts below it. */
   intro?: React.ReactNode;
   /** Only text from the clipboard; what was copied here stays allowed. */
@@ -337,6 +339,7 @@ export function Workbench({
   preview,
   ref,
   endsAt: givenEnd,
+  testName = "the test",
   intro,
   noPaste,
   onEvent,
@@ -368,9 +371,13 @@ export function Workbench({
   const triedOut = usePreviewHandIn(preview);
   const handIn = preview ? triedOut : handedIn;
   const [last, setLast] = useState<"run" | "handIn">("run");
-  const [side, setSide] = useState<"tests" | "own">("tests");
-  const [ownInput, setOwnInput] = useState(() =>
-    namedInput(exercise.examples[0]?.input ?? "", exercise.signature?.params),
+  const [side, setSide] = useState<"tests" | "own">(
+    exercise.examples.length > 0 ? "tests" : "own",
+  );
+  const [ownInput, setOwnInput] = useState(
+    () =>
+      exercise.tables ??
+      namedInput(exercise.examples[0]?.input ?? "", exercise.signature?.params),
   );
   const [phoneTab, setPhoneTab] = useState<PhoneTab>("text");
   const [textTab, setTextTab] = useState<TextTab>("exercise");
@@ -557,7 +564,7 @@ export function Workbench({
     >
       <ExerciseResult
         exercise={exercise}
-        isInTest={isInTest}
+        inTest={isInTest ? testName : null}
         run={run}
         handIn={handIn}
         isHandIn={last === "handIn"}

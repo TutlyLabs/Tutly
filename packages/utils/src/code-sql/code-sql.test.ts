@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 
-import { splitStatements, SQL_FUNCTIONS } from ".";
+import { splitStatements, SQL_FUNCTIONS, withoutRows } from ".";
 
 const db = new DatabaseSync(":memory:");
 for (const { name, size, run } of SQL_FUNCTIONS)
@@ -107,4 +107,21 @@ describe("splitting a script", () => {
       ),
     ).toEqual([2, 4]);
   });
+});
+
+it("leaves only the tables of a script, without anything in them", () => {
+  const script = `-- Asha earns most
+    CREATE TABLE people (id INT, name TEXT /* Asha */);
+    INSERT INTO people VALUES (1, 'Asha; CREATE TABLE x');
+    create temp table "odd;name" (pay INT DEFAULT 0);
+    CREATE TABLE best AS SELECT 'Asha' AS name;
+    CREATE TABLE more (a) AS VALUES ('Asha');
+    UPDATE people SET name = 'Asha'`;
+  const tables = withoutRows(script);
+  expect(tables).not.toContain("Asha");
+  expect(splitStatements(tables)).toHaveLength(2);
+  const db = new DatabaseSync(":memory:");
+  db.exec(tables);
+  expect(db.prepare("SELECT id, name FROM people").all()).toEqual([]);
+  expect(withoutRows("")).toBe("");
 });

@@ -56,7 +56,6 @@ export function ExerciseText({
 }) {
   const { kind, examples, signature, difficulty, topics } = exercise;
   const limit = exercise.limits[language];
-  const [first] = examples;
   return (
     <article className="leading-[1.6]">
       {intro}
@@ -79,7 +78,7 @@ export function ExerciseText({
         exercise.details && <ContentPreview content={exercise.details} />
       )}
 
-      {kind === "SQL" && first && <Tables setup={first.input} />}
+      {exercise.tables && <Tables setup={exercise.tables} />}
       {kind !== "SQL" &&
         examples
           .slice(0, MOST_EXAMPLES)

@@ -2,6 +2,7 @@ import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 import type { Language } from "@tutly/utils/code-run";
 import { limitsFor } from "@tutly/utils/code-run";
+import { withoutRows } from "@tutly/utils/code-sql";
 
 import type { OpenedExercise } from "./access";
 import type { LoadedExercise } from "./store";
@@ -13,7 +14,10 @@ import { HAND_IN, handInSummarySchema, showTests } from "./results";
  * What everyone who solves the exercise gets, staff as well. The solution, the
  * hidden tests and their hints stay here.
  */
-export function toSolve({ exercise, tests, ...about }: LoadedExercise) {
+export function toSolve(
+  { exercise, tests, ...about }: LoadedExercise,
+  hidesAnswers = false,
+) {
   const { kind, languages, signature, compare, topics, difficulty } = exercise;
   const forEach = <T>(value: (language: Language) => T) =>
     Object.fromEntries(
@@ -41,8 +45,23 @@ export function toSolve({ exercise, tests, ...about }: LoadedExercise) {
       ({ id, input, expected, isHidden, points, hint }, i) =>
         isHidden
           ? []
-          : [{ id, number: i + 1, input, expected, points, note: hint }],
+          : [
+              {
+                id,
+                number: i + 1,
+                input,
+                expected: hidesAnswers ? undefined : expected,
+                points,
+                note: hint,
+              },
+            ],
     ),
+    /** Of the first test for SQL, and empty when nobody may see a test. */
+    tables:
+      kind === "SQL"
+        ? (tests.find(({ isHidden }) => !isHidden)?.input ??
+          withoutRows(tests[0]?.input ?? ""))
+        : null,
     hiddenTests: tests.filter(({ isHidden }) => isHidden).length,
     points: tests.reduce((sum, { points }) => sum + points, 0),
   };

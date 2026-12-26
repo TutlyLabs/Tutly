@@ -447,7 +447,7 @@ function OwnInput({
 
 export function ExerciseResult({
   exercise,
-  isInTest,
+  inTest,
   run,
   handIn,
   isHandIn,
@@ -459,8 +459,8 @@ export function ExerciseResult({
   onNext,
 }: {
   exercise: OpenedExercise;
-  /** What is saved at the end counts there, nobody hands in. */
-  isInTest: boolean;
+  /** The name of the test. What is saved at its end counts, nobody hands in. */
+  inTest: string | null;
   run: Run;
   handIn: Pick<
     ReturnType<typeof useHandIn>,
@@ -514,7 +514,8 @@ export function ExerciseResult({
   }
 
   const isOwn = side === "own";
-  const tabs = exercise.kind !== "SQL" && (
+  const total = exercise.examples.length;
+  const tabs = exercise.kind !== "SQL" && total > 0 && (
     <TabRow
       quiet
       label="What to run"
@@ -546,7 +547,7 @@ export function ExerciseResult({
     return (
       <>
         <Head title="It did not run">{tabs}</Head>
-        {isOwn ? (
+        {isOwn && exercise.kind !== "SQL" ? (
           <div className="grid gap-3">
             <Says title={run.message} />
             <OwnInput
@@ -587,6 +588,31 @@ export function ExerciseResult({
       ? "one was stopped"
       : secondsWords(slowest);
 
+  const hidden = `They run when ${inTest ? `${inTest} ends` : "you hand in"}.`;
+  if (exercise.kind === "SQL" && total === 0) {
+    const result = done?.result.results[0];
+    return (
+      <>
+        <Head
+          title={
+            !result
+              ? "All tests are hidden"
+              : `It ${result.outcome === "RAN" ? "ran" : OUTCOMES[result.outcome]}`
+          }
+          aside={time}
+        />
+        <TestDetails
+          exercise={exercise}
+          example={{ id: "own", input: "", expected: undefined }}
+          result={result}
+          language="sql"
+        />
+        <p className="text-muted-foreground mt-3">
+          The tables are empty here, because all tests are hidden. {hidden}
+        </p>
+      </>
+    );
+  }
   if (isOwn)
     return (
       <>
@@ -599,11 +625,15 @@ export function ExerciseResult({
           run={run}
           params={exercise.signature?.params}
         />
+        {total === 0 && exercise.hiddenTests > 0 && (
+          <p className="text-muted-foreground mt-3">
+            All tests are hidden. {hidden}
+          </p>
+        )}
       </>
     );
 
   const later = `${exercise.hiddenTests} more ${exercise.hiddenTests === 1 ? "test runs" : "tests run"}`;
-  const total = exercise.examples.length;
   if (done && exercise.results === "none") {
     const at = done.result.results.findIndex(
       ({ outcome }) => outcome !== "RAN",
@@ -619,7 +649,7 @@ export function ExerciseResult({
                 : `Test ${at + 1} ${OUTCOMES[stopped.outcome]}`
               : "It ran"
           }
-          aside="How many tests pass is shown after the test."
+          aside={`How many pass is shown after ${inTest ?? "the test"}.`}
         >
           {tabs}
         </Head>
@@ -630,7 +660,7 @@ export function ExerciseResult({
   const passed =
     done?.result.results.filter(({ outcome }) => outcome === "PASSED").length ??
     0;
-  if (done && passed === total && total > 0)
+  if (done && passed === total)
     return (
       <>
         <Head title={passWords(passed, total)} aside={time}>
@@ -638,11 +668,11 @@ export function ExerciseResult({
         </Head>
         <Good
           of={done.result}
-          title={isInTest ? "These tests pass" : "Ready to hand in"}
+          title={inTest ? "These tests pass" : "Ready to hand in"}
         >
           {exercise.hiddenTests > 0 &&
-            `${later} ${isInTest ? "when the test ends" : "then"}. `}
-          {isInTest
+            `${later} ${inTest ? `when ${inTest} ends` : "then"}. `}
+          {inTest
             ? "What stands in the editor at the end counts."
             : exercise.maxAttempts === null
               ? "You can hand in as often as you like."
@@ -656,31 +686,19 @@ export function ExerciseResult({
         title={
           done
             ? passWords(passed, total)
-            : total === 0
-              ? "All tests are hidden"
-              : `${total} ${total === 1 ? "test" : "tests"} to try`
+            : `${total} ${total === 1 ? "test" : "tests"} to try`
         }
         aside={time}
       >
         {tabs}
       </Head>
-      {total === 0 ? (
-        <Says title="Try it with your own input">
-          {isInTest
-            ? `The ${exercise.hiddenTests} hidden tests run when the test ends.`
-            : `Handing in runs the ${exercise.hiddenTests} hidden tests.`}
-        </Says>
-      ) : (
-        <Tests
-          key={
-            done
-              ? JSON.stringify(done.result.results.map((r) => r.outcome))
-              : ""
-          }
-          exercise={exercise}
-          run={done}
-        />
-      )}
+      <Tests
+        key={
+          done ? JSON.stringify(done.result.results.map((r) => r.outcome)) : ""
+        }
+        exercise={exercise}
+        run={done}
+      />
     </>
   );
 }
