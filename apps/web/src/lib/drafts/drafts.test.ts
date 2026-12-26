@@ -48,24 +48,29 @@ function fakeServer(draft: ServerDraft | null = null) {
         ? Promise.reject(new Error("offline"))
         : Promise.resolve(server.draft),
     ),
-    save: vi.fn<DraftServer["save"]>((files, basedOn) => {
-      if (server.isDown) return Promise.reject(new Error("offline"));
-      if (server.refuses) return Promise.reject(new Error("too big"));
-      if (server.isBusy) return Promise.reject(new Error("busy"));
-      const version = server.draft?.version ?? null;
-      const savedAt = new Date();
-      if (version !== basedOn) {
-        const outdated = { status: "OUTDATED" as const, savedAt };
-        return Promise.resolve({ ...outdated, version: version ?? 0 });
-      }
-      server.saves += 1;
-      server.draft = { files, version: (version ?? 0) + 1, savedAt };
-      return Promise.resolve({
-        status: "SAVED" as const,
-        version: server.draft.version,
-        savedAt,
-      });
-    }),
+    save: vi.fn(
+      (
+        files: DraftFiles,
+        basedOn: number | null,
+      ): ReturnType<DraftServer["save"]> => {
+        if (server.isDown) return Promise.reject(new Error("offline"));
+        if (server.refuses) return Promise.reject(new Error("too big"));
+        if (server.isBusy) return Promise.reject(new Error("busy"));
+        const version = server.draft?.version ?? null;
+        const savedAt = new Date();
+        if (version !== basedOn) {
+          const outdated = { status: "OUTDATED" as const, savedAt };
+          return Promise.resolve({ ...outdated, version: version ?? 0 });
+        }
+        server.saves += 1;
+        server.draft = { files, version: (version ?? 0) + 1, savedAt };
+        return Promise.resolve({
+          status: "SAVED" as const,
+          version: server.draft.version,
+          savedAt,
+        });
+      },
+    ),
     judge: (error: unknown): SaveProblem => {
       const { message } = error as Error;
       if (message === "busy") return { kind: "busy" };
