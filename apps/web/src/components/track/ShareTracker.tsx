@@ -113,7 +113,7 @@ export function ShareTracker({
                 type="button"
                 disabled={stop.isPending}
                 onClick={() => stop.mutate({ id })}
-                className="text-muted-foreground hover:text-foreground text-small mr-auto cursor-pointer font-medium max-sm:order-last max-sm:w-full max-sm:flex-none max-sm:py-2"
+                className="text-muted-foreground hover:text-foreground text-small mr-auto cursor-pointer font-medium max-sm:order-last max-sm:basis-full! max-sm:py-2"
               >
                 End the link
               </button>

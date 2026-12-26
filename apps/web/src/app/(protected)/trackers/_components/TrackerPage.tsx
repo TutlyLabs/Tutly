@@ -67,7 +67,7 @@ export default function TrackerPage() {
         title={title}
         facts={[
           kind === "LIST" && sizeWords(tracker),
-          paceWords(tracker),
+          !isWhole(tracked) && paceWords(tracker),
           kind !== "LIST" && `Since ${monthWords(dayKeyOf(createdAt))}`,
         ]}
       >
