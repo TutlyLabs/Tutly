@@ -14,11 +14,14 @@ describe.skipIf(isMissing)("a run in the browser", () => {
   let browser;
 
   beforeAll(async () => {
-    browser = await chromium.launch({
-      channel: process.env.BROWSER_PATH ? undefined : "chrome",
-      executablePath: process.env.BROWSER_PATH,
-    });
-  });
+    const launch = () =>
+      chromium.launch({
+        channel: process.env.BROWSER_PATH ? undefined : "chrome",
+        executablePath: process.env.BROWSER_PATH,
+      });
+    // The first start on a fresh CI machine can be slow, or hang.
+    browser = await launch().catch(launch);
+  }, 90_000);
   afterAll(() => browser?.close());
 
   const tests = `
