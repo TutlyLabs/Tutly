@@ -90,6 +90,14 @@ describe("activeLink", () => {
       "/tutor/assignments",
     );
   });
+  it("keeps staff in their own list when they open an assignment", () => {
+    expect(activeLink(groups, "/assignments/detail")?.url).toBe(
+      "/tutor/assignments",
+    );
+    expect(
+      activeLink(getNavigation("STUDENT"), "/assignments/detail")?.url,
+    ).toBe("/assignments");
+  });
   it("matches whole path segments only", () => {
     expect(activeLink(groups, "/courses-archive")).toBeUndefined();
     expect(activeLink(groups, "/courses/class")?.url).toBe("/courses");

@@ -25,8 +25,8 @@ const SENTENCES = 6;
 const MAX_SENTENCE = 80;
 
 /** The last official run of the submission `s`. */
-const RUN = Prisma.sql`left join lateral (
-  select x."visiblePassed" + x."hiddenPassed" as passed,
+export const LAST_RUN = Prisma.sql`left join lateral (
+  select x.id, x."visiblePassed" + x."hiddenPassed" as passed,
     x."visibleTotal" + x."hiddenTotal" as total
   from "SubmissionTestRun" x
   where x."submissionId" = s.id and x.trigger <> ${SELF_REPORTED_TEST_TRIGGER}
@@ -37,7 +37,7 @@ const RUN = Prisma.sql`left join lateral (
 const isMentor = ({ role }: Viewer) => role === "MENTOR";
 
 /** Hand-ins of students the viewer may mark: a mentor has the own group. */
-const seenBy = (viewer: Viewer, courseIds: string[]) => Prisma.sql`
+export const seenBy = (viewer: Viewer, courseIds: string[]) => Prisma.sql`
   s.status = 'SUBMITTED' and e."courseId" = any(${courseIds}::text[])
   ${
     isMentor(viewer)
@@ -45,7 +45,7 @@ const seenBy = (viewer: Viewer, courseIds: string[]) => Prisma.sql`
       : Prisma.empty
   }`;
 
-const FROM = Prisma.sql`
+export const HAND_INS = Prisma.sql`
   from submission s
   join "EnrolledUsers" e on e.id = s."enrolledUserId"
   join "User" u on u.username = e.username and u.role = 'STUDENT'
@@ -122,7 +122,7 @@ export async function markingOverview(
         min(s."submissionDate") filter (
           where not ${IS_MARKED} and ${recent}
         ) as since
-      ${FROM} where ${seenBy(viewer, ids)}
+      ${HAND_INS} where ${seenBy(viewer, ids)}
       group by a.id, e."courseId"
       order by max(s."submissionDate") desc, a.id`,
     db.$queryRaw<{ recently: number; average: number | null }[]>`
@@ -168,7 +168,7 @@ export async function toMarkByCourse(
 ): Promise<Map<string, number>> {
   const courses = await coursesOf(db, viewer, now);
   const rows = await db.$queryRaw<{ courseId: string; count: number }[]>`
-    select e."courseId", count(*)::int as count ${FROM}
+    select e."courseId", count(*)::int as count ${HAND_INS}
     where ${seenBy(
       viewer,
       courses.map(({ id }) => id),
@@ -262,11 +262,11 @@ export async function markingList(
         s."submissionDate" as "handedInAt", run.passed, run.total,
         ${IS_MARKED} as "isMarked", not ${HAS_OWN_POINTS} as "isByTests",
         marks.score, marks."maxScore"
-      ${FROM} ${RUN} ${MARKS}
+      ${HAND_INS} ${LAST_RUN} ${MARKS}
       where ${where} order by ${order}
       limit ${page.limit} offset ${(page.page - 1) * page.limit}`,
     db.$queryRaw<{ total: number }[]>`
-      select count(*)::int as total ${FROM} where ${where}`,
+      select count(*)::int as total ${HAND_INS} where ${where}`,
     namesFor(db, courses),
   ]);
   return toPage(
@@ -335,7 +335,7 @@ export async function markingQueue(
           partition by s."enrolledUserId" order by s."submissionDate", s.id
         ))::int as attempt,
         (count(*) over (partition by s."enrolledUserId"))::int as attempts
-      ${FROM} ${RUN}
+      ${HAND_INS} ${LAST_RUN}
       left join "Point" t on t."submissionId" = s.id and t.category = 'TESTS'
       left join lateral (
         select sum(p.score)::int as score from "Point" p
