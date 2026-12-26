@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 
 import { db } from "@tutly/db";
+import { recordAct } from "@tutly/api/lib/engagement/record-act";
+import { recordHandIn } from "@tutly/api/lib/exercises/hand-in";
+import { codeResultSchema } from "@tutly/api/lib/exercises/results";
 import { recordTestRunOutcome } from "@tutly/api/lib/test-run-scoring";
 import { withRequestContext } from "@/lib/request-context";
 
@@ -34,7 +37,25 @@ type CallbackBody = {
   errorMessage?: string;
   logsArtifactId?: string;
   reportArtifactId?: string;
+  /** Of a coding exercise, instead of `status` and `results`. */
+  codeResult?: unknown;
 };
+
+async function recordCode(testRunId: string, codeResult: unknown) {
+  const result = codeResultSchema.safeParse(codeResult);
+  if (!result.success) {
+    return NextResponse.json({ error: "invalid codeResult" }, { status: 400 });
+  }
+  const outcome = await recordHandIn(db, testRunId, result.data);
+  if (!outcome.ok) {
+    return NextResponse.json({ error: "test run not found" }, { status: 404 });
+  }
+  if (outcome.run) {
+    const { submissionId } = outcome.run;
+    recordAct(db, { type: "submission.marked", submissionId });
+  }
+  return NextResponse.json({ ok: true, runId: outcome.runId });
+}
 
 async function handlePost(req: NextRequest) {
   if (!checkSecret(req)) {
@@ -46,6 +67,10 @@ async function handlePost(req: NextRequest) {
     body = (await req.json()) as CallbackBody;
   } catch {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
+  }
+
+  if (body.testRunId && body.codeResult) {
+    return recordCode(body.testRunId, body.codeResult);
   }
 
   if (!body.testRunId || !body.status) {

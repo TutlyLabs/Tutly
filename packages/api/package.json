@@ -52,6 +52,10 @@
       "types": "./src/lib/drafts.ts",
       "default": "./src/lib/drafts.ts"
     },
+    "./lib/exercises/*": {
+      "types": "./src/lib/exercises/*.ts",
+      "default": "./src/lib/exercises/*.ts"
+    },
     "./lib/notifications/deliver": {
       "types": "./src/lib/notifications/deliver.ts",
       "default": "./src/lib/notifications/deliver.ts"

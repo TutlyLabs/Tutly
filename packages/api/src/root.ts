@@ -16,6 +16,7 @@ import { doubtsRouter } from "./routers/doubts";
 import { draftsRouter } from "./routers/drafts";
 import { driveRouter } from "./routers/drive";
 import { engagementRouter } from "./routers/engagement";
+import { exercisesRouter } from "./routers/exercises";
 import { featureFlagsRouter } from "./routers/featureFlags";
 import { featuresRouter } from "./routers/features";
 import { fileUploadRouter } from "./routers/fileupload";
@@ -72,6 +73,7 @@ export const appRouter = createTRPCRouter({
   drafts: draftsRouter,
   drive: driveRouter,
   engagement: engagementRouter,
+  exercises: exercisesRouter,
   featureFlags: featureFlagsRouter,
   features: featuresRouter,
   fileupload: fileUploadRouter,

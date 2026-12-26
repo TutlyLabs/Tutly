@@ -16,6 +16,18 @@
       "types": "./src/cn.ts",
       "default": "./src/cn.ts"
     },
+    "./code-functions": {
+      "types": "./src/code-functions/index.ts",
+      "default": "./src/code-functions/index.ts"
+    },
+    "./code-run": {
+      "types": "./src/code-run/index.ts",
+      "default": "./src/code-run/index.ts"
+    },
+    "./code-sql": {
+      "types": "./src/code-sql/index.ts",
+      "default": "./src/code-sql/index.ts"
+    },
     "./codesandbox": {
       "types": "./src/codesandbox.ts",
       "default": "./src/codesandbox.ts"
