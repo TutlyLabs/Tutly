@@ -13,9 +13,13 @@ export const PLAN_LIMITS = {
   openTodos: 3000,
   trackers: 200,
   entries: 40_000,
+  sessions: 40_000,
   /** Of one list. */
   items: 1000,
   doneDays: 60,
+  sessionDays: 60,
+  focusSec: 4 * 60 * 60,
+  restSec: 60 * 60,
   deletedDays: 60,
 } as const;
 
@@ -63,6 +67,7 @@ export const todoFieldsSchema = z.object({
     .nullable(),
   repeat: repeatSchema.nullable(),
   order: z.number(),
+  trackerId: planId.nullable(),
   doneAt: z.date().nullable(),
   deletedAt: z.date().nullable(),
 });
@@ -121,6 +126,27 @@ export const trackerEntrySchema = trackerEntryFieldsSchema.extend({
   createdAt: z.date(),
 });
 
+export const focusFieldsSchema = z.object({
+  forId: z.string().regex(/^[\w:.~-]{0,110}$/, "Not an id"),
+  title: z.string().max(PLAN_LIMITS.title),
+  trackerId: planId.nullable(),
+  startedAt: z.date().nullable(),
+  endsAt: z.date().nullable(),
+  lengthSec: z.number().int().min(0).max(PLAN_LIMITS.focusSec),
+  restSec: z.number().int().min(0).max(PLAN_LIMITS.restSec),
+  pausedAt: z.date().nullable(),
+  answeredAt: z.date().nullable(),
+  closedAt: z.date().nullable(),
+  countedAt: z.date().nullable(),
+  deletedAt: z.date().nullable(),
+});
+export type FocusFields = z.infer<typeof focusFieldsSchema>;
+
+export const focusSchema = focusFieldsSchema.extend({
+  id: z.string(),
+  createdAt: z.date(),
+});
+
 const changesOf = <T extends z.ZodRawShape>(fields: z.ZodObject<T>) =>
   z.array(changeOf(fields)).max(PLAN_LIMITS.changes).default([]);
 
@@ -132,6 +158,7 @@ export const syncInputSchema = z.object({
   todos: changesOf(todoFieldsSchema),
   trackers: changesOf(trackerFieldsSchema),
   entries: changesOf(trackerEntryFieldsSchema),
+  sessions: changesOf(focusFieldsSchema),
 });
 export type SyncInput = z.infer<typeof syncInputSchema>;
 
@@ -142,6 +169,7 @@ export const syncOutputSchema = z.object({
   todos: z.array(todoSchema),
   trackers: z.array(trackerSchema),
   entries: z.array(trackerEntrySchema),
+  sessions: z.array(focusSchema),
 });
 
 /** A list behind a link: what is to be done, and nothing about who did what. */

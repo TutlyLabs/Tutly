@@ -5,6 +5,7 @@ import { Prisma } from "@tutly/db/client";
 import { addDays, dayKeyOf } from "@tutly/utils/engagement";
 
 import type {
+  FocusFields,
   TodoFields,
   TrackerEntryFields,
   TrackerFields,
@@ -81,6 +82,7 @@ const NO_TODO: TodoFields = {
   minutes: null,
   repeat: null,
   order: 0,
+  trackerId: null,
   doneAt: null,
   deletedAt: null,
 };
@@ -260,6 +262,69 @@ export const entryTable: Table<TrackerEntryFields> = {
   },
 };
 
+const NO_SESSION: FocusFields = {
+  forId: "",
+  title: "",
+  trackerId: null,
+  startedAt: null,
+  endsAt: null,
+  lengthSec: 0,
+  restSec: 0,
+  pausedAt: null,
+  answeredAt: null,
+  closedAt: null,
+  countedAt: null,
+  deletedAt: null,
+};
+const asSessions = rowsAs(NO_SESSION);
+const sessionData = ({ fields, ...row }: NewRow<FocusFields>) => ({
+  ...row,
+  ...fields,
+});
+
+export const sessionTable: Table<FocusFields> = {
+  empty: NO_SESSION,
+  isWhole: (_, { startedAt, endsAt }) => startedAt !== null && endsAt !== null,
+  read: async (tx, userId, ids) =>
+    asSessions(
+      await tx.focusSession.findMany({ where: { userId, id: { in: ids } } }),
+    ),
+  newer: async (tx, userId, revision) =>
+    asSessions(
+      await tx.focusSession.findMany({
+        where: { userId, revision: { gt: revision } },
+        orderBy: oldestFirst,
+      }),
+    ),
+  all: async (tx, userId, now) =>
+    asSessions(
+      await tx.focusSession.findMany({
+        where: {
+          userId,
+          deletedAt: null,
+          startedAt: {
+            gte: new Date(now.getTime() - PLAN_LIMITS.sessionDays * DAY_MS),
+          },
+        },
+        orderBy: oldestFirst,
+      }),
+    ),
+  async create(tx, rows) {
+    const kept = await tx.focusSession.count({
+      where: { userId: rows[0]?.userId, deletedAt: null },
+    });
+    limit(kept + rows.length, PLAN_LIMITS.sessions, "focus sessions");
+    await tx.focusSession.createMany({ data: rows.map(sessionData) });
+  },
+  async update(tx, row) {
+    const { userId, id } = row;
+    await tx.focusSession.update({
+      where: { userId_id: { userId, id } },
+      data: sessionData(row),
+    });
+  },
+};
+
 /**
  * Forgets deleted rows once every device has heard of it. The latest row of a
  * student stays in each table, because the next revision counts on from it.
@@ -270,6 +335,7 @@ export async function forgetDeleted(db: Db, now: Date): Promise<number> {
     Prisma.sql`"Todo"`,
     Prisma.sql`"Tracker"`,
     Prisma.sql`"TrackerEntry"`,
+    Prisma.sql`"FocusSession"`,
   ];
   let count = 0;
   for (const table of tables) {
