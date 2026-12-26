@@ -19,6 +19,7 @@ import { SidePanels } from "./SidePanels";
 import { TodayPageSkeleton } from "./TodayPageSkeleton";
 import { TodayView } from "./TodayView";
 import { useLeaving } from "./use-list";
+import { useOfflineHome } from "./use-offline-home";
 import { useWeek, WeekNav, WeekView } from "./WeekView";
 
 const VIEWS = ["today", "week", "later"] as const;
@@ -42,6 +43,7 @@ function useView() {
 
 /** The home of a student: what the courses ask for, and own todos. */
 export default function TodayPage() {
+  useOfflineHome();
   const { user } = useAuthSession();
   const [view, setView] = useView();
   const now = useNow();

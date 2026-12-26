@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { authClient } from "@/server/auth/client";
+import { forgetSession } from "@/lib/auth/offline-session";
 import { clearBearerToken } from "@/lib/bearer-token";
 import { setBiometricLockEnabled } from "@/lib/biometric";
 import { resetCrispSession } from "@/components/Crisp";
@@ -27,6 +28,7 @@ export function useLogout() {
       pushToken.clear();
     }
     clearBearerToken();
+    forgetSession();
     await setBiometricLockEnabled(false);
     queryClient.clear();
     resetCrispSession();
