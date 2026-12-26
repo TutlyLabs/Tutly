@@ -220,7 +220,7 @@ export function HandedIn({ results }: { results: Results }) {
             : [{ name: "Hand-ins each", value: average.handIns }]),
         ]}
       />
-      {missing > 0 && !results.isOnlyPractice && (
+      {missing > 0 && (
         <Button
           variant="secondary"
           className={WIDE}
