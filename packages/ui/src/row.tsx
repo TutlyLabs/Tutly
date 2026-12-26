@@ -26,7 +26,7 @@ export function Row({
   /** A RowMark, a PersonAvatar or a logo. */
   lead?: React.ReactNode;
   title: React.ReactNode;
-  /** A list, or a single one. They are set apart by a dot. */
+  /** A list, set apart by dots, or a sentence, which may take two lines. */
   facts?: React.ReactNode;
   className?: string;
   children?: React.ReactNode;
@@ -39,8 +39,14 @@ export function Row({
       {lead}
       <div className="min-w-0 flex-1">
         <p className="text-item truncate">{title}</p>
-        {facts && (
-          <Parts className="text-muted-foreground text-small">{facts}</Parts>
+        {typeof facts === "string" ? (
+          <p className="text-muted-foreground text-small line-clamp-2">
+            {facts}
+          </p>
+        ) : (
+          facts && (
+            <Parts className="text-muted-foreground text-small">{facts}</Parts>
+          )
         )}
       </div>
       {children}

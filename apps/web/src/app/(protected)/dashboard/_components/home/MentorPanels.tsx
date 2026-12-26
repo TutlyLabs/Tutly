@@ -3,6 +3,7 @@ import { Play } from "lucide-react";
 import { toast } from "sonner";
 
 import { PanelLink } from "@/components/learn/PanelLink";
+import { hasName } from "@/lib/class-names";
 import { capital, dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
@@ -19,7 +20,7 @@ const attendanceHref = (courseId: string, classId: string) =>
 
 /** How many of the own students were in the last class. */
 export function LastClass({ last }: { last: NonNullable<Present["last"]> }) {
-  const { id, course, title, heldAt, students, present, early } = last;
+  const { id, course, title, number, heldAt, students, present, early } = last;
   const parts = [
     { name: "Present", count: present, look: "bg-foreground" },
     { name: "Left early", count: early, look: "bg-foreground/45" },
@@ -34,7 +35,8 @@ export function LastClass({ last }: { last: NonNullable<Present["last"]> }) {
       }
     >
       <p className="text-muted-foreground text-small -mt-1.5">
-        {capital(dayName(heldAt))}
+        {hasName(title) && number && `Class ${number}, `}
+        {hasName(title) && number ? dayName(heldAt) : capital(dayName(heldAt))}
       </p>
       <div aria-hidden className="mt-4 flex h-3 gap-0.5">
         {parts
@@ -141,7 +143,13 @@ export function PresentLines({ classes }: { classes: Held[] }) {
   const shown = pointed === undefined ? undefined : classes[pointed];
   return (
     <Panel title={`Present, last ${classes.length} classes`}>
-      <div aria-hidden className="relative mt-5 h-24 pr-19">
+      <div aria-hidden className="relative mt-8 h-24 pr-23">
+        <b
+          style={{ top: `${y(mine[0]!)}%` }}
+          className="absolute left-0 -translate-y-6 text-[0.8125rem] leading-tight font-semibold"
+        >
+          {mine[0]}%
+        </b>
         <div
           className="relative h-full"
           onPointerLeave={() => setPointed(undefined)}
@@ -183,7 +191,7 @@ export function PresentLines({ classes }: { classes: Held[] }) {
           <span
             key={name}
             style={{ top: `${at}%` }}
-            className="text-muted-foreground absolute right-0 w-17 -translate-y-1/2 text-[0.8125rem] leading-tight"
+            className="text-muted-foreground absolute right-0 w-21 -translate-y-1/2 text-[0.8125rem] leading-tight whitespace-nowrap"
           >
             <b className="text-foreground font-semibold">{value}%</b> {name}
           </span>
@@ -191,7 +199,7 @@ export function PresentLines({ classes }: { classes: Held[] }) {
       </div>
       <p
         aria-hidden
-        className="text-muted-foreground text-micro mt-3.5 flex justify-between pr-19"
+        className="text-muted-foreground text-micro mt-3.5 flex justify-between pr-23"
       >
         {shown && pointed !== undefined ? (
           <span className="text-foreground whitespace-nowrap">
