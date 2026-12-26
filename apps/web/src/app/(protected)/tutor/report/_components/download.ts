@@ -8,6 +8,7 @@ export type ReportStudent = RouterOutputs["reports"]["file"][number];
 const HEAD = [
   "Name",
   "Roll number",
+  "Section",
   "Mentor",
   "Attended",
   "Classes",
@@ -21,6 +22,7 @@ const HEAD = [
 export const rowOf = (student: ReportStudent) => [
   student.person.name,
   student.person.username,
+  student.section,
   student.mentor?.name ?? null,
   student.attended,
   student.held,

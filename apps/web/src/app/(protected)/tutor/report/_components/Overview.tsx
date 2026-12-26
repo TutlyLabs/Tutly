@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 
 import { ShareBar } from "@/components/teach/ShareBar";
 import { hasName } from "@/lib/class-names";
@@ -13,10 +13,12 @@ import { Button } from "@tutly/ui/button";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { OutOf, Panel } from "@tutly/ui/panel";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
+import { RowMark } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 import { cn } from "@tutly/utils";
 import { classTitle } from "@tutly/utils/titles";
 
+import { GroupRow, GroupTable } from "./GroupTable";
 import { reportHref } from "./hrefs";
 import { ReportSkeleton } from "./ReportSkeleton";
 
@@ -29,8 +31,17 @@ const HEAD = "text-muted-foreground border-line border-b pb-2 text-[0.8125rem]";
 
 const percent = (value: number | null) => (value === null ? "" : `${value}%`);
 
-export function Overview({ courseId }: { courseId: string }) {
-  const { data, isError, refetch } = api.reports.course.useQuery({ courseId });
+export function Overview({
+  courseId,
+  section,
+}: {
+  courseId: string;
+  section?: string;
+}) {
+  const { data, isError, refetch } = api.reports.course.useQuery({
+    courseId,
+    section,
+  });
   if (!data) {
     return isError ? (
       <LoadError onRetry={() => void refetch()} />
@@ -49,8 +60,13 @@ export function Overview({ courseId }: { courseId: string }) {
     <>
       <Numbers report={data} />
       <Attendance classes={data.classes} />
+      <Sections courseId={courseId} sections={data.sections} />
       <Assignments report={data} />
-      <MentorGroups courseId={courseId} mentors={data.mentors} />
+      <MentorGroups
+        courseId={courseId}
+        section={section}
+        mentors={data.mentors}
+      />
     </>
   );
 }
@@ -265,12 +281,48 @@ function Assignments({
   );
 }
 
+function Sections({
+  courseId,
+  sections,
+}: {
+  courseId: string;
+  sections: Report["sections"];
+}) {
+  if (sections.length === 0) return null;
+  return (
+    <Section title="Sections">
+      <GroupTable label="Sections" first="Section">
+        {sections.map(({ name, students, ...numbers }) => (
+          <GroupRow
+            key={name ?? ""}
+            lead={
+              <RowMark className="text-sm font-medium">
+                {name === null ? <Users aria-hidden /> : name.slice(0, 2)}
+              </RowMark>
+            }
+            title={name === null ? "Without a section" : `Section ${name}`}
+            detail={plural(students, "student")}
+            href={
+              name === null
+                ? undefined
+                : reportHref(courseId, "overview", { section: name })
+            }
+            numbers={numbers}
+          />
+        ))}
+      </GroupTable>
+    </Section>
+  );
+}
+
 /** By name, never by how well a group does. */
 function MentorGroups({
   courseId,
+  section,
   mentors,
 }: {
   courseId: string;
+  section?: string;
   mentors: Report["mentors"];
 }) {
   if (!mentors?.length) return null;
@@ -291,7 +343,10 @@ function MentorGroups({
           <Link
             key={person.id}
             role="row"
-            href={reportHref(courseId, "students", person.username)}
+            href={reportHref(courseId, "students", {
+              mentor: person.username,
+              section,
+            })}
             className={cn(
               GRID,
               "group border-line border-b py-3 last:border-b-0",

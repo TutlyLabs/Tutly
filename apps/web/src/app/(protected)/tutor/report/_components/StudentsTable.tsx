@@ -14,6 +14,7 @@ import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Pagination } from "@tutly/ui/pagination";
 import { OutOf } from "@tutly/ui/panel";
+import { Parts } from "@tutly/ui/parts";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { TabRow } from "@tutly/ui/tab-row";
 import { cn } from "@tutly/utils";
@@ -30,7 +31,13 @@ const GRID =
   "grid items-center gap-x-4 grid-cols-[minmax(0,1fr)_6.5rem_1rem] lg:grid-cols-[minmax(0,1fr)_9rem_9rem_5.5rem_4rem_7.5rem_1rem]";
 const WIDE = "max-lg:hidden";
 
-export function StudentsTable({ courseId }: { courseId: string }) {
+export function StudentsTable({
+  courseId,
+  section,
+}: {
+  courseId: string;
+  section?: string;
+}) {
   const router = useRouter();
   const mentorUsername = useSearchParams().get("mentor") ?? undefined;
   const [group, setGroup] = useState<Group>("ALL");
@@ -41,7 +48,7 @@ export function StudentsTable({ courseId }: { courseId: string }) {
   const limit = showsAll ? ALL_ROWS : FIRST_ROWS;
   const { data, isError, isPlaceholderData, refetch } =
     api.reports.students.useQuery(
-      { courseId, group, mentorUsername, search, page, limit },
+      { courseId, section, group, mentorUsername, search, page, limit },
       { placeholderData: keepPreviousData },
     );
   if (!data) {
@@ -94,7 +101,9 @@ export function StudentsTable({ courseId }: { courseId: string }) {
           variant="secondary"
           className="mb-3"
           aria-label={`Show all, not only the group of ${mentor}`}
-          onClick={() => router.replace(reportHref(courseId, "students"))}
+          onClick={() =>
+            router.replace(reportHref(courseId, "students", { section }))
+          }
         >
           Group of {mentor}
           <X />
@@ -133,6 +142,7 @@ export function StudentsTable({ courseId }: { courseId: string }) {
               key={student.person.id}
               courseId={courseId}
               student={student}
+              showsSection={!section}
             />
           ))}
         </div>
@@ -161,11 +171,15 @@ export function StudentsTable({ courseId }: { courseId: string }) {
 
 function StudentRow({
   courseId,
-  student: { person, mentor, attended, held, handedIn, work, points, lastHere },
+  student,
+  showsSection,
 }: {
   courseId: string;
   student: Student;
+  showsSection: boolean;
 }) {
+  const { person, mentor, attended, held, handedIn, work, points, lastHere } =
+    student;
   return (
     <Link
       role="row"
@@ -178,9 +192,10 @@ function StudentRow({
           <span className="text-item block truncate underline-offset-4 group-hover:underline">
             {person.name}
           </span>
-          <span className="text-muted-foreground text-small block truncate">
+          <Parts className="text-muted-foreground text-small">
             {person.username}
-          </span>
+            {showsSection && student.section && `Section ${student.section}`}
+          </Parts>
         </span>
       </span>
       <span

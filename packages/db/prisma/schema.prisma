@@ -569,6 +569,9 @@ model EnrolledUsers {
   mentorUsername String?
   mentor         User?   @relation(name: "mentor", fields: [mentorUsername], references: [username])
 
+  /// "A" or "Morning". Everybody shares the classes, reports can be split by it.
+  section String?
+
   startDate DateTime  @default(now())
   endDate   DateTime?
 

@@ -1,10 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ChevronDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
-import { groupCourses } from "@/lib/batches";
 import { useCan } from "@/lib/permissions/client";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -12,14 +11,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { TabRow } from "@tutly/ui/tab-row";
 import { toast } from "@tutly/ui/toast";
 
+import { CourseChoice } from "./CourseChoice";
 import { saveCsv, savePdf } from "./download";
 import type { ReportTab } from "./hrefs";
 import { reportHref } from "./hrefs";
@@ -30,10 +28,12 @@ import { StudentsTable } from "./StudentsTable";
 
 export function ReportsPage({
   chosen,
+  chosenSection,
   tab,
 }: {
   /** From the address. Without it the course with the most students. */
   chosen: string | null;
+  chosenSection: string | null;
   tab: ReportTab;
 }) {
   const router = useRouter();
@@ -62,6 +62,8 @@ export function ReportsPage({
       </div>
     );
   }
+  const section = course.sections.find((name) => name === chosenSection);
+  const key = `${course.id} ${section}`;
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <PhoneTitle>Reports</PhoneTitle>
@@ -69,20 +71,27 @@ export function ReportsPage({
         <TabRow<ReportTab>
           label="Parts of the report"
           value={tab}
-          onChange={(next) => router.replace(reportHref(course.id, next))}
+          onChange={(next) =>
+            router.replace(reportHref(course.id, next, { section }))
+          }
           tabs={[
             { name: "overview", label: "Overview" },
             { name: "students", label: canManage ? "Students" : "Your group" },
           ]}
         />
         <div className="flex min-w-0 flex-wrap gap-2 max-md:w-full max-md:*:flex-1">
-          <CourseMenu
+          <CourseChoice
             courses={courses}
-            courseId={course.id}
-            onChange={(id) => router.replace(reportHref(id, tab))}
+            chosen={{ courseId: course.id, section }}
+            onChange={(next) =>
+              router.replace(
+                reportHref(next.courseId, tab, { section: next.section }),
+              )
+            }
           />
-          <DownloadMenu course={course} />
-          {canManage && tab === "overview" && (
+          <DownloadMenu course={course} section={section} />
+          {/* Their groups go across the sections. */}
+          {canManage && tab === "overview" && !section && (
             <MessageToMentors
               key={course.id}
               course={course}
@@ -92,58 +101,27 @@ export function ReportsPage({
         </div>
       </div>
       {tab === "overview" ? (
-        <Overview key={course.id} courseId={course.id} />
+        <Overview key={key} courseId={course.id} section={section} />
       ) : (
-        <StudentsTable key={course.id} courseId={course.id} />
+        <StudentsTable key={key} courseId={course.id} section={section} />
       )}
     </div>
   );
 }
 
-function CourseMenu({
-  courses,
-  courseId,
-  onChange,
+function DownloadMenu({
+  course,
+  section,
 }: {
-  courses: { id: string; title: string }[];
-  courseId: string;
-  onChange: (courseId: string) => void;
+  course: { id: string; title: string };
+  section?: string;
 }) {
-  if (courses.length < 2) return null;
-  const groups = groupCourses(courses);
-  const all = groups.flatMap((group) => group.courses);
-  const label = all.find(({ id }) => id === courseId)?.label;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="sm" className="max-w-72 min-w-0">
-          <span className="truncate">{label}</span>
-          <ChevronDown aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="max-h-[min(26rem,70dvh)] max-w-[min(26rem,calc(100vw-2rem))] overflow-y-auto"
-      >
-        <DropdownMenuRadioGroup value={courseId} onValueChange={onChange}>
-          {all.map(({ id, title }) => (
-            <DropdownMenuRadioItem key={id} value={id}>
-              <span className="truncate">{title}</span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function DownloadMenu({ course }: { course: { id: string; title: string } }) {
   const utils = api.useUtils();
   const save = async (write: typeof saveCsv | typeof savePdf) => {
     try {
       await write(
-        course.title,
-        await utils.reports.file.fetch({ courseId: course.id }),
+        section ? `${course.title}, section ${section}` : course.title,
+        await utils.reports.file.fetch({ courseId: course.id, section }),
       );
     } catch (error) {
       toast.failed("make the file", error, () => save(write));

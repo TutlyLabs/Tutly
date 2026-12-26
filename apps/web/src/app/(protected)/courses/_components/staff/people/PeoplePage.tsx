@@ -25,6 +25,8 @@ import type { NewRole } from "./AddPeople";
 import { AddPeople } from "./AddPeople";
 import { FirstPeople } from "./FirstPeople";
 import { Mentors } from "./Mentors";
+import type { Moving } from "./SectionDialog";
+import { SectionDialog } from "./SectionDialog";
 import { Students } from "./Students";
 import { WithoutMentor } from "./WithoutMentor";
 
@@ -71,6 +73,7 @@ function People({ course }: { course: CoursePage }) {
   const showsMentors = now === "mentors";
 
   const [adding, setAdding] = useState<NewRole>();
+  const [moving, setMoving] = useState<Moving>();
   const [text, setText] = useState("");
   const search = useDebounce(text.trim(), 300);
   const [showsAll, setShowsAll] = useState(false);
@@ -132,15 +135,24 @@ function People({ course }: { course: CoursePage }) {
             tabs={tabs}
           />
           {!showsMentors && !isNew && (
-            <SearchBox
-              label="Name or roll number"
-              value={text}
-              onChange={(value) => {
-                setText(value);
-                setPage(1);
-              }}
-              className="w-full md:w-62.5"
-            />
+            <div className="flex items-center gap-2 max-md:w-full">
+              <Button
+                variant="secondary"
+                className="max-md:h-11"
+                onClick={() => setMoving({})}
+              >
+                Sections
+              </Button>
+              <SearchBox
+                label="Name or roll number"
+                value={text}
+                onChange={(value) => {
+                  setText(value);
+                  setPage(1);
+                }}
+                className="min-w-0 flex-1 md:w-62.5 md:flex-none"
+              />
+            </div>
           )}
         </div>
       )}
@@ -188,6 +200,11 @@ function People({ course }: { course: CoursePage }) {
         course={course}
         role={adding}
         onClose={() => setAdding(undefined)}
+      />
+      <SectionDialog
+        course={course}
+        moving={moving}
+        onClose={() => setMoving(undefined)}
       />
     </div>
   );

@@ -11,6 +11,7 @@ import { mentorGroup } from "../lib/reports/mentor";
 import { studentsIn } from "../lib/reports/people";
 import { studentReport } from "../lib/reports/student";
 import { courseIdSchema, usernameSchema } from "../schemas/common";
+import { sectionSchema } from "../schemas/course-people";
 import {
   courseReportSchema,
   mentorGroupSchema,
@@ -23,14 +24,16 @@ import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 /** A whole course for those who run it, the own group for a mentor. */
 const staff = permissionProcedure("enrollment", "list")
-  .input(z.object({ courseId: courseIdSchema }))
-  .use(async ({ ctx, input: { courseId }, next }) => {
+  .input(
+    z.object({ courseId: courseIdSchema, section: sectionSchema.optional() }),
+  )
+  .use(async ({ ctx, input: { courseId, section }, next }) => {
     const course = await requireCourseReadAccess(ctx, courseId);
     const user = requireUser(ctx);
     const mentorUsername = canManageCourse(user, course)
       ? undefined
       : user.username;
-    return next({ ctx: { scope: { courseId, mentorUsername } } });
+    return next({ ctx: { scope: { courseId, mentorUsername, section } } });
   });
 
 export const reportsRouter = createTRPCRouter({
