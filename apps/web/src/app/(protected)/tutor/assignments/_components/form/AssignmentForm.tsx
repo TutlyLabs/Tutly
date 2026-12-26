@@ -252,7 +252,7 @@ export function AssignmentForm({
       }}
       className="mx-auto grid max-w-[73.5rem] grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
     >
-      <div className="grid content-start gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
         <div>
           <Label htmlFor={`${id}-title`}>Name</Label>
           <Input
