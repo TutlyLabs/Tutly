@@ -1,8 +1,10 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Role } from "@tutly/db/client";
 import { createLogger } from "@tutly/logger";
 
+import { requireOwnSession } from "../lib/authorization";
 import {
   createSubdomainRecord,
   deleteRecord,
@@ -10,7 +12,16 @@ import {
   getCustomDomainInstructions,
   verifyCustomDomain,
 } from "../lib/cloudflare";
-import { paginationSchema, toPage } from "../schemas/common";
+import {
+  addCollegeAdmin,
+  adminCounts,
+  adminsOf,
+  newAdminPassword,
+  setCollegeAdmin,
+  staffOf,
+} from "../lib/college-admins";
+import { paginationSchema, toPage, userIdSchema } from "../schemas/common";
+import { listedPersonSchema } from "../schemas/people";
 import { createTRPCRouter, superAdminProcedure } from "../trpc";
 
 const logger = createLogger("api:superAdmin");
@@ -82,8 +93,15 @@ export const superAdminRouter = createTRPCRouter({
         ctx.db.organization.count({ where }),
       ]);
 
+      const admins = await adminCounts(
+        ctx.db,
+        organizations.map(({ id }) => id),
+      );
       return {
-        organizations,
+        organizations: organizations.map((organization) => ({
+          ...organization,
+          admins: admins.get(organization.id) ?? 0,
+        })),
         totalCount,
         totalPages: Math.ceil(totalCount / limit),
         currentPage: page,
@@ -108,14 +126,64 @@ export const superAdminRouter = createTRPCRouter({
         });
       }
 
-      return org;
+      const [admins, roles] = await Promise.all([
+        adminsOf(ctx.db, org.id),
+        ctx.db.user.groupBy({
+          by: ["role"],
+          where: { organizationId: org.id },
+          _count: true,
+        }),
+      ]);
+      const people = Object.fromEntries(
+        roles.map(({ role, _count }) => [role, _count]),
+      ) as Partial<Record<Role, number>>;
+      return { ...org, admins, people };
+    }),
+
+  // ─── Who runs a college ──────────────────────────────────────
+  /** Who can become an admin. */
+  listStaff: superAdminProcedure
+    .input(
+      z.object({
+        orgId: z.string(),
+        search: z.string().trim().max(100).optional(),
+        limit: z.number().int().min(1).max(20).default(6),
+      }),
+    )
+    .query(({ ctx, input }) => staffOf(ctx.db, input.orgId, input)),
+
+  setAdmin: superAdminProcedure
+    .input(z.object({ userId: userIdSchema, isAdmin: z.boolean() }))
+    .mutation(({ ctx, input }) => {
+      requireOwnSession(ctx);
+      return setCollegeAdmin(ctx.db, input);
+    }),
+
+  addAdmin: superAdminProcedure
+    .input(
+      z.object({
+        orgId: z.string(),
+        person: listedPersonSchema.omit({ row: true }),
+      }),
+    )
+    .mutation(({ ctx, input }) => {
+      requireOwnSession(ctx);
+      return addCollegeAdmin(ctx.db, input.orgId, input.person);
+    }),
+
+  /** For an admin who cannot sign in. Every open session ends. */
+  newAdminPassword: superAdminProcedure
+    .input(z.object({ userId: userIdSchema }))
+    .mutation(({ ctx, input }) => {
+      requireOwnSession(ctx);
+      return newAdminPassword(ctx.db, input.userId);
     }),
 
   createOrganization: superAdminProcedure
     .input(
       z.object({
         name: z.string().min(1),
-        orgCode: z.string().min(1),
+        orgCode: z.string().trim().min(1).toUpperCase(),
         description: z.string().optional(),
         logo: z.string().optional(),
         website: z.string().optional(),
@@ -154,7 +222,7 @@ export const superAdminRouter = createTRPCRouter({
       const org = await ctx.db.organization.create({
         data: {
           name: input.name,
-          orgCode: input.orgCode.toUpperCase(),
+          orgCode: input.orgCode,
           description: input.description,
           logo: input.logo,
           website: input.website,
@@ -172,12 +240,12 @@ export const superAdminRouter = createTRPCRouter({
     .input(
       z.object({
         orgId: z.string(),
-        name: z.string().min(1).optional(),
+        name: z.string().trim().min(1).optional(),
         description: z.string().optional(),
         logo: z.string().optional(),
-        website: z.string().optional(),
-        contactEmail: z.string().email().optional(),
-        contactPhone: z.string().optional(),
+        website: z.string().nullable().optional(),
+        contactEmail: z.string().email().nullable().optional(),
+        contactPhone: z.string().nullable().optional(),
         status: z
           .enum(["PENDING", "ACTIVE", "SUSPENDED", "ARCHIVED"])
           .optional(),

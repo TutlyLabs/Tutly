@@ -45,7 +45,12 @@ export async function checkList(
 export async function createPeople(
   db: Db,
   organizationId: string,
-  { role, rows }: CreatePeople,
+  {
+    role,
+    rows,
+  }: Omit<CreatePeople, "role"> & {
+    role: CreatePeople["role"] | "ADMIN";
+  },
 ) {
   const checked = await checkList(db, organizationId, rows);
   const wrong = checked.findIndex(({ kind }) => kind !== "new");
