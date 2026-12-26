@@ -1,0 +1,260 @@
+import { randomUUID } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { db } from "@tutly/db";
+import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
+
+import type { Classroom } from "./harness/factories";
+import type { Answer, Known, Procedure } from "./harness/procedures";
+import type { Api } from "./harness/session";
+import { createWorld } from "./harness/engagement";
+import {
+  createClass,
+  createClassroom,
+  createCourse,
+  createUser,
+  enroll,
+} from "./harness/factories";
+import { useFeatureSwitches } from "./harness/feature-switches";
+import {
+  asksFor,
+  call,
+  hasChanged,
+  inputFor,
+  procedures,
+} from "./harness/procedures";
+import { as } from "./harness/session";
+
+/**
+ * A course that students make for themselves is private. This walks through
+ * every procedure of the API, so one that is written later is checked as well.
+ */
+
+/** Asked with an id they know nothing about; none of them reads courses. */
+const ABOUT_OTHER_THINGS = new Set([
+  // One chat, for its members.
+  "chat.getGroupInfo",
+  "chat.getMembers",
+  "chat.getMessages",
+  "chat.getNewMessages",
+  "chat.getPinnedMessages",
+  "chat.search",
+  // One hand-in, project, import, workspace or link.
+  "portfolio.handInProject",
+  "portfolio.run",
+  "submissions.getSubmissionForPlayground",
+  "testRuns.getForSubmission",
+  "userImports.status",
+  "vscode.resolveConfig",
+  "ownCourses.get",
+  "ownCourses.shared",
+  "planner.shared",
+]);
+
+/** The ids of a course, a class and a video, by the names they are asked with. */
+const IDS = ["id", "courseId", "classId", "videoId", "objectId"];
+const LISTS = ["courseIds", "intoCourseIds", "classIds"];
+
+const queries = procedures.filter(({ type }) => type === "query");
+const TITLE = "Zither from the beginning";
+
+useFeatureSwitches("shared");
+
+let room: Classroom;
+let apis: Record<string, Api>;
+let owner: Api;
+/** Everything a caller could know, one set for each meaning of "id". */
+let college: Known[];
+
+beforeAll(async () => {
+  room = await createClassroom();
+  const { organization, course, cls, assignment, student, mentor } = room;
+  const [admin, superAdmin] = await Promise.all([
+    createUser(organization, { role: "ADMIN" }),
+    createUser(null, { role: "SUPER_ADMIN" }),
+  ]);
+  const { switchOn } = await createWorld();
+  await switchOn([...ENGAGEMENT_FEATURES], { courseId: course.id });
+  const people = {
+    instructor: room.instructor,
+    mentor,
+    admin,
+    superAdmin,
+    classmate: room.classmate,
+  };
+  apis = Object.fromEntries(
+    await Promise.all(
+      Object.entries(people).map(async ([name, user]) => [
+        name,
+        await as(user),
+      ]),
+    ),
+  ) as Record<string, Api>;
+  owner = await as(student);
+
+  const known = {
+    courseId: course.id,
+    fromCourseId: course.id,
+    intoCourseIds: [(await createCourse(room.instructor)).id],
+    classId: cls.id,
+    videoId: cls.videoId,
+    assignmentId: assignment.id,
+    attachmentId: assignment.id,
+    organizationId: organization.id,
+    userId: student.id,
+    studentId: student.id,
+    username: student.username,
+    studentUsername: student.username,
+    mentorUsername: mentor.username,
+    from: new Date("2026-01-01"),
+    to: new Date("2027-12-31"),
+    // What somebody would look for.
+    query: TITLE,
+    search: TITLE,
+    q: TITLE,
+  };
+  college = [course, cls, assignment, organization, student].map(({ id }) => ({
+    ...known,
+    id,
+  }));
+  // The group of a mentor is asked for by name.
+  college.push({ ...known, id: course.id, username: mentor.username });
+});
+
+const inputsOf = (procedure: Procedure) => {
+  const inputs = college.map((known) => inputFor(procedure, known));
+  const texts = inputs.map((input) => JSON.stringify(input));
+  return inputs.filter((_, index) => texts.indexOf(texts[index]) === index);
+};
+
+type Walk = Map<string, Answer>;
+
+/** The answers of every query to every person, by "person procedure number". */
+async function walk(): Promise<Walk> {
+  const answers: Walk = new Map();
+  await Promise.all(
+    Object.entries(apis).map(async ([name, api]) => {
+      for (const procedure of queries)
+        for (const [index, input] of inputsOf(procedure).entries())
+          answers.set(
+            `${name} ${procedure.path} ${index}`,
+            await call(api, procedure, input),
+          );
+    }),
+  );
+  return answers;
+}
+
+const changed = (first: Walk, second: Walk, after: Walk) => [
+  ...new Set(
+    [...after]
+      .filter(([key, answer]) =>
+        hasChanged(first.get(key), second.get(key), answer),
+      )
+      .map(([key]) => key.split(" ").slice(0, 2).join(" ")),
+  ),
+];
+
+async function makePersonal() {
+  const { id } = await owner.ownCourses.create({
+    title: TITLE,
+    madeBy: null,
+    perWeek: 3,
+    classes: ["aaaaaaaaaaa", "bbbbbbbbbbb"].map((video) => ({
+      link: `https://youtu.be/${video}`,
+      title: TITLE,
+    })),
+  });
+  const [cls] = await db.class.findMany({
+    where: { courseId: id },
+    orderBy: { createdAt: "asc" },
+  });
+  const { id: classId, videoId } = cls!;
+  await owner.classPage.open({ classId });
+  await owner.videos.saveProgress({ videoId, positionSec: 30 });
+  await owner.classPage.setDone({ classId, done: true });
+  await owner.notes.updateNote({
+    objectId: classId,
+    category: "CLASS",
+    description: TITLE,
+    tags: [],
+  });
+  await owner.ownCourses.share({ courseId: id });
+  return { courseId: id, classId, videoId };
+}
+
+describe("a personal course", () => {
+  it("changes nothing that anybody else can see", async () => {
+    const empty = await walk();
+
+    // The control: a course of the college with the same things in it.
+    const course = await createCourse(room.instructor, { title: TITLE });
+    await createClass(course, { title: TITLE });
+    await enroll(room.student, course, room.mentor);
+    await enroll(room.classmate, course, room.mentor);
+    const first = await walk();
+    expect(changed(empty, empty, first).length).toBeGreaterThan(30);
+
+    const second = await walk();
+    await makePersonal();
+    expect(changed(first, second, await walk())).toEqual([]);
+
+    const answered = new Set(
+      [...second]
+        .filter(([, { kind }]) => kind === "GIVEN")
+        .map(([key]) => key.split(" ")[1]),
+    );
+    const unchecked = queries
+      .map(({ path }) => path)
+      .filter((path) => !answered.has(path) && !ABOUT_OTHER_THINGS.has(path));
+    expect(unchecked, "add what these ask for to `known`").toEqual([]);
+  }, 180_000);
+
+  it("does not exist for anybody who knows its ids", async () => {
+    const { courseId, classId, videoId } = await makePersonal();
+    const real = { courseId, classId, videoId };
+    const none = {
+      courseId: randomUUID(),
+      classId: randomUUID(),
+      videoId: randomUUID(),
+    };
+    const knownOf = (ids: typeof real, id: string): Known => ({
+      ...ids,
+      id,
+      objectId: ids.classId,
+      courseIds: [ids.courseId],
+      intoCourseIds: [ids.courseId],
+      classIds: [ids.classId],
+    });
+    /** The same words for both, so that only what is told apart differs. */
+    const told = (answer: Answer, ids: typeof real) =>
+      Object.values(ids).reduce(
+        (text, id) => text.replaceAll(id, "ID"),
+        JSON.stringify(answer),
+      );
+
+    const asked = procedures.filter((one) => asksFor(one, [...IDS, ...LISTS]));
+    const tellsApart = await Promise.all(
+      Object.entries(apis).map(async ([name, api]) => {
+        const found: string[] = [];
+        for (const procedure of asked)
+          for (const key of ["courseId", "classId", "videoId"] as const) {
+            const answers = [];
+            for (const ids of [real, none]) {
+              const input = inputFor(procedure, knownOf(ids, ids[key]));
+              answers.push(told(await call(api, procedure, input), ids));
+            }
+            if (answers[0] !== answers[1])
+              found.push(`${name} ${procedure.path}`);
+            if (!asksFor(procedure, ["id"])) break;
+          }
+        return found;
+      }),
+    );
+    expect(tellsApart.flat()).toEqual([]);
+    // Nobody has changed or removed it either.
+    const page = await owner.ownCourses.get({ courseId });
+    expect(page).toMatchObject({ title: TITLE, notes: [{ text: TITLE }] });
+    expect(page.classes.map(({ title }) => title)).toEqual([TITLE, TITLE]);
+  }, 180_000);
+});

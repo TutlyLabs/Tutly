@@ -159,6 +159,7 @@ async function holidaysIn(
       course: {
         select: {
           id: true,
+          isPersonal: true,
           createdById: true,
           courseAdmins: { select: { id: true } },
         },

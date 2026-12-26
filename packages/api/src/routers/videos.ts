@@ -16,6 +16,7 @@ import { createLogger, requestIdHeaders } from "@tutly/logger";
 import type { TRPCContext } from "../trpc";
 import {
   canManageCourse,
+  courseAccessSelect,
   isStaff,
   organizationUserFilter,
   requireCourseManageAccess,
@@ -295,14 +296,7 @@ export const videosRouter = createTRPCRouter({
           class: {
             select: {
               courseId: true,
-              course: {
-                select: {
-                  id: true,
-                  createdById: true,
-                  createdBy: { select: { organizationId: true } },
-                  courseAdmins: { select: { id: true } },
-                },
-              },
+              course: { select: courseAccessSelect },
             },
           },
         },
@@ -550,11 +544,14 @@ export const videosRouter = createTRPCRouter({
       const { videoId, ...report } = input;
       const { user } = ctx.session;
       const video = await requireVideoViewAccess(ctx, videoId);
-      if (report.durationSec && isStaff(user)) {
+      if (report.durationSec && (isStaff(user) || video.isPersonal)) {
         await learnLength(ctx.db, user.id, videoId, report.durationSec);
       }
       const saved = await saveProgress(ctx.db, user.id, video, report);
-      recordAct(ctx.db, { type: "video.watched", userId: user.id, videoId });
+      // Nothing is earned with a course that students choose themselves.
+      if (!video.isPersonal) {
+        recordAct(ctx.db, { type: "video.watched", userId: user.id, videoId });
+      }
       return { success: true, doneAt: saved.doneAt };
     }),
 

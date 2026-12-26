@@ -484,6 +484,15 @@ model Course {
   isPublished  Boolean @default(false)
   courseAdmins User[]  @relation("CourseAdmins")
 
+  // Made by students for themselves: private, and never part of the lists,
+  // numbers and reports of the college. See docs/own-courses.md.
+  isPersonal Boolean @default(false)
+  // Whom the videos are from, and how many classes a week.
+  madeBy     String?
+  perWeek    Int?
+  // Behind a link everybody can see the classes.
+  shareKey   String? @unique @db.VarChar(80)
+
   holidays    Holidays[]
   pointEvents PointEvent[]
 

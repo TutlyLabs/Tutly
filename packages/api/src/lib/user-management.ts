@@ -9,6 +9,7 @@ import {
 import type { TRPCContext } from "../trpc";
 import { requireUserInOrganization } from "./authorization";
 import { counted, refuseWhileAttached } from "./deletions";
+import { deleteOwnCourses } from "./own-course/write";
 
 const ADMIN_ROLES = new Set(["ADMIN", "SUPER_ADMIN"]);
 
@@ -53,7 +54,7 @@ export async function deleteUnusedAccount(db: Db, userId: string) {
       select: {
         _count: {
           select: {
-            course: true,
+            course: { where: { isPersonal: false } },
             enrolledUsers: true,
             assignedMentees: true,
             Attendence: true,
@@ -75,7 +76,10 @@ export async function deleteUnusedAccount(db: Db, userId: string) {
   );
 
   try {
-    await db.user.delete({ where: { id: userId } });
+    await db.$transaction(async (tx) => {
+      await deleteOwnCourses(tx, userId);
+      await tx.user.delete({ where: { id: userId } });
+    });
   } catch (error) {
     if (errorCode(error) === "P2003") refuse("other records");
     throw error;

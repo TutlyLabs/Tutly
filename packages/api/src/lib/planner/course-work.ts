@@ -15,6 +15,7 @@ import { endOf } from "../classroom/stage";
 import { activeDaysOf } from "../engagement/activity";
 import { chooseCourse, latestTests, readCourse } from "../home/own-course";
 import { indiaClock } from "../india-time";
+import { ownCourseWork } from "../own-course/today";
 
 /** The weeks one can look back and ahead. */
 const WEEKS = 4;
@@ -231,7 +232,7 @@ const newestFirst = (a: CourseWorkItem, b: CourseWorkItem) =>
   (b.heldAt?.getTime() ?? 0) - (a.heldAt?.getTime() ?? 0);
 
 /**
- * What the courses ask of a student. It is read from the courses each time, so
+ * What the courses ask of a student, their own ones included. It is read from the courses each time, so
  * it is never out of date, and it is short: a list that is too long is closed.
  */
 export async function courseWork(
@@ -259,9 +260,10 @@ export async function courseWork(
       lastDay !== "" &&
       daysBetween(lastDay, today) > POINT_LIMITS.comebackAfterDays,
   };
-  const [live, holidays, own] = await Promise.all([
+  const [live, holidays, personal, own] = await Promise.all([
     liveClasses(db, learner, courses, period),
     holidaysOf(db, learner.organizationId, courses, period),
+    ownCourseWork(db, learner.id, planned, period.from, now),
     Promise.all(
       courses.map((course) =>
         workOfCourse(db, learner, course, planned, period),
@@ -274,6 +276,7 @@ export async function courseWork(
   const items = new Map(
     [
       ...live,
+      ...personal,
       ...own.flatMap(({ shown }) => shown),
       ...[...watch.slice(0, UNDATED_CLASSES), ...work].slice(0, UNDATED),
     ].map((item) => [item.key, item]),
