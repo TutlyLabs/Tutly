@@ -3,6 +3,7 @@
 import {
   ChevronDown,
   ChevronRight,
+  EyeOff,
   FilePlus,
   FolderPlus,
   Lock,
@@ -60,6 +61,7 @@ export default function FileTree() {
   const {
     tree,
     addFile,
+    duplicateFile,
     deleteFile,
     deleteFolder,
     renameFile,
@@ -412,7 +414,6 @@ export default function FileTree() {
               }
               if (action === "duplicate") {
                 const base = target.path;
-                const code = files[base]?.code ?? "";
                 const dot = base.lastIndexOf(".");
                 const next =
                   dot >= 0
@@ -422,7 +423,7 @@ export default function FileTree() {
                   toast.error("Cannot create copy here — path is protected.");
                   return;
                 }
-                addFile(next, code);
+                duplicateFile(base, next);
               }
               if (action === "copy-path")
                 void navigator.clipboard.writeText(target.path);
@@ -484,7 +485,7 @@ function TreeRow({
   setDragOver: (v: string | null) => void;
   activePath: string | null;
 }) {
-  const { files } = useFiles();
+  const { files, hidden } = useFiles();
   const editableScope = useContext(EditableScopeContext);
   const isExpanded = node.type === "folder" && expanded[node.path];
   const isRenaming = renaming?.path === node.path;
@@ -598,6 +599,12 @@ function TreeRow({
           <Lock
             className="text-muted-foreground/70 ml-auto h-3 w-3 shrink-0"
             aria-label="Protected by template"
+          />
+        )}
+        {hidden.has(node.path) && (
+          <EyeOff
+            className="text-muted-foreground/70 ml-auto h-3 w-3 shrink-0"
+            aria-label="Hidden from students"
           />
         )}
       </div>
