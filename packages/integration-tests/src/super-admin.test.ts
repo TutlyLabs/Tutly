@@ -101,9 +101,13 @@ describe("the first admin of a new college", () => {
     });
     const user = await db.user.findUniqueOrThrow({
       where: { username: person.username },
+      select: { role: true, organizationId: true, oneTimePasswordUntil: true },
     });
-    expect(user).toMatchObject({ role: "ADMIN", organizationId: college.id });
-    expect(user.oneTimePasswordUntil).not.toBeNull();
+    expect(user).toEqual({
+      role: "ADMIN",
+      organizationId: college.id,
+      oneTimePasswordUntil: expect.any(Date) as Date,
+    });
     const browser = new Browser();
     expect((await browser.signIn(person.username, oneTimePassword)).ok).toBe(
       true,
