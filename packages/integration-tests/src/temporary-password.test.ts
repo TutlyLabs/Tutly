@@ -40,7 +40,10 @@ describe("temporary passwords", () => {
     await capped.users.setInitialPassword({ newPassword: "my-own-password-1" });
 
     // Now it is a normal account with its own password.
-    const user = await db.user.findUniqueOrThrow({ where: { id: student.id } });
+    const user = await db.user.findUniqueOrThrow({
+      where: { id: student.id },
+      omit: { oneTimePasswordUntil: false },
+    });
     expect(user.oneTimePasswordUntil).toBeNull();
     const back = new Browser();
     expect(
