@@ -181,6 +181,25 @@ describe("one assignment", () => {
     expect(JSON.stringify(one)).not.toContain("__hidden__");
   });
 
+  it("names the work in progress until it is handed in", async () => {
+    const work = await give("Assignment 8", 12);
+    const { id } = await handIn(work, 1);
+    await db.submission.update({
+      where: { id },
+      data: { status: "IN_PROGRESS" },
+    });
+    expect(await oneOf(room.student, work.id)).toMatchObject({
+      hasStarted: true,
+      draftId: id,
+      attempts: [],
+    });
+    await db.submission.update({
+      where: { id },
+      data: { status: "SUBMITTED" },
+    });
+    expect(await oneOf(room.student, work.id)).toMatchObject({ draftId: null });
+  });
+
   it("shows nobody the work of a classmate", async () => {
     const work = await give("Assignment 8", 12);
     await handIn(work, 4, { OTHER: 3 });

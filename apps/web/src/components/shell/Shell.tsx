@@ -56,7 +56,7 @@ function Frame({
     staleTime: 60_000,
   });
   const { data: staffMenu } = api.menu.staff.useQuery(undefined, {
-    enabled: user.role === "INSTRUCTOR",
+    enabled: user.role === "INSTRUCTOR" || user.role === "MENTOR",
     staleTime: 60_000,
   });
   // Nothing is planned in most courses, so students see it only when it is.
@@ -86,6 +86,7 @@ function Frame({
     "/community": unread?.count ?? 0,
     "/assignments": menu?.openWork ?? 0,
     "/tutor/attendance": staffMenu?.withoutAttendance ?? 0,
+    "/tutor/assignments/submissions": staffMenu?.toMark ?? 0,
   };
 
   useEffect(() => {

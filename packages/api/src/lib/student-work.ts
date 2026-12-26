@@ -108,8 +108,20 @@ export function addMarks(points: Point[]) {
 
 interface Attempt {
   status: string;
-  points: Point[];
+  points: (Point & { source?: string | null })[];
+  review?: { status: string } | null;
 }
+
+/**
+ * The tests gave points, but some failed, so a person still looks at it. Must
+ * agree with `IS_MARKED`.
+ */
+export const isLeftToMentor = ({
+  points,
+  review,
+}: Pick<Attempt, "points" | "review">) =>
+  review?.status === "NEEDS_REVIEW" &&
+  points.every(({ category }) => category === "TESTS");
 
 export type WorkStatus =
   | { kind: "todo"; started: boolean }
@@ -123,7 +135,7 @@ export function workStatus(attempts: Attempt[]): WorkStatus {
     return { kind: "todo", started: attempts.length > 0 };
   }
   const [best] = handedIn
-    .filter(({ points }) => points.length > 0)
+    .filter((attempt) => attempt.points.length > 0 && !isLeftToMentor(attempt))
     .map(({ points }) => addMarks(points))
     .sort((a, b) => b.score - a.score);
   return best ? { kind: "marked", ...best } : { kind: "waiting" };

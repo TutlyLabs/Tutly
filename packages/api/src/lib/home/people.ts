@@ -1,7 +1,7 @@
 import type { Db } from "@tutly/db";
 
 import type { People, Questions } from "../../schemas/home";
-import { IS_EVALUATED } from "../assignment-lists";
+import { IS_MARKED } from "../marked";
 import { MISSED_IN_A_ROW, studentNeeds } from "./needs";
 import { PERSON } from "./own-course";
 
@@ -32,7 +32,7 @@ export function unmarkedByMentor(db: Db, courseIds: string[], now: Date) {
     from "EnrolledUsers" e
     join submission s on s."enrolledUserId" = e.id and s.status = 'SUBMITTED'
     where e."courseId" = any(${courseIds}::text[])
-      and e."mentorUsername" is not null and not ${IS_EVALUATED}
+      and e."mentorUsername" is not null and not ${IS_MARKED}
     group by e."mentorUsername"`;
 }
 

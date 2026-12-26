@@ -2,9 +2,9 @@ import type { Db } from "@tutly/db";
 
 import type { Groups, Present, ToMark } from "../../schemas/home";
 import type { Group } from "./mentor-needs";
-import { IS_EVALUATED } from "../assignment-lists";
 import { attendanceClass } from "../attendance-class";
 import { numbersOf } from "../class-numbers";
+import { IS_MARKED } from "../marked";
 import { readTestNames } from "../test-names";
 import { oldPileUntil, unmarkedByMentor } from "./people";
 
@@ -86,7 +86,7 @@ export async function workToMark(
       where e."courseId" = ${courseId}
         and e."mentorUsername" = ${mentorUsername}
         and s."submissionDate" >= ${oldPileUntil(now)}
-        and not ${IS_EVALUATED}
+        and not ${IS_MARKED}
       order by s."submissionDate" desc, s.id limit ${SHOWN_WORK}`,
   ]);
   const pile = piles.find((row) => row.mentorUsername === mentorUsername);
