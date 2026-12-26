@@ -342,6 +342,10 @@ model Room {
   soundAt    DateTime?
   /// Who was taken out stays out, with every link.
   outIds     String[]  @default([])
+  /// Everybody who has gone, to find the rooms they can still report from.
+  goneIds    String[]  @default([])
+
+  @@index([goneIds], type: Gin)
 }
 
 model GroupMember {

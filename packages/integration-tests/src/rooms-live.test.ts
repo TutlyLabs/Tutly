@@ -147,6 +147,18 @@ describe("an open page of a room", () => {
     pages[0]!.hangUp();
   });
 
+  it("is one of five at most for each person", () => {
+    const { all } = servers(1);
+    const own = Array.from({ length: 6 }, () => page(all[0]!, ana));
+    const other = page(all[0]!, kab);
+    expect(own.map((one) => one.isClosed())).toEqual([
+      true,
+      ...Array.from({ length: 5 }, () => false),
+    ]);
+    expect(other.isClosed()).toBe(false);
+    for (const { hangUp } of [...own, other]) hangUp();
+  });
+
   it("is closed when its server stops, and after a while", () => {
     vi.useFakeTimers({
       toFake: ["Date", "setInterval", "clearInterval", "setTimeout"],

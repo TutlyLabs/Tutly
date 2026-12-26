@@ -12,6 +12,8 @@ const SIGN_MS = 60_000;
 /** Proxies close a connection on which nothing is said. */
 const PING_MS = 25_000;
 const LOOK_MS = 1_000;
+/** Pages of one person, on all their devices that reach this server. */
+const MOST_PAGES = 5;
 /** After that a page asks again, with a session that is checked again. */
 const LONGEST_MS = 15 * 60_000;
 
@@ -58,6 +60,10 @@ export class LiveRooms {
   ): () => void {
     const now = Date.now();
     const line = { roomId, userId, send, close, since: now, heardAt: now };
+    // In the order they were opened.
+    const own = [...this.lines].filter((one) => one.userId === userId);
+    for (const old of own.slice(0, Math.max(0, own.length + 1 - MOST_PAGES)))
+      old.close();
     this.lines.add(line);
     if (this.lines.size === 1) this.begin();
     send(wordsOf("room"));
