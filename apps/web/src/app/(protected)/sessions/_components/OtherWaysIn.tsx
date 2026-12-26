@@ -64,19 +64,18 @@ export function OtherWaysIn({ isViewing }: { isViewing: boolean }) {
         }),
       linkProblem(""),
     );
-  const remove = ({ id, name }: Service) =>
+  const remove = (accountId: string, { name }: Service) =>
     run(
-      () => authClient.unlinkAccount({ providerId: id }),
+      () => authClient.unlinkAccount({ accountId }),
       `Not removed. Choose a password first, so that you can still get in without ${name}.`,
     );
 
   const isOn = { google: google.data, github: github.data };
   const accounts = query.data?.accounts ?? [];
-  const isConnected = ({ id }: Service) =>
-    accounts.some(({ providerId }) => providerId === id);
-  const services = SERVICES.filter(
-    (service) => Boolean(isOn[service.id]) || isConnected(service),
-  );
+  const services = SERVICES.map((service) => ({
+    service,
+    account: accounts.find(({ providerId }) => providerId === service.id),
+  })).filter(({ service, account }) => account ?? isOn[service.id]);
   if (services.length === 0) return null;
 
   return (
@@ -85,7 +84,7 @@ export function OtherWaysIn({ isViewing }: { isViewing: boolean }) {
         <RowsSkeleton rows={services.length} />
       ) : (
         <Rows>
-          {services.map((service) => (
+          {services.map(({ service, account }) => (
             <Row
               key={service.id}
               lead={
@@ -99,21 +98,21 @@ export function OtherWaysIn({ isViewing }: { isViewing: boolean }) {
                 </span>
               }
               title={service.name}
-              facts={isConnected(service) ? "Connected" : "Not connected"}
+              facts={account ? "Connected" : "Not connected"}
             >
               {!isViewing && (
                 <Button
                   variant="secondary"
                   size="sm"
                   disabled={isBusy}
-                  aria-label={`${isConnected(service) ? "Remove" : "Connect"} ${service.name}`}
+                  aria-label={`${account ? "Remove" : "Connect"} ${service.name}`}
                   onClick={() =>
-                    void (isConnected(service)
-                      ? remove(service)
+                    void (account
+                      ? remove(account.id, service)
                       : connect(service))
                   }
                 >
-                  {isConnected(service) ? "Remove" : "Connect"}
+                  {account ? "Remove" : "Connect"}
                 </Button>
               )}
             </Row>
