@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowUp, ChevronRight } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 
+import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { useHeading } from "@/components/shell/heading";
 import type { AssistantModel } from "@/lib/assistant-model";
 import { assistantModel, modelToUse } from "@/lib/assistant-model";
@@ -16,7 +17,8 @@ import { EmptyState } from "@tutly/ui/empty-state";
 import { cn } from "@tutly/utils";
 
 import type { Exchange } from "./history";
-import { contextOf, foundWords, problemOf } from "./history";
+import { contextOf, problemOf } from "./history";
+import { lookedAt } from "./looked-at";
 
 const MarkdownPreview = dynamic(() => import("@/components/MarkdownPreview"), {
   loading: () => <Waiting />,
@@ -58,7 +60,9 @@ const NoKey = () => (
       </Button>
     }
   >
-    It answers questions about your courses with a Gemini key of your own.
+    It answers questions about your courses with a Gemini key of your own. Your
+    questions and what they find, with names and marks of students, then go to
+    Google.
   </EmptyState>
 );
 
@@ -189,6 +193,8 @@ function ExchangeView({
   onRetry: () => void;
   onAsk: (question: string) => void;
 }) {
+  const { user } = useAuthSession();
+  const source = user && lookedAt(query, found, user.id);
   return (
     <section aria-label={question} className="flex flex-col gap-3">
       <p className="bg-soft max-w-[85%] self-end rounded-[1rem_0.375rem_1rem_1rem] px-3.5 py-2.25 break-words whitespace-pre-wrap">
@@ -223,20 +229,10 @@ function ExchangeView({
             className={ANSWER}
           />
         )}
-        {query && (answer ?? error) && (
-          <details className="group text-muted-foreground mt-3 text-[0.84375rem]">
-            <summary className="hover:text-foreground flex w-fit cursor-pointer list-none items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
-              <ChevronRight
-                className="size-4 transition-transform duration-150 group-open:rotate-90"
-                aria-hidden
-              />
-              How this was found
-              {found !== null && `, ${foundWords(found)}`}
-            </summary>
-            <pre className="bg-panel mt-2 overflow-x-auto rounded-xl p-3.5 font-mono text-xs leading-[1.5]">
-              {query}
-            </pre>
-          </details>
+        {answer !== null && source && (
+          <p className="text-muted-foreground mt-3 text-[0.84375rem]">
+            {source}
+          </p>
         )}
       </div>
     </section>
