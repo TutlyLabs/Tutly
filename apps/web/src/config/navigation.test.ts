@@ -84,7 +84,7 @@ describe("getNavigation", () => {
       "Leaderboard",
       "Community",
       "Notes",
-      "Drive",
+      "Files",
       "Downloads",
     ]);
     expect(getAccountLinks("INSTRUCTOR")).toHaveLength(1);
