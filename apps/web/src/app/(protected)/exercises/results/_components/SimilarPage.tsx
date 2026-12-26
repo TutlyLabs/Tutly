@@ -134,7 +134,7 @@ function SideBySide({ group }: { group: SimilarGroup }) {
     );
   return (
     <>
-      <PhoneTabs
+      <PhoneTabs<"0" | "1">
         label="Whose code"
         value={side}
         onChange={setSide}
