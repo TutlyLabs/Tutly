@@ -133,6 +133,7 @@ export const testRunsRouter = createTRPCRouter({
           serviceConnectionId: input.serviceConnectionId ?? null,
           provider: input.provider,
           trigger: SELF_REPORTED_TEST_TRIGGER,
+          triggeredByUserId: ctx.session.user.id,
           status,
           visiblePassed: score.passed,
           visibleTotal: score.total,

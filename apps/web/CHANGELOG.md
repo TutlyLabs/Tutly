@@ -1,5 +1,13 @@
 # web
 
+## 4.14.1
+
+### Patch Changes
+
+- [#377](https://github.com/TutlyLabs/Tutly/pull/377) [`856beac`](https://github.com/TutlyLabs/Tutly/commit/856beac33407cccb9bd1731a3f23430395f6ed7d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - A new version of the runner can be compared with the one before: `src/compare.ts` runs the newest hand-ins again and shows where the results differ, how long they take and how much memory they need. It changes nothing.
+
+- [#371](https://github.com/TutlyLabs/Tutly/pull/371) [`6d96974`](https://github.com/TutlyLabs/Tutly/commit/6d969741c2632498bd130816a1a01d6d010f7bfc) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Keep the text of deleted chat messages on the server. Members still see that a message was deleted.
+
 ## 4.14.0
 
 ### Minor Changes

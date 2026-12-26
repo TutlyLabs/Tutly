@@ -335,7 +335,7 @@ describe("engagement API against a real database", () => {
       });
     });
 
-    it("are only compared where points are on", async () => {
+    it("are only compared where points or the streak are on", async () => {
       const student = await world.addStudent();
       const cls = await world.addClass(ist(MONDAY));
       const reads = vi.fn();
@@ -371,8 +371,11 @@ describe("engagement API against a real database", () => {
       expect(reads).toHaveBeenCalledTimes(1);
       const place = { courseId: world.courseId };
       await world.switchOn(["engagement.points"], place, false);
+      await save("Closures remember where they were made, and when");
+      expect(reads).toHaveBeenCalledTimes(2);
+      await world.switchOn(["engagement.streak"], place, false);
       await save("Closures remember where they were made, and why");
-      expect(reads).toHaveBeenCalledTimes(1);
+      expect(reads).toHaveBeenCalledTimes(2);
       expect(
         await db.notes.findFirst({ where: { objectId: cls.id } }),
       ).toMatchObject({ description: expect.stringContaining("and why") });
@@ -461,6 +464,45 @@ describe("engagement API against a real database", () => {
       expect(
         after.earned.filter((badge) => badge.isSeen).map((badge) => badge.id),
       ).toEqual(["first"]);
+    });
+
+    it("show on the profile, the latest first, as long as they are on", async () => {
+      const student = await world.addStudent();
+      const classmate = await world.addStudent();
+      const day = (of: string) => ({
+        count: 1,
+        at: `2026-12-${of}T06:00:00.000Z`,
+        course: null,
+        isSeen: true,
+      });
+      await db.profile.create({
+        data: {
+          userId: student.id,
+          badges: { first: day("01"), late: day("05"), top: day("03") },
+        },
+      });
+      const shown = async () => {
+        const page = await callAs(classmate).users.getPublicProfile({
+          username: student.username,
+        });
+        return "badges" in page ? page.badges : null;
+      };
+      expect(await shown()).toEqual([
+        { id: "top", count: 1 },
+        { id: "first", count: 1 },
+      ]);
+
+      await callAs(student).profile.setHiddenSections({
+        sections: ["activity"],
+      });
+      expect(await shown()).toEqual([]);
+      await callAs(student).profile.setHiddenSections({ sections: [] });
+      await world.switchOn(
+        ["engagement.badges"],
+        { courseId: world.courseId },
+        false,
+      );
+      expect(await shown()).toEqual([]);
     });
 
     it("are only for students of a course that uses them", async () => {

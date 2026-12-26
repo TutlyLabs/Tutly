@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 
 import { Navigate } from "@/components/auth/Navigate";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { SearchBox } from "@/components/teach/SearchBox";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
@@ -22,6 +23,7 @@ import { CourseTabs, CourseTop } from "../CourseTop";
 import type { CoursePage } from "../StaffCourse";
 import type { NewRole } from "./AddPeople";
 import { AddPeople } from "./AddPeople";
+import { FirstPeople } from "./FirstPeople";
 import { Mentors } from "./Mentors";
 import { Students } from "./Students";
 import { WithoutMentor } from "./WithoutMentor";
@@ -43,12 +45,12 @@ type ListName = (typeof LISTS)[number]["name"] | "mentors";
 
 export default function PeoplePage({ courseId }: { courseId: string }) {
   useHeading("Courses", "/courses");
-  const { data, isError, refetch } = api.staffCourses.page.useQuery({
+  const { data, error, refetch } = api.staffCourses.page.useQuery({
     courseId,
   });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <CourseSkeleton />
     );
@@ -87,6 +89,8 @@ function People({ course }: { course: CoursePage }) {
     );
 
   const role = showsMentors ? "MENTOR" : "STUDENT";
+  const isNew = course.students === 0;
+  const hasNobody = isNew && course.mentors === 0;
   const tabs = [
     ...LISTS.map(({ name, label, group }) => ({
       name: name as ListName,
@@ -98,44 +102,51 @@ function People({ course }: { course: CoursePage }) {
     const isAlways = name === "students" || name === "mentors";
     return isAlways || name === now || (count ?? 0) > 0;
   });
+  const isFirst = hasNobody || (isNew && !showsMentors);
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <CourseTop course={course}>
-        <Button
-          // The filled button there is the one that gives them a mentor.
-          variant={now === "no-mentor" ? "secondary" : "default"}
-          onClick={() => setAdding(role)}
-        >
-          <Plus />
-          {showsMentors ? "Add a mentor" : "Add students"}
-        </Button>
+        {!isFirst && (
+          <Button
+            // The filled button there is the one that gives them a mentor.
+            variant={now === "no-mentor" ? "secondary" : "default"}
+            onClick={() => setAdding(role)}
+          >
+            <Plus />
+            {showsMentors ? "Add a mentor" : "Add students"}
+          </Button>
+        )}
       </CourseTop>
       <CourseTabs course={course} now="people" />
-      <div className="mb-3 flex min-h-10.5 flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <TabRow<ListName>
-          quiet
-          label="Which people"
-          value={now}
-          onChange={(name) => {
-            setPage(1);
-            setShowsAll(false);
-            router.replace(`/courses/manage?id=${courseId}&show=${name}`);
-          }}
-          tabs={tabs}
-        />
-        {!showsMentors && course.students > 0 && (
-          <SearchBox
-            label="Name or roll number"
-            value={text}
-            onChange={(value) => {
-              setText(value);
+      {!hasNobody && (
+        <div className="mb-3 flex min-h-10.5 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <TabRow<ListName>
+            quiet
+            label="Which people"
+            value={now}
+            onChange={(name) => {
               setPage(1);
+              setShowsAll(false);
+              router.replace(`/courses/manage?id=${courseId}&show=${name}`);
             }}
-            className="w-full md:w-62.5"
+            tabs={tabs}
           />
-        )}
-      </div>
-      {showsMentors ? (
+          {!showsMentors && !isNew && (
+            <SearchBox
+              label="Name or roll number"
+              value={text}
+              onChange={(value) => {
+                setText(value);
+                setPage(1);
+              }}
+              className="w-full md:w-62.5"
+            />
+          )}
+        </div>
+      )}
+      {isFirst ? (
+        <FirstPeople needsMentors={hasNobody} onAdd={setAdding} />
+      ) : showsMentors ? (
         <Mentors courseId={courseId} onAdd={() => setAdding("MENTOR")} />
       ) : !data ? (
         isError ? (
@@ -149,9 +160,7 @@ function People({ course }: { course: CoursePage }) {
             ? `Nobody here is called “${search}”.`
             : now === "no-mentor"
               ? "Everybody has a mentor."
-              : now === "students"
-                ? "Nobody is in this course yet."
-                : "Nobody here."}
+              : "Nobody here."}
         </p>
       ) : now === "no-mentor" ? (
         <WithoutMentor

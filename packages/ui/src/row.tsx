@@ -41,7 +41,7 @@ export function Row({
     >
       {lead}
       <div className="min-w-0 flex-1">
-        <p className="text-item truncate">{title}</p>
+        <p className="text-item max-md:line-clamp-2 md:truncate">{title}</p>
         {typeof facts === "string" ? (
           <p className="text-muted-foreground text-small line-clamp-2">
             {facts}

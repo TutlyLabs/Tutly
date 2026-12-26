@@ -6,30 +6,25 @@ import { Bell } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { Button } from "@tutly/ui/button";
-import { Parts } from "@tutly/ui/parts";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { RowMark } from "@tutly/ui/row";
 import { cn } from "@tutly/utils";
 
-import type { Notice, NoticeWords } from "./words";
+import type { Notice } from "./words";
 import { ReplyField } from "./ReplyField";
 import { useSeen } from "./use-notices";
 import { noticeTime, noticeWords } from "./words";
 
 const FROM_PEOPLE = ["message", "mention", "marked", "recording"];
-/** Worth a button of its own in the narrow panel, while the row is new. */
-const NEXT_STEPS = ["Watch", "Start", "Continue"];
 
+/** Two lines: what happened, then the time and what it is about. */
 export function NoticeRow({
   notice,
-  showCourse,
-  inPanel,
+  inPanel = false,
   onSeen,
   onOpen,
 }: {
   notice: Notice;
-  /** For somebody with more than one course. */
-  showCourse: boolean;
   /** The narrow panel under the bell. */
   inPanel?: boolean;
   onSeen: (ids: string[]) => void;
@@ -38,14 +33,11 @@ export function NoticeRow({
   const [isReplying, setReplying] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const { unread, ids, at, person, content } = notice;
-  const { text, facts, quote, href, action } = noticeWords(
-    notice,
-    // The narrow panel shows the mark of the course already.
-    showCourse && !inPanel,
-  );
+  const { title, about, href, action } = noticeWords(notice);
   const ref = useSeen(unread && !isReplying ? () => onSeen(ids) : null);
   const chatId = "groupId" in content ? content.groupId : null;
   const name = person?.name ?? "this message";
+  const canReply = action === "Reply" && !isReplying && sent === null;
 
   const link = {
     onClick: () => {
@@ -57,94 +49,65 @@ export function NoticeRow({
       rel: "noopener noreferrer",
     }),
   };
-  /** The row leads there as well, so only "Reply" is a stop for the keyboard. */
-  const button = (className?: string) => {
-    if (action === "Reply") {
-      if (!chatId || isReplying || sent !== null) return null;
-      return (
-        <Button
-          variant="secondary"
-          size="sm"
-          className={cn("relative z-10", className)}
-          onClick={() => setReplying(true)}
-          aria-label={`Reply to ${name}`}
-        >
-          Reply
-        </Button>
-      );
-    }
-    if (!action || !href) return null;
-    if (inPanel && !(unread && NEXT_STEPS.includes(action))) return null;
-    return (
-      <Button
-        asChild
-        variant="secondary"
-        size="sm"
-        className={cn("relative z-10", className)}
-      >
-        <Link href={href} {...link} tabIndex={-1} aria-hidden>
-          {action}
-        </Link>
-      </Button>
-    );
-  };
-  const time = (
-    <time
-      dateTime={at.toISOString()}
-      className="text-muted-foreground block text-[0.84375rem] leading-[1.3125rem] whitespace-nowrap"
-    >
-      {noticeTime(at)}
-    </time>
-  );
+  const line = inPanel ? "truncate" : "max-md:line-clamp-2 md:truncate";
+  const button = "relative z-10 shrink-0 max-md:h-9.5 max-md:px-4";
 
   return (
     <li
       ref={ref}
       className={cn(
-        "relative flex items-start gap-3",
+        "relative flex gap-3",
+        isReplying ? "items-start" : "items-center",
         inPanel
-          ? "has-[a[data-row]:hover]:bg-soft -mx-2.5 rounded-xl px-2.5 py-2.5 dark:has-[a[data-row]:hover]:bg-white/6"
-          : "py-3.5 md:gap-4",
+          ? "has-[a[data-row]:hover]:bg-soft rounded-[0.875rem] px-2 py-2.25 dark:has-[a[data-row]:hover]:bg-white/6"
+          : "py-3.25 md:gap-3.5",
       )}
     >
-      <Lead notice={notice} />
-      <div className="flex min-h-10 min-w-0 flex-1 flex-col items-start justify-center">
-        <p className="text-muted-foreground max-w-full text-[0.9375rem] leading-[1.4]">
+      <span className="relative shrink-0">
+        <Lead notice={notice} />
+        {unread && (
+          <span
+            className={cn(
+              "bg-foreground absolute -top-0.5 -right-0.5 size-2 rounded-full ring-[2.5px]",
+              inPanel ? "ring-raised" : "ring-background",
+            )}
+          >
+            <span className="sr-only">New</span>
+          </span>
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p
+          className={cn(
+            "text-[0.9375rem] leading-[1.4]",
+            unread ? "font-[650]" : "font-medium",
+            line,
+          )}
+        >
           {href ? (
             <Link
               href={href}
               {...link}
               data-row
-              className="after:absolute after:inset-0 after:rounded-xl"
+              className="after:absolute after:inset-0 after:rounded-[0.875rem]"
             >
-              <Words text={text} isNew={unread} />
+              {title}
             </Link>
           ) : (
-            <Words text={text} isNew={unread} />
+            title
           )}
         </p>
-        {facts.length > 0 && (
-          <Parts
-            className={cn(
-              "text-muted-foreground text-small max-w-full",
-              !inPanel && "max-md:hidden",
-            )}
-          >
-            {facts}
-          </Parts>
-        )}
-        {!inPanel && action !== "Reply" && (
-          <Parts className="text-muted-foreground text-small max-w-full md:hidden">
-            {/* The mark says the course, and a phone has no room for it. */}
-            {noticeWords(notice, false).facts}
-            {noticeTime(at)}
-          </Parts>
-        )}
-        {(sent ?? quote) && (
-          <p className="text-muted-foreground text-small line-clamp-2 break-words">
-            {sent === null ? `“${quote}”` : `You: ${sent}`}
-          </p>
-        )}
+        <p className={cn("text-muted-foreground text-sm leading-[1.45]", line)}>
+          <time dateTime={at.toISOString()}>{noticeTime(at)}</time>
+          {(sent ?? about) && (
+            <>
+              <span className="mx-1.5" aria-hidden>
+                ·
+              </span>
+              {sent === null ? about : `You: ${sent}`}
+            </>
+          )}
+        </p>
         {isReplying && chatId && (
           <ReplyField
             groupId={chatId}
@@ -157,28 +120,29 @@ export function NoticeRow({
             onClose={() => setReplying(false)}
           />
         )}
-        {inPanel
-          ? button("mt-2 h-8")
-          : action === "Reply" && (
-              <div className="mt-2 flex items-center gap-3 md:hidden">
-                {button("h-8")}
-                {time}
-              </div>
-            )}
       </div>
-
-      <div
-        className={cn(
-          "flex shrink-0 items-center gap-3",
-          !inPanel && "h-10 max-md:h-auto",
-        )}
-      >
-        <span className={cn(!inPanel && "max-md:hidden")}>{time}</span>
-        {!inPanel && <span className="contents max-md:hidden">{button()}</span>}
-        <span className={cn("size-2 rounded-full", unread && "bg-foreground")}>
-          {unread && <span className="sr-only">New</span>}
-        </span>
-      </div>
+      {action === "Reply"
+        ? canReply &&
+          chatId && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className={button}
+              onClick={() => setReplying(true)}
+              aria-label={`Reply to ${name}`}
+            >
+              Reply
+            </Button>
+          )
+        : action &&
+          href && (
+            <Button asChild variant="secondary" size="sm" className={button}>
+              {/* The row leads there as well, one stop is enough. */}
+              <Link href={href} {...link} tabIndex={-1} aria-hidden>
+                {action}
+              </Link>
+            </Button>
+          )}
     </li>
   );
 }
@@ -193,20 +157,4 @@ function Lead({ notice: { content, person, course } }: { notice: Notice }) {
       <Bell aria-hidden />
     </RowMark>
   );
-}
-
-function Words({ text, isNew }: { text: NoticeWords["text"]; isNew: boolean }) {
-  return text.map(({ words, strong }, index) => (
-    <span
-      key={index}
-      className={cn(
-        "break-words",
-        strong && "text-foreground",
-        strong && (isNew ? "font-[650]" : "font-[550]"),
-      )}
-    >
-      {index > 0 && " "}
-      {words}
-    </span>
-  ));
 }

@@ -7,11 +7,13 @@ import { capital, dayName, timeOfDay } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
+import { Switch } from "@tutly/ui/switch";
 import { cn } from "@tutly/utils";
 
+import { HandInMenu } from "./HandInMenu";
+import { MOST } from "./HandInRow";
 import type { QueueItem } from "./Stage";
 
-export const MOST = 10;
 const FAILED_SHOWN = 4;
 /** Until there are sentences of one's own. */
 const FIRST_SENTENCES = [
@@ -23,6 +25,8 @@ const FIRST_SENTENCES = [
 export interface Draft {
   score: number | null;
   words: string;
+  /** The student may show these words on their profile. */
+  mayShow: boolean;
 }
 
 /** "8 of 10". Older marks can be higher, with a limit nobody stored. */
@@ -38,6 +42,7 @@ export interface MarkPanelProps {
   canSave: boolean;
   /** Somebody else still waits for a mark. */
   hasNext: boolean;
+  onDeleted: () => void;
 }
 
 export function MarkPanel({
@@ -48,6 +53,7 @@ export function MarkPanel({
   onSave,
   canSave,
   hasNext,
+  onDeleted,
 }: MarkPanelProps) {
   const field = useId();
   const { person, handedInAt, tests, byTests, attempt, attempts } = item;
@@ -69,6 +75,7 @@ export function MarkPanel({
             {attempts > 1 && `, attempt ${attempt} of ${attempts}`}
           </p>
         </div>
+        <HandInMenu item={item} onDeleted={onDeleted} />
       </header>
 
       {(tests || byTests) && (
@@ -167,6 +174,21 @@ export function MarkPanel({
                 {sentence}
               </button>
             ))}
+          </div>
+        )}
+        {words.trim() !== "" && (
+          <div className="mt-3.5 flex items-center gap-2.5">
+            <Switch
+              id={`${field}-show`}
+              checked={draft.mayShow}
+              onCheckedChange={(mayShow) => onChange({ ...draft, mayShow })}
+            />
+            <label
+              htmlFor={`${field}-show`}
+              className="cursor-pointer text-[0.90625rem]"
+            >
+              {firstName} may show this on the profile
+            </label>
           </div>
         )}
       </section>

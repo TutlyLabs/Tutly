@@ -4,16 +4,17 @@ import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { ChoiceRow } from "@/components/teach/ChoiceRow";
+import { Chosen, CHOSEN_GRID } from "@/components/teach/Chosen";
 import { useRefresh } from "@/hooks/use-refresh";
 import { groupCourses } from "@/lib/batches";
 import { nextWeekTitle, toWeeks } from "@/lib/weeks";
 import { capital, dayName } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { EmptyState, LoadError } from "@tutly/ui/empty-state";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
-import { Panel } from "@tutly/ui/panel";
 import { Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
 import {
@@ -25,6 +26,7 @@ import {
 } from "@tutly/ui/select";
 import { Switch } from "@tutly/ui/switch";
 import { toast } from "@tutly/ui/toast";
+import { cn } from "@tutly/utils";
 import { classTitle } from "@tutly/utils/titles";
 
 import { CourseSkeleton } from "../student/CourseSkeleton";
@@ -42,12 +44,12 @@ export function MoveClasses({
   first: string | null;
 }) {
   useHeading("Move classes", `/courses/detail?id=${courseId}`);
-  const { data, isError, refetch } = api.staffCourses.page.useQuery({
+  const { data, error, refetch } = api.staffCourses.page.useQuery({
     courseId,
   });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <CourseSkeleton />
     );
@@ -84,7 +86,7 @@ function Choose({
       return next;
     });
   return (
-    <div className="mx-auto grid max-w-[73.5rem] grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
+    <div className={cn("mx-auto max-w-[73.5rem]", CHOSEN_GRID)}>
       <div>
         {weeks
           .slice(0, all ? undefined : FIRST_WEEKS)
@@ -168,10 +170,7 @@ function Target({
   });
   const isReady = chosen.length > 0 && (week !== NEW || title.trim() !== "");
   return (
-    <Panel
-      title={chosen.length > 0 ? `${chosen.length} chosen` : "Choose classes"}
-      className="self-start max-lg:mt-7 lg:sticky lg:top-0"
-    >
+    <Chosen count={chosen.length} nothing="Choose classes" action="Move">
       <div className="grid gap-2.5">
         <label htmlFor={id} className="text-muted-foreground text-[0.90625rem]">
           Move to
@@ -231,6 +230,6 @@ function Target({
           Inside a week the date decides the order.
         </p>
       </div>
-    </Panel>
+    </Chosen>
   );
 }

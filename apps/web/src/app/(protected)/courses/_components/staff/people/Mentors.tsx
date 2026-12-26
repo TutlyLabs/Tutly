@@ -82,9 +82,6 @@ export function Mentors({
               />
               <span className="min-w-0">
                 <span className="text-item block truncate">{person.name}</span>
-                <span className="text-muted-foreground text-small block truncate max-md:hidden">
-                  {person.username}
-                </span>
                 <span
                   aria-hidden
                   className="text-muted-foreground text-small block truncate md:hidden"
