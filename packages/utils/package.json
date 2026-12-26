@@ -44,6 +44,10 @@
       "types": "./src/format.ts",
       "default": "./src/format.ts"
     },
+    "./same-work": {
+      "types": "./src/same-work.ts",
+      "default": "./src/same-work.ts"
+    },
     "./titles": {
       "types": "./src/titles.ts",
       "default": "./src/titles.ts"
