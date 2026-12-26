@@ -131,6 +131,8 @@ function Mark({
         <img
           src={picture}
           alt=""
+          // Google refuses pictures when it hears where they are shown.
+          referrerPolicy="no-referrer"
           width={128}
           height={72}
           onLoad={() => setState("SHOWN")}
