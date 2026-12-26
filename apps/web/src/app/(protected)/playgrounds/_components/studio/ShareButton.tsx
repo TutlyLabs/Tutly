@@ -34,6 +34,7 @@ export function ShareButton({ title }: { title: string }) {
 function Share({ place, title }: { place: Practice; title: string }) {
   const { keeper, shareId: before } = useDraft()!;
   const [shareId, setShareId] = useState(before);
+  const [isSaving, setSaving] = useState(false);
   const utils = api.useUtils();
   const refresh = () => void utils.drafts.list.invalidate();
   const start = api.drafts.share.useMutation({
@@ -53,7 +54,9 @@ function Share({ place, title }: { place: Practice; title: string }) {
 
   const make = async () => {
     // Others see what is saved, so the latest letters go first.
-    await keeper.flush();
+    setSaving(true);
+    await keeper.settle();
+    setSaving(false);
     start.mutate({ place });
   };
   const send = async (url: string) => {
@@ -111,7 +114,7 @@ function Share({ place, title }: { place: Practice; title: string }) {
           </>
         ) : (
           <Button
-            disabled={start.isPending}
+            disabled={isSaving || start.isPending}
             onClick={() => void make()}
             className="justify-self-end"
           >
