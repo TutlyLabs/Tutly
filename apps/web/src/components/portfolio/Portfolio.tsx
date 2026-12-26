@@ -1,6 +1,7 @@
 import type { Page } from "./types";
 import { CodingProfiles } from "./CodingProfiles";
 import { About, Badges, Courses, Experience, Skills } from "./Details";
+import { Ending } from "./Ending";
 import { Head } from "./Head";
 import { Checked } from "./marks";
 import { Numbers } from "./Numbers";
@@ -63,6 +64,7 @@ export function Portfolio({ page, own }: { page: Page; own?: OwnActions }) {
           </div>
         </aside>
       </div>
+      {!own && <Ending page={page} />}
       {isChecked && (
         <p className="border-line text-muted-foreground text-small mt-11 border-t pt-4.5 text-pretty">
           <Checked>Checked</Checked> means a mentor, a test or the college

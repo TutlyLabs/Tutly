@@ -25,6 +25,7 @@ const PERSON = {
   id: true,
   name: true,
   username: true,
+  email: true,
   image: true,
   role: true,
   organizationId: true,
@@ -109,6 +110,12 @@ function introOf(profile: Person["profile"]) {
   const { openTo, place } = (profile?.metadata ?? {}) as Row;
   return { openTo: textOrNull(openTo), place: textOrNull(place) };
 }
+
+/** Only for a page that is open to anyone, so never for people under 18. */
+export const takesMessages = (person: Person) =>
+  person.email !== null &&
+  ((person.profile?.metadata ?? {}) as Row).takesMessages === true &&
+  audienceOf(person, new Date()) === "ANYONE";
 
 /** Only what is named here leaves the server; a new column stays hidden. */
 function profileDetails(
@@ -292,6 +299,7 @@ async function buildPage(
     image: person.image,
     role: person.role,
     ...introOf(person.profile),
+    takesMessages: takesMessages(person),
     college: showsCollege ? (person.organization?.name ?? null) : null,
     createdAt: person.createdAt,
     enrolledUsers: showsCollege ? person.enrolledUsers : [],

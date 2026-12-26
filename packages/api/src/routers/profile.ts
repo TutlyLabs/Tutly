@@ -11,6 +11,7 @@ import {
   isUnder18,
   PROFILE_SECTIONS,
 } from "../lib/profile/audience";
+import { contactInput, passOn } from "../lib/profile/contact";
 import {
   HANDLE_PROBLEMS,
   handleProblem,
@@ -18,7 +19,12 @@ import {
   normalizeHandle,
   suggestHandles,
 } from "../lib/profile/handle";
-import { getPageToPassOn, getProfilePreview } from "../lib/profile/page";
+import {
+  getPageToPassOn,
+  getProfilePreview,
+  openProfile,
+  takesMessages,
+} from "../lib/profile/page";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "../trpc";
 
 type Reader = Pick<TRPCContext["db"], "user" | "profile">;
@@ -94,6 +100,20 @@ export const profileRouter = createTRPCRouter({
   toPassOn: publicProcedure
     .input(z.object({ address: z.string().max(200) }))
     .query(({ ctx, input }) => getPageToPassOn(ctx, input.address)),
+
+  /** A visitor writes to the owner, whose address stays unknown to them. */
+  contact: publicProcedure
+    .input(contactInput)
+    .mutation(async ({ ctx, input }) => {
+      const person = (await openProfile(ctx, input.address))?.person;
+      if (!person?.email || !takesMessages(person))
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "This page takes no messages.",
+        });
+      const { id, name, email } = person;
+      await passOn(ctx, { id, name, email }, input);
+    }),
 
   suggestHandles: protectedProcedure.query(async ({ ctx }) => {
     const { id, name, username } = ctx.session.user;
@@ -217,11 +237,13 @@ export const profileRouter = createTRPCRouter({
         academicYear: z.string().trim().max(40),
         place: z.string().trim().max(60),
         openTo: z.string().trim().max(60),
+        /** Visitors can write; Tutly passes it on by email. */
+        takesMessages: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const { headline, branch, academicYear, place, openTo } = input;
+      const { headline, branch, academicYear, ...forMetadata } = input;
       await withLock(ctx.db, ["profile", userId], async (tx) => {
         const profile = await tx.profile.findUnique({
           where: { userId },
@@ -234,7 +256,7 @@ export const profileRouter = createTRPCRouter({
             branch,
             academicYear,
           },
-          metadata: { ...asObject(profile?.metadata), place, openTo },
+          metadata: { ...asObject(profile?.metadata), ...forMetadata },
         };
         await tx.profile.upsert({
           where: { userId },

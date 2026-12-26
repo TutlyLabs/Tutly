@@ -12,6 +12,7 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { cn } from "@tutly/utils";
 
 import type { Page } from "./types";
+import { ContactButton } from "./ContactButton";
 import { lineOf } from "./line";
 import { ResumeLink, resumeWaitsFor } from "./ResumeLink";
 import { ShareButton } from "./ShareButton";
@@ -124,6 +125,13 @@ export function Head({
               <ShareButton name={page.name} address={address} />
               {!resumeWaitsFor(page) && (
                 <ResumeLink name={page.name} address={address} />
+              )}
+              {page.takesMessages && (
+                <ContactButton
+                  person={firstName(page.name)}
+                  address={address}
+                  variant="secondary"
+                />
               )}
             </>
           ))}
