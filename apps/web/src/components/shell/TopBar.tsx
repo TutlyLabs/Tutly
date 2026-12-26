@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { ChevronLeft, Moon, Search, Sun } from "lucide-react";
 
 import { Bell } from "./Bell";
+import { TopTimer } from "@/components/focus/SmallTimer";
 import { StreakButton } from "@/components/streak/StreakButton";
 import { firstName } from "@/lib/first-name";
 import { greeting } from "@/lib/greeting";
@@ -72,6 +73,7 @@ export function TopBar({
           )}
         </div>
         {!back && <span className="mr-auto md:hidden" />}
+        <TopTimer />
         <StreakButton isStudent={user.role === "STUDENT"} />
 
         <button

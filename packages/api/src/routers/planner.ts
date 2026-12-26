@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { ownerProcedure } from "../lib/owner-procedure";
 import { courseWork } from "../lib/planner/course-work";
+import { proveFocus } from "../lib/planner/focus";
 import { sharedTracker, shareTracker, stopSharing } from "../lib/planner/share";
 import { syncPlan } from "../lib/planner/sync";
 import { idSchema } from "../schemas/common";
@@ -29,6 +30,12 @@ export const plannerRouter = createTRPCRouter({
   courseWork: ownerProcedure
     .output(courseWorkSchema)
     .query(({ ctx }) => courseWork(ctx.db, ctx.session.user)),
+
+  /** Call about once a minute while the timer runs and the page is in view. */
+  focusOpen: ownerProcedure.output(okSchema).mutation(async ({ ctx }) => {
+    await proveFocus(ctx.db, ctx.session.user.id);
+    return { ok: true as const };
+  }),
 
   /** Makes a link to the list of a tracker, or gives the one there is. */
   share: ownerProcedure

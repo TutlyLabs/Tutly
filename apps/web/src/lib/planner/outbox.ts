@@ -7,7 +7,17 @@ export interface Unsent<K extends Kind = Kind> {
   at: Record<string, number>;
 }
 
-export const KINDS = ["todos", "trackers", "entries"] as const satisfies Kind[];
+export const KINDS = [
+  "todos",
+  "trackers",
+  "entries",
+  "sessions",
+] as const satisfies Kind[];
+
+/** Something for each kind of row. */
+export const forKinds = <T extends Record<Kind, unknown>>(
+  make: <K extends Kind>(kind: K) => T[K],
+): T => Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as T;
 
 /** The fields of a row that the server has not seen. */
 const EMPTY: { [K in Kind]: Fields<K> } = {
@@ -21,6 +31,7 @@ const EMPTY: { [K in Kind]: Fields<K> } = {
     minutes: null,
     repeat: null,
     order: 0,
+    trackerId: null,
     doneAt: null,
     deletedAt: null,
   },
@@ -43,6 +54,20 @@ const EMPTY: { [K in Kind]: Fields<K> } = {
     day: "",
     amount: 0,
     note: "",
+    deletedAt: null,
+  },
+  sessions: {
+    forId: "",
+    title: "",
+    trackerId: null,
+    startedAt: null,
+    endsAt: null,
+    lengthSec: 0,
+    restSec: 0,
+    pausedAt: null,
+    answeredAt: null,
+    closedAt: null,
+    countedAt: null,
     deletedAt: null,
   },
 };

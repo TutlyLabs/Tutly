@@ -1,3 +1,4 @@
+import { RunningPanel, StartPanel } from "@/components/focus/HomeFocus";
 import { MessageButton } from "@/components/learn/MessageButton";
 import { PanelLink } from "@/components/learn/PanelLink";
 import { TRACKERS } from "@/lib/planner/hrefs";
@@ -29,10 +30,12 @@ export function SidePanels({
   );
   return (
     <aside className="flex flex-col gap-4 max-lg:mt-7">
+      <RunningPanel />
       <ThisWeek
         explain={work?.isNew ?? false}
         codes={menu?.usesCode ?? false}
       />
+      <StartPanel />
       {lists.length > 0 ? (
         <ListsPanel lists={lists.slice(0, SHOWN)} />
       ) : (

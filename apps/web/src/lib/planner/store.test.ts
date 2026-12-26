@@ -17,6 +17,7 @@ const answer = (more: Partial<SyncAnswer> = {}): SyncAnswer => ({
   todos: [],
   trackers: [],
   entries: [],
+  sessions: [],
   ...more,
 });
 

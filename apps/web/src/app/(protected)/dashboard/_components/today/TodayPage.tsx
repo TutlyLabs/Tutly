@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
+import { useTimer } from "@/lib/focus/use-focus";
 import type { RowContext } from "@/components/plan/EntryRow";
 import { OfflineNote, OnlyYou } from "@/components/plan/Notes";
-import { entriesOf, laterOf } from "@/lib/planner/entries";
+import { laterOf } from "@/lib/planner/entries";
 import { useCourseWork, usePlan } from "@/lib/planner/PlannerProvider";
 import { useNow } from "@/lib/planner/use-now";
 import { takeInvite } from "@/lib/planner/invite";
-import { trackedOf } from "@/lib/planner/trackers";
+import { useEntries } from "@/lib/planner/use-entries";
 import { LoadError } from "@tutly/ui/empty-state";
 import { TabRow } from "@tutly/ui/tab-row";
 import { cn } from "@tutly/utils";
@@ -61,27 +62,21 @@ export default function TodayPage() {
   const { user } = useAuthSession();
   const [view, setView] = useView();
   const now = useNow();
-  const { todos, trackers, entries: records, isReady, isOffline } = usePlan();
+  const { todos, isReady, isOffline } = usePlan();
   const { work, isFailed, retry } = useCourseWork();
   const { leaving, toggle } = useLeaving();
   const [opened, setOpened] = useState<Opened | null>(null);
   const week = useWeek(now);
 
-  const today = dayKeyOf(now);
-  const tracked = useMemo(
-    () => trackedOf(trackers, records),
-    [trackers, records],
-  );
-  const entries = useMemo(
-    () => entriesOf(todos, work?.items ?? [], tracked, today),
-    [todos, work, tracked, today],
-  );
+  const { entries, tracked } = useEntries(dayKeyOf(now));
+  const timer = useTimer();
   const courses = new Set(work?.items.map(({ course }) => course.id));
   const context: RowContext = {
     now,
     toggle,
     showCourse: courses.size > 1,
     isBack: work?.isBack,
+    running: timer?.session,
   };
   const isWaiting = !isOffline && (!isReady || (!work && !isFailed));
   // One's own rows are there at once, the rest follows.

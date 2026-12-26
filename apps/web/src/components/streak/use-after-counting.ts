@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 const COUNTING = new Set([
   "engagement.classOpen",
   "notes.updateNote",
+  "planner.focusOpen",
   "submissions.createSubmission",
   "submissions.submitExternalLink",
   "submissions.submitWorkspace",
