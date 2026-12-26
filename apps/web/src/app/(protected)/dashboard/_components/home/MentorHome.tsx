@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Archive, Check, CircleDashed, Send } from "lucide-react";
+import { Check, CircleDashed, Send } from "lucide-react";
 
 import { CoursePicker } from "@/components/learn/CoursePicker";
 import { capital, dayName, timeOfDay } from "@/lib/when";
@@ -100,7 +100,7 @@ type HandIn = RouterOutputs["home"]["toMark"]["items"][number];
 function ToMark({ courseId }: { courseId: string }) {
   const { data } = api.home.toMark.useQuery({ courseId });
   if (!data) return null;
-  const { total, older, items } = data;
+  const { total, items } = data;
   return (
     <Section
       title="To mark"
@@ -128,25 +128,6 @@ function ToMark({ courseId }: { courseId: string }) {
           />
         )}
       </Rows>
-      {older > 0 && (
-        <div className="border-line rounded-panel mt-6 flex items-center gap-3.5 border px-4 py-3.5">
-          <Archive
-            className="text-muted-foreground size-5 shrink-0"
-            aria-hidden
-          />
-          <p className="min-w-0 flex-1 text-[0.9375rem] font-semibold">
-            {older === 1
-              ? "1 older hand-in has no mark"
-              : `${older} older hand-ins have no mark`}
-            <span className="text-muted-foreground text-small block font-normal">
-              From more than 30 days ago
-            </span>
-          </p>
-          <SectionAction asChild>
-            <Link href={SUBMISSIONS}>Look at them</Link>
-          </SectionAction>
-        </div>
-      )}
     </Section>
   );
 }

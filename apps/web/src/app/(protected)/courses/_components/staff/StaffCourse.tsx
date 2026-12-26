@@ -12,11 +12,12 @@ import {
 
 import { PanelLink } from "@/components/learn/PanelLink";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { hasName } from "@/lib/class-names";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { EmptyState, LoadError } from "@tutly/ui/empty-state";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Facts, Panel } from "@tutly/ui/panel";
 import { Progress } from "@tutly/ui/progress";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
@@ -30,12 +31,12 @@ export type CoursePage = RouterOutputs["staffCourses"]["page"];
 
 export default function StaffCourse({ courseId }: { courseId: string }) {
   useHeading("Courses", "/courses");
-  const { data, isError, refetch } = api.staffCourses.page.useQuery({
+  const { data, error, refetch } = api.staffCourses.page.useQuery({
     courseId,
   });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <CourseSkeleton />
     );
