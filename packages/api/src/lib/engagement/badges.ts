@@ -43,6 +43,18 @@ const toStored = (badges: EarnedBadges): Prisma.InputJsonObject =>
     Object.entries(badges).map(([id, badge]) => [id, { ...badge }]),
   );
 
+/** The latest first. */
+const listOf = (badges: EarnedBadges) =>
+  BADGE_IDS.flatMap((id) => {
+    const badge = badges[id];
+    if (!badge) return [];
+    const { at, ...rest } = badge;
+    return [{ id, ...rest, at: new Date(at) }];
+  }).sort((a, b) => b.at.getTime() - a.at.getTime());
+
+/** What the column `Profile.badges` holds, the latest first. */
+export const earnedIn = (stored: unknown) => listOf(readStored(stored));
+
 /** What a student has earned so far, without looking for more. */
 export async function storedBadges(
   db: Pick<Tx, "profile">,
@@ -222,12 +234,7 @@ export async function badgesOf(db: Db, student: Student, now: Date) {
     });
   }
 
-  const earned = BADGE_IDS.flatMap((id) => {
-    const badge = badges[id];
-    if (!badge) return [];
-    const { at, ...rest } = badge;
-    return [{ id, ...rest, at: new Date(at) }];
-  }).sort((a, b) => b.at.getTime() - a.at.getTime());
+  const earned = listOf(badges);
   const open = BADGE_IDS.flatMap((id) => {
     const tally = tallies.get(id);
     if (!tally || badges[id] || isSurprise(id)) return [];

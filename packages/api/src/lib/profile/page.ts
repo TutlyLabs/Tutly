@@ -13,7 +13,8 @@ import {
 } from "../authorization";
 import { getCertificates } from "../certificates";
 import { getWorkTotals } from "../points";
-import { shownSections, visibleSections } from "./audience";
+import { audienceOf, shownSections, visibleSections } from "./audience";
+import { getBadges } from "./badges";
 import { normalizeHandle } from "./handle";
 import { getProof } from "./proof";
 import { getWork } from "./work";
@@ -24,6 +25,7 @@ const PERSON = {
   id: true,
   name: true,
   username: true,
+  email: true,
   image: true,
   role: true,
   organizationId: true,
@@ -108,6 +110,12 @@ function introOf(profile: Person["profile"]) {
   const { openTo, place } = (profile?.metadata ?? {}) as Row;
   return { openTo: textOrNull(openTo), place: textOrNull(place) };
 }
+
+/** Only for a page that is open to anyone, so never for people under 18. */
+export const takesMessages = (person: Person) =>
+  person.email !== null &&
+  ((person.profile?.metadata ?? {}) as Row).takesMessages === true &&
+  audienceOf(person, new Date()) === "ANYONE";
 
 /** Only what is named here leaves the server; a new column stays hidden. */
 function profileDetails(
@@ -255,9 +263,10 @@ async function buildPage(
   const teaches = person.role === "INSTRUCTOR" || person.role === "MENTOR";
   const showsCollege = shows.has("college");
 
-  const [certificates, work, proof, activityHeatmap, stats, teaching] =
+  const [certificates, badges, work, proof, activityHeatmap, stats, teaching] =
     await Promise.all([
       shows.has("certificates") ? getCertificates(ctx.db, person.id) : [],
+      shows.has("activity") ? getBadges(ctx.db, person) : [],
       shows.has("projects")
         ? getWork(ctx.db, person, { viewer, showsCollege })
         : [],
@@ -284,10 +293,13 @@ async function buildPage(
     username: isClose ? person.username : null,
     isSelf: viewer === "SELF",
     canTakeDown: canTakeDown(ctx, viewer, person),
+    /** A visitor without an account can open it. */
+    isOpen: audienceOf(person, new Date()) === "ANYONE",
     name: person.name,
     image: person.image,
     role: person.role,
     ...introOf(person.profile),
+    takesMessages: takesMessages(person),
     college: showsCollege ? (person.organization?.name ?? null) : null,
     createdAt: person.createdAt,
     enrolledUsers: showsCollege ? person.enrolledUsers : [],
@@ -298,6 +310,7 @@ async function buildPage(
         : profileDetails(person.profile, shows, viewer)),
     work,
     certificates,
+    badges,
     proof,
     taughtCourses: teaching?.courses.slice(0, 10) ?? [],
     stats,
@@ -324,6 +337,17 @@ export async function getProfilePage(ctx: TRPCContext, address: string) {
   return open
     ? buildPage(ctx, open.person, open.viewer, open.shows)
     : UNAVAILABLE;
+}
+
+/**
+ * For pictures and files, which are passed on: whoever makes them, they hold
+ * what visitors get. The owner's own view would put hidden parts in them.
+ */
+export async function getPageToPassOn(ctx: TRPCContext, address: string) {
+  const person = (await openProfile(ctx, address))?.person;
+  return person
+    ? buildPage(ctx, person, "ANYONE", shownSections(person, new Date()))
+    : null;
 }
 
 /** The caller's own page as a visitor gets it once it is open to anyone. */
