@@ -72,6 +72,16 @@ export function Conversation({
     void jump(messageId);
   };
 
+  const sent = () => {
+    setReplyTo(null);
+    body.current?.scrollTo({ top: 0 });
+  };
+  const addFiles = (files: Iterable<File>) => {
+    void all.sendFiles(files, replyTo);
+    sent();
+  };
+  const drop = useDrop(chat.canPost && !isSearching, addFiles);
+
   const written = messages.filter(({ type }) => type !== "ACTIVITY").length;
   const isQuiet = !hasOlder && written <= FEW && !all.isLoading;
   const isDirect = chat.kind === "DIRECT";
@@ -83,8 +93,9 @@ export function Conversation({
       ref={pane}
       data-slot="panel"
       aria-label={name}
+      {...drop.target}
       className={cn(
-        "bg-panel flex min-h-0 min-w-0 flex-col overflow-hidden",
+        "bg-panel relative flex min-h-0 min-w-0 flex-col overflow-hidden",
         isPhone ? "fixed inset-0 z-50" : "rounded-panel",
       )}
     >
@@ -209,9 +220,9 @@ export function Conversation({
               onNoReply={() => setReplyTo(null)}
               onSend={(message) => {
                 all.send(message);
-                setReplyTo(null);
-                body.current?.scrollTo({ top: 0 });
+                sent();
               }}
+              onFiles={addFiles}
             />
           ) : (
             <p className="text-muted-foreground border-line text-small border-t px-4 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] text-center">
@@ -219,6 +230,11 @@ export function Conversation({
             </p>
           )}
         </>
+      )}
+      {drop.isOver && (
+        <p className="bg-panel/90 ring-foreground rounded-panel pointer-events-none absolute inset-0 z-10 grid place-items-center text-lg font-semibold ring-2 ring-inset">
+          Drop it here to send it
+        </p>
       )}
       <ChatInfo
         chat={chat}
@@ -271,6 +287,34 @@ function Scroller({
       )}
     </div>
   );
+}
+
+/** Files that are pulled into the chat from somewhere else. */
+function useDrop(isOn: boolean, onFiles: (files: File[]) => void) {
+  const [isOver, setOver] = useState(false);
+  const hasFiles = ({ dataTransfer }: React.DragEvent) =>
+    isOn && dataTransfer.types.includes("Files");
+  return {
+    isOver,
+    target: {
+      onDragOver: (event: React.DragEvent) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setOver(true);
+      },
+      onDragLeave: ({ currentTarget, relatedTarget }: React.DragEvent) => {
+        if (!currentTarget.contains(relatedTarget as Node | null)) {
+          setOver(false);
+        }
+      },
+      onDrop: (event: React.DragEvent) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setOver(false);
+        onFiles([...event.dataTransfer.files]);
+      },
+    },
+  };
 }
 
 /** Goes to a message, and loads older ones until it is there. */

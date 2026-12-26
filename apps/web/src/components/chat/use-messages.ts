@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { SessionUser } from "@/lib/auth";
+import { useFileUpload } from "@/components/useFileUpload";
 import { randomKey } from "@/lib/idempotency-key";
 import { api } from "@/trpc/react";
+import { FileType } from "@tutly/db/browser";
+import { toast } from "@tutly/ui/toast";
 
 import type { Chat, Message } from "./chats";
 
@@ -12,15 +15,23 @@ const NEW_EVERY_MS = 3_000;
 /** Also shows what others deleted, and reactions to older messages. */
 const ALL_EVERY_MS = 30_000;
 const NEVER = new Date(0);
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-export interface Unsent {
-  key: string;
+export interface NewMessage {
   content: string;
   type: "TEXT" | "IMAGE" | "FILE";
-  fileName?: string;
   replyTo: Message | null;
+  fileName?: string;
+  /** Not uploaded yet. Until then the content is only known to this browser. */
+  file?: File;
+}
+
+export interface Unsent extends NewMessage {
+  key: string;
   hasFailed: boolean;
 }
+
+const isImage = ({ type }: File) => /^image\/(jpe?g|png|gif|webp)$/.test(type);
 
 /** What could not be sent stays, also after opening another chat. */
 const unsentOf = new Map<string, Unsent[]>();
@@ -78,12 +89,32 @@ export function useMessages(chat: Chat, me: SessionUser) {
     // It is said below the message.
     onError: () => undefined,
   });
+  const { uploadFile } = useFileUpload({
+    fileType: FileType.ATTACHMENT,
+    isQuiet: true,
+  });
+  const upload = useRef(uploadFile);
+  useEffect(() => {
+    upload.current = uploadFile;
+  });
   const post = useCallback(
     async (item: Unsent) => {
-      const { key, content, type, fileName, replyTo } = item;
+      const { key, type, fileName, replyTo } = item;
       const others = (list: Unsent[]) => list.filter((one) => one.key !== key);
-      setUnsent((list) => [...others(list), { ...item, hasFailed: false }]);
+      const mark = (hasFailed: boolean) =>
+        setUnsent((list) =>
+          list.some((one) => one.key === key)
+            ? list.map((one) => (one.key === key ? { ...one, hasFailed } : one))
+            : [...list, { ...item, hasFailed }],
+        );
+      mark(false);
       try {
+        let { content } = item;
+        if (item.file) {
+          const stored = await upload.current(item.file);
+          if (!stored?.publicUrl) throw new Error("Not uploaded");
+          content = stored.publicUrl;
+        }
         const message = await mutateAsync({
           ...{ groupId, content, type, idempotencyKey: key },
           replyToId: replyTo?.id,
@@ -93,9 +124,10 @@ export function useMessages(chat: Chat, me: SessionUser) {
         setUnsent(others);
         // Somebody may have left the chat meanwhile.
         unsentOf.set(groupId, others(unsentOf.get(groupId) ?? []));
+        if (item.file) URL.revokeObjectURL(item.content);
         void utils.chat.list.invalidate();
       } catch {
-        setUnsent((list) => [...others(list), { ...item, hasFailed: true }]);
+        mark(true);
       }
     },
     [groupId, mutateAsync, utils],
@@ -119,11 +151,33 @@ export function useMessages(chat: Chat, me: SessionUser) {
       void utils.chat.getPinnedMessages.invalidate({ groupId });
       void utils.chat.list.invalidate();
     },
-    send: (message: Omit<Unsent, "key" | "hasFailed">) =>
+    send: (message: NewMessage) =>
       void post({ ...message, key: randomKey(), hasFailed: false }),
+    /** They show at once, and one after the other goes up. */
+    sendFiles: async (files: Iterable<File>, replyTo: Message | null) => {
+      const fitting = [...files].filter((file) => {
+        // Photos are made smaller before they go up.
+        const fits = isImage(file) || file.size <= MAX_FILE_BYTES;
+        if (!fits) toast.check(`${file.name} is larger than 10 MB`);
+        return fits;
+      });
+      const items = fitting.map((file, index) => ({
+        key: randomKey(),
+        file,
+        content: URL.createObjectURL(file),
+        fileName: file.name,
+        type: isImage(file) ? ("IMAGE" as const) : ("FILE" as const),
+        replyTo: index === 0 ? replyTo : null,
+        hasFailed: false,
+      }));
+      setUnsent((list) => [...list, ...items]);
+      for (const item of items) await post(item);
+    },
     sendAgain: (item: Unsent) => void post(item),
-    drop: (item: Unsent) =>
-      setUnsent((list) => list.filter(({ key }) => key !== item.key)),
+    drop: (item: Unsent) => {
+      if (item.file) URL.revokeObjectURL(item.content);
+      setUnsent((list) => list.filter(({ key }) => key !== item.key));
+    },
   };
 }
 

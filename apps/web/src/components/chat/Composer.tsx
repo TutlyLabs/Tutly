@@ -4,21 +4,18 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Paperclip, SendHorizontal, Smile, X } from "lucide-react";
 
-import { useFileUpload } from "@/components/useFileUpload";
 import { api } from "@/trpc/react";
-import { FileType } from "@tutly/db/browser";
 import { useDebounce } from "@tutly/hooks";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";
 import { cn } from "@tutly/utils";
 
 import type { Message } from "./chats";
-import type { Unsent } from "./use-messages";
+import type { NewMessage } from "./use-messages";
 import { plainText } from "./text";
 
 const SUGGESTED = 5;
 const MAX_LENGTH = 4_000;
-const IMAGE = /\.(jpe?g|png|gif|webp|svg)$/i;
 const FILES = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.zip,.txt";
 const EMOJIS = [
   ...["😀", "😂", "😊", "😍", "🤔", "😅", "😮", "😢"],
@@ -43,6 +40,7 @@ export function Composer({
   replyTo,
   onNoReply,
   onSend,
+  onFiles,
 }: {
   ref: React.Ref<ComposerHandle>;
   groupId: string;
@@ -51,7 +49,8 @@ export function Composer({
   myId: string;
   replyTo: Message | null;
   onNoReply: () => void;
-  onSend: (message: Omit<Unsent, "key" | "hasFailed">) => void;
+  onSend: (message: NewMessage) => void;
+  onFiles: (files: Iterable<File>) => void;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(() => drafts.get(groupId) ?? "");
@@ -85,18 +84,6 @@ export function Composer({
     );
   };
 
-  const { uploadFile, isUploading, uploadPercent } = useFileUpload({
-    fileType: FileType.ATTACHMENT,
-    onUpload: async ({ name, publicUrl }) => {
-      if (!publicUrl) return;
-      onSend({
-        content: publicUrl,
-        type: IMAGE.test(name) ? "IMAGE" : "FILE",
-        fileName: name,
-        replyTo,
-      });
-    },
-  });
   const picker = useRef<HTMLInputElement>(null);
 
   const send = () => {
@@ -199,18 +186,17 @@ export function Composer({
           ref={picker}
           type="file"
           accept={FILES}
+          multiple
           hidden
           onChange={(event) => {
-            const file = event.target.files?.[0];
+            onFiles([...(event.target.files ?? [])]);
             event.target.value = "";
-            if (file) void uploadFile(file);
           }}
         />
         <button
           type="button"
           onClick={() => picker.current?.click()}
-          disabled={isUploading}
-          aria-label="Add a file"
+          aria-label="Add files"
           className={ROUND}
         >
           <Paperclip className="size-5" aria-hidden />
@@ -221,9 +207,7 @@ export function Composer({
           value={text}
           maxLength={MAX_LENGTH}
           aria-label={`Write to ${to}`}
-          placeholder={
-            isUploading ? `Uploading, ${uploadPercent ?? 0}%` : `Write to ${to}`
-          }
+          placeholder={`Write to ${to}`}
           onChange={(event) => {
             const { value, selectionStart } = event.target;
             setText(value);
@@ -240,10 +224,10 @@ export function Composer({
           }}
           onKeyDown={onKeyDown}
           onPaste={(event) => {
-            const [file] = event.clipboardData.files;
-            if (!file) return;
+            const files = [...event.clipboardData.files];
+            if (files.length === 0) return;
             event.preventDefault();
-            void uploadFile(file);
+            onFiles(files);
           }}
           className="placeholder:text-muted-foreground field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1.5 leading-6 outline-none!"
         />

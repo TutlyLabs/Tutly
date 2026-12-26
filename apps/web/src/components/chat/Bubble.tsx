@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import {
   Copy,
@@ -12,6 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { useLongPress } from "@/hooks/use-long-press";
+import { haptics } from "@/lib/haptics";
 import { api } from "@/trpc/react";
 import { Dialog, DialogContent, DialogTitle } from "@tutly/ui/dialog";
 import {
@@ -28,6 +31,13 @@ import type { Message } from "./chats";
 import { countReactions } from "./chats";
 import { MessageText } from "./MessageText";
 import { plainText } from "./text";
+
+interface Action {
+  words: string;
+  Icon: LucideIcon;
+  run: () => void;
+  isBad?: boolean;
+}
 
 const SIGNS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
@@ -132,6 +142,11 @@ export function Bubble({
   onChanged: () => void;
 }) {
   const [isOpen, setOpen] = useState(false);
+  const [isHeld, setHeld] = useState(false);
+  const hold = useLongPress(() => {
+    void haptics.medium();
+    setHeld(true);
+  });
   const { id: messageId, content, type, replyTo, isPinned } = message;
   const done = { onSuccess: onChanged };
   const react = api.chat.toggleReaction.useMutation({
@@ -160,6 +175,33 @@ export function Bubble({
 
   const reactions = countReactions(message.reactions, myId);
   const mayChange = isMine || isAdmin;
+  const copy = () =>
+    void navigator.clipboard.writeText(content).then(
+      () => toast.copied(),
+      () => toast.failed("copy it"),
+    );
+  const actions: Action[] = [
+    ...(canPost
+      ? [{ words: "Reply", Icon: Reply, run: () => onReply(message) }]
+      : []),
+    ...(type === "TEXT" ? [{ words: "Copy text", Icon: Copy, run: copy }] : []),
+    ...(mayChange
+      ? [
+          {
+            words: isPinned ? "Take down" : "Pin on top",
+            Icon: isPinned ? PinOff : Pin,
+            run: () => pin.mutate({ messageId }),
+          },
+          {
+            words: "Delete",
+            Icon: Trash2,
+            run: () => remove.mutate({ messageId }),
+            isBad: true,
+          },
+        ]
+      : []),
+  ];
+  const reactWith = (emoji: string) => react.mutate({ messageId, emoji });
   return (
     <div
       data-message={messageId}
@@ -177,14 +219,12 @@ export function Bubble({
         <div
           className={cn(
             bubbleClass(isMine),
+            // The phone would select words while the finger rests there.
+            "pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
             "outline-foreground outline-0 transition-[outline-width] duration-300",
             isMarked && "outline-2",
           )}
-          onClick={(event) => {
-            const isTouch = window.matchMedia("(hover: none)").matches;
-            const isFree = !(event.target as Element).closest("a,button");
-            if (isTouch && isFree) setOpen(true);
-          }}
+          {...hold}
         >
           {replyTo && (
             <button
@@ -235,7 +275,7 @@ export function Bubble({
               {SIGNS.map((emoji) => (
                 <DropdownMenuItem
                   key={emoji}
-                  onSelect={() => react.mutate({ messageId, emoji })}
+                  onSelect={() => reactWith(emoji)}
                   aria-label={`React with ${emoji}`}
                   className="grid size-10 place-items-center rounded-full p-0 text-xl"
                 >
@@ -244,43 +284,25 @@ export function Bubble({
               ))}
             </div>
             <DropdownMenuSeparator />
-            {canPost && (
-              <DropdownMenuItem onSelect={() => onReply(message)}>
-                <Reply aria-hidden />
-                Reply
-              </DropdownMenuItem>
-            )}
-            {type === "TEXT" && (
+            {actions.map(({ words, Icon, run, isBad }) => (
               <DropdownMenuItem
-                onSelect={() =>
-                  void navigator.clipboard.writeText(content).then(
-                    () => toast.copied(),
-                    () => toast.failed("copy it"),
-                  )
-                }
+                key={words}
+                variant={isBad ? "destructive" : "default"}
+                onSelect={run}
               >
-                <Copy aria-hidden />
-                Copy text
+                <Icon aria-hidden />
+                {words}
               </DropdownMenuItem>
-            )}
-            {mayChange && (
-              <DropdownMenuItem onSelect={() => pin.mutate({ messageId })}>
-                {isPinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
-                {isPinned ? "Take down" : "Pin on top"}
-              </DropdownMenuItem>
-            )}
-            {mayChange && (
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => remove.mutate({ messageId })}
-              >
-                <Trash2 aria-hidden />
-                Delete
-              </DropdownMenuItem>
-            )}
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <HeldMenu
+        isOpen={isHeld}
+        onClose={() => setHeld(false)}
+        actions={actions}
+        onReact={reactWith}
+      />
       {reactions.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {reactions.map(({ emoji, count, names, isMine: mine }) => (
@@ -290,7 +312,7 @@ export function Bubble({
               title={names}
               aria-pressed={mine}
               aria-label={`${emoji} ${count}: ${names}`}
-              onClick={() => react.mutate({ messageId, emoji })}
+              onClick={() => reactWith(emoji)}
               className={cn(
                 "bg-track flex h-6.5 cursor-pointer items-center gap-1.25 rounded-full px-2.5 text-[0.8125rem] font-[550]",
                 mine && "ring-foreground ring-[1.5px] ring-inset",
@@ -303,6 +325,65 @@ export function Bubble({
         </div>
       )}
     </div>
+  );
+}
+
+/** The same on a phone: it comes from below, so the message stays in sight. */
+function HeldMenu({
+  isOpen,
+  onClose,
+  actions,
+  onReact,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  actions: Action[];
+  onReact: (emoji: string) => void;
+}) {
+  const choose = (run: () => void) => () => {
+    onClose();
+    run();
+  };
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        data-keeps-keyboard
+        showCloseButton={false}
+        className="gap-2 sm:max-w-sm"
+      >
+        <DialogTitle className="sr-only">What to do with it</DialogTitle>
+        <div className="flex justify-between pb-2">
+          {SIGNS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={choose(() => onReact(emoji))}
+              aria-label={`React with ${emoji}`}
+              className="bg-soft dark:bg-track grid size-12 cursor-pointer place-items-center rounded-full text-2xl"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+        <ul>
+          {actions.map(({ words, Icon, run, isBad }) => (
+            <li key={words}>
+              <button
+                type="button"
+                onClick={choose(run)}
+                className={cn(
+                  "flex h-12.5 w-full cursor-pointer items-center gap-3.5 rounded-xl px-1.5 text-left text-base font-[550]",
+                  isBad && "text-danger",
+                )}
+              >
+                <Icon className="size-5" aria-hidden />
+                {words}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
   );
 }
 
