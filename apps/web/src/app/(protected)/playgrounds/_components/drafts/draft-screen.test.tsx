@@ -265,5 +265,14 @@ describe("the playground with drafts", () => {
     await type("/index.html", "from the lab, and more");
     await wait(2_500);
     expect(server.draft.files["/index.html"]).toBe("from the lab, and more");
+
+    // The version that was left is still there, long after the message.
+    await wait(60_000);
+    await openMenu();
+    await choose("Back to the version before");
+    expect(file("/index.html")?.value).toBe("from home");
+    expect(file("/index.js")).not.toBeNull();
+    await wait(2_500);
+    expect(server.draft.files["/index.html"]).toBe("from home");
   });
 });

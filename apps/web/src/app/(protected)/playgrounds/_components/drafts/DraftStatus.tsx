@@ -4,7 +4,6 @@ import { useSandpack } from "@codesandbox/sandpack-react";
 import { formatDistanceToNow } from "date-fns";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import {
   AlertDialog,
@@ -24,14 +23,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
+import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
-import type { DraftState } from "@/lib/drafts/keeper";
+import type { DraftFiles, DraftState } from "@/lib/drafts/keeper";
 
 import { downloadProjectZip } from "../ide/fileOps";
 import { useDraft } from "./DraftProvider";
-
-const UNDO_MS = 60_000;
 
 interface Look {
   label: string;
@@ -101,30 +99,36 @@ export function DraftStatus({ projectName }: { projectName: string }) {
   const draft = useDraft();
   const { sandpack } = useSandpack();
   const [isAsking, setAsking] = useState(false);
+  /** What was put aside last, for longer than a message stays. */
+  const [aside, setAside] = useState<DraftFiles | null>(null);
   if (!draft) return null;
   const { state, keeper, starter } = draft;
   const { label, detail, isUrgent } = lookOf(state);
 
+  const goBack = (files: DraftFiles) => {
+    setAside(keeper.current);
+    keeper.replaceWith(files);
+  };
+  const putAside = (files: DraftFiles, words: string) => {
+    setAside(files);
+    toast.done(words, { undo: () => goBack(files) });
+  };
+
   const choose = (choice: "mine" | "other") => {
     const discarded = keeper.resolve(choice);
     if (!discarded) return;
-    const isMine = choice === "mine";
-    toast(isMine ? "Going on with this version" : "This is the other version", {
-      duration: UNDO_MS,
-      action: {
-        label: isMine ? "Open the other one" : "Go back to mine",
-        onClick: () => keeper.replaceWith(discarded),
-      },
-    });
+    putAside(
+      discarded,
+      choice === "mine"
+        ? "You go on with this version"
+        : "This is the other version",
+    );
   };
 
   const startOver = () => {
     const before = keeper.current;
     keeper.replaceWith(starter);
-    toast("Back to the original files", {
-      duration: UNDO_MS,
-      action: { label: "Undo", onClick: () => keeper.replaceWith(before) },
-    });
+    putAside(before, "Back to the original files");
   };
 
   return (
@@ -159,6 +163,11 @@ export function DraftStatus({ projectName }: { projectName: string }) {
               <DropdownMenuSeparator />
             </>
           )}
+          {aside && state.kind !== "conflict" && (
+            <DropdownMenuItem onSelect={() => goBack(aside)}>
+              Back to the version before
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onSelect={() =>
               void downloadProjectZip(sandpack.files, projectName)
@@ -179,7 +188,8 @@ export function DraftStatus({ projectName }: { projectName: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Start over?</AlertDialogTitle>
             <AlertDialogDescription>
-              This puts the original files back. You can undo it for a minute.
+              This puts the original files back. Your code stays in this menu
+              until you close the tab.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
