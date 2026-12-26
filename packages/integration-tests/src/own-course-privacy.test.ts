@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import {
+  compileQuery,
+  queryDslSchema,
+  runCompiledQuery,
+} from "@tutly/api/lib/aiQueryDsl";
 import { db } from "@tutly/db";
 import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
@@ -65,6 +70,7 @@ const LISTS = ["courseIds", "intoCourseIds", "classIds"];
 const queries = procedures.filter(({ type }) => type === "query");
 const TITLE = "Zither from the beginning";
 const DEPARTMENT = "Physics";
+const PRIVATE = "Only for myself";
 const NEW_WITH_EVERY_CALL =
   /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.]+Z/g;
 
@@ -231,6 +237,51 @@ describe("a personal course", () => {
       .filter((path) => !answered.has(path) && !ABOUT_OTHER_THINGS.has(path));
     expect(unchecked, "add what these ask for to `known`").toEqual([]);
   }, 180_000);
+
+  it("is in no answer of the assistant of the college", async () => {
+    const organizationId = room.organization.id;
+    const ask = async (query: unknown) =>
+      runCompiledQuery(
+        db,
+        compileQuery(queryDslSchema.parse(query), organizationId),
+      );
+    const username = room.student.username;
+    const hasOne = (mode: "some" | "every" | "none") => ({
+      model: "user",
+      operation: "count",
+      where: {
+        conditions: [{ field: "username", op: "equals", value: username }],
+        relationConditions: [
+          {
+            relation: "course",
+            mode,
+            conditions: [{ field: "title", op: "equals", value: PRIVATE }],
+          },
+        ],
+      },
+    });
+    const questions = [
+      ...["course", "class"].flatMap((model) =>
+        ["findMany", "count"].map((operation) => ({ model, operation })),
+      ),
+      {
+        model: "user",
+        operation: "findMany",
+        include: [{ relation: "course" }],
+        countRelations: ["course"],
+      },
+      hasOne("some"),
+      hasOne("every"),
+      hasOne("none"),
+    ];
+    const before = await Promise.all(questions.map(ask));
+    const { courseId } = await makePersonal();
+    await db.course.update({
+      where: { id: courseId },
+      data: { title: PRIVATE },
+    });
+    expect(await Promise.all(questions.map(ask))).toEqual(before);
+  });
 
   it("does not exist for anybody who knows its ids", async () => {
     const { courseId, classId, videoId } = await makePersonal();

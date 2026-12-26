@@ -3,13 +3,15 @@ import type { Prisma } from "@tutly/db/client";
 
 /**
  * An admin has every course of the college, without being in any of them. It
- * goes by who made the course, so one a student makes alone has to be left out.
+ * goes by who made the course, so one a student makes alone is left out.
  */
 export const ofTheCollege = ({
   role,
   organizationId,
 }: Pick<SessionUser, "role" | "organizationId">): Prisma.CourseWhereInput[] =>
-  role === "ADMIN" && organizationId ? [{ createdBy: { organizationId } }] : [];
+  role === "ADMIN" && organizationId
+    ? [{ createdBy: { organizationId }, isPersonal: false }]
+    : [];
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 

@@ -8,6 +8,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./lib/aiQueryDsl": {
+      "types": "./src/lib/aiQueryDsl.ts",
+      "default": "./src/lib/aiQueryDsl.ts"
+    },
     "./lib/outbound": {
       "types": "./src/lib/outbound.ts",
       "default": "./src/lib/outbound.ts"
