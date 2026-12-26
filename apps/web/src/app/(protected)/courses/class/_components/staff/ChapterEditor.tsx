@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 
 import type { ClassVideo } from "@/components/player/ClassPlayer";
-import { usePlayerState } from "@/components/player/context";
+import { usePlayer, usePlayerState } from "@/components/player/context";
 import { TimeButton } from "@/components/player/TimeButton";
+import { isTyping } from "@/components/player/use-player-keys";
 import { chapterWords } from "@/lib/chapter-words";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -131,6 +132,11 @@ export function ChapterEditor({
           {can.jumpToChapter
             ? "Students jump to the part they need."
             : "Students see the times, but cannot jump there."}
+          {can.resume && (
+            <span className="block max-lg:hidden">
+              Press N while you watch.
+            </span>
+          )}
         </p>
       ) : (
         <ol className="-mx-1">
@@ -231,11 +237,36 @@ const Footer = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+const isAddKey = (event: KeyboardEvent) =>
+  event.key.toLowerCase() === "n" &&
+  !event.defaultPrevented &&
+  !(event.ctrlKey || event.metaKey || event.altKey) &&
+  !isTyping(event.target);
+
 function AddHere({ onAdd }: { onAdd: (second: number) => void }) {
+  const player = usePlayer();
   const second = usePlayerState((state) => Math.floor(state.positionSec));
+  const button = useRef<HTMLButtonElement>(null);
+  const add = useRef(onAdd);
+  useEffect(() => {
+    add.current = onAdd;
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Behind another tab nobody would see the new line.
+      if (!isAddKey(event) || !button.current?.offsetParent) return;
+      event.preventDefault();
+      add.current(Math.floor(player.getState().positionSec));
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [player]);
   return (
     <Button
+      ref={button}
       type="button"
+      title="Key N"
+      aria-keyshortcuts="n"
       className="tabular-nums"
       onClick={() => onAdd(second)}
     >

@@ -120,7 +120,7 @@ export function ClassForm({
   const [meetingId, setMeetingId] = useState(existing?.meetingId ?? "");
   const [passcode, setPasscode] = useState(existing?.meetingPasscode ?? "");
   const [chapterText, setChapterText] = useState(() =>
-    chaptersAsText(video?.chapters ?? []),
+    video?.chapters.length ? chaptersAsText(video.chapters) : null,
   );
   const [together, setTogether] = useState(true);
 
@@ -129,7 +129,12 @@ export function ClassForm({
   const isMeeting = link?.kind === "MEETING";
   const isLive = isMeeting || (plansLive && canBeLive(link));
   const { data: found } = useLookedUp(link);
-  const { chapters, without } = parseChapters(chapterText);
+  const watched = isLive && link?.kind !== "YOUTUBE" ? recording : link;
+  const { data: suggested } = useLookedUp(watched);
+  // Until somebody writes there, they come from the description.
+  const shownChapters =
+    chapterText ?? chaptersAsText(suggested?.chapters ?? []);
+  const { chapters, without } = parseChapters(shownChapters);
   const draft = {
     ...{ link, recording, uploadedId, isLive, date, startsAt, endsAt },
     ...{ meetingId, passcode, chapters },
@@ -249,7 +254,6 @@ export function ClassForm({
       ? weekTitle
       : (weeks.find((item) => item.id === week)?.title ?? "None");
   // A live class gets its chapters once there is something to watch.
-  const watched = isLive && link?.kind !== "YOUTUBE" ? recording : link;
   const canHaveChapters =
     (uploadedId !== null ||
       watched?.kind === "YOUTUBE" ||
@@ -500,14 +504,14 @@ export function ClassForm({
             <Label htmlFor={`${id}-chapters`}>Chapters</Label>
             <Textarea
               id={`${id}-chapters`}
-              value={chapterText}
+              value={shownChapters}
               rows={5}
               placeholder={"0:00 Introduction\n6:40 The first example"}
               onChange={(event) => setChapterText(event.currentTarget.value)}
               className="mt-2 max-h-80 min-h-32 leading-relaxed"
             />
             <Hint>
-              {chapterText.trim()
+              {shownChapters.trim()
                 ? chapterWords(chapters.length, without)
                 : "One per line, the time first. You can paste the whole description of a video."}
             </Hint>
