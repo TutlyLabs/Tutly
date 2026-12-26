@@ -1,3 +1,5 @@
+import type { Sitting } from "@tutly/api/lib/papers/sitting";
+import type { Entered, OpenPaper } from "@tutly/api/lib/papers/write";
 import type { Prisma } from "@tutly/db";
 import type { Paper, QuestionContent } from "@tutly/utils/papers";
 import { db } from "@tutly/db";
@@ -160,3 +162,19 @@ export const letTimeRunOut = (sittingId: string) =>
     data: { editTime: fromNow(-1) },
     select: { id: true },
   });
+
+export const paperOf = (entered: Entered): OpenPaper => {
+  if (entered.state !== "WRITING") throw new Error(`Is ${entered.state}`);
+  return entered.paper;
+};
+
+export const stored = async (sittingId: string) => {
+  const row = await db.submission.findUniqueOrThrow({
+    where: { id: sittingId },
+    omit: { sitting: false },
+  });
+  return { ...row, sitting: row.sitting as unknown as Sitting };
+};
+
+export const kindsOf = (sitting: Sitting) =>
+  sitting.log.map(({ kind }) => kind);

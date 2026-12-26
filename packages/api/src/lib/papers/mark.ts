@@ -7,7 +7,7 @@ import type { StoredPaper } from "../../schemas/papers";
 import type { Sitting, SittingMarks, Work } from "./sitting";
 import { readPaper } from "../../schemas/papers";
 import { loadWithAnswers } from "./questions";
-import { sqlJson, sqlTime, withEntries } from "./sitting";
+import { entryOf, sqlJson, sqlTime, withEntries } from "./sitting";
 
 export function countMarks(
   { drawn, byHand = {} }: Pick<Sitting, "drawn" | "byHand">,
@@ -96,7 +96,7 @@ export async function closeOverdue(
   const closed = await db.$queryRaw<{ id: string }[]>`
     update submission s
     set status = 'SUBMITTED', "submissionDate" = s."editTime",
-      sitting = ${withEntries([{ at: now.toISOString(), kind: "timeOver" }])}
+      sitting = ${withEntries([entryOf(now, "timeOver")])}
     from "Attachment" a
     where a.id = s."attachmentId" and a."attachmentType" = 'TEST' and ${scope}
       and s.status = 'IN_PROGRESS' and s.sitting is not null

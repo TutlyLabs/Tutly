@@ -32,6 +32,9 @@ export interface Sitting {
   log: LogEntry[];
   /** How often the window was left. */
   left: number;
+  awaySince?: string | null;
+  /** Somebody wants to go on elsewhere and needs a word of the teacher. */
+  waitsSince?: string | null;
   marks?: SittingMarks;
   /** Given by a person, by the number of the question. */
   byHand?: Record<string, { points: number; note?: string; by: string }>;
@@ -83,6 +86,12 @@ export async function findSitting(
   };
 }
 
+export const entryOf = (
+  now: Date,
+  kind: LogEntry["kind"],
+  more: Partial<LogEntry> = {},
+): LogEntry => ({ at: now.toISOString(), kind, ...more });
+
 /** The columns hold UTC without saying so. */
 export const sqlTime = (at: Date) =>
   Prisma.sql`(${at.toISOString()}::timestamptz at time zone 'UTC')`;
@@ -93,15 +102,25 @@ export const sqlJson = (value: unknown) =>
 /** Longer records help nobody and would slow down every save. */
 const MOST_ENTRIES = 400;
 
-/** `s.sitting` with more lines in its record. */
-export function withEntries(
-  entries: LogEntry[],
-  sitting: Prisma.Sql = Prisma.sql`s.sitting`,
-) {
-  if (entries.length === 0) return sitting;
+/** Where the student is after these lines, as far as they say. */
+function standAfter(entries: LogEntry[]) {
+  const stand: Pick<Sitting, "awaySince" | "waitsSince"> = {};
+  for (const { kind, at } of entries) {
+    if (kind === "left") stand.awaySince = at;
+    if (kind === "waitsForTeacher") stand.waitsSince = at;
+    if (kind === "returned") stand.awaySince = null;
+    if (kind === "reopened" || kind === "otherDevice" || kind === "letIn")
+      Object.assign(stand, { awaySince: null, waitsSince: null });
+  }
+  return stand;
+}
+
+/** `s.sitting` with more lines in its record, and with `more` changed. */
+export function withEntries(entries: LogEntry[], more: Partial<Sitting> = {}) {
   const left = entries.filter((entry) => entry.kind === "left").length;
-  return Prisma.sql`${sitting} || jsonb_build_object(
+  return Prisma.sql`s.sitting || jsonb_build_object(
     'log', case when jsonb_array_length(s.sitting->'log') < ${MOST_ENTRIES}
       then (s.sitting->'log') || ${sqlJson(entries)} else s.sitting->'log' end,
-    'left', (s.sitting->>'left')::int + ${left}::int)`;
+    'left', (s.sitting->>'left')::int + ${left}::int
+  ) || ${sqlJson({ ...standAfter(entries), ...more })}`;
 }

@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { Sitting } from "@tutly/api/lib/papers/sitting";
-import type { Entered, OpenPaper } from "@tutly/api/lib/papers/write";
+import type { OpenPaper } from "@tutly/api/lib/papers/write";
 import { closeOverdue } from "@tutly/api/lib/papers/mark";
 import { db } from "@tutly/db";
 import { EMPTY_PAPER } from "@tutly/utils/papers";
@@ -14,27 +13,15 @@ import {
   createPaper,
   createTest,
   fromNow,
+  kindsOf,
   letTimeRunOut,
   MINUTE,
+  paperOf,
   seat,
   SECRET,
+  stored,
 } from "./harness/papers";
 import { as } from "./harness/session";
-
-const paperOf = (entered: Entered): OpenPaper => {
-  if (entered.state !== "WRITING") throw new Error(`Is ${entered.state}`);
-  return entered.paper;
-};
-
-const stored = async (sittingId: string) => {
-  const row = await db.submission.findUniqueOrThrow({
-    where: { id: sittingId },
-    omit: { sitting: false },
-  });
-  return { ...row, sitting: row.sitting as unknown as Sitting };
-};
-
-const kindsOf = (sitting: Sitting) => sitting.log.map(({ kind }) => kind);
 
 describe("writing a test", () => {
   let room: Classroom;
