@@ -14,6 +14,7 @@ import type { Earned } from "./awards";
 import type { Tx } from "./ledger";
 import type { RecordedAct } from "./record-act";
 import { settleComeback } from "./comeback";
+import { isCountedVideo } from "./counted-video";
 import { settle, withStudents } from "./ledger";
 import { isInReach, reachOf } from "./reach";
 
@@ -172,8 +173,9 @@ export async function settleSavedWork(
 }
 
 /**
- * A class page that is open and in use. It counts for the day and earns nothing
- * by itself. Where the player can be measured, the time is not kept per class.
+ * The page of a class with a video of the college, open and in use. It counts
+ * for the day and earns nothing by itself. Where the player can be measured,
+ * the time is not kept per class.
  */
 export async function settleOpenClass(
   db: Db,
@@ -182,7 +184,7 @@ export async function settleOpenClass(
 ): Promise<Earned[]> {
   const { userId, classId } = act;
   const cls = await classWithVideo(db, classId);
-  if (!cls?.courseId) return [];
+  if (!cls?.courseId || !isCountedVideo(cls.video.videoType)) return [];
   const student = await learnerIn(db, userId, cls.courseId);
   if (!student) return [];
   const unmeasured = isMeasurable(cls.video.videoType) ? null : cls;

@@ -13,8 +13,8 @@ export interface ActiveDay {
 }
 
 /**
- * The days a student did something, oldest first. Always read from the records
- * themselves, so attendance that arrives months later repairs its own day.
+ * The days a student did something, oldest first: came to a class, handed in,
+ * ran tests, wrote, or had a class open. Always read from the records themselves, so attendance that arrives months later repairs its own day.
  */
 export const activeDaysOf = (
   db: Pick<Tx, "$queryRaw">,
@@ -45,6 +45,16 @@ export const activeDaysOf = (
     select 'ASSIGNMENT_SUBMITTED', false,
       to_char("submissionDate" + interval '330 minutes', 'YYYY-MM-DD')
     from handed_in where number <= allowed
+    union
+    -- Their own runs that came to an end, not those of a marker.
+    select 'STUDY', false,
+      to_char(r."createdAt" + interval '330 minutes', 'YYYY-MM-DD')
+    from student
+    join "EnrolledUsers" e on e.username = student.username
+    join submission s on s."enrolledUserId" = e.id
+    join "SubmissionTestRun" r on r."submissionId" = s.id
+      and r."triggeredByUserId" = student.id
+      and r.status in ('PASSED', 'FAILED')
     union
     select 'STUDY', "writtenSec" >= ${POINT_LIMITS.studyProofSec}, day
     from "StudyDay"
