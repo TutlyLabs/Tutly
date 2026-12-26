@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Entry } from "@/lib/planner/entries";
+import { goalOf } from "@/lib/planner/trackers";
+import { dayKeyOf } from "@tutly/utils/engagement";
 import { usePlanActions } from "@/components/plan/use-plan-actions";
 
 const LEAVE_MS = 650;
+
+/** "1 of 2" stays in the list, the second one finishes the day. */
+function isLastStep({ tracked }: Entry): boolean {
+  if (!tracked || tracked.tracker.kind !== "LIST") return true;
+  const today = tracked.days.get(dayKeyOf(new Date())) ?? 0;
+  return today + 1 >= (goalOf(tracked.tracker) ?? 1);
+}
 
 /**
  * Ticking saves at once. On the page the row keeps its place for a moment, so
@@ -21,7 +30,7 @@ export function useLeaving() {
   const toggle = useCallback(
     (entry: Entry) => {
       save(entry);
-      if (entry.doneAt) return;
+      if (entry.doneAt || !isLastStep(entry)) return;
       const { id } = entry;
       setLeaving((before) => new Set(before).add(id));
       const timer = setTimeout(() => {

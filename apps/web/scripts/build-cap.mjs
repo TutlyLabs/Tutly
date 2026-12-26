@@ -18,6 +18,7 @@ const STASH_PATHS = [
   "src/app/auth/native-oauth-start",
   "src/app/(protected)/doubts",
   "src/app/u",
+  "src/app/t",
 ];
 
 const moves = [];

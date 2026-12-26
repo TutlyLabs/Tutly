@@ -14,10 +14,13 @@ import {
 } from "@/lib/planner/edits";
 import type { Entry } from "@/lib/planner/entries";
 import { usePlan } from "@/lib/planner/PlannerProvider";
+import { advance, takeBack } from "@/lib/planner/tracker-edits";
 import type { Change, TodoFields } from "@/lib/planner/types";
 import { dayName } from "@/lib/when";
 import { toast } from "@tutly/ui/toast";
+import { stepOf } from "@/components/track/words";
 import type { DayKey } from "@tutly/utils/engagement";
+import { dayKeyOf } from "@tutly/utils/engagement";
 import type { ReadLine } from "@tutly/utils/planner";
 
 import { instantOf } from "./words";
@@ -52,6 +55,14 @@ export function usePlanActions() {
       toggle(entry: Entry) {
         const now = new Date();
         void haptics.light();
+        const { tracked } = entry;
+        if (tracked) {
+          const step = stepOf(tracked, dayKeyOf(now));
+          save(
+            entry.doneAt ? takeBack(tracked, now) : advance(tracked, step, now),
+          );
+          return;
+        }
         change(
           entry.doneAt ? untick(entry, todos, now) : tick(entry, todos, now),
         );

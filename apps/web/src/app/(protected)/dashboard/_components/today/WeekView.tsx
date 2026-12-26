@@ -318,7 +318,7 @@ function Card({
   isLater: boolean;
   isDropBefore: boolean;
 }) {
-  const { id, work, time, doneAt, isAhead } = entry;
+  const { id, work, tracked, time, doneAt, isAhead } = entry;
   const title = titleOf(entry);
   const isDone = doneAt !== null;
   const canMove = isMovable(entry);
@@ -366,7 +366,9 @@ function Card({
         )}
         <CardText
           entry={entry}
-          onOpen={work ? undefined : () => onOpen({ id, what: "details" })}
+          onOpen={
+            work || tracked ? undefined : () => onOpen({ id, what: "details" })
+          }
         >
           <b
             className={cn(
@@ -557,7 +559,7 @@ function Agenda({
                           : null
                     }
                     onOpen={
-                      work || entry.isAhead
+                      work || entry.tracked || entry.isAhead
                         ? undefined
                         : () => onOpen({ id, what: "details" })
                     }

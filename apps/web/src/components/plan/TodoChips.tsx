@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays, Flag, Repeat } from "lucide-react";
 
-import { useNow } from "@/lib/planner/PlannerProvider";
+import { useNow } from "@/lib/planner/use-now";
 import type { Entry } from "@/lib/planner/entries";
 import type { Todo, TodoFields } from "@/lib/planner/types";
 import { weekdayName } from "@/lib/when";

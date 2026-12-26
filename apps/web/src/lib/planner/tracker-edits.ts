@@ -154,6 +154,34 @@ export function toggleDay(
   return { entries: [{ id, set }] };
 }
 
+/**
+ * One step on: the next item of a list, what is left of the day, or yes.
+ * Nothing when a list has come to its end.
+ */
+export function advance(tracked: Tracked, amount: number, now: Date): Changes {
+  const { tracker, next } = tracked;
+  const today = dayKeyOf(now);
+  if (tracker.kind === "DAILY")
+    return tracked.days.has(today) ? {} : toggleDay(tracked, today, now);
+  if (tracker.kind === "AMOUNT") return addAmount(tracker, amount, today);
+  return next ? toggleItem(tracked, next, now) : {};
+}
+
+/** Takes the last step of today back. */
+export function takeBack({ tracker, entries }: Tracked, now: Date): Changes {
+  const today = dayKeyOf(now);
+  const [last] = entries
+    .filter(({ day, amount }) => day === today && amount > 0)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  if (!last) return {};
+  return {
+    entries: [untick(last.id, now)],
+    trackers: tracker.finishedAt
+      ? [{ id: tracker.id, set: { finishedAt: null } }]
+      : [],
+  };
+}
+
 const noteId = (trackerId: string, day: DayKey) => `${trackerId}:note:${day}`;
 
 /** A line about a day. An empty one goes away. */

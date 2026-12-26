@@ -56,7 +56,9 @@ export function TodayView({
     leaving.has(entry.id) ? { ...entry, doneAt: null } : entry,
   );
   const { open, old, done } = todayOf(entries, now);
-  const hasTodos = entries.some(({ todo, work: item }) => todo && !item);
+  const hasTodos = entries.some(
+    ({ todo, work: item, tracked }) => tracked ?? (todo && !item),
+  );
   const isFirstDay = work?.isNew === true && !hasTodos;
   const left = open.filter(isMovable).filter(({ id }) => !leaving.has(id));
   const isEvening = clockOf(now) >= EVENING;

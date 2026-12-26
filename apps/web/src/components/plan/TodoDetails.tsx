@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from "@tutly/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@tutly/ui/sheet";
 import { cn } from "@tutly/utils";
 
-import { stepsDone } from "./facts";
+import { shareOf } from "./facts";
 import { GrowingText } from "./GrowingText";
 import { Steps } from "./Steps";
 import { Tick } from "./Tick";
@@ -29,12 +29,12 @@ const ICON_BUTTON =
 
 function useDetails({ entry, todo, onToggle, onClose }: DetailsProps) {
   const { set, remove } = usePlanActions();
-  const { steps, doneAt } = entry;
+  const { doneAt } = entry;
   return {
     tick: (
       <Tick
         isOn={doneAt !== null}
-        share={steps.length > 0 ? stepsDone(entry) / steps.length : 0}
+        share={shareOf(entry, new Date())}
         label={todo.title}
         onChange={() => {
           onToggle(entry);

@@ -35,6 +35,15 @@ it("counts the assignments a student still has to hand in", async () => {
   expect((await student.menu.student()).openWork).toBe(1);
 });
 
+it("knows whether there is a course at all", async () => {
+  expect((await student.menu.student()).hasCourse).toBe(true);
+  const outsider = await as(room.outsider);
+  expect(await outsider.menu.student()).toMatchObject({
+    hasCourse: false,
+    openWork: 0,
+  });
+});
+
 it("counts work that is linked to the course only through its class", async () => {
   await createAssignment(room.cls, { courseId: null });
   expect((await student.menu.student()).openWork).toBe(2);

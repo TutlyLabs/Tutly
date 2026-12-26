@@ -9,7 +9,7 @@ import {
 } from "react";
 import { ArrowUp, Check } from "lucide-react";
 
-import { useNow } from "@/lib/planner/PlannerProvider";
+import { useNow } from "@/lib/planner/use-now";
 import { Dialog, DialogOverlay, DialogPortal } from "@tutly/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@tutly/ui/sheet";
 import { toast } from "@tutly/ui/toast";

@@ -41,46 +41,52 @@ export const menuRouter = createTRPCRouter({
       enrolledUsers: { some: { username, ...isRunning } },
     };
 
-    const [codes, openWork, liveClass, dueDate, holiday] = await Promise.all([
-      usesCode(ctx.db, ctx.session.user),
-      ctx.db.attachment.count({
-        where: {
-          attachmentType: "ASSIGNMENT",
-          OR: [
-            { course: running },
-            { courseId: null, class: { course: running } },
-          ],
-          submissions: {
-            none: { enrolledUser: { username }, status: "SUBMITTED" },
+    const [codes, enrolment, openWork, liveClass, dueDate, holiday] =
+      await Promise.all([
+        usesCode(ctx.db, ctx.session.user),
+        ctx.db.enrolledUsers.findFirst({
+          where: { username, courseId: { not: null } },
+          select: { id: true },
+        }),
+        ctx.db.attachment.count({
+          where: {
+            attachmentType: "ASSIGNMENT",
+            OR: [
+              { course: running },
+              { courseId: null, class: { course: running } },
+            ],
+            submissions: {
+              none: { enrolledUser: { username }, status: "SUBMITTED" },
+            },
           },
-        },
-      }),
-      ctx.db.class.findFirst({
-        where: { course, classType: "LIVE", endTime: coming },
-        select: { id: true },
-      }),
-      ctx.db.attachment.findFirst({
-        where: { ...assignment, dueDate: coming },
-        select: { id: true },
-      }),
-      ctx.db.holidays.findFirst({
-        where: {
-          // Stored as a moment on its last day, which counts until midnight.
-          endDate: { gte: startOfDay(dayKeyOf(new Date())) },
-          OR: [
-            { organizationId: null, courseId: null },
-            { course },
-            ...(organizationId ? [{ organizationId, courseId: null }] : []),
-          ],
-        },
-        select: { id: true },
-      }),
-    ]);
+        }),
+        ctx.db.class.findFirst({
+          where: { course, classType: "LIVE", endTime: coming },
+          select: { id: true },
+        }),
+        ctx.db.attachment.findFirst({
+          where: { ...assignment, dueDate: coming },
+          select: { id: true },
+        }),
+        ctx.db.holidays.findFirst({
+          where: {
+            // Stored as a moment on its last day, which counts until midnight.
+            endDate: { gte: startOfDay(dayKeyOf(new Date())) },
+            OR: [
+              { organizationId: null, courseId: null },
+              { course },
+              ...(organizationId ? [{ organizationId, courseId: null }] : []),
+            ],
+          },
+          select: { id: true },
+        }),
+      ]);
 
     return {
       openWork,
       planned: Boolean(liveClass ?? dueDate ?? holiday),
       usesCode: codes,
+      hasCourse: enrolment !== null,
     };
   }),
 });
