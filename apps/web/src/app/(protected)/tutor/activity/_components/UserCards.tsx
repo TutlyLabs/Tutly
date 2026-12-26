@@ -2,7 +2,7 @@
 
 import { MessageCircle } from "lucide-react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { UserLink } from "@/components/UserLink";
 
 import DisplayTable, { type Column } from "@/components/table/DisplayTable";
@@ -343,7 +343,7 @@ const UserCards = ({
 
   const createDM = api.chat.createOrGetDM.useMutation({
     onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
-    onError: () => toast.error("Could not start conversation"),
+    onError: () => toast.failed("open the chat"),
   });
 
   const sortedData = [...data].sort((a, b) => {

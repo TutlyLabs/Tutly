@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
 
@@ -66,7 +66,7 @@ export default function CourseFormModal({
           isPublished,
           image: img,
         });
-        toast.success("New course added successfully");
+        toast.done("Course added");
       } else {
         if (!defaultValues?.id) throw new Error("Course ID is required");
         await updateCourse.mutateAsync({
@@ -75,13 +75,13 @@ export default function CourseFormModal({
           isPublished,
           image: img,
         });
-        toast.success("Course updated successfully");
+        toast.saved("course");
       }
 
       onOpenChange(false);
       refresh();
     } catch (error) {
-      toast.error(`Failed to ${mode === "add" ? "add" : "edit"} course`);
+      toast.failed("save the course");
     } finally {
       setIsSubmitting(false);
     }
@@ -94,11 +94,11 @@ export default function CourseFormModal({
         id: defaultValues.id,
       });
 
-      toast.success("Course deleted successfully");
+      toast.deleted("course");
       onOpenChange(false);
       refresh();
     } catch (error) {
-      toast.error("Failed to delete course");
+      toast.failed("delete the course");
     }
   };
 

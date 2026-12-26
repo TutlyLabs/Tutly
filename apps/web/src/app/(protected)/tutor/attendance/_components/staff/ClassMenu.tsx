@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { EllipsisVertical } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Stepper } from "@tutly/ui/stepper";
 import { api, type RouterOutputs } from "@/trpc/react";
@@ -94,7 +94,7 @@ function PresentFrom({ head, onDone }: { head: Head; onDone: () => void }) {
   const utils = api.useUtils();
   const save = api.attendances.setPresentFrom.useMutation({
     onSuccess: ({ present }) => {
-      toast.success(`${present} present, from ${minutes} minutes`);
+      toast.done(`${present} present, from ${minutes} minutes`);
       onDone();
     },
     onSettled: () => utils.attendances.invalidate(),
@@ -146,7 +146,7 @@ function DeleteAttendance({
   const utils = api.useUtils();
   const remove = api.attendances.deleteClassAttendance.useMutation({
     onSuccess: () => {
-      toast.success("Attendance deleted");
+      toast.deleted("attendance");
       onDone();
     },
     onSettled: () =>

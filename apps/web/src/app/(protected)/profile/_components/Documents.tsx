@@ -6,7 +6,7 @@ import { FileType } from "@tutly/db/browser";
 import { Loader2, Upload } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import * as z from "zod";
 import Link from "next/link";
 
@@ -50,10 +50,10 @@ export default function Documents({ documents, onUpdate }: DocumentsProps) {
             resume: file.publicUrl,
           },
         });
-        toast.success("Resume uploaded successfully");
+        toast.done("Resume uploaded");
         refresh();
       } catch (error) {
-        toast.error("Failed to upload resume");
+        toast.failed("upload the resume");
       }
     },
   });
@@ -67,7 +67,7 @@ export default function Documents({ documents, onUpdate }: DocumentsProps) {
       if (!file) return;
       await uploadFile(file);
     } catch (error) {
-      toast.error("Failed to upload resume");
+      toast.failed("upload the resume");
     } finally {
       setIsUploading(false);
     }

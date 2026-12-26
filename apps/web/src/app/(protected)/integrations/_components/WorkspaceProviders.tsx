@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Loader2, Server, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Input } from "@tutly/ui/input";
@@ -46,10 +46,10 @@ export function WorkspaceProvidersIntegration() {
     });
 
     if (result.ok) {
-      toast.success("SSH runner saved");
+      toast.saved("SSH runner");
       setForm((value) => ({ ...value, privateKey: "", passphrase: "" }));
     } else {
-      toast.error(result.message ?? "SSH runner needs attention");
+      toast.failed("reach the SSH runner", result.message);
     }
   };
 

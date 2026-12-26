@@ -5,7 +5,7 @@ import type { Account } from "@tutly/db/browser";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import * as z from "zod";
 import Link from "next/link";
 
@@ -102,15 +102,13 @@ export const GeminiIntegration = ({
             apiKey: values.apiKey,
           });
           if (saveResult.ok) {
-            toast.success(
-              "Gemini API key is valid and has been saved successfully!",
-            );
+            toast.saved("Gemini key");
             setEditMode(false);
           } else {
-            toast.error("API key validated but failed to save in database.");
+            toast.failed("save the key");
           }
         } catch (e) {
-          toast.error("API key validated but error saving in database.");
+          toast.failed("save the key");
         }
       } else {
         setResults((prev) => ({
@@ -123,12 +121,10 @@ export const GeminiIntegration = ({
 
         await new Promise((resolve) => setTimeout(resolve, 5000));
 
-        toast.error(validateResult.error || "API key validation failed.");
+        toast.failed("check the key", validateResult.error);
       }
     } catch (err: any) {
-      toast.error(
-        err?.message || "An unexpected error occurred during validation.",
-      );
+      toast.failed("check the key", err);
       setResults((prev) => ({
         ...prev,
         validation: {

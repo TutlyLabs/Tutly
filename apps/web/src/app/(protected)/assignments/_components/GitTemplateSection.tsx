@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { FiRefreshCw, FiTerminal } from "react-icons/fi";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { Button } from "@tutly/ui/button";
 
 export const GitTemplateSection = ({ assignment }: { assignment: any }) => {
@@ -51,12 +51,12 @@ export const GitTemplateSection = ({ assignment }: { assignment: any }) => {
           repoUrl: data.repoUrl,
           expiresAt: data.expiresAt ? new Date(data.expiresAt) : undefined,
         });
-        toast.success("Workspace initialized!");
+        toast.done("Workspace ready");
       } else {
-        toast.error(data.error || "Failed to initialize workspace");
+        toast.failed("open the workspace", data.error);
       }
     } catch (error) {
-      toast.error("Error initializing workspace");
+      toast.failed("open the workspace");
     } finally {
       setIsCreating(false);
     }
@@ -102,7 +102,7 @@ export const GitTemplateSection = ({ assignment }: { assignment: any }) => {
                 throw new Error("Failed to get config");
               } catch (error) {
                 console.error("Error launching playground:", error);
-                toast.error("Failed to launch playground");
+                toast.failed("open the playground");
               } finally {
                 setIsLaunching(false);
               }

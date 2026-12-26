@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import {
   AlertDialog,
@@ -138,15 +138,14 @@ export function OfflineDownloadButton({
       setMeta(m);
       setPhase("ready");
       pendingResumeRef.current = false;
-      toast.success(`Saved "${title}" for offline viewing`);
+      toast.done(`You can watch "${title}" offline now`);
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
         // User-initiated pause — keep state so we can resume.
         setPhase("paused");
         return;
       }
-      const msg = e instanceof Error ? e.message : "Download failed";
-      toast.error(msg);
+      toast.failed("download the video", e);
       setPhase(pendingResumeRef.current ? "paused" : "idle");
     }
   };
@@ -164,8 +163,7 @@ export function OfflineDownloadButton({
         list[0];
       setChosenRendition(preferred?.name ?? null);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Could not load qualities";
-      toast.error(msg);
+      toast.failed("load the qualities", e);
       setPickerOpen(false);
     } finally {
       setVariantsLoading(false);
@@ -191,7 +189,6 @@ export function OfflineDownloadButton({
     pendingResumeRef.current = false;
     setProgress(null);
     setPhase("idle");
-    toast.success("Cancelled");
   };
 
   const doDelete = async () => {
@@ -200,7 +197,7 @@ export function OfflineDownloadButton({
     setPhase("idle");
     setProgress(null);
     setConfirmDelete(false);
-    toast.success("Removed offline copy");
+    toast.deleted("offline copy");
   };
 
   if (phase === "downloading" || phase === "paused") {

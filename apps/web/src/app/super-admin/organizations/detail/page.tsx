@@ -4,7 +4,7 @@ import { api } from "@/trpc/react";
 import { StatusBadge } from "../../_components/StatusBadge";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import {
   ArrowLeft,
   Check,
@@ -31,11 +31,11 @@ export default function OrganizationDetailPage() {
 
   const updateOrg = api.superAdmin.updateOrganization.useMutation({
     onSuccess: () => {
-      toast.success("Organization updated");
+      toast.saved("organization");
       setEditing(false);
       utils.superAdmin.getOrganization.invalidate({ orgId });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.failed("save the organization", err),
   });
 
   // Domain management
@@ -46,42 +46,44 @@ export default function OrganizationDetailPage() {
 
   const provisionSubdomain = api.superAdmin.provisionSubdomain.useMutation({
     onSuccess: () => {
-      toast.success("Subdomain provisioned!");
+      toast.done("Subdomain ready");
       setShowSubdomainForm(false);
       setNewSubdomain("");
       utils.superAdmin.getOrganization.invalidate({ orgId });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.failed("add the subdomain", err),
   });
 
   const addCustomDomain = api.superAdmin.addCustomDomain.useMutation({
     onSuccess: () => {
-      toast.success("Custom domain added — verify DNS to activate.");
+      toast.done("Domain added", {
+        detail: "It works once the DNS record is there.",
+      });
       setShowCustomDomainForm(false);
       setNewCustomDomain("");
       utils.superAdmin.getOrganization.invalidate({ orgId });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.failed("add the domain", err),
   });
 
   const verifyDomain = api.superAdmin.verifyDomain.useMutation({
     onSuccess: (result) => {
       if (result.verified) {
-        toast.success("Domain verified and activated!");
+        toast.done("Domain works now");
       } else {
-        toast.error("DNS not yet configured. Please check your records.");
+        toast.check("The DNS record is not there yet");
       }
       utils.superAdmin.getOrganization.invalidate({ orgId });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.failed("check the domain", err),
   });
 
   const removeDomain = api.superAdmin.removeDomain.useMutation({
     onSuccess: () => {
-      toast.success("Domain removed");
+      toast.done("Domain removed");
       utils.superAdmin.getOrganization.invalidate({ orgId });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.failed("remove the domain", err),
   });
 
   if (isLoading) {
@@ -442,7 +444,7 @@ export default function OrganizationDetailPage() {
                                     navigator.clipboard.writeText(
                                       domain.cnameTarget!,
                                     );
-                                    toast.success("Copied!");
+                                    toast.copied();
                                   }}
                                   className="text-amber-500 hover:text-amber-700"
                                 >

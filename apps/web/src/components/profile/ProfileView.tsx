@@ -56,7 +56,7 @@ import type { IconType } from "react-icons";
 import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
 import { format, differenceInMonths, differenceInYears } from "date-fns";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { useClientSession } from "@/lib/auth/client";
 import { useRouter } from "next/navigation";
 import { api } from "@/trpc/react";
@@ -181,23 +181,23 @@ export function ProfileView({
 
   const createDM = api.chat.createOrGetDM.useMutation({
     onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
-    onError: () => toast.error("Could not start conversation"),
+    onError: () => toast.failed("open the chat"),
   });
 
   const updateProfileMutation = api.users.updateUserProfile.useMutation({
     onSuccess: () => {
-      toast.success("Saved");
+      toast.saved();
       void utils.users.getPublicProfile.invalidate();
     },
-    onError: () => toast.error("Failed to save"),
+    onError: () => toast.failed("save"),
   });
 
   const updateExtended = api.users.updateProfileExtended.useMutation({
     onSuccess: () => {
-      toast.success("Saved");
+      toast.saved();
       void utils.users.getPublicProfile.invalidate();
     },
-    onError: () => toast.error("Failed to save"),
+    onError: () => toast.failed("save"),
   });
 
   const handleProfileUpdate = async (data: any) => {
@@ -225,9 +225,9 @@ export function ProfileView({
   const handleShare = async () => {
     try {
       if ((await copyLink(shownProfileUrl())) === "copied")
-        toast.success("Profile link copied!");
+        toast.copied("profile link");
     } catch {
-      toast.error("The link could not be copied");
+      toast.failed("copy the link");
     }
   };
 

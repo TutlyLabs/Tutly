@@ -4,7 +4,7 @@ import type { Styles } from "jspdf-autotable";
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { loadWithRetry } from "@/lib/load-with-retry";
 import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
@@ -292,7 +292,7 @@ const Report = ({
       if (selectedFormat === "csv") downloadCSV(rows);
       else await downloadPDF(rows);
     } catch {
-      toast.error("Failed to download the report");
+      toast.failed("download the report");
     } finally {
       setIsDownloading(false);
     }

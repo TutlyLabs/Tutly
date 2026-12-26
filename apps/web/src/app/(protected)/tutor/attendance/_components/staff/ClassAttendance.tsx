@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, Play } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { useHeading } from "@/components/shell/heading";
@@ -62,8 +62,8 @@ function Loaded({ head, canChange }: { head: Head; canChange: boolean }) {
   const onSaved = ({ present, openNames }: SavedReports) => {
     router.replace(href);
     setFiles(null);
-    toast.success("Attendance saved", {
-      description: `${present} present.${
+    toast.saved("attendance", {
+      detail: `${present} present.${
         openNames > 0
           ? ` ${plural(openNames, "name is", "names are")} still open.`
           : ""
@@ -214,7 +214,7 @@ function SendRecording({ head }: { head: Head }) {
   const utils = api.useUtils();
   const send = api.attendances.sendRecording.useMutation({
     onSuccess: ({ sent }) =>
-      toast.success(
+      toast.done(
         sent > 0
           ? `Sent to ${plural(sent, "student")}`
           : "Everybody has it already",

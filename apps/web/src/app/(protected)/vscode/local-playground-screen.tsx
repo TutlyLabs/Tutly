@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { PlaygroundHelpDialog } from "./playground-help-dialog";
 
 interface PlaygroundSetupScreenProps {
@@ -253,7 +253,7 @@ export function LocalPlaygroundSetupScreen({
 
   const handleCopy = (text: string, stepIndex: number) => {
     navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard!");
+    toast.copied();
     setCopiedSteps(new Set(copiedSteps).add(stepIndex));
     setTimeout(() => {
       setCopiedSteps((prev) => {
