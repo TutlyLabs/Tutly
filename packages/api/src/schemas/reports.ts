@@ -52,6 +52,17 @@ export const courseReportSchema = z.object({
       average: mark,
     }),
   ),
+  /** By name. Empty for a course without them, and inside of one. */
+  sections: z.array(
+    z.object({
+      /** `null` for students without a section. */
+      name: z.string().nullable(),
+      students: count,
+      attendance: percent,
+      handedIn: percent,
+      toMark: count,
+    }),
+  ),
   /** By name. `null` for a mentor, who sees only the own group. */
   mentors: z
     .array(
@@ -69,6 +80,7 @@ export const courseReportSchema = z.object({
 export const reportStudentSchema = z.object({
   person: personSchema,
   mentor: personSchema.nullable(),
+  section: z.string().nullable(),
   attended: count,
   held: count,
   handedIn: count,

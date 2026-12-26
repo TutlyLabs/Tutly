@@ -105,7 +105,9 @@ export function Mentors({
             <span role="cell">
               <PersonMenu
                 person={person}
-                href={reportHref(courseId, "students", person.username)}
+                href={reportHref(courseId, "students", {
+                  mentor: person.username,
+                })}
                 hrefLabel="Report of the group"
                 onRemove={() => setLeaving({ person, students, handedIn: 0 })}
               />
