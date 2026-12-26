@@ -52,6 +52,25 @@ async function requireUsersInOrganization(ctx: TRPCContext, userIds: string[]) {
   }
 }
 
+interface StoredMessage {
+  content: string;
+  metadata: unknown;
+  deletedAt: Date | null;
+}
+
+/** Everybody sees that a message was deleted, and nobody what it said. */
+const hideDeleted = <
+  T extends StoredMessage & { replyTo: StoredMessage | null },
+>(
+  message: T,
+): T => ({
+  ...message,
+  ...(message.deletedAt && { content: "", metadata: null }),
+  ...(message.replyTo?.deletedAt && {
+    replyTo: { ...message.replyTo, content: "Deleted message", metadata: null },
+  }),
+});
+
 export const chatRouter = createTRPCRouter({
   // List groups the current user belongs to. `compact` leaves members out of
   // everything but DMs; installed apps still expect the full list.
@@ -228,7 +247,7 @@ export const chatRouter = createTRPCRouter({
         nextCursor = messages.pop()!.id;
       }
 
-      return { messages: messages.reverse(), nextCursor };
+      return { messages: messages.reverse().map(hideDeleted), nextCursor };
     }),
 
   // Poll for new messages since a timestamp
@@ -263,7 +282,7 @@ export const chatRouter = createTRPCRouter({
           },
         },
       });
-      return messages.reverse();
+      return messages.reverse().map(hideDeleted);
     }),
 
   // Send a message
@@ -340,7 +359,9 @@ export const chatRouter = createTRPCRouter({
         });
       } catch (error) {
         if (!id || !isUniqueViolation(error)) throw error;
-        return ctx.db.message.findUniqueOrThrow({ where: { id }, include });
+        return hideDeleted(
+          await ctx.db.message.findUniqueOrThrow({ where: { id }, include }),
+        );
       }
 
       // bump group updatedAt
@@ -355,7 +376,7 @@ export const chatRouter = createTRPCRouter({
         { key: message.id },
       );
 
-      return message;
+      return hideDeleted(message);
     }),
 
   // Delete own message (soft)
