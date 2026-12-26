@@ -153,7 +153,7 @@ function Choose({
                 ?.filter(({ isOver }) => !isOver)
                 .map(({ id, title }) => (
                   <SelectItem key={id} value={id}>
-                    {title}
+                    <span className="truncate">{title}</span>
                   </SelectItem>
                 ))}
             </SelectContent>
