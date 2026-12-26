@@ -144,6 +144,17 @@ describe("before publishing", () => {
     expect(missing({}, [ready, { kind: "problem", words: "" }] as never)).toBe(
       "Look at test 2 first.",
     );
+    const seen = newTest({ input: "4", isHidden: false });
+    const tables =
+      "Students need one test they can see. It shows them the tables.";
+    expect(missing({ kind: "SQL" })).toBe(tables);
+    expect(missing({ kind: "SQL", tests: [seen] })).toBeNull();
+    expect(
+      missing({ kind: "SQL", tests: [...tests, seen] }, [
+        ready,
+        { kind: "empty" },
+      ] as never),
+    ).toBe(tables);
     expect(whatIsMissing(form({ tests }), [ready], true)).toBe(
       "Your solution does not start yet.",
     );

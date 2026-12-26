@@ -17,7 +17,6 @@ import {
   isIn,
   marksRows,
   missingText,
-  namesOf,
   resultsHref,
   type Failing,
   type Results,
@@ -270,18 +269,9 @@ export function Similar({ id }: { id: string }) {
   if (!groups?.length) return null;
   return (
     <Panel title="Similar solutions">
-      <ul className="text-muted-foreground grid grid-cols-[minmax(0,1fr)] gap-1.5">
-        {groups.slice(0, FEW).map(({ students }) => (
-          <li key={students[0]!.id} className="truncate">
-            {namesOf(students)}
-          </li>
-        ))}
-      </ul>
-      {groups.length > FEW && (
-        <p className="text-muted-foreground text-small mt-2">
-          and {plural(groups.length - FEW, "more group", "more groups")}
-        </p>
-      )}
+      <p className="text-muted-foreground">
+        {plural(groups.length, "group")} of students
+      </p>
       <Button asChild variant="secondary" className={WIDE}>
         <Link href={resultsHref(id, { similar: "1" })}>
           Look at them side by side

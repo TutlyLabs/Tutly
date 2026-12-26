@@ -17,7 +17,7 @@ import {
   type Attempt,
 } from "@/components/exercise/HandIns";
 import { Says, TestDetails } from "@/components/exercise/TestDetails";
-import { OUTCOMES, passWords } from "@/components/exercise/words";
+import { passWords } from "@/components/exercise/words";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
@@ -28,7 +28,7 @@ import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
 import { LANGUAGES } from "@tutly/utils/code-run";
 
-import { isIn, resultsHref } from "../_lib/results";
+import { isIn, resultsHref, testWords } from "../_lib/results";
 import { PAGE, ResultsSkeleton } from "./ResultsSkeleton";
 
 type HandInsOf = RouterOutputs["exercises"]["handInsOf"];
@@ -309,13 +309,13 @@ function Tests({
           }))}
         />
         {test && !example && (
-          <Says title={`Test ${test.number} ${OUTCOMES[test.outcome]}`}>
+          <Says title={testWords(test.number, test.outcome)}>
             It is no longer part of the exercise.
           </Says>
         )}
         {test && example && test.isHidden && (
-          <Says title={`Test ${test.number} ${OUTCOMES[test.outcome]}`}>
-            It is hidden from students, so only how it ended is kept.
+          <Says title={testWords(test.number, test.outcome)}>
+            Students do not see this test, so what came out is not kept.
           </Says>
         )}
         {test && example && (

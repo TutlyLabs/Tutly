@@ -67,6 +67,10 @@ export const FAILS: Record<RunOutcome, string> = {
   TOO_MUCH_OUTPUT: "Prints too much",
 };
 
+/** "Test 9: wrong output", in the words of the list. */
+export const testWords = (number: number, outcome: RunOutcome) =>
+  `Test ${number}: ${outcome === "PASSED" ? "passes" : FAILS[outcome].toLowerCase()}`;
+
 const THERE: Partial<Record<RunOutcome, string>> = {
   WRONG_OUTPUT: "most programs give another answer",
   CRASHED: "most programs crash",
@@ -138,13 +142,3 @@ const whenInSheet = (date: Date) =>
     .toISOString()
     .slice(0, 16)
     .replace("T", " ");
-
-/** "Ananya, Kabir and 3 more" */
-export function namesOf(students: { name: string }[], shown = 2) {
-  const names = students.map(({ name }) => name);
-  if (names.length <= shown + 1)
-    return [names.slice(0, -1).join(", "), names.at(-1)]
-      .filter(Boolean)
-      .join(" and ");
-  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
-}

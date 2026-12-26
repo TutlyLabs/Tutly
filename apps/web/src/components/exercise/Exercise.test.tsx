@@ -46,6 +46,9 @@ vi.mock("@/lib/code-runner", () => ({
         id,
         outcome: expected === undefined ? "RAN" : "PASSED",
         stdout: "what it printed",
+        ...(run.language === "sql" && {
+          table: { columns: ["name"], rows: [["Asha"]] },
+        }),
       })),
     };
   },
@@ -94,6 +97,7 @@ const exercise = {
   ],
   hiddenTests: 2,
   points: 3,
+  tables: null,
   maxAttempts: null,
   canEdit: false,
   canHandIn: true,
@@ -153,13 +157,55 @@ describe("on its own page", () => {
     expect(editor().dataset.hasHandIn).toBe("true");
     await press("Run");
     expect(place.textContent).toContain("Ready to hand in");
+    expect(button("Run")!.closest("footer")).not.toBeNull();
+  });
+});
+
+describe("with every test hidden", () => {
+  it("opens at the own input, and counts nothing", async () => {
+    await show({ examples: [] });
+    const result = () =>
+      place.querySelector("[aria-label=Result]")!.textContent;
+    expect(result()).toContain("Your own input");
+    expect(result()).toContain("They run when you hand in.");
+    await press("Run");
+    expect(runs[0]!.tests).toEqual([{ id: "own", stdin: "" }]);
+    expect(result()).toContain("It ran");
+    expect(result()).not.toMatch(/tests? pass/);
+  });
+});
+
+describe("a query with every test hidden", () => {
+  it("runs on the empty tables, and says so", async () => {
+    const tables = "CREATE TABLE people (name TEXT);";
+    await show(
+      { kind: "SQL", languages: ["sql"], examples: [], tables },
+      { languages: ["sql"], endsAt: inAnHour() },
+    );
+    const result = () =>
+      place.querySelector("[aria-label=Result]")!.textContent;
+    expect(result()).toContain("Press Run to see your rows.");
+    await press("Run");
+    expect(runs[0]!.tests).toEqual([{ id: "own", setup: tables }]);
+    expect(result()).toContain("It ran");
+    expect(result()).toContain("Your rows");
+    expect(result()).toContain("They run when the test ends.");
+    expect(result()).not.toMatch(/tests? pass/);
   });
 });
 
 describe("inside a test", () => {
   it("has only Run, and what the test says above the title", async () => {
-    await show({}, { endsAt: inAnHour(), intro: <p>Question 3 of 5</p> });
-    expect(button("Run")).toBeDefined();
+    await show(
+      {},
+      {
+        endsAt: inAnHour(),
+        intro: <p>Question 3 of 5</p>,
+      },
+    );
+    // The test has a bar of its own at the bottom of a phone.
+    expect(place.querySelector("footer")).toBeNull();
+    expect(button("Run")!.closest("[aria-label='Your code']")).not.toBeNull();
     expect(button("Hand in")).toBeUndefined();
     expect(place.textContent).not.toContain("Hand-ins");
     expect(place.textContent).not.toContain("Easy");
@@ -182,10 +228,39 @@ describe("inside a test", () => {
     expect(runs[0]!.tests).toEqual([{ id: "t1", stdin: "1 2" }]);
     const result = place.querySelector("[aria-label=Result]")!.textContent;
     expect(result).toContain("It ran");
-    expect(result).toContain("shown after the test");
+    expect(result).toContain("How many tests pass is shown after the test.");
     expect(result).toContain("what it printed");
     expect(result).not.toContain("Expected");
     expect(result).not.toMatch(/tests? pass(es)?$|of 1 test/);
+  });
+
+  it("shows only the own rows of a query", async () => {
+    await show(
+      { results: "none", kind: "SQL", languages: ["sql"], saved: null },
+      { endsAt: inAnHour(), languages: ["sql"] },
+    );
+    await press("Run");
+    const result = place.querySelector("[aria-label=Result]")!.textContent;
+    expect(result).toContain("It ran");
+    expect(result).toContain("Your rows");
+    expect(result).not.toContain("Own input");
+    expect(result).not.toContain("Expected");
+  });
+
+  it("shows no rows to compare with before the first run", async () => {
+    const [example] = exercise.examples;
+    await show(
+      {
+        results: "none",
+        kind: "SQL",
+        languages: ["sql"],
+        examples: [{ ...example!, expected: undefined }],
+      },
+      { endsAt: inAnHour(), languages: ["sql"] },
+    );
+    const result = place.querySelector("[aria-label=Result]")!.textContent;
+    expect(result).toContain("Press Run to see your rows.");
+    expect(result).not.toContain("Expected");
   });
 
   it("tells when everything typed has arrived", async () => {
