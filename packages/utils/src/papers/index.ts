@@ -1,4 +1,5 @@
 export * from "./clock";
+export * from "./log";
 export * from "./marking";
 export * from "./paper";
 export * from "./questions";

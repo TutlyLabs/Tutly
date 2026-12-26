@@ -49,7 +49,7 @@ export function canManageAssignment(
 const belongsToTest = (assignment: {
   attachmentType: string;
   partOfId: string | null;
-}) => assignment.attachmentType === "TEST" || assignment.partOfId !== null;
+}) => assignment.attachmentType === "TEST" || Boolean(assignment.partOfId);
 
 async function getAssignmentForAccess(ctx: TRPCContext, assignmentId: string) {
   const assignment = await ctx.db.attachment.findUnique({

@@ -19,6 +19,19 @@ export function isEmpty(given: Given | null | undefined): boolean {
   );
 }
 
+/** Whether an answer has the form its kind of question needs. */
+export function fitsKind(kind: QuestionContent["kind"], given: Given): boolean {
+  if (kind === "OUTPUT" || kind === "TEXT") return typeof given === "string";
+  if (typeof given === "string") return false;
+  if (kind === "BLANKS") return given.every((word) => typeof word === "string");
+  const isPlace = (place: unknown) => Number.isInteger(place);
+  if (kind === "MATCH")
+    return given.every((place) => place === null || isPlace(place));
+  return (
+    given.every(isPlace) && (kind === "MULTIPLE_CHOICE" || given.length <= 1)
+  );
+}
+
 const tidy = (text: string) =>
   text
     .normalize("NFKC")
@@ -122,6 +135,7 @@ export function markAnswer(
   severalRight: Paper["severalRight"] = "all",
 ): Mark {
   if (given === null || given === undefined || isEmpty(given)) return 0;
+  if (!fitsKind(question.kind, given)) return 0;
   const share = shareRight(question, drawn, given, severalRight);
   if (share === null) return null;
   if (share === 0 && drawn.wrong && isChoice(question)) return -drawn.wrong;

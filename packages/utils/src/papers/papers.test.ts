@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ContentOf, DrawnQuestion, Paper, QuestionContent } from ".";
 import {
   countBlanks,
+  describeEntry,
   drawPaper,
   EMPTY_PAPER,
   endFor,
@@ -168,6 +169,13 @@ describe("marking", () => {
     expect(markAnswer(question, drawn({ order }), [7])).toBe(0);
   });
 
+  it("gives nothing for an answer in the wrong form", () => {
+    const question = choice(["a", "b", "c"], [0]);
+    expect(markAnswer(question, drawn({ order }), [1, 0])).toBe(0);
+    expect(markAnswer(question, drawn({ order }), "a")).toBe(0);
+    expect(markAnswer(match, drawn(), ["r1"])).toBe(0);
+  });
+
   it("takes marks away for a wrong choice only", () => {
     const question = choice(["a", "b", "c"], [0]);
     const item = drawn({ order, wrong: 25 });
@@ -309,7 +317,7 @@ describe("drawing a paper", () => {
         questionsOf(1, question),
         seeded(seed),
       );
-      expect(first?.order?.at(-1)).toBe("o3");
+      expect(first?.order?.slice(-1)).toEqual(["o3"]);
       const [letters] = drawPaper(
         paperOf(1),
         questionsOf(1, choice(["a", "b", "Both A and B"], [2])),
@@ -340,6 +348,21 @@ describe("drawing a paper", () => {
     expect(paperProblems(uneven)).toEqual([
       "Part 1: questions that are picked at random need the same marks",
     ]);
+  });
+});
+
+describe("the record", () => {
+  it("says what happened, without judging", () => {
+    const at = "2026-12-28T05:12:00Z";
+    expect(describeEntry({ at, kind: "returned", seconds: 42 })).toBe(
+      "Came back after 42 seconds",
+    );
+    expect(describeEntry({ at, kind: "paste", length: 212, question: 3 })).toBe(
+      "Pasted 212 letters in question 3",
+    );
+    expect(
+      describeEntry({ at, kind: "moreTime", minutes: 1, by: "Asha" }),
+    ).toBe("1 more minute by Asha");
   });
 });
 

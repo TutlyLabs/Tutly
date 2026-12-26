@@ -189,7 +189,7 @@ export function drawPaper(
     const places = part.items.map((_, index) => index);
     const mixed = shuffled(places, random).slice(0, itemsShown(part));
     const chosen = paper.shuffleQuestions ? mixed : mixed.sort((a, b) => a - b);
-    return chosen.flatMap((place) => {
+    return chosen.flatMap((place): DrawnQuestion[] => {
       const { id, question, exercise, points } = part.items[place]!;
       const base = {
         item: id,
