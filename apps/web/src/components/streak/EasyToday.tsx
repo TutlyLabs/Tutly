@@ -10,20 +10,23 @@ import { Button } from "@tutly/ui/button";
 import { RowMark } from "@tutly/ui/row";
 import { classTitle } from "@tutly/utils/titles";
 
-/** The shortest thing that makes today count: a class, else an assignment. */
+/**
+ * The shortest thing that makes today count: a class, else an assignment. Only
+ * what counts at once, so neither a video on YouTube nor a live class.
+ */
 export function EasyToday({ onLeave }: { onLeave: () => void }) {
   const { data } = api.home.student.useQuery();
   const course = data?.course;
   if (!data || !course) return null;
 
-  const next = data.watch.find((item) => item.isLive || item.hasRecording);
+  const next = data.watch.find((item) => item.countsForDay);
   const work = data.todo[0];
   const thing = next
     ? {
         mark: next.number ?? <Play aria-hidden />,
         title: classTitle(next.title),
-        detail: next.isLive ? "Live now" : capital(dayName(next.heldAt)),
-        action: next.isLive ? "Join" : "Watch",
+        detail: capital(dayName(next.heldAt)),
+        action: "Watch",
         href: classHref(course.id, next.id),
       }
     : work && {

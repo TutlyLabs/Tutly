@@ -22,6 +22,8 @@ const server = vi.hoisted(() => ({
   nextPace: null as number | null,
   asked: 0,
   isClassNext: true,
+  isOwnVideo: true,
+  doClassesCount: true,
 }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@tutly/ui/toast", () => ({ toast: { done: toast } }));
@@ -35,6 +37,7 @@ const streakNow = () =>
     pace: server.pace,
     nextPace: server.nextPace,
     hasChosenPace: false,
+    doClassesCount: server.doClassesCount,
     week: {
       weekKey: "2026-12-14",
       target: server.pace,
@@ -84,6 +87,7 @@ vi.mock("@/trpc/react", () => {
                       heldAt: new Date("2026-12-15T12:00:00Z"),
                       isLive: false,
                       hasRecording: true,
+                      countsForDay: server.isOwnVideo,
                     },
                   ]
                 : [],
@@ -243,6 +247,18 @@ describe("the streak in the top bar", () => {
     await wait(10);
     expect(document.querySelector("a")).toBeNull();
     expect(text()).toContain("You never need every day");
+  });
+
+  it("offers and promises no class when all are on YouTube", async () => {
+    Object.assign(server, { isOwnVideo: false, doClassesCount: false });
+    await show();
+    await open();
+    expect(document.querySelector("a")?.getAttribute("href")).toContain("a8");
+    expect(text()).toContain("A day counts with something handed in, or ten");
+    Object.assign(server, { isOwnVideo: true, doClassesCount: true });
+    await act(() => client.invalidateQueries());
+    await wait(10);
+    expect(text()).toContain("A day counts with a class, something handed in");
   });
 
   it("says nothing when the day already counted on opening", async () => {

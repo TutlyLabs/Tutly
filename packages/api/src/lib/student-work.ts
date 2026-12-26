@@ -27,7 +27,14 @@ export const CLASS_FIELDS = {
   endTime: true,
   meetingUrl: true,
   createdAt: true,
-  video: { select: { videoLink: true, hlsPlaylistUrl: true, status: true } },
+  video: {
+    select: {
+      videoLink: true,
+      hlsPlaylistUrl: true,
+      status: true,
+      videoType: true,
+    },
+  },
 } as const;
 
 /** Past classes, newest first, a running one on top, with their numbers. */
@@ -60,6 +67,7 @@ export function orderClasses<T extends ClassRow>(rows: T[], now: Date) {
             // Live classes used to store their meeting link as the video.
             (!!video.hlsPlaylistUrl ||
               (!!video.videoLink && video.videoLink !== meetingUrl)),
+          videoType: video.videoType,
         };
       },
     )
