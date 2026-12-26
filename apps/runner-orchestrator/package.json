@@ -9,6 +9,7 @@
     "dev": "tsx watch --env-file=.env src/index.ts | pino-pretty",
     "start": "node --import tsx --env-file=.env src/index.ts",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
+    "test:runtime": "sh runtime/browser/test.sh",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,12 +22,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@codesandbox/sandpack-client": "2.19.8",
     "@tutly/eslint-config": "workspace:*",
     "@tutly/typescript-config": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/node": "^25.9.12",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "pino-pretty": "^11.3.0",
-    "typescript": "5.9.3"
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
   }
 }
