@@ -618,6 +618,7 @@ function useSave({
         ...build(),
         ...placeOf(form),
         exercise: toExercise(form),
+        copyOf: form.copyOf,
       };
       const { id: saved } = await store.mutateAsync({
         ...(id && { id }),

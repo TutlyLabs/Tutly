@@ -70,6 +70,8 @@ export interface Form {
   difficulty: Difficulty | null;
   topics: string;
   use: Use;
+  /** The earlier one that this began with. */
+  copyOf: string | null;
   maxAttempts: number | null;
   /** "2026-12-31" in India, or empty. */
   dueDay: string;
@@ -110,6 +112,7 @@ export const emptyForm = (courseId: string, classId: string | null): Form => ({
   difficulty: null,
   topics: "",
   use: "ASSIGNMENT",
+  copyOf: null,
   maxAttempts: null,
   dueDay: "",
   courseId,

@@ -19,6 +19,7 @@ import {
 } from "./authorization";
 import { classNumbers } from "./class-numbers";
 import { ASSIGNMENT_DRAFT } from "./drafts";
+import { originOf } from "./exercises/recheck";
 import { idempotentId, withLock } from "./idempotency";
 import { locatorFrom } from "./storage-locator";
 import { readTestNames } from "./test-names";
@@ -423,7 +424,12 @@ export async function copyAssignments(
             assignmentId: id,
             grading: json(config.grading),
             publicTestMetadata: json(config.publicTestMetadata),
-            exercise: json(config.exercise),
+            exercise: json(
+              config.exercise && {
+                ...(config.exercise as Prisma.JsonObject),
+                originId: originOf(config.exercise, sourceId),
+              },
+            ),
           })),
       ),
     });

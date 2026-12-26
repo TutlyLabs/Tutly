@@ -18,10 +18,9 @@ const store = {
       return null;
     }
   },
-  write(key: string, value: string | null) {
+  write(key: string, value: string) {
     try {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
+      localStorage.setItem(key, value);
     } catch {
       // Then it is only on the server.
     }
@@ -43,6 +42,18 @@ function readKept(id: string, version: number | null): Snapshot | null {
   } catch {
     return null;
   }
+}
+
+/** After the last letter has reached the server. */
+const SAVED = JSON.stringify("saved");
+
+/** What is known without the server. */
+export function whereCodeIs(id: string) {
+  const kept = store.read(keptKey(id));
+  if (kept === null) return "";
+  return kept === SAVED
+    ? "Your code is saved."
+    : "What you wrote is kept on this device.";
 }
 
 /** The code of every language, saved by itself. */
@@ -94,7 +105,7 @@ export function useSavedCode(
       save: (snapshot) => latest.current.save({ id, ...snapshot }),
       onStatus: (next, version) => {
         setStatus(next);
-        if (next === "saved") store.write(keptKey(id), null);
+        if (next === "saved") store.write(keptKey(id), SAVED);
         if (next === "outdated") setNewer(version);
         latest.current.onStatus(next);
       },

@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useHeading } from "@/components/shell/heading";
 import { CODE_TEXT } from "@/components/exercise/boxes";
+import { PhoneTabs } from "@/components/exercise/PhoneTabs";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
@@ -19,10 +20,14 @@ import { cn } from "@tutly/utils";
 import { LANGUAGES } from "@tutly/utils/code-run";
 import { similarLines } from "@tutly/utils/similar-code";
 
-import { namesOf, resultsHref } from "../_lib/results";
+import { resultsHref } from "../_lib/results";
 import { ResultsSkeleton } from "./ResultsSkeleton";
 
 type SimilarGroup = RouterOutputs["exercises"]["similar"][number];
+
+/** Where somebody of an older batch was. */
+const withBatch = ({ name, batch }: SimilarGroup["students"][number]) =>
+  batch ? `${name}, ${batch}` : name;
 
 function likeness({ share, sameNames, students }: SimilarGroup) {
   const isWhole = share > 0.995;
@@ -30,7 +35,7 @@ function likeness({ share, sameNames, students }: SimilarGroup) {
   if (isWhole && sameNames) return `${those} are the same, word for word.`;
   if (isWhole)
     return `${those} are the same, except for the names in the code.`;
-  return `${those} are the same in ${Math.round(share * 100)}% of the code${sameNames ? ", with the same names" : ", with other names"}.`;
+  return `${those} are ${share > 0.75 ? "mostly" : "partly"} the same, with ${sameNames ? "the same" : "other"} names in the code.`;
 }
 
 export default function SimilarPage({ id }: { id: string }) {
@@ -58,7 +63,9 @@ export default function SimilarPage({ id }: { id: string }) {
     <div className="mx-auto max-w-[73.5rem]">
       <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-72">
-          <h1 className="text-title">{namesOf(group.students, 3)}</h1>
+          <h1 className="text-title">
+            {group.students.length} students with similar code
+          </h1>
           <p className="text-muted-foreground">
             {likeness(group)} Look yourself: what was shown in class is often
             alike as well.
@@ -90,12 +97,12 @@ export default function SimilarPage({ id }: { id: string }) {
           </nav>
         )}
       </header>
-      <SideBySide key={at} id={id} group={group} />
+      <SideBySide key={at} group={group} />
     </div>
   );
 }
 
-function SideBySide({ id, group }: { id: string; group: SimilarGroup }) {
+function SideBySide({ group }: { group: SimilarGroup }) {
   const { students, language } = group;
   const [chosen, setChosen] = useState<[string, string]>([
     students[0]!.attemptId,
@@ -105,6 +112,8 @@ function SideBySide({ id, group }: { id: string; group: SimilarGroup }) {
     api.exercises.attempt.useQuery({ attemptId: chosen[0] }),
     api.exercises.attempt.useQuery({ attemptId: chosen[1] }),
   ];
+  /** The one that a phone shows. */
+  const [side, setSide] = useState<"0" | "1">("0");
   const codes = [left.data?.code, right.data?.code];
   const [first, second] = codes;
   const alike = useMemo(
@@ -125,41 +134,63 @@ function SideBySide({ id, group }: { id: string; group: SimilarGroup }) {
     );
   return (
     <>
-      <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2">
-        {chosen.map((attemptId, side) => {
+      <PhoneTabs<"0" | "1">
+        label="Whose code"
+        value={side}
+        onChange={setSide}
+        tabs={chosen.map((attemptId, at) => ({
+          name: at ? "1" : "0",
+          label: students.find((one) => one.attemptId === attemptId)!.name,
+        }))}
+        className="bg-background sticky top-0 z-10 -mx-1 mb-1 px-1 py-2 md:hidden"
+      />
+      {/* On a phone both lie on each other, so the other one opens at the same line. */}
+      <div className="grid items-start gap-x-4 md:grid-cols-2">
+        {chosen.map((attemptId, at) => {
           const student = students.find((one) => one.attemptId === attemptId)!;
-          const code = codes[side];
+          const code = codes[at];
           return (
-            <section key={side} aria-label={student.name} className="min-w-0">
+            <section
+              key={at}
+              aria-label={student.name}
+              className={cn(
+                "min-w-0 max-md:col-start-1 max-md:row-start-1",
+                String(at) !== side && "max-md:invisible",
+              )}
+            >
               <div className="mb-2 flex items-center justify-between gap-3">
                 {students.length > 2 ? (
                   <Select
                     value={attemptId}
                     onValueChange={(next) =>
-                      setChosen(side ? [chosen[0], next] : [next, chosen[1]])
+                      setChosen(at ? [chosen[0], next] : [next, chosen[1]])
                     }
                   >
                     <SelectTrigger
-                      aria-label={side ? "On the right" : "On the left"}
+                      aria-label={at ? "Second student" : "First student"}
                       className="w-60 min-w-0"
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {students
-                        .filter((one) => one.attemptId !== chosen[1 - side])
+                        .filter((one) => one.attemptId !== chosen[1 - at])
                         .map((one) => (
                           <SelectItem key={one.attemptId} value={one.attemptId}>
-                            {one.name}
+                            {withBatch(one)}
                           </SelectItem>
                         ))}
                     </SelectContent>
                   </Select>
                 ) : (
-                  <h2 className="text-section truncate">{student.name}</h2>
+                  <h2 className="text-section truncate">
+                    {withBatch(student)}
+                  </h2>
                 )}
                 <Link
-                  href={resultsHref(id, { student: student.username })}
+                  href={resultsHref(student.exerciseId, {
+                    student: student.username,
+                  })}
                   className="text-muted-foreground hover:text-foreground text-small shrink-0 font-medium"
                 >
                   All hand-ins
@@ -168,7 +199,7 @@ function SideBySide({ id, group }: { id: string; group: SimilarGroup }) {
               {code === undefined ? (
                 <Skeleton className="h-96 rounded-2xl" />
               ) : (
-                <Lines code={code} marked={alike?.[side]} />
+                <Lines code={code} marked={alike?.[at]} />
               )}
             </section>
           );

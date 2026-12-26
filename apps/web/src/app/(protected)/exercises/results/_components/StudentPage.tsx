@@ -220,7 +220,7 @@ function OneHandIn({
         <h2 className="text-section">
           {showsChanges && before
             ? `From hand-in ${before.number} to ${attempt.number}`
-            : LANGUAGES[data.language].name}
+            : `Written in ${LANGUAGES[data.language].name}`}
         </h2>
         {before && (
           <SectionAction
@@ -240,6 +240,7 @@ function OneHandIn({
         >
           <CodeEditor
             readOnly
+            wraps={false}
             language={data.language}
             label={`Code of hand-in ${attempt.number}`}
             value={data.code}

@@ -71,7 +71,8 @@ function Frame({
   // Most students learn to code, so these links do not wait for the answer.
   const code = !isStudent || (menu?.usesCode ?? true);
 
-  const exercises = (isStudent ? menu : staffMenu)?.practice ?? false;
+  // Teachers put the first one there, so they find the page before that.
+  const exercises = !isStudent || (menu?.practice ?? false);
 
   const league = useFeatures().has("engagement.league");
 
@@ -90,10 +91,15 @@ function Frame({
   // Nothing is left out here, so that every page can be found.
   const everything = useMemo(
     () => [
-      ...getNavigation(user.role, { integrations, assistant, league }),
+      ...getNavigation(user.role, {
+        integrations,
+        assistant,
+        exercises,
+        league,
+      }),
       { id: "account", links: getAccountLinks(user.role) },
     ],
-    [user.role, integrations, assistant, league],
+    [user.role, integrations, assistant, exercises, league],
   );
   const onDesktop = useMemo(
     () =>

@@ -1,4 +1,9 @@
-import type { RunOutcome, SqlTable, SqlValue } from "@tutly/utils/code-run";
+import type {
+  Language,
+  RunOutcome,
+  SqlTable,
+  SqlValue,
+} from "@tutly/utils/code-run";
 
 const many = (count: number, one: string, more = `${one}s`) =>
   `${count} ${count === 1 ? one : more}`;
@@ -31,6 +36,18 @@ export function waitWords(ahead: number | null) {
   const minutes = Math.ceil((ahead * 5) / 60);
   return minutes === 1 ? "About a minute" : `About ${minutes} minutes`;
 }
+
+/** In an empty editor, because most beginners get stuck at reading. */
+export const HOW_TO_BEGIN: Record<Language, string> = {
+  python: "input() reads a line, print() writes one",
+  javascript:
+    'require("fs").readFileSync(0, "utf8") reads everything, console.log() writes a line',
+  c: 'scanf("%d", &n) reads a number, printf("%d\\n", n) writes one',
+  cpp: "cin >> n reads a number, cout << n writes one",
+  java: "new Scanner(System.in).nextInt() reads a number, System.out.println(n) writes one",
+  go: "fmt.Scan(&n) reads a number, fmt.Println(n) writes one",
+  sql: "The rows of your query are the answer",
+};
 
 /** How a test ended, after "Test 9". */
 export const OUTCOMES: Record<RunOutcome, string> = {

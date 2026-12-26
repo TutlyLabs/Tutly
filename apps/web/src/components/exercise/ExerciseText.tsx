@@ -13,6 +13,9 @@ import { isRichText, RichText } from "./RichText";
 import type { OpenedExercise } from "./use-code-run";
 import { limitWords } from "./words";
 
+/** The others stand in the list of tests. */
+const MOST_EXAMPLES = 3;
+
 /** The tables of the first example, as a student would draw them. */
 function Tables({ setup }: { setup: string }) {
   const [tables, setTables] = useState<NamedTable[] | null | undefined>();
@@ -69,28 +72,30 @@ export function ExerciseText({
 
       {kind === "SQL" && first && <Tables setup={first.input} />}
       {kind !== "SQL" &&
-        examples.map(({ id, input, expected, note }, index) => (
-          <section key={id}>
-            <h3 className="mt-4.5 mb-1.5 text-[0.9375rem] font-semibold">
-              {examples.length === 1 ? "Example" : `Example ${index + 1}`}
-            </h3>
-            <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
-              <TextBox
-                title="Input"
-                text={namedInput(input, signature?.params)}
-              />
-              <TextBox
-                title={signature?.returns === null ? "Afterwards" : "Output"}
-                text={typeof expected === "string" ? expected : ""}
-              />
-            </div>
-            {note && (
-              <p className="text-muted-foreground mt-1.5 text-[0.90625rem]">
-                {note}
-              </p>
-            )}
-          </section>
-        ))}
+        examples
+          .slice(0, MOST_EXAMPLES)
+          .map(({ id, input, expected, note }, index) => (
+            <section key={id}>
+              <h3 className="mt-4.5 mb-1.5 text-[0.9375rem] font-semibold">
+                {examples.length === 1 ? "Example" : `Example ${index + 1}`}
+              </h3>
+              <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
+                <TextBox
+                  title="Input"
+                  text={namedInput(input, signature?.params)}
+                />
+                <TextBox
+                  title={signature?.returns === null ? "Afterwards" : "Output"}
+                  text={typeof expected === "string" ? expected : ""}
+                />
+              </div>
+              {note && (
+                <p className="text-muted-foreground mt-1.5 text-[0.90625rem]">
+                  {note}
+                </p>
+              )}
+            </section>
+          ))}
       {language !== "sql" && kind === "PROGRAM" && examples.length === 0 && (
         <p className="text-muted-foreground mt-4">
           Read the input and print the answer. {LANGUAGES[language].name} gets

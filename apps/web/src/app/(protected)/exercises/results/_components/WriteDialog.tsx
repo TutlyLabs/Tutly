@@ -73,6 +73,9 @@ export function WriteDialog({
           readOnly={state !== "open"}
           onChange={(event) => setText(event.target.value)}
         />
+        <p role="status" className="sr-only">
+          {state === "sent" && "Sent"}
+        </p>
         <DialogFooter className="sm:justify-start">
           {onSend && (
             <Button
@@ -80,7 +83,7 @@ export function WriteDialog({
               onClick={() => void send()}
             >
               {state === "sent" ? <Check /> : <Send />}
-              <span role="status">{state === "sent" ? "Sent" : sendLabel}</span>
+              {state === "sent" ? "Sent" : sendLabel}
             </Button>
           )}
           <Button
