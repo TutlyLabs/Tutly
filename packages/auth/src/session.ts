@@ -9,7 +9,7 @@ import type { Course, Organization, Role, User } from "@tutly/db/browser";
 export type SessionUser = Omit<User, "oneTimePassword"> & {
   role: Role;
   organization: Organization | null;
-  adminForCourses: Course[];
+  adminForCourses: Omit<Course, "outcomes">[];
 };
 
 export type SessionWithUser = {
