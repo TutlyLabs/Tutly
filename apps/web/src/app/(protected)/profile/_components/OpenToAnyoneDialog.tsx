@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import {
@@ -61,7 +61,7 @@ function Confirmation({ prefix, handle, onClose }: OpenToAnyoneProps) {
         undefined,
         (now) => now && { ...now, audience },
       );
-      toast.success("Anyone with your link can see your profile now");
+      toast.done("Anyone with your link can see your profile now");
       void utils.profile.invalidate();
       void utils.users.getPublicProfile.invalidate();
       onClose();

@@ -198,6 +198,8 @@ model Profile {
   // Who may see the page while User.isProfilePublic is on; off means only me.
   audience        ProfileAudience @default(COLLEGE)
   hiddenSections  String[]        @default([])
+  // Chosen projects in their order, see lib/profile/work.ts.
+  work            Json            @default("[]")
 
   // Headline & skills for public profile
   headline String?
@@ -761,6 +763,8 @@ model Attachment {
   hiddenTestFiles Json?
   /// Names from the tests that students can see; never from hidden ones.
   testNames       Json?
+  // Staff said no to showing hand-ins of this assignment on a profile.
+  staysPrivate    Boolean        @default(false)
 
   gitTemplateRepo String?
   workspaceConfig AssignmentConfig?
@@ -794,7 +798,9 @@ model submission {
   portSessions PortSession[]
   review       SubmissionReview?
 
-  overallFeedback String?
+  overallFeedback    String?
+  // Who agreed that the student may show this feedback. A new text needs a new yes.
+  feedbackSharedById String?
 
   editTime DateTime @default(dbgenerated("(NOW() + '15 minutes'::interval)"))
 

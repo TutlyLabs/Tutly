@@ -6,7 +6,25 @@ import {
   VideoStatus,
   VideoType,
 } from "@tutly/db/browser";
+import {
+  MAX_CHAPTER_TITLE,
+  MAX_CHAPTERS,
+  MAX_VIDEO_SEC,
+  tidyChapters,
+} from "@tutly/utils/chapters";
 import { isDayKey } from "@tutly/utils/engagement";
+
+export const secondSchema = z.number().int().min(0).max(MAX_VIDEO_SEC);
+
+export const chapterSchema = z.object({
+  /** The second it starts at. */
+  at: secondSchema,
+  title: z.string().trim().min(1).max(MAX_CHAPTER_TITLE),
+});
+export const chaptersSchema = z
+  .array(chapterSchema)
+  .max(MAX_CHAPTERS)
+  .transform(tidyChapters);
 
 /** An India day. */
 export const daySchema = z.string().refine(isDayKey, "Use YYYY-MM-DD");

@@ -6,7 +6,7 @@ import {
 } from "@tutly/ui/dialog";
 import { Button } from "@tutly/ui/button";
 import type { Column } from "./DisplayTable";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 interface DeleteConfirmationProps {
   isDeleteModalOpen: boolean;
@@ -58,7 +58,7 @@ export const DeleteConfirmation = ({
                   await onDelete(selectedRow);
                   handleDialogClose();
                 } catch (error) {
-                  toast.error("Failed to delete record");
+                  toast.failed("delete it");
                 }
               }
             }}

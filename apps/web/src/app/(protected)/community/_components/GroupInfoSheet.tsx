@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Textarea } from "@tutly/ui/textarea";
 import { cn } from "@tutly/utils";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { GroupAvatar } from "./GroupSidebar";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserLink } from "@/components/UserLink";
@@ -75,7 +75,7 @@ export function GroupInfoSheet({
 
   const addMembers = api.chat.addMembers.useMutation({
     onSuccess: ({ added }) => {
-      toast.success(`Added ${added} member${added !== 1 ? "s" : ""}`);
+      toast.done(added === 1 ? "1 person added" : `${added} people added`);
       setShowAddMembers(false);
       setSearchQuery("");
       setSelectedIds([]);
@@ -83,36 +83,36 @@ export function GroupInfoSheet({
       void utils.chat.getMembers.invalidate({ groupId });
       void utils.chat.getMyGroups.invalidate();
     },
-    onError: () => toast.error("Failed to add members"),
+    onError: () => toast.failed("add them"),
   });
 
   const updateGroup = api.chat.updateGroup.useMutation({
     onSuccess: () => {
-      toast.success("Group updated");
+      toast.saved("group");
       setIsEditingGroup(false);
       void refetch();
       void utils.chat.getMyGroups.invalidate();
     },
-    onError: () => toast.error("Failed to update group"),
+    onError: () => toast.failed("save the group"),
   });
 
   const leaveGroup = api.chat.leaveGroup.useMutation({
     onSuccess: () => {
-      toast.success("Left group");
+      toast.done("You left the group");
       onClose();
       void utils.chat.getMyGroups.invalidate();
     },
-    onError: (e) => toast.error(e.message ?? "Failed to leave group"),
+    onError: (e) => toast.failed("leave the group", e),
   });
 
   const removeMember = api.chat.removeMember.useMutation({
     onSuccess: () => {
-      toast.success("Member removed");
+      toast.done("Member removed");
       void refetch();
       void utils.chat.getMembers.invalidate({ groupId });
       void utils.chat.getMyGroups.invalidate();
     },
-    onError: () => toast.error("Failed to remove member"),
+    onError: () => toast.failed("remove the member"),
   });
 
   if (!group) return null;
@@ -486,11 +486,11 @@ function PostingPolicyToggle({
   const [policy, setPolicy] = useState(current);
   const updatePolicy = api.chat.updatePostingPolicy.useMutation({
     onSuccess: () => {
-      toast.success("Posting policy updated");
+      toast.saved();
       onChange();
     },
     onError: () => {
-      toast.error("Failed to update");
+      toast.failed("save");
       setPolicy(current);
     },
   });

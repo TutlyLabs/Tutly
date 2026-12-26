@@ -3,7 +3,6 @@
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
-import { toast } from "sonner";
 
 import { useHeading } from "@/components/shell/heading";
 import { useRefresh } from "@/hooks/use-refresh";
@@ -25,6 +24,7 @@ import {
   SelectValue,
 } from "@tutly/ui/select";
 import { Switch } from "@tutly/ui/switch";
+import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 import { classTitle } from "@tutly/utils/titles";
 
@@ -203,11 +203,11 @@ function Target({
   const [together, setTogether] = useState(true);
   const move = api.staffCourses.moveClasses.useMutation({
     onSuccess: ({ moved }) => {
-      toast.success(moved === 1 ? "1 class moved" : `${moved} classes moved`);
+      toast.done(moved === 1 ? "1 class moved" : `${moved} classes moved`);
       refresh();
       router.push(`/courses/detail?id=${courseId}`);
     },
-    onError: () => toast.error("Could not move the classes. Try again."),
+    onError: () => toast.failed("move the classes"),
   });
   const isReady = chosen.length > 0 && (week !== NEW || title.trim() !== "");
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { useRefresh } from "@/hooks/use-refresh";
 import { UserLink } from "@/components/UserLink";
@@ -42,42 +42,42 @@ const EvaluateSubmission = ({
 
   const addPointsMutation = api.points.addPoints.useMutation({
     onSuccess: () => {
-      toast.success("Scores saved successfully");
+      toast.saved("scores");
       refresh();
     },
     onError: () => {
-      toast.error("Failed to save scores");
+      toast.failed("save the scores");
     },
   });
 
   const addFeedbackMutation = api.submissions.addOverallFeedback.useMutation({
     onSuccess: () => {
-      toast.success("Feedback saved successfully");
+      toast.saved("feedback");
       refresh();
     },
     onError: () => {
-      toast.error("Failed to save feedback");
+      toast.failed("save the feedback");
     },
   });
 
   const deleteSubmissionMutation = api.submissions.deleteSubmission.useMutation(
     {
       onSuccess: () => {
-        toast.success("Submission deleted successfully");
+        toast.deleted("submission");
         refresh();
       },
       onError: () => {
-        toast.error("Failed to delete submission");
+        toast.failed("delete the submission");
       },
     },
   );
   const updateReviewMutation = api.reviews.updateReview.useMutation({
     onSuccess: () => {
-      toast.success("Review updated");
+      toast.saved("review");
       refresh();
     },
     onError: () => {
-      toast.error("Failed to update review");
+      toast.failed("save the review");
     },
   });
 
@@ -89,7 +89,7 @@ const EvaluateSubmission = ({
         feedback,
       });
     } catch (e: any) {
-      toast.error("Failed to save feedback");
+      toast.failed("save the feedback");
     }
   };
 
@@ -114,7 +114,7 @@ const EvaluateSubmission = ({
 
       setIsEditing(false);
     } catch (e: any) {
-      toast.error("Failed to save scores");
+      toast.failed("save the scores");
     }
   };
 
@@ -129,7 +129,7 @@ const EvaluateSubmission = ({
         submissionId: submission.id,
       });
     } catch (e: any) {
-      toast.error("Failed to delete submission");
+      toast.failed("delete the submission");
     }
   };
 

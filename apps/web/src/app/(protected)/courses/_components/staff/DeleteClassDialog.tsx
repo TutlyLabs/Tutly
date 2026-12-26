@@ -1,5 +1,3 @@
-import { toast } from "sonner";
-
 import { useRefresh } from "@/hooks/use-refresh";
 import { hasName } from "@/lib/class-names";
 import { plural } from "@/lib/plural";
@@ -15,6 +13,7 @@ import {
 } from "@tutly/ui/dialog";
 import { Facts } from "@tutly/ui/panel";
 import { Skeleton } from "@tutly/ui/skeleton";
+import { toast } from "@tutly/ui/toast";
 
 import type { StaffClass } from "./StaffWeeks";
 
@@ -49,11 +48,11 @@ function Question({
   });
   const remove = api.classes.deleteClass.useMutation({
     onSuccess: () => {
-      toast.success("Class deleted");
+      toast.deleted("class");
       refresh();
       onClose();
     },
-    onError: () => toast.error("Could not delete the class. Try again."),
+    onError: () => toast.failed("delete the class"),
   });
   const short = item.number === null ? "this class" : `class ${item.number}`;
   const facts = data && [

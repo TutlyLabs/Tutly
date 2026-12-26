@@ -2,7 +2,7 @@
 
 import { FileType } from "@tutly/db/browser";
 import { useRef, useState, type ChangeEvent } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import {
   BookOpen,
   Briefcase,
@@ -219,26 +219,26 @@ export default function ProfilePage({
     try {
       if ((await copyLink(profileUrl(profileAddress))) !== "copied") return;
       setCopied(true);
-      toast.success("Profile link copied!");
+      toast.copied("profile link");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("The link could not be copied");
+      toast.failed("copy the link");
     }
   };
 
   const { mutate: updateExtended, isPending: isSavingExtended } =
     api.users.updateProfileExtended.useMutation({
-      onSuccess: () => toast.success("Saved"),
-      onError: () => toast.error("Failed to save"),
+      onSuccess: () => toast.saved(),
+      onError: () => toast.failed("save"),
     });
 
   const { mutate: updateMetadata } = api.users.updateUserProfile.useMutation({
     onSuccess: () => {
-      toast.success("Projects saved");
+      toast.saved("projects");
       setIsSavingProjects(false);
     },
     onError: () => {
-      toast.error("Failed to save projects");
+      toast.failed("save the projects");
       setIsSavingProjects(false);
     },
   });
@@ -269,20 +269,20 @@ export default function ProfilePage({
   const { mutate: updateProfile } = api.users.updateUserProfile.useMutation({
     onSuccess: (data) => {
       setProfile(data);
-      toast.success("Profile updated");
+      toast.saved("profile");
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to update profile");
+      toast.failed("save the profile", error);
     },
   });
 
   const { mutate: updateAvatar } = api.users.updateUserAvatar.useMutation({
     onSuccess: () => {
-      toast.success("Profile picture updated");
+      toast.saved("picture");
       refresh();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to update profile picture");
+      toast.failed("save the picture", error);
     },
   });
 
@@ -304,7 +304,7 @@ export default function ProfilePage({
       await uploadFile(file);
     } catch (error) {
       console.error(error);
-      toast.error("Failed to upload profile picture");
+      toast.failed("upload the picture");
     } finally {
       setIsUploading(false);
     }

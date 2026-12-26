@@ -2,7 +2,7 @@
 
 // 2-way local folder sync via File System Access API (Chromium only).
 
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { isLikelyBinary } from "./fileOps";
 
@@ -110,7 +110,7 @@ export type LocalSyncSession = {
 
 export async function startLocalSync(): Promise<LocalSyncSession | null> {
   if (!isLocalSyncSupported()) {
-    toast.error("Local sync needs Chrome, Edge or Brave.");
+    toast.check("Local sync needs Chrome, Edge or Brave");
     return null;
   }
 
@@ -125,7 +125,7 @@ export async function startLocalSync(): Promise<LocalSyncSession | null> {
   if (perm !== "granted") {
     const next = await root.requestPermission({ mode: "readwrite" });
     if (next !== "granted") {
-      toast.error("Permission denied for local folder.");
+      toast.check("Your browser may not read this folder");
       return null;
     }
   }

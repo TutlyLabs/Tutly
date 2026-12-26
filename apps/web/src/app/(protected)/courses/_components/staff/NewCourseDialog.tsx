@@ -1,5 +1,4 @@
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -12,6 +11,7 @@ import {
 } from "@tutly/ui/dialog";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
+import { toast } from "@tutly/ui/toast";
 
 export function NewCourseDialog({
   open,
@@ -28,7 +28,7 @@ export function NewCourseDialog({
       void utils.courses.invalidate();
       router.push(`/courses/detail?id=${id}`);
     },
-    onError: () => toast.error("Could not add the course. Try again."),
+    onError: () => toast.failed("add the course"),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

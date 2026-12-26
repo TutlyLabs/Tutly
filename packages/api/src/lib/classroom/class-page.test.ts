@@ -31,7 +31,8 @@ const YOUTUBE = "dQw4w9WgXcQ";
 describe("a player", () => {
   it("offers only what its player can do", () => {
     const none = { resume: false, jumpToChapter: false, length: false };
-    expect(abilitiesOf(video())).toEqual(none);
+    // Drive can be loaded at a second, but says nothing.
+    expect(abilitiesOf(video())).toEqual({ ...none, jumpToChapter: true });
     expect(abilitiesOf(upload())).toEqual({
       resume: true,
       jumpToChapter: true,

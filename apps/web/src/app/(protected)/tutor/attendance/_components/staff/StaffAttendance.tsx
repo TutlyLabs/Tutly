@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { useHeading } from "@/components/shell/heading";
 import { dayName } from "@/lib/when";
@@ -72,8 +72,8 @@ export function StaffAttendance({
   const onSaved = ({ classes, present, openNames }: SavedReports) => {
     router.replace(`${HOME}?tab=done`);
     setAdding(null);
-    toast.success(`${plural(classes, "class", "classes")} saved`, {
-      description: `${present.toLocaleString("en-IN")} times present.${
+    toast.done(`${plural(classes, "class", "classes")} saved`, {
+      detail: `${present.toLocaleString("en-IN")} times present.${
         openNames > 0
           ? ` ${plural(openNames, "name is", "names are")} still open.`
           : ""

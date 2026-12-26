@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Play } from "lucide-react";
-import { toast } from "sonner";
 
 import { PanelLink } from "@/components/learn/PanelLink";
 import { hasName } from "@/lib/class-names";
@@ -9,6 +8,7 @@ import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { Panel } from "@tutly/ui/panel";
+import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 import { classTitle } from "@tutly/utils/titles";
 
@@ -74,8 +74,8 @@ export function LastClass({ last }: { last: NonNullable<Present["last"]> }) {
 function SendRecording({ last }: { last: NonNullable<Present["last"]> }) {
   const utils = api.useUtils();
   const send = api.attendances.sendRecording.useMutation({
-    onSuccess: () => toast.success("Recording sent"),
-    onError: () => toast.error("Could not send the recording. Try again."),
+    onSuccess: () => toast.done("Recording sent"),
+    onError: () => toast.failed("send the recording"),
     onSettled: () => utils.home.present.invalidate(),
   });
   const { id, hasRecording, canSendTo, recordingSentAt } = last;

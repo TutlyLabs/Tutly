@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
@@ -42,9 +42,7 @@ export default function OAuthConsentPage() {
     setSubmitting(accept ? "allow" : "deny");
     const { error } = await authClient.oauth2.consent({ accept });
     if (error) {
-      toast.error(error.message ?? "Could not complete authorization", {
-        position: "top-center",
-      });
+      toast.failed("allow access", error);
       setSubmitting(null);
     }
   };

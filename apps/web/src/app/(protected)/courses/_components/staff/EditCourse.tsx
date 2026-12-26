@@ -3,7 +3,6 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Eye } from "lucide-react";
-import { toast } from "sonner";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { useHeading } from "@/components/shell/heading";
@@ -29,6 +28,7 @@ import { Label } from "@tutly/ui/label";
 import { Facts, Panel } from "@tutly/ui/panel";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Switch } from "@tutly/ui/switch";
+import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
 import { CourseSkeleton } from "../student/CourseSkeleton";
@@ -79,11 +79,11 @@ function Form({ course }: { course: CoursePage }) {
       if (isOver !== course.isOver) {
         await setOver.mutateAsync({ courseId: course.id, isOver });
       }
-      toast.success("Course saved");
+      toast.saved("course");
       refresh();
       router.push(`/courses/detail?id=${course.id}`);
     } catch {
-      toast.error("Could not save the course. Try again.");
+      toast.failed("save the course");
     }
   };
 
@@ -224,11 +224,11 @@ function DeleteCourse({ course }: { course: CoursePage }) {
   const refresh = useRefresh();
   const remove = api.courses.deleteCourse.useMutation({
     onSuccess: () => {
-      toast.success("Course deleted");
+      toast.deleted("course");
       router.push("/courses");
       refresh();
     },
-    onError: () => toast.error("Could not delete the course. Try again."),
+    onError: () => toast.failed("delete the course"),
   });
   return (
     <AlertDialog>

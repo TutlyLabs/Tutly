@@ -14,7 +14,7 @@ import {
   Upload,
   XCircle,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Input } from "@tutly/ui/input";
@@ -94,10 +94,10 @@ export default function VideoRunsPage() {
 
   const retry = api.videos.retry.useMutation({
     onSuccess: () => {
-      toast.success("Re-queued for processing");
+      toast.done("Starts again soon");
       void runsQuery.refetch();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.failed("start it again", e),
   });
 
   const counts = runsQuery.data?.counts ?? {

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
@@ -81,9 +81,9 @@ export default function GlimpseClient() {
   const handleCopy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Copied — paste anywhere.");
+      toast.copied();
     } catch {
-      toast.error("Couldn't copy to clipboard.");
+      toast.failed("copy");
     }
   };
 
@@ -111,8 +111,8 @@ export default function GlimpseClient() {
   const shareToWhatsApp = (msg: string) => {
     if (!msg) return;
     if (msg.length > 5000) {
-      toast.warning(
-        "Report is large — WhatsApp may truncate. Use Copy and paste into a doc instead.",
+      toast.check(
+        "This is long and may be cut off. Copy it into a document instead.",
       );
     }
     const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;

@@ -31,7 +31,7 @@ import { Dialog, DialogContent } from "@tutly/ui/dialog";
 import { api } from "@/trpc/react";
 import { cn } from "@tutly/utils";
 import { format, isToday, isYesterday, isSameDay } from "date-fns";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { GroupAvatar } from "./GroupSidebar";
 import { GroupInfoSheet } from "./GroupInfoSheet";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -200,7 +200,7 @@ export function ChatView({
       void utils.chat.getMessages.invalidate({ groupId: group.id });
       void utils.chat.getMyGroups.invalidate();
     },
-    onError: () => toast.error("Failed to send message"),
+    onError: () => toast.failed("send the message"),
   });
 
   const del = api.chat.deleteMessage.useMutation({
@@ -251,7 +251,7 @@ export function ChatView({
     try {
       await uploadFile(file);
     } catch {
-      toast.error("Failed to upload file");
+      toast.failed("upload the file");
     } finally {
       setIsUploadingFile(false);
     }

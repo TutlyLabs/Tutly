@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
-import { toast } from "sonner";
 
 import { useRefresh } from "@/hooks/use-refresh";
 import { api } from "@/trpc/react";
 import { Input } from "@tutly/ui/input";
+import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
 const BUTTON =
@@ -27,7 +27,7 @@ export function WeekTitle({
   const refresh = useRefresh();
   const rename = api.folders.updateFolder.useMutation({
     onSuccess: refresh,
-    onError: () => toast.error("Could not rename the week. Try again."),
+    onError: () => toast.failed("rename the week"),
   });
   // Shown at once, until the course is loaded again.
   const title = rename.isPending ? rename.variables.title : week.title;

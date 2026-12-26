@@ -2,7 +2,7 @@
 
 import { Check, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@tutly/ui/button";
@@ -78,14 +78,16 @@ const ManagePassword = ({
       });
 
       if (result?.data) {
-        toast.success("Password reset email sent! Check your inbox.");
+        toast.done("Email sent", {
+          detail: "Open the link in it to choose a new password.",
+        });
         setEmailSent(true);
       } else {
-        toast.error(result?.error?.message || "Failed to send reset email");
+        toast.failed("send the email", result?.error);
       }
     } catch (error) {
       console.error("Error sending reset email:", error);
-      toast.error("An error occurred while sending reset email");
+      toast.failed("send the email");
     } finally {
       setIsLoading(false);
     }
@@ -96,7 +98,7 @@ const ManagePassword = ({
     setIsResetting(true);
     try {
       if (!token) {
-        toast.error("Invalid reset link. Please request a new password reset.");
+        toast.check("This link does not work any more. Ask for a new one.");
         return;
       }
 
@@ -106,14 +108,14 @@ const ManagePassword = ({
       });
 
       if (result?.data) {
-        toast.success("Password reset successfully!");
+        toast.done("Password changed");
         router.push("/sign-in");
       } else {
-        toast.error(result?.error?.message || "Failed to reset password");
+        toast.failed("change the password", result?.error);
       }
     } catch (error) {
       console.error("Error resetting password:", error);
-      toast.error("An error occurred while resetting password");
+      toast.failed("change the password");
     } finally {
       setIsResetting(false);
     }
