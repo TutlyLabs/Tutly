@@ -34,10 +34,22 @@ function courseOf(assignment: AssignmentForAccess) {
   return assignment.course ?? assignment.class?.course ?? null;
 }
 
-export function canManageAssignment(user: UserLike, assignment: AssignmentForAccess) {
+export function canManageAssignment(
+  user: UserLike,
+  assignment: AssignmentForAccess,
+) {
   const course = courseOf(assignment);
   return course ? canManageCourse(user, course) : user.role === "SUPER_ADMIN";
 }
+
+/**
+ * A timed test, or an exercise inside one. Both have rules of their own, in
+ * `./papers`, so everything that goes through this file refuses them.
+ */
+const belongsToTest = (assignment: {
+  attachmentType: string;
+  partOfId: string | null;
+}) => assignment.attachmentType === "TEST" || assignment.partOfId !== null;
 
 async function getAssignmentForAccess(ctx: TRPCContext, assignmentId: string) {
   const assignment = await ctx.db.attachment.findUnique({
@@ -45,7 +57,7 @@ async function getAssignmentForAccess(ctx: TRPCContext, assignmentId: string) {
     include: assignmentAccessInclude,
   });
 
-  if (!assignment) {
+  if (!assignment || belongsToTest(assignment)) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Assignment not found" });
   }
 
@@ -100,7 +112,10 @@ export async function requireAssignmentManageAccess(
 
   const assignment = await getAssignmentForAccess(ctx, assignmentId);
   if (!canManageAssignment(user, assignment)) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Only instructors can manage this workspace assignment" });
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only instructors can manage this workspace assignment",
+    });
   }
 
   return assignment;
@@ -122,7 +137,10 @@ export async function getStudentEnrollmentForAssignment(
     : null;
 
   if (!enrollment) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "You are not enrolled in this course" });
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "You are not enrolled in this course",
+    });
   }
 
   return { assignment, enrollment };
@@ -140,13 +158,14 @@ export async function requireSubmissionReadAccess(
     include: submissionAccessInclude,
   });
 
-  if (!submission) {
+  if (!submission || belongsToTest(submission.assignment)) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Submission not found" });
   }
 
   if (canManageAssignment(user, submission.assignment)) return submission;
   if (submission.enrolledUser.username === user.username) return submission;
-  if (submission.enrolledUser.mentorUsername === user.username) return submission;
+  if (submission.enrolledUser.mentorUsername === user.username)
+    return submission;
 
   throw new TRPCError({ code: "FORBIDDEN", message: "No submission access" });
 }
@@ -166,5 +185,8 @@ export async function requireSubmissionReviewAccess(
     return submission;
   }
 
-  throw new TRPCError({ code: "FORBIDDEN", message: "Only mentors and instructors can review this submission" });
+  throw new TRPCError({
+    code: "FORBIDDEN",
+    message: "Only mentors and instructors can review this submission",
+  });
 }

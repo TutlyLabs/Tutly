@@ -53,6 +53,10 @@ model Organization {
 
   holidays      Holidays[]
   leagueMembers LeagueMember[]
+  questions     Question[]
+
+  /// Days until the record of what happened during a test is deleted.
+  testLogDays Int @default(90)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -167,6 +171,7 @@ model User {
   studyDays         StudyDay[]
   leagueMemberships LeagueMember[]
   playgroundDrafts  PlaygroundDraft[]
+  questionsWritten  Question[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -727,6 +732,8 @@ enum attachmentType {
   GITHUB
   ZOOM
   OTHERS
+  /// A timed test. Lists of assignments leave it out unless they ask for it.
+  TEST
 }
 
 enum submissionMode {
@@ -770,12 +777,26 @@ model Attachment {
   portSessions    PortSession[]
   reviews         SubmissionReview[]
 
+  // Tests only. `dueDate` is when the test closes.
+  /// Empty while the test is a draft that no student knows about.
+  opensAt DateTime?
+  /// Each student's own time. Empty: everybody has until the test closes.
+  minutes Int?
+  /// Questions and rules, see `@tutly/utils/papers`. Left out by default.
+  paper   Json?
+
+  /// Set on an exercise that belongs to a test. It has no course of its own.
+  partOfId  String?
+  partOf    Attachment?  @relation("ExercisesOfTest", fields: [partOfId], references: [id], onDelete: Cascade)
+  exercises Attachment[] @relation("ExercisesOfTest")
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   dueDate   DateTime?
 
   @@index([courseId, createdAt])
   @@index([classId])
+  @@index([partOfId])
 }
 
 model submission {
@@ -796,6 +817,11 @@ model submission {
 
   overallFeedback String?
 
+  /// Tests only: the drawn questions, the device, the record of what happened
+  /// and the marks until they are released. Left out by default.
+  sitting Json?
+
+  /// When the student's own time in a test is over.
   editTime DateTime @default(dbgenerated("(NOW() + '15 minutes'::interval)"))
 
   submissionLink String?
@@ -1628,4 +1654,63 @@ model PlaygroundDraft {
   updatedAt DateTime @updatedAt
 
   @@id([userId, key])
+}
+
+// ─── Tests ────────────────────────────────────────────────────────────────────
+
+enum QuestionKind {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  BLANKS
+  MATCH
+  OUTPUT
+  TEXT
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+/// A question of the college's bank, used in many tests and years. Coding
+/// exercises are assignments of their own, a paper points to both.
+model Question {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById    String?
+  createdBy      User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  /// Other teachers of the college can find and use it.
+  isShared       Boolean      @default(true)
+
+  kind   QuestionKind
+  text   String       @db.Text
+  /// Options, or the two sides of a match. Never says what is right.
+  body   Json
+  /// What is right and why. Left out by default, never sent to someone writing.
+  answer Json
+
+  /// In hundredths of a mark, because half marks are usual.
+  points     Int                @default(100)
+  subject    String?
+  topic      String?
+  difficulty QuestionDifficulty @default(MEDIUM)
+  /// Course outcome and thinking level as printed on the paper, "CO2", "L3".
+  outcome    String?
+  level      String?
+
+  /// The same text and answers give the same value, to find doubles.
+  fingerprint String
+  /// Everything from one import, so that it can be taken back.
+  importId    String?
+  archivedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId, subject, topic])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, fingerprint])
+  @@index([createdById])
 }

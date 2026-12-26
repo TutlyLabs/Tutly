@@ -33,7 +33,7 @@ async function handleGet(req: NextRequest) {
     }
 
     const attachment = await db.attachment.findUnique({
-      where: { id: assignmentId },
+      where: { id: assignmentId, attachmentType: { not: "TEST" } },
       include: { course: true },
     });
 
@@ -151,7 +151,7 @@ async function handlePost(req: NextRequest) {
 
     // Retrieve the associated Assignment Attachment.
     const attachment = await db.attachment.findUnique({
-      where: { id: assignmentId },
+      where: { id: assignmentId, attachmentType: { not: "TEST" } },
       include: { course: true },
     });
 
