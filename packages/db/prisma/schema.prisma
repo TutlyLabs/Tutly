@@ -167,6 +167,7 @@ model User {
   studyDays         StudyDay[]
   leagueMemberships LeagueMember[]
   playgroundDrafts  PlaygroundDraft[]
+  todos             Todo[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -1634,4 +1635,40 @@ model PlaygroundDraft {
   updatedAt DateTime @updatedAt
 
   @@id([userId, key])
+}
+
+// ─── Planner ──────────────────────────────────────────────────────────────────
+// What students plan for themselves. Private: only the owner ever reads it, not
+// mentors, staff or an admin who is signed in as the student.
+
+model Todo {
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Made on the device, which writes first and sends later. "class:<id>" and
+  // "assignment:<id>" are course work the student has planned.
+  id       String  @db.VarChar(100)
+  // A step of another todo.
+  parentId String? @db.VarChar(100)
+
+  title     String    @default("")
+  note      String    @default("")
+  // India time: "2026-12-31" and "17:00".
+  day       String?   @db.VarChar(10)
+  time      String?   @db.VarChar(5)
+  // The last moment: "2026-12-31" or "2026-12-31T17:00".
+  due       String?   @db.VarChar(16)
+  minutes   Int?
+  repeat    Json?
+  order     Float     @default(0)
+  doneAt    DateTime?
+  deletedAt DateTime?
+
+  // When each field was changed, { field: ms }: the later change wins.
+  stamps    Json     @default("{}")
+  // Counts the changes of this student, so that a device asks for newer ones.
+  revision  Int
+  createdAt DateTime @default(now())
+
+  @@id([userId, id])
+  @@index([userId, revision])
 }

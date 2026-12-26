@@ -64,6 +64,10 @@
       "types": "./src/lib/engagement/*.ts",
       "default": "./src/lib/engagement/*.ts"
     },
+    "./lib/planner/*": {
+      "types": "./src/lib/planner/*.ts",
+      "default": "./src/lib/planner/*.ts"
+    },
     "./schemas": {
       "types": "./src/schemas/common.ts",
       "default": "./src/schemas/common.ts"

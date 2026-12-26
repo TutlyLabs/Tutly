@@ -42,7 +42,7 @@ describe("a line with a day", () => {
         "tomorrow: buy graph sheets",
         { title: "buy graph sheets", day: "2026-12-27" },
       ],
-      ["Essay by tmrw", { title: "Essay", day: "2026-12-27" }],
+      ["Essay by tmrw", { title: "Essay", day: TODAY, due: "2026-12-27" }],
       ["Essay day after tomorrow", { title: "Essay", day: "2026-12-28" }],
       ["Return book in 3 days", { title: "Return book", day: "2026-12-29" }],
       ["Dentist in two weeks", { title: "Dentist", day: "2027-01-09" }],
@@ -54,7 +54,7 @@ describe("a line with a day", () => {
       ["Pay fees next month", { title: "Pay fees", day: "2027-01-01" }],
       [
         "Pay fees by end of the month",
-        { title: "Pay fees", day: "2026-12-31" },
+        { title: "Pay fees", day: TODAY, due: "2026-12-31" },
       ],
       ["Clean room this weekend", { title: "Clean room", day: TODAY }],
       ["Trek next weekend", { title: "Trek", day: "2027-01-02" }],
@@ -100,7 +100,7 @@ describe("a line with a day", () => {
       ["Exam 05/03/27 hall 2", { title: "Exam hall 2", day: "2027-03-05" }],
       ["Exam 14-02-2027", { title: "Exam", day: "2027-02-14" }],
       ["Exam 2027-02-14", { title: "Exam", day: "2027-02-14" }],
-      ["Fees by the 5th", { title: "Fees", day: "2027-01-05" }],
+      ["Fees by the 5th", { title: "Fees", day: TODAY, due: "2027-01-05" }],
       ["Party 26 dec", { title: "Party", day: TODAY }],
       ["Party 25 dec", { title: "Party", day: "2027-12-25" }],
       ["Leap 29 feb", { title: "Leap", day: "2028-02-29" }],
@@ -139,11 +139,39 @@ describe("a line with a day", () => {
     ]);
   });
 
+  it("begins today when there is a deadline", () => {
+    each([
+      [
+        "Record by monday 10am",
+        { title: "Record", day: TODAY, due: "2026-12-28T10:00" },
+      ],
+      [
+        "Record friday by 5pm",
+        { title: "Record", day: TODAY, due: "2027-01-01T17:00" },
+      ],
+      ["Form due on 5 jan", { title: "Form", day: TODAY, due: "2027-01-05" }],
+      [
+        "Form before 6pm",
+        { title: "Form", day: TODAY, due: "2026-12-26T18:00" },
+      ],
+      [
+        "Report every friday by 5pm",
+        {
+          title: "Report",
+          day: "2027-01-01",
+          time: "17:00",
+          repeat: { every: "week", step: 1, weekdays: [5] },
+        },
+      ],
+      ["Money due to Ravi", { title: "Money due to Ravi" }],
+    ]);
+  });
+
   it("takes the last of two days", () => {
     each([
       [
         "Monday report by friday",
-        { title: "Monday report", day: "2027-01-01" },
+        { title: "Monday report", day: TODAY, due: "2027-01-01" },
       ],
       ["Plan may fest 3 march", { title: "Plan may fest", day: "2027-03-03" }],
     ]);
@@ -161,7 +189,10 @@ describe("a line with a time", () => {
       ["Gym 17:45", { title: "Gym", day: TODAY, time: "17:45" }],
       ["Gym 5:30", { title: "Gym", day: TODAY, time: "17:30" }],
       ["Lunch noon", { title: "Lunch", day: TODAY, time: "12:00" }],
-      ["Upload by midnight", { title: "Upload", day: TODAY, time: "23:59" }],
+      [
+        "Upload by midnight",
+        { title: "Upload", day: TODAY, due: "2026-12-26T23:59" },
+      ],
       ["Meet at 12 am", { title: "Meet", day: "2026-12-27", time: "00:00" }],
       ["Film tonight", { title: "Film", day: TODAY, time: "20:00" }],
     ]);

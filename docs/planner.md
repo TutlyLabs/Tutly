@@ -1,0 +1,45 @@
+# Planner
+
+What students plan for themselves.
+
+## Who sees it
+
+Only the owner. `routers/planner.ts` refuses an admin who is signed in as the
+student, API keys and connected apps. Do not read `Todo` in any other router,
+report, search or job, not even as a number.
+
+## Todos
+
+- **The device writes first.** It makes the id, shows the change at once, keeps it
+  and sends it when it can. Adding never waits for the server.
+- **Fields are merged one by one.** `stamps` holds when each field was changed,
+  and the later change wins. So the order in which devices send does not matter,
+  and sending twice does no harm. Send only the fields that were changed.
+- **Clocks are corrected.** A device sends its time now (`sentAt`), and the server
+  shifts the times of the changes by the difference. Nothing comes from the
+  future.
+- **`revision` counts the changes of one student.** A device sends its `cursor`
+  back and gets what is newer. With `isAll` it forgets everything else, except
+  what it has not sent yet.
+- Deleted todos are kept for 60 days, so that every device hears of it.
+
+| Field      | Means                                                                  |
+| ---------- | ---------------------------------------------------------------------- |
+| `day`      | when I do it. Empty is "Later"                                         |
+| `time`     | the time of that day, India time                                       |
+| `due`      | when it has to be done                                                 |
+| `parentId` | it is a step of another todo                                           |
+| `repeat`   | see `nextDay` in `@tutly/utils/planner`. The device makes the next one |
+
+## Course work
+
+`planner.courseWork` reads the courses each time. Nothing is copied, so it cannot
+be out of date. It is short on purpose: one class of a course, a few assignments,
+and what has a date.
+
+A student can plan a piece of course work. Then there is a `Todo` with the id
+`class:<id>` or `assignment:<id>` that holds only the day and the place. Its name
+and whether it is done always come from the course.
+
+A class is done when the student attended it, marked it as done, or had it open
+for ten minutes. Most videos report nothing more. No points follow from it.

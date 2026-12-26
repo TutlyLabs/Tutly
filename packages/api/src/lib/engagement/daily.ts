@@ -2,6 +2,7 @@ import type { Db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 
 import { deleteOldDrafts } from "../drafts";
+import { forgetDeleted } from "../planner/sync";
 import { afterEarning } from "./after-earning";
 import { closeWeeks, joinEveryone } from "./league";
 import { settleRecent } from "./look-back";
@@ -30,6 +31,7 @@ export async function runDaily(db: Db, now = new Date()): Promise<void> {
   };
 
   await attempt("deleting old drafts", () => deleteOldDrafts(db, now));
+  await attempt("forgetting deleted todos", () => forgetDeleted(db, now));
   await attempt("closing weeks", () => closeWeeks(db, now));
   await attempt("looking back", async () => {
     const since = new Date(now.getTime() - LOOK_BACK_MS);
