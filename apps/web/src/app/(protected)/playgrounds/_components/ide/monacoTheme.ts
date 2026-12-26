@@ -64,8 +64,37 @@ function blendHex(a: string, b: string, t: number): string {
   return `#${rr.toString(16).padStart(2, "0")}${rg.toString(16).padStart(2, "0")}${rb.toString(16).padStart(2, "0")}`;
 }
 
+/** The same colours as on a phone, see `TouchEditor`. */
+function plainRules(fg: string): monaco.editor.ITokenThemeRule[] {
+  const colour = (name: string) => cssVar(name, fg).replace("#", "");
+  const [key, text, call, number, note] = [
+    colour("--ed-key"),
+    colour("--ed-text"),
+    colour("--ed-call"),
+    colour("--ed-number"),
+    colour("--ed-note"),
+  ];
+  return [
+    { token: "", foreground: fg.replace("#", "") },
+    { token: "comment", foreground: note },
+    { token: "metatag", foreground: note },
+    { token: "keyword", foreground: key },
+    { token: "tag", foreground: key },
+    { token: "string", foreground: text },
+    { token: "regexp", foreground: text },
+    { token: "attribute.value", foreground: text },
+    { token: "attribute.value.number", foreground: number },
+    { token: "attribute.value.unit", foreground: number },
+    { token: "number", foreground: number },
+    { token: "attribute.name", foreground: call },
+    { token: "string.key", foreground: call },
+    { token: "type", foreground: call },
+  ];
+}
+
 export function buildTutlyTheme(
   isDark: boolean,
+  isPlain = false,
 ): monaco.editor.IStandaloneThemeData {
   const bg = cssVar("--background", isDark ? "#0e1117" : "#ffffff");
   const fg = cssVar("--foreground", isDark ? "#fafafa" : "#0a0a0a");
@@ -92,31 +121,34 @@ export function buildTutlyTheme(
 
   return {
     base: isDark ? "vs-dark" : "vs",
-    inherit: true,
-    rules: [
-      { token: "", foreground: fg.replace("#", "") },
-      { token: "comment", foreground: tokenComment, fontStyle: "italic" },
-      { token: "string", foreground: tokenString },
-      { token: "string.escape", foreground: tokenString },
-      { token: "number", foreground: tokenNumber },
-      { token: "keyword", foreground: tokenKeyword, fontStyle: "bold" },
-      { token: "operator", foreground: tokenKeyword },
-      { token: "identifier", foreground: tokenVar },
-      { token: "variable", foreground: tokenVar },
-      { token: "variable.predefined", foreground: tokenType },
-      { token: "type", foreground: tokenType },
-      { token: "type.identifier", foreground: tokenType },
-      { token: "function", foreground: tokenFn },
-      { token: "delimiter", foreground: mutedFg.replace("#", "") },
-      { token: "tag", foreground: tokenTag },
-      { token: "metatag", foreground: tokenTag },
-      { token: "attribute.name", foreground: tokenAttr },
-      { token: "attribute.value", foreground: tokenString },
-      { token: "key", foreground: tokenAttr },
-      { token: "key.json", foreground: tokenAttr },
-      { token: "string.value.json", foreground: tokenString },
-      { token: "punctuation", foreground: mutedFg.replace("#", "") },
-    ],
+    // The base has rules of its own for HTML, which would win.
+    inherit: !isPlain,
+    rules: isPlain
+      ? plainRules(fg)
+      : [
+          { token: "", foreground: fg.replace("#", "") },
+          { token: "comment", foreground: tokenComment, fontStyle: "italic" },
+          { token: "string", foreground: tokenString },
+          { token: "string.escape", foreground: tokenString },
+          { token: "number", foreground: tokenNumber },
+          { token: "keyword", foreground: tokenKeyword, fontStyle: "bold" },
+          { token: "operator", foreground: tokenKeyword },
+          { token: "identifier", foreground: tokenVar },
+          { token: "variable", foreground: tokenVar },
+          { token: "variable.predefined", foreground: tokenType },
+          { token: "type", foreground: tokenType },
+          { token: "type.identifier", foreground: tokenType },
+          { token: "function", foreground: tokenFn },
+          { token: "delimiter", foreground: mutedFg.replace("#", "") },
+          { token: "tag", foreground: tokenTag },
+          { token: "metatag", foreground: tokenTag },
+          { token: "attribute.name", foreground: tokenAttr },
+          { token: "attribute.value", foreground: tokenString },
+          { token: "key", foreground: tokenAttr },
+          { token: "key.json", foreground: tokenAttr },
+          { token: "string.value.json", foreground: tokenString },
+          { token: "punctuation", foreground: mutedFg.replace("#", "") },
+        ],
     colors: {
       "editor.background": bg,
       "editor.foreground": fg,

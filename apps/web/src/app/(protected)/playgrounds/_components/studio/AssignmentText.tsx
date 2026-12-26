@@ -24,7 +24,7 @@ export default function AssignmentText({
     <>
       <Parts className="text-muted-foreground text-small mb-4">
         {due && `${day}, ${due.detail}`}
-        {maxSubmissions === 1 && "One try"}
+        {maxSubmissions === 1 && "You can hand it in once."}
         {maxSubmissions !== undefined &&
           maxSubmissions > 1 &&
           `Up to ${maxSubmissions} tries`}

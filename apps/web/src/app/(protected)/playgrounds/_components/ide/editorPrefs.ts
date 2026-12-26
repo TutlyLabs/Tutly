@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { currentLook } from "@/lib/use-look";
+
 export type CursorStyle = "line" | "block" | "underline" | "line-thin";
 export type CursorBlink = "smooth" | "blink" | "expand" | "solid" | "phase";
 export type RenderWS = "none" | "boundary" | "selection" | "all";
@@ -62,17 +64,29 @@ export const DEFAULT_PREFS: EditorPrefs = {
   mouseWheelZoom: true,
 };
 
+/** As on a phone: nothing blinks in more colours than the language has. */
+const NEW_LOOK: Partial<EditorPrefs> = {
+  fontSize: 14,
+  fontLigatures: false,
+  bracketPairColorization: false,
+};
+
+const startingPrefs = (): EditorPrefs =>
+  typeof window !== "undefined" && currentLook() === "new"
+    ? { ...DEFAULT_PREFS, ...NEW_LOOK }
+    : DEFAULT_PREFS;
+
 const STORAGE_KEY = "tutly.ide.editorPrefs.v2";
 
-let current: EditorPrefs = DEFAULT_PREFS;
+let current: EditorPrefs = startingPrefs();
 const listeners = new Set<() => void>();
 
 if (typeof window !== "undefined") {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) current = { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+    if (raw) current = { ...current, ...JSON.parse(raw) };
   } catch {
-    // Unreadable or corrupt stored prefs: fall back to DEFAULT_PREFS.
+    // Unreadable or corrupt stored prefs: fall back to the ones to start with.
   }
 }
 
@@ -95,7 +109,7 @@ export function setEditorPrefs(patch: Partial<EditorPrefs>) {
 }
 
 export function resetEditorPrefs() {
-  current = DEFAULT_PREFS;
+  current = startingPrefs();
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {

@@ -97,7 +97,9 @@ const Submit = ({
             <AlertDialogDescription>
               Your mentor gets it as it is now.{" "}
               {left === 1
-                ? "This is your last try."
+                ? assignmentDetails.maxSubmissions === 1
+                  ? "You can hand it in only once."
+                  : "This is your last try."
                 : `You can hand it in ${left - 1} more ${left === 2 ? "time" : "times"} after this.`}
             </AlertDialogDescription>
           </AlertDialogHeader>

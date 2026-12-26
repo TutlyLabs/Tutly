@@ -22,6 +22,7 @@ import {
   ClosableTabsContext,
   EditableScopeContext,
   isPathWritable,
+  PlainContext,
 } from "./ideOptions";
 import { buildTutlyTheme } from "./monacoTheme";
 
@@ -366,6 +367,19 @@ function TabChip({
   );
 }
 
+function defineThemes(monaco: any, isPlain: boolean) {
+  monaco.editor.defineTheme("tutly-dark", buildTutlyTheme(true, isPlain));
+  monaco.editor.defineTheme("tutly-light", buildTutlyTheme(false, isPlain));
+}
+
+/** Ours is loaded under a name of its own, which the editor cannot look up. */
+function withOwnFont(family: string) {
+  const own = getComputedStyle(document.documentElement)
+    .getPropertyValue("--font-jetbrains-mono")
+    .trim();
+  return own ? family.replace('"JetBrains Mono"', own) : family;
+}
+
 function MonacoCanvas({ tab }: { tab: Tab }) {
   const { sandpack } = useSandpack();
   const file = sandpack.files[tab.path];
@@ -375,15 +389,25 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
   const monaco = useMonaco();
   const isDark = resolvedTheme === "dark";
   const themeName = isDark ? "tutly-dark" : "tutly-light";
+  const isPlain = useContext(PlainContext);
+  const prefs = useEditorPrefs();
   const editableScope = useContext(EditableScopeContext);
   const readOnly = !isPathWritable(tab.path, editableScope, file?.readOnly);
 
+  // The letters arrive after the editor has measured the ones before.
+  useEffect(() => {
+    if (!monaco || !isPlain) return;
+    void document.fonts
+      .load(`14px ${withOwnFont(prefs.fontFamily)}`)
+      .then(() => monaco.editor.remeasureFonts())
+      .catch(() => undefined);
+  }, [monaco, isPlain, prefs.fontFamily]);
+
   const applyTheme = useCallback(() => {
     if (!monaco) return;
-    monaco.editor.defineTheme("tutly-dark", buildTutlyTheme(true) as any);
-    monaco.editor.defineTheme("tutly-light", buildTutlyTheme(false) as any);
+    defineThemes(monaco, isPlain);
     monaco.editor.setTheme(themeName);
-  }, [monaco, themeName]);
+  }, [monaco, themeName, isPlain]);
 
   useEffect(() => {
     applyTheme();
@@ -397,44 +421,46 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
     return () => obs.disconnect();
   }, [applyTheme]);
 
-  const beforeMount = useCallback((m: any) => {
-    m.editor.defineTheme("tutly-dark", buildTutlyTheme(true) as any);
-    m.editor.defineTheme("tutly-light", buildTutlyTheme(false) as any);
+  const beforeMount = useCallback(
+    (m: any) => {
+      defineThemes(m, isPlain);
 
-    const ts = m.languages.typescript;
-    if (ts) {
-      const compilerOptions = {
-        target: ts.ScriptTarget.ESNext,
-        module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.NodeJs,
-        jsx: ts.JsxEmit.React,
-        jsxFactory: "React.createElement",
-        jsxFragmentFactory: "React.Fragment",
-        allowJs: true,
-        checkJs: false,
-        esModuleInterop: true,
-        allowSyntheticDefaultImports: true,
-        allowNonTsExtensions: true,
-        isolatedModules: true,
-        resolveJsonModule: true,
-        skipLibCheck: true,
-      };
-      ts.typescriptDefaults.setCompilerOptions(compilerOptions);
-      ts.javascriptDefaults.setCompilerOptions(compilerOptions);
+      const ts = m.languages.typescript;
+      if (ts) {
+        const compilerOptions = {
+          target: ts.ScriptTarget.ESNext,
+          module: ts.ModuleKind.ESNext,
+          moduleResolution: ts.ModuleResolutionKind.NodeJs,
+          jsx: ts.JsxEmit.React,
+          jsxFactory: "React.createElement",
+          jsxFragmentFactory: "React.Fragment",
+          allowJs: true,
+          checkJs: false,
+          esModuleInterop: true,
+          allowSyntheticDefaultImports: true,
+          allowNonTsExtensions: true,
+          isolatedModules: true,
+          resolveJsonModule: true,
+          skipLibCheck: true,
+        };
+        ts.typescriptDefaults.setCompilerOptions(compilerOptions);
+        ts.javascriptDefaults.setCompilerOptions(compilerOptions);
 
-      // Mute "Cannot find module" diagnostics.
-      const diag = {
-        noSemanticValidation: true,
-        noSyntaxValidation: false,
-        noSuggestionDiagnostics: true,
-        diagnosticCodesToIgnore: [
-          2304, 2305, 2307, 2503, 2552, 2580, 2691, 6133, 7016, 7026, 7031,
-        ],
-      };
-      ts.typescriptDefaults.setDiagnosticsOptions(diag);
-      ts.javascriptDefaults.setDiagnosticsOptions(diag);
-    }
-  }, []);
+        // Mute "Cannot find module" diagnostics.
+        const diag = {
+          noSemanticValidation: true,
+          noSyntaxValidation: false,
+          noSuggestionDiagnostics: true,
+          diagnosticCodesToIgnore: [
+            2304, 2305, 2307, 2503, 2552, 2580, 2691, 6133, 7016, 7026, 7031,
+          ],
+        };
+        ts.typescriptDefaults.setDiagnosticsOptions(diag);
+        ts.javascriptDefaults.setDiagnosticsOptions(diag);
+      }
+    },
+    [isPlain],
+  );
 
   const send = useCallback(
     (text: string) => sandpack.updateFile(tab.path, text),
@@ -442,7 +468,6 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
   );
   const text = useEditorText(value, readOnly, send);
 
-  const prefs = useEditorPrefs();
   const options = useMemo(
     () => ({
       readOnly,
@@ -456,7 +481,8 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
         scale: prefs.minimapScale,
       },
       fontSize: prefs.fontSize,
-      fontFamily: prefs.fontFamily,
+      fontFamily: isPlain ? withOwnFont(prefs.fontFamily) : prefs.fontFamily,
+      links: !isPlain,
       fontLigatures: prefs.fontLigatures,
       lineHeight: prefs.lineHeight,
       lineNumbers: (prefs.lineNumbers ? "on" : "off") as "on" | "off",
@@ -498,7 +524,7 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
         useShadows: false,
       },
     }),
-    [prefs, readOnly],
+    [prefs, readOnly, isPlain],
   );
 
   const handleMount = useCallback((editor: any, monacoApi: any) => {

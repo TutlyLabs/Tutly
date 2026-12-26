@@ -25,6 +25,7 @@ import {
   ClosableTabsContext,
   EditableScopeContext,
   type EditableScope,
+  PlainContext,
 } from "./ideOptions";
 import { useIDE } from "./ideStore";
 import PreviewPane from "./PreviewPane";
@@ -34,6 +35,7 @@ import StatusBar from "./StatusBar";
 import { useLocalSync } from "./useLocalSync";
 import { DraftSync } from "../drafts/DraftSync";
 import { DesktopBar } from "../studio/DesktopBar";
+import { SideBar } from "../studio/SideBar";
 import type { Studio } from "../studio/StudioBar";
 import { useIsPhone } from "../studio/use-phone";
 
@@ -162,7 +164,6 @@ export default function IDEShell({
     };
     const onOpenSettings = () => {
       setSidebarActive("settings");
-      if (!state.sidebar.visible) toggleSidebar();
     };
     const onStartLocalSync = () => void localSync.start();
     const onStopLocalSync = () => localSync.stop();
@@ -213,121 +214,78 @@ export default function IDEShell({
   }
 
   return (
-    <ClosableTabsContext.Provider value={closableTabs}>
-      <EditableScopeContext.Provider value={scope}>
-        <div className="bg-background text-foreground flex h-full min-h-0 w-full flex-col overflow-hidden">
-          {studio ? <DesktopBar studio={studio} /> : topBar}
-          <DraftSync />
-          <div className="flex min-h-0 flex-1">
-            <ActivityBar
-              hasAssignment={Boolean(assignment)}
-              restrictFiles={restrictFiles}
-            />
-            <div className="flex min-h-0 min-w-0 flex-1">
-              <ResizablePanelGroup
-                direction="horizontal"
-                className="h-full min-h-0"
-                id="ide-root"
-                autoSaveId={undefined}
-              >
-                {state.sidebar.visible && [
-                  <ResizablePanel
-                    key="sidebar"
-                    id="ide-sidebar"
-                    order={1}
-                    defaultSize={
-                      state.sidebar.active === "assignment" ? 26 : 18
-                    }
-                    minSize={10}
-                    maxSize={40}
-                  >
-                    <SidebarBody
-                      assignment={assignment ?? null}
-                      isNew={studio !== undefined}
-                    />
-                  </ResizablePanel>,
-                  <ResizableHandle key="sidebar-handle" />,
-                ]}
-                <ResizablePanel
-                  key="editor"
-                  id="ide-editor"
-                  order={2}
-                  defaultSize={state.preview.visible ? 38 : 82}
-                  minSize={20}
+    <PlainContext.Provider value={studio !== undefined}>
+      <ClosableTabsContext.Provider value={closableTabs}>
+        <EditableScopeContext.Provider value={scope}>
+          <div className="bg-background text-foreground flex h-full min-h-0 w-full flex-col overflow-hidden">
+            {studio ? <DesktopBar studio={studio} /> : topBar}
+            <DraftSync />
+            <div className="flex min-h-0 flex-1">
+              {studio ? (
+                <SideBar
+                  hasAssignment={Boolean(assignment)}
+                  restrictFiles={restrictFiles}
+                />
+              ) : (
+                <ActivityBar
+                  hasAssignment={Boolean(assignment)}
+                  restrictFiles={restrictFiles}
+                />
+              )}
+              <div className="flex min-h-0 min-w-0 flex-1">
+                <ResizablePanelGroup
+                  direction="horizontal"
+                  className="h-full min-h-0"
+                  id="ide-root"
+                  autoSaveId={undefined}
                 >
-                  {state.bottomPanel.visible && bottomPos === "editor" ? (
-                    <ResizablePanelGroup
-                      direction="vertical"
-                      className="h-full"
-                      id="ide-editor-stack"
-                      autoSaveId={undefined}
+                  {state.sidebar.visible && [
+                    <ResizablePanel
+                      key="sidebar"
+                      id="ide-sidebar"
+                      order={1}
+                      defaultSize={
+                        state.sidebar.active === "assignment" ? 26 : 18
+                      }
+                      minSize={10}
+                      maxSize={40}
                     >
-                      <ResizablePanel
-                        id="ide-editor-area"
-                        order={1}
-                        minSize={20}
-                      >
-                        <div className="h-full min-h-0">
-                          <EditorRoot />
-                        </div>
-                      </ResizablePanel>
-                      <ResizableHandle />
-                      <ResizablePanel
-                        key={`bottom-editor-${bottomCollapsed ? "c" : "e"}`}
-                        id="ide-bottom-editor"
-                        order={2}
-                        defaultSize={bottomCollapsed ? 5 : 28}
-                        minSize={bottomCollapsed ? 5 : 10}
-                        maxSize={bottomCollapsed ? 5 : 70}
-                      >
-                        <BottomPanel
-                          isStatic={isStatic}
-                          staticLogs={staticLogs}
-                          onClearStaticLogs={handleClearStaticLogs}
-                        />
-                      </ResizablePanel>
-                    </ResizablePanelGroup>
-                  ) : (
-                    <div className="h-full min-h-0">
-                      <EditorRoot />
-                    </div>
-                  )}
-                </ResizablePanel>
-                {state.preview.visible && [
-                  <ResizableHandle key="preview-handle" />,
+                      <SidebarBody
+                        assignment={assignment ?? null}
+                        isNew={studio !== undefined}
+                      />
+                    </ResizablePanel>,
+                    <ResizableHandle key="sidebar-handle" />,
+                  ]}
                   <ResizablePanel
-                    key="preview"
-                    id="ide-preview"
-                    order={3}
-                    defaultSize={44}
+                    key="editor"
+                    id="ide-editor"
+                    order={2}
+                    defaultSize={state.preview.visible ? 38 : 82}
                     minSize={20}
-                    maxSize={70}
                   >
-                    {state.bottomPanel.visible && bottomPos === "preview" ? (
+                    {state.bottomPanel.visible && bottomPos === "editor" ? (
                       <ResizablePanelGroup
                         direction="vertical"
                         className="h-full"
-                        id="ide-preview-stack"
+                        id="ide-editor-stack"
                         autoSaveId={undefined}
                       >
                         <ResizablePanel
-                          id="ide-preview-area"
+                          id="ide-editor-area"
                           order={1}
                           minSize={20}
                         >
-                          <PreviewPane
-                            isClosed={studio?.isClosed}
-                            template={template}
-                            onStaticLog={handleStaticLog}
-                            onClearStaticLogs={handleClearStaticLogs}
-                          />
+                          <div className="h-full min-h-0">
+                            <EditorRoot />
+                          </div>
                         </ResizablePanel>
                         <ResizableHandle />
                         <ResizablePanel
-                          key={`bottom-preview-${bottomCollapsed ? "c" : "e"}`}
-                          id="ide-bottom-preview"
+                          key={`bottom-editor-${bottomCollapsed ? "c" : "e"}`}
+                          id="ide-bottom-editor"
                           order={2}
-                          defaultSize={bottomCollapsed ? 5 : 35}
+                          defaultSize={bottomCollapsed ? 5 : 28}
                           minSize={bottomCollapsed ? 5 : 10}
                           maxSize={bottomCollapsed ? 5 : 70}
                         >
@@ -339,31 +297,83 @@ export default function IDEShell({
                         </ResizablePanel>
                       </ResizablePanelGroup>
                     ) : (
-                      <PreviewPane
-                        isClosed={studio?.isClosed}
-                        template={template}
-                        onStaticLog={handleStaticLog}
-                        onClearStaticLogs={handleClearStaticLogs}
-                      />
+                      <div className="h-full min-h-0">
+                        <EditorRoot />
+                      </div>
                     )}
-                  </ResizablePanel>,
-                ]}
-              </ResizablePanelGroup>
+                  </ResizablePanel>
+                  {state.preview.visible && [
+                    <ResizableHandle key="preview-handle" />,
+                    <ResizablePanel
+                      key="preview"
+                      id="ide-preview"
+                      order={3}
+                      defaultSize={44}
+                      minSize={20}
+                      maxSize={70}
+                    >
+                      {state.bottomPanel.visible && bottomPos === "preview" ? (
+                        <ResizablePanelGroup
+                          direction="vertical"
+                          className="h-full"
+                          id="ide-preview-stack"
+                          autoSaveId={undefined}
+                        >
+                          <ResizablePanel
+                            id="ide-preview-area"
+                            order={1}
+                            minSize={20}
+                          >
+                            <PreviewPane
+                              isClosed={studio?.isClosed}
+                              template={template}
+                              onStaticLog={handleStaticLog}
+                              onClearStaticLogs={handleClearStaticLogs}
+                            />
+                          </ResizablePanel>
+                          <ResizableHandle />
+                          <ResizablePanel
+                            key={`bottom-preview-${bottomCollapsed ? "c" : "e"}`}
+                            id="ide-bottom-preview"
+                            order={2}
+                            defaultSize={bottomCollapsed ? 5 : 35}
+                            minSize={bottomCollapsed ? 5 : 10}
+                            maxSize={bottomCollapsed ? 5 : 70}
+                          >
+                            <BottomPanel
+                              isStatic={isStatic}
+                              staticLogs={staticLogs}
+                              onClearStaticLogs={handleClearStaticLogs}
+                            />
+                          </ResizablePanel>
+                        </ResizablePanelGroup>
+                      ) : (
+                        <PreviewPane
+                          isClosed={studio?.isClosed}
+                          template={template}
+                          onStaticLog={handleStaticLog}
+                          onClearStaticLogs={handleClearStaticLogs}
+                        />
+                      )}
+                    </ResizablePanel>,
+                  ]}
+                </ResizablePanelGroup>
+              </div>
             </div>
+            {(!studio || localSync.status.kind === "active") && (
+              <StatusBar
+                localSyncFolder={
+                  localSync.status.kind === "active"
+                    ? localSync.status.folderName
+                    : null
+                }
+              />
+            )}
+            <CommandPalette />
           </div>
-          {(!studio || localSync.status.kind === "active") && (
-            <StatusBar
-              localSyncFolder={
-                localSync.status.kind === "active"
-                  ? localSync.status.folderName
-                  : null
-              }
-            />
-          )}
-          <CommandPalette />
-        </div>
-      </EditableScopeContext.Provider>
-    </ClosableTabsContext.Provider>
+        </EditableScopeContext.Provider>
+      </ClosableTabsContext.Provider>
+    </PlainContext.Provider>
   );
 }
 

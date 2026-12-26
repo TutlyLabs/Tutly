@@ -14,6 +14,7 @@ import { type Studio, StudioBar } from "./StudioBar";
 const calls = vi.hoisted(() => ({
   made: [] as unknown[],
   went: [] as string[],
+  hasDrafts: true,
   bundlers: [] as unknown[],
 }));
 
@@ -36,8 +37,11 @@ vi.mock("@/trpc/react", () => {
     shareId: null,
   };
   const get = { query: () => Promise.resolve({ isOn: true, draft }) };
-  const features = [
-    { courseId: "c1", features: ["engagement.playgroundDrafts"] },
+  const features = () => [
+    {
+      courseId: "c1",
+      features: calls.hasDrafts ? ["engagement.playgroundDrafts"] : [],
+    },
   ];
   return {
     api: {
@@ -47,7 +51,7 @@ vi.mock("@/trpc/react", () => {
         unshare: { useMutation: mutation("unshare", { ok: true }) },
         save: { useMutation: mutation("save", {}) },
       },
-      features: { mine: { useQuery: () => ({ data: features }) } },
+      features: { mine: { useQuery: () => ({ data: features() }) } },
       assignments: {
         getAssignmentDetailsForSubmission: {
           useQuery: (_: unknown, { enabled }: { enabled: boolean }) =>
@@ -109,7 +113,12 @@ describe("a playground by link", () => {
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    Object.assign(calls, { made: [], went: [], bundlers: [] });
+    Object.assign(calls, {
+      made: [],
+      went: [],
+      bundlers: [],
+      hasDrafts: true,
+    });
   });
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -143,6 +152,21 @@ describe("a playground by link", () => {
     expect(document.querySelector("header")!.textContent).toContain("Shop");
     expect(document.querySelector("nav")!.textContent).toBe("assignment");
     expect(button("Share")).toBeUndefined();
+  });
+
+  it("does not promise a copy to whoever cannot keep one", async () => {
+    calls.hasDrafts = false;
+    await open(
+      <Playground
+        currentUser={user}
+        template="react"
+        initialFiles={{ "/index.html": "<h1>Theirs</h1>" }}
+        shared={{ template: "react", title: "Theirs", by: "Karthik" }}
+      />,
+    );
+    await press("write");
+    expect(button("Make a copy")).toBeUndefined();
+    expect(document.body.textContent).toContain("Your changes are not kept");
   });
 
   it("belongs to somebody else until it is copied, with every change", async () => {

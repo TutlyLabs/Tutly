@@ -13,6 +13,9 @@ export type EditableScope = {
   projectName?: string;
 };
 
+/** In the new look: few signs, with words, and our own colours and letters. */
+export const PlainContext = createContext(false);
+
 export const EditableScopeContext = createContext<EditableScope>({});
 
 export function isPathWritable(
