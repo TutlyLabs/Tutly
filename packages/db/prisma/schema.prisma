@@ -763,6 +763,8 @@ model Attachment {
   hiddenTestFiles Json?
   /// Names from the tests that students can see; never from hidden ones.
   testNames       Json?
+  // Staff said no to showing hand-ins of this assignment on a profile.
+  staysPrivate    Boolean        @default(false)
 
   gitTemplateRepo String?
   workspaceConfig AssignmentConfig?

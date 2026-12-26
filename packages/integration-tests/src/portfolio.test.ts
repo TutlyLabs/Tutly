@@ -145,7 +145,9 @@ describe("choosing work", () => {
         link: "https://example.test/work",
         assignment: task.title,
         course: room.course.title,
-        isMarked: true,
+        kind: "LINK",
+        reviewedAt: expect.any(Date),
+        testsPassed: false,
       },
     ]);
 
@@ -155,16 +157,16 @@ describe("choosing work", () => {
     await expectError(portfolio.remove({ id: second.id }), "NOT_FOUND");
   });
 
-  it("stops at nine projects, also when two tabs add at once", async () => {
+  it("stops at six projects, also when two tabs add at once", async () => {
     const { api } = await newStudent();
     const add = () => api.portfolio.add({ source: { project: PROJECT } });
-    for (let n = 0; n < 8; n++) await add();
+    for (let n = 0; n < 5; n++) await add();
     const results = await Promise.allSettled([add(), add()]);
     expect(results.map(({ status }) => status).sort()).toEqual([
       "fulfilled",
       "rejected",
     ]);
-    expect(await api.portfolio.work()).toHaveLength(9);
+    expect(await api.portfolio.work()).toHaveLength(6);
   });
 });
 
@@ -258,6 +260,124 @@ describe("running chosen work", () => {
     expect(await pageWork(classmate, address)).toEqual([]);
     expect(await student.api.portfolio.work()).toMatchObject([
       { owner: { isGone: true } },
+    ]);
+  });
+});
+
+describe("work that is not code", () => {
+  const upload = (student: Student, internalName: string, data = {}) =>
+    db.file.create({
+      data: {
+        name: internalName,
+        internalName,
+        fileType: "OTHER",
+        isUploaded: true,
+        uploadedById: student.user.id,
+        ...data,
+      },
+    });
+
+  it("is opened: a picture, a PDF, a video or a link", async () => {
+    const student = await newStudent();
+    const { portfolio } = student.api;
+    const add = (fileId: string) => portfolio.add({ source: { fileId } });
+    const picture = await upload(student, `${uid()}.png`);
+    const page = await upload(student, `${uid()}.PDF`);
+    await add(picture.id);
+    await add(page.id);
+    await portfolio.add({ source: { link: "https://example.test/film" } });
+
+    const [first, second, third] = await pageWork(
+      classmate,
+      student.user.username,
+    );
+    expect(first).toMatchObject({ kind: "PICTURE", picture: first?.link });
+    expect(second).toMatchObject({
+      kind: "PDF",
+      picture: null,
+      link: expect.stringContaining("response-content-type=application%2Fpdf"),
+    });
+    expect(third).toMatchObject({
+      kind: "LINK",
+      link: "https://example.test/film",
+    });
+
+    await db.file.update({
+      where: { id: picture.id },
+      data: { isArchived: true },
+    });
+    expect(await pageWork(classmate, student.user.username)).toHaveLength(2);
+  });
+
+  it("has to be the owner's own file, and one that browsers show", async () => {
+    const [student, other] = await Promise.all([newStudent(), newStudent()]);
+    const add = async (file: Promise<{ id: string }>) =>
+      student.api.portfolio.add({ source: { fileId: (await file).id } });
+    await expectError(add(upload(other, `${uid()}.png`)), "NOT_FOUND");
+    await expectError(add(upload(student, `${uid()}.html`)), "BAD_REQUEST");
+    await expectError(add(upload(student, `${uid()}.svg`)), "BAD_REQUEST");
+    await expectError(
+      add(upload(student, `${uid()}.png`, { isUploaded: false })),
+      "NOT_FOUND",
+    );
+    await expect(
+      student.api.portfolio.add({ source: { link: "javascript:alert(1)" } }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("what stands behind the work", () => {
+  it("tells a person's review from tests that all passed", async () => {
+    const student = await newStudent();
+    const { work } = await handIn(student, {}, {});
+    await db.point.create({
+      data: {
+        submissionId: work.id,
+        category: "TESTS",
+        score: 9,
+        maxScore: 10,
+        source: "runner-orchestrator",
+      },
+    });
+    const proof = async () =>
+      (await student.api.portfolio.handIns()).find(
+        (each) => each.submissionId === work.id,
+      );
+    expect(await proof()).toMatchObject({
+      reviewedAt: null,
+      testsPassed: false,
+    });
+    await db.point.updateMany({
+      where: { submissionId: work.id },
+      data: { score: 10 },
+    });
+    expect(await proof()).toMatchObject({
+      reviewedAt: null,
+      testsPassed: true,
+    });
+    await db.point.create({
+      data: { submissionId: work.id, category: "OTHER", score: 5 },
+    });
+    expect(await proof()).toMatchObject({
+      reviewedAt: expect.any(Date),
+      testsPassed: true,
+    });
+  });
+
+  it("stays private when the college says so", async () => {
+    const student = await newStudent();
+    const { task, work } = await handIn(student);
+    const source = { submissionId: work.id };
+    await student.api.portfolio.add({ source });
+    const keep = (api: Api, staysPrivate = true) =>
+      api.attachments.setStaysPrivate({ id: task.id, staysPrivate });
+    await expectDenied(keep(student.api));
+    await expectDenied(keep(mentor));
+
+    await keep(await as(room.instructor));
+    expect(await pageWork(classmate, student.user.username)).toEqual([]);
+    expect(await student.api.portfolio.work()).toMatchObject([
+      { owner: { waitsFor: "COLLEGE" } },
     ]);
   });
 });

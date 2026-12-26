@@ -10,12 +10,14 @@ import type { Db } from "@tutly/db";
 import type { Prisma } from "@tutly/db/client";
 
 import { AWS_BUCKET_NAME, s3Client } from "../s3";
+import { TEST_RUNNER_SOURCE } from "../test-run-scoring";
 import { RUNS_IN_BROWSER } from "./project";
 
 export const WORK_LIMITS = {
-  items: 9,
+  items: 6,
   title: 80,
   sentence: 160,
+  learned: 600,
   pictureBytes: 600 * 1024,
 } as const;
 
@@ -24,10 +26,14 @@ const itemSchema = z.object({
   id: z.string(),
   title: z.string(),
   sentence: z.string(),
-  /** The hand-in it comes from; `null` for a playground. */
+  learned: z.string(),
+  /** Where the student keeps the code. Tutly itself never shows it. */
+  codeLink: z.string().nullable(),
+  /** The hand-in it comes from, if it is one. */
   submissionId: z.string().nullable(),
-  /** Set when the work lives elsewhere and is opened instead of run. */
+  /** Work that is opened instead of run: elsewhere, or a file of the owner. */
   link: z.string().nullable(),
+  fileId: z.string().nullable(),
   picture: z.string().nullable(),
   showsFeedback: z.boolean(),
 });
@@ -44,12 +50,21 @@ export const HAND_IN = {
   submissionDate: true,
   overallFeedback: true,
   feedbackSharedById: true,
-  _count: { select: { points: true } },
+  points: {
+    select: {
+      category: true,
+      score: true,
+      maxScore: true,
+      source: true,
+      createdAt: true,
+    },
+  },
   assignment: {
     select: {
       id: true,
       title: true,
       dueDate: true,
+      staysPrivate: true,
       submissionMode: true,
       course: { select: { title: true } },
       class: { select: { course: { select: { title: true } } } },
@@ -66,15 +81,52 @@ export const handInsOf = (username: string) =>
 
 /**
  * Other students can read the code of shown work, so it waits until nobody can
- * hand in any more, or without a deadline until it has a score.
+ * hand in any more, or without a deadline until it has a score. Staff can also
+ * keep an assignment private.
  */
 export function waitsFor(
-  { assignment, _count }: Pick<HandIn, "assignment" | "_count">,
+  { assignment, points }: Pick<HandIn, "assignment" | "points">,
   now: Date,
-): "DEADLINE" | "SCORE" | null {
+): "COLLEGE" | "DEADLINE" | "SCORE" | null {
+  if (assignment.staysPrivate) return "COLLEGE";
   if (assignment.dueDate) return assignment.dueDate > now ? "DEADLINE" : null;
-  return _count.points > 0 ? null : "SCORE";
+  return points.length > 0 ? null : "SCORE";
 }
+
+/** What stands behind a piece of work: a person, or tests that all passed. */
+export function proofOf({ points }: Pick<HandIn, "points">) {
+  const reviews = points.filter(({ source }) => source !== TEST_RUNNER_SOURCE);
+  const tests = points.find(({ source }) => source === TEST_RUNNER_SOURCE);
+  return {
+    reviewedAt:
+      reviews.map(({ createdAt }) => createdAt).sort((a, b) => +b - +a)[0] ??
+      null,
+    testsPassed: Boolean(tests?.maxScore && tests.score >= tests.maxScore),
+  };
+}
+
+const FILE_KINDS: Record<string, { kind: FileKind; type: string }> = {
+  jpg: { kind: "PICTURE", type: "image/jpeg" },
+  jpeg: { kind: "PICTURE", type: "image/jpeg" },
+  png: { kind: "PICTURE", type: "image/png" },
+  webp: { kind: "PICTURE", type: "image/webp" },
+  pdf: { kind: "PDF", type: "application/pdf" },
+  mp4: { kind: "VIDEO", type: "video/mp4" },
+  webm: { kind: "VIDEO", type: "video/webm" },
+};
+type FileKind = "PICTURE" | "PDF" | "VIDEO";
+
+/** `null` for files that a browser would not simply show. */
+export const fileKindOf = (internalName: string) =>
+  FILE_KINDS[internalName.split(".").pop()?.toLowerCase() ?? ""] ?? null;
+
+/** Files the owner has uploaded and not thrown away. */
+export const filesOf = (userId: string) =>
+  ({
+    uploadedById: userId,
+    isUploaded: true,
+    isArchived: false,
+  }) satisfies Prisma.FileWhereInput;
 
 /** `null` when there is nothing to run or open. */
 export function kindOf(handIn: HandIn): "CODE" | "LINK" | null {
@@ -86,6 +138,7 @@ export const courseOf = ({ assignment }: Pick<HandIn, "assignment">) =>
   (assignment.course ?? assignment.class?.course)?.title ?? null;
 
 interface Owner {
+  id: string;
   username: string;
   profile: { work: unknown } | null;
 }
@@ -96,17 +149,28 @@ interface Owner {
  */
 export async function getWork(
   db: Db,
-  { username, profile }: Owner,
+  { id: ownerId, username, profile }: Owner,
   { isSelf, showsCollege }: { isSelf: boolean; showsCollege: boolean },
   now = new Date(),
 ) {
   const items = parseWork(profile?.work);
-  const ids = items.flatMap(({ submissionId }) => submissionId ?? []);
   if (items.length === 0) return [];
-  const handIns = await db.submission.findMany({
-    where: { ...handInsOf(username), id: { in: ids } },
-    select: HAND_IN,
-  });
+  const [handIns, files] = await Promise.all([
+    db.submission.findMany({
+      where: {
+        ...handInsOf(username),
+        id: { in: items.flatMap(({ submissionId }) => submissionId ?? []) },
+      },
+      select: HAND_IN,
+    }),
+    db.file.findMany({
+      where: {
+        ...filesOf(ownerId),
+        id: { in: items.flatMap(({ fileId }) => fileId ?? []) },
+      },
+      select: { id: true, fileType: true, internalName: true },
+    }),
+  ]);
   const mentors = await db.user.findMany({
     where: {
       id: { in: handIns.flatMap((handIn) => handIn.feedbackSharedById ?? []) },
@@ -114,23 +178,45 @@ export async function getWork(
     select: { id: true, name: true },
   });
 
-  const shown = items.flatMap((item) => {
+  const shown = items.map(async (item) => {
     const handIn = handIns.find(({ id }) => id === item.submissionId);
-    const isGone = item.submissionId !== null && !handIn;
+    const file = files.find(({ id }) => id === item.fileId);
+    const fileKind = file ? fileKindOf(file.internalName) : null;
+    const isGone =
+      (item.submissionId !== null && !handIn) ||
+      (item.fileId !== null && !fileKind);
     const waits = handIn ? waitsFor(handIn, now) : null;
-    if (!isSelf && (isGone || waits)) return [];
+    if (!isSelf && (isGone || waits)) return null;
+
     const mentor = mentors.find(({ id }) => id === handIn?.feedbackSharedById);
     const feedback = handIn?.overallFeedback?.trim();
     const agreed =
       mentor && feedback ? { text: feedback, by: mentor.name } : null;
+    const [picture, opened] = await Promise.all([
+      item.picture && signedLink(item.picture, now),
+      file && fileKind
+        ? signedLink(
+            `${file.fileType}/${file.internalName}`,
+            now,
+            fileKind.type,
+          )
+        : item.link,
+    ]);
+    const isPicture = fileKind?.kind === "PICTURE";
     return {
       id: item.id,
       title: item.title,
       sentence: item.sentence,
-      link: item.link,
-      picture: item.picture,
+      learned: item.learned,
+      codeLink: item.codeLink,
+      /** `RUN` for code, otherwise what `link` opens. */
+      kind:
+        fileKind?.kind ?? (item.link ? ("LINK" as const) : ("RUN" as const)),
+      link: opened,
+      picture: picture ?? (isPicture ? opened : null),
       feedback: item.showsFeedback ? agreed : null,
-      isMarked: (handIn?._count.points ?? 0) > 0,
+      ...(handIn ? proofOf(handIn) : { reviewedAt: null, testsPassed: false }),
+      madeAt: handIn?.submissionDate ?? null,
       assignment: showsCollege ? (handIn?.assignment.title ?? null) : null,
       course: showsCollege && handIn ? courseOf(handIn) : null,
       // Only the owner learns why others do not see it.
@@ -145,23 +231,23 @@ export async function getWork(
         : null,
     };
   });
-  return Promise.all(
-    shown.map(async ({ picture, ...item }) => ({
-      ...item,
-      picture: picture && (await pictureUrl(picture, now)),
-    })),
-  );
+  return (await Promise.all(shown)).filter((item) => item !== null);
 }
 
 const HOUR = 60 * 60;
 
 /** The same link for an hour, so that browsers can keep the picture. */
-function pictureUrl(key: string, now: Date) {
+function signedLink(key: string, now: Date, type?: string) {
   const signingDate = new Date(now);
   signingDate.setUTCMinutes(0, 0, 0);
   return getSignedUrl(
     s3Client,
-    new GetObjectCommand({ Bucket: AWS_BUCKET_NAME, Key: key }),
+    new GetObjectCommand({
+      Bucket: AWS_BUCKET_NAME,
+      Key: key,
+      // The upload named its own type; a page of code must not open as one.
+      ResponseContentType: type,
+    }),
     { expiresIn: 2 * HOUR, signingDate },
   );
 }

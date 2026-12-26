@@ -23,11 +23,14 @@ import {
 import {
   courseOf,
   deletePicture,
+  fileKindOf,
+  filesOf,
   getWork,
   HAND_IN,
   handInsOf,
   kindOf,
   parseWork,
+  proofOf,
   savePicture,
   waitsFor,
   WORK_LIMITS,
@@ -41,6 +44,7 @@ type Ctx = TRPCContext & { session: { user: User } };
 const id = z.string().max(40);
 const title = z.string().trim().min(1).max(WORK_LIMITS.title);
 const sentence = z.string().trim().max(WORK_LIMITS.sentence);
+const learned = z.string().trim().max(WORK_LIMITS.learned);
 const link = z.url({ protocol: /^https?$/ }).max(2048);
 
 function refuse(message: string): never {
@@ -58,6 +62,8 @@ async function myHandIn(ctx: Ctx, submissionId: string): Promise<HandIn> {
   });
   if (!handIn) notFound();
   const waits = waitsFor(handIn, new Date());
+  if (waits === "COLLEGE")
+    refuse("Your college keeps work for this assignment private");
   if (waits === "DEADLINE")
     refuse("You can show this work once its deadline has passed");
   if (waits === "SCORE") refuse("You can show this work once it has a score");
@@ -131,12 +137,26 @@ async function myItem(ctx: Ctx, workId: string): Promise<WorkItem> {
   return item ?? notFound();
 }
 
-/** A hand-in, the files of a playground, or a project that lives elsewhere. */
+/**
+ * A hand-in, the files of a playground, a picture, PDF or video the owner has
+ * uploaded, or something that lives elsewhere.
+ */
 const sourceSchema = z.union([
   z.object({ submissionId: z.string() }),
   z.object({ project: projectSchema }),
+  z.object({ fileId: z.string() }),
   z.object({ link }),
 ]);
+
+async function requireShowableFile(ctx: Ctx, fileId: string) {
+  const file = await ctx.db.file.findFirst({
+    where: { ...filesOf(ctx.session.user.id), id: fileId },
+    select: { internalName: true },
+  });
+  if (!file) notFound();
+  if (!fileKindOf(file.internalName))
+    refuse("Choose a picture, a PDF or a video (MP4 or WebM)");
+}
 
 /** The projects people choose to show on their profile. */
 export const portfolioRouter = createTRPCRouter({
@@ -149,7 +169,7 @@ export const portfolioRouter = createTRPCRouter({
     });
     return getWork(
       ctx.db,
-      { username, profile },
+      { id: userId, username, profile },
       { isSelf: true, showsCollege: true },
     );
   }),
@@ -172,7 +192,7 @@ export const portfolioRouter = createTRPCRouter({
         title: handIn.assignment.title,
         course: courseOf(handIn),
         handedInAt: handIn.submissionDate,
-        isMarked: handIn._count.points > 0,
+        ...proofOf(handIn),
         kind,
         waitsFor: waitsFor(handIn, now),
       };
@@ -185,6 +205,8 @@ export const portfolioRouter = createTRPCRouter({
         source: sourceSchema,
         title: title.optional(),
         sentence: sentence.default(""),
+        learned: learned.default(""),
+        codeLink: link.nullable().default(null),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -194,6 +216,7 @@ export const portfolioRouter = createTRPCRouter({
         "submissionId" in source
           ? await myHandIn(ctx, source.submissionId)
           : null;
+      if ("fileId" in source) await requireShowableFile(ctx, source.fileId);
       const kind = handIn && kindOf(handIn);
       if (handIn && !kind) refuse("This work has no files to run");
 
@@ -204,6 +227,8 @@ export const portfolioRouter = createTRPCRouter({
           handIn?.assignment.title.slice(0, WORK_LIMITS.title) ??
           "My project",
         sentence: input.sentence,
+        learned: input.learned,
+        codeLink: input.codeLink,
         submissionId: handIn?.id ?? null,
         link:
           "link" in source
@@ -211,6 +236,7 @@ export const portfolioRouter = createTRPCRouter({
             : kind === "LINK"
               ? (handIn?.submissionLink ?? null)
               : null,
+        fileId: "fileId" in source ? source.fileId : null,
         picture: null,
         showsFeedback: false,
       };
@@ -247,6 +273,8 @@ export const portfolioRouter = createTRPCRouter({
         id,
         title: title.optional(),
         sentence: sentence.optional(),
+        learned: learned.optional(),
+        codeLink: link.nullable().optional(),
         /** Shows what the mentor wrote, once the mentor agrees as well. */
         showsFeedback: z.boolean().optional(),
       }),
@@ -263,7 +291,8 @@ export const portfolioRouter = createTRPCRouter({
     .input(z.object({ id, project: projectSchema.optional() }))
     .mutation(async ({ ctx, input }) => {
       const item = await myItem(ctx, input.id);
-      if (item.link) refuse("This project opens a link and has no files");
+      if (item.link || item.fileId)
+        refuse("This work is opened, it has no code to replace");
       const project = item.submissionId
         ? await projectOfHandIn(ctx, await myHandIn(ctx, item.submissionId))
         : input.project;
@@ -319,7 +348,9 @@ export const portfolioRouter = createTRPCRouter({
         items.filter((other) => other.id !== item.id),
       );
       await Promise.allSettled([
-        item.link ? null : deleteWork(ctx.session.user.id, item.id),
+        item.link || item.fileId
+          ? null
+          : deleteWork(ctx.session.user.id, item.id),
         item.picture && deletePicture(item.picture),
       ]);
     }),
@@ -336,7 +367,7 @@ export const portfolioRouter = createTRPCRouter({
         showsCollege: false,
       });
       const item = work.find((each) => each.id === input.id);
-      if (!item || item.link) notFound();
+      if (item?.kind !== "RUN") notFound();
       const project = await readWork(person.id, item.id).catch(notFound);
       return projectSchema.parse(JSON.parse(project));
     }),
