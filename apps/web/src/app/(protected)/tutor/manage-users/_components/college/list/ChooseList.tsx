@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { FileSpreadsheet } from "lucide-react";
 
-import { loadWithRetry } from "@/lib/load-with-retry";
+import { readSheet, SHEET_FILES } from "@/lib/sheet-file";
 import { Button } from "@tutly/ui/button";
 import { Label } from "@tutly/ui/label";
 import { Panel } from "@tutly/ui/panel";
@@ -21,18 +21,8 @@ export interface Source {
   list: List;
 }
 
-const FILES = ".xlsx,.xls,.ods,.csv,.tsv,.txt";
 const EXAMPLE =
   "24DIT05540, Divya S, divya.s@college.edu\n24DIT05541, Priyanka R, priyanka.r@college.edu";
-
-async function readSheet(file: File) {
-  const { read, utils } = await loadWithRetry(() => import("xlsx"));
-  const book = read(await file.arrayBuffer(), { raw: true });
-  const sheet = book.Sheets[book.SheetNames[0] ?? ""];
-  return sheet
-    ? utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true })
-    : [];
-}
 
 /** The list as it is: pasted from any sheet, or as a file. */
 export function ChooseList({
@@ -117,7 +107,7 @@ export function ChooseList({
           <input
             ref={input}
             type="file"
-            accept={FILES}
+            accept={SHEET_FILES}
             hidden
             aria-label="File with the list"
             onChange={(event) => {
