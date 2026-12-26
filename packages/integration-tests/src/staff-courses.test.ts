@@ -9,6 +9,7 @@ import {
   createClass,
   createClassroom,
   createCourse,
+  createSubmission,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -106,6 +107,89 @@ describe("one course", () => {
       ownStudents: 1,
       classList: [{ hasAttendance: true, present: 1 }],
     });
+  });
+});
+
+describe("the numbers of one class", () => {
+  it("count each student once, and only work without a mark is left", async () => {
+    const { cls, assignment, enrollment, classmateEnrollment } = room;
+    const input = { classId: cls.id };
+    expect(await instructor.classResults(input)).toEqual({
+      canManage: true,
+      students: 2,
+      present: null,
+      work: [{ id: assignment.id, handedIn: 0, toMark: 0 }],
+    });
+
+    await createSubmission(enrollment, assignment);
+    await createSubmission(enrollment, assignment, { OTHER: 5 });
+    await createSubmission(classmateEnrollment, assignment, { OTHER: 5 });
+    await db.attendance.createMany({
+      data: [
+        { username: room.student.username, classId: cls.id, attended: false },
+        { username: room.classmate.username, classId: cls.id, attended: true },
+      ],
+    });
+    expect(await instructor.classResults(input)).toMatchObject({
+      present: 1,
+      work: [{ handedIn: 2, toMark: 1 }],
+    });
+    // The marking page puts this under "Older".
+    await db.submission.updateMany({
+      where: { attachmentId: assignment.id, points: { none: {} } },
+      data: { submissionDate: daysAgo(40) },
+    });
+    expect((await instructor.classResults(input)).work[0]?.toMark).toBe(0);
+    // Only the own student of the mentor.
+    expect(await mentor.classResults(input)).toEqual({
+      canManage: false,
+      students: 1,
+      present: 0,
+      work: [{ id: assignment.id, handedIn: 1, toMark: 0 }],
+    });
+  });
+
+  it("are closed to students and to other colleges", async () => {
+    const input = { classId: room.cls.id };
+    const student = (await as(room.student)).staffCourses;
+    await expectDenied(student.classResults(input));
+    const other = (await as((await createClassroom()).instructor)).staffCourses;
+    await expectDenied(other.classResults(input));
+  });
+});
+
+describe("the recordings of a course", () => {
+  it("are the links that somebody else can close", async () => {
+    const courseId = room.course.id;
+    const videos = [
+      {
+        videoType: "DRIVE",
+        videoLink: "https://drive.google.com/open?id=1xQ7bTabc-_9",
+      },
+      {
+        videoType: "ZOOM",
+        videoLink: "https://us06web.zoom.us/rec/share/kP2v",
+      },
+      { videoType: "DRIVE", videoLink: null },
+    ] as const;
+    const classes = [];
+    for (const [index, video] of videos.entries()) {
+      const cls = await createClass(room.course, {
+        createdAt: daysAgo(-index - 1),
+      });
+      await db.video.update({ where: { id: cls.videoId }, data: video });
+      classes.push(cls);
+    }
+    expect(await instructor.recordings({ courseId })).toEqual([
+      {
+        classId: classes[0]!.id,
+        link: "https://drive.google.com/file/d/1xQ7bTabc-_9/view",
+        place: "DRIVE",
+      },
+    ]);
+    await expectDenied(mentor.recordings({ courseId }));
+    const other = (await as((await createClassroom()).instructor)).staffCourses;
+    await expectDenied(other.recordings({ courseId }));
   });
 });
 

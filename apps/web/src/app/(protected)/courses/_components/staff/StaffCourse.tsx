@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   FolderInput,
+  Lock,
   Plus,
   UserRoundPlus,
   Users,
@@ -170,14 +171,30 @@ function ManagePanels({ course }: { course: CoursePage }) {
           />
         </Panel>
       )}
-      <Link
-        href={`/courses/move?id=${id}`}
-        className="text-muted-foreground text-small hover:text-foreground flex items-center gap-2.25 rounded-lg px-5 py-1.5 transition-colors duration-150"
-      >
-        <FolderInput className="size-4" aria-hidden />
-        <span className="flex-1">Move classes to another week</span>
-        <ChevronRight className="size-4" aria-hidden />
-      </Link>
+      <nav aria-label="More about the classes">
+        {[
+          {
+            href: `/courses/move?id=${id}`,
+            icon: FolderInput,
+            words: "Move classes to another week",
+          },
+          {
+            href: `/courses/recordings?id=${id}`,
+            icon: Lock,
+            words: "Who can open the recordings",
+          },
+        ].map(({ href, icon: Icon, words }) => (
+          <Link
+            key={href}
+            href={href}
+            className="text-muted-foreground text-small hover:text-foreground flex items-center gap-2.25 rounded-lg px-5 py-1.5 transition-colors duration-150"
+          >
+            <Icon className="size-4" aria-hidden />
+            <span className="flex-1">{words}</span>
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        ))}
+      </nav>
     </>
   );
 }

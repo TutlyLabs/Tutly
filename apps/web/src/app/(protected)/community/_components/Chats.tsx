@@ -135,19 +135,16 @@ export function Chats() {
     />
   );
 
-  if (isPhone) {
-    return (
-      <>
-        {heading}
-        {list}
-        {notices || conversation}
-        {dialog}
-      </>
-    );
-  }
   return (
-    // As high as the window. Only the two columns scroll.
-    <div className="mx-auto -mb-10 grid h-[calc(100%+2.5rem)] max-w-[73.5rem] grid-cols-[15rem_minmax(0,1fr)] gap-5 lg:grid-cols-[19.75rem_minmax(0,1fr)] lg:gap-6">
+    // One tree for both widths, so that turning a tablet loses nothing.
+    <div
+      className={
+        isPhone
+          ? "contents"
+          : // As high as the window. Only the two columns scroll.
+            "mx-auto -mb-10 grid h-[calc(100%+2.5rem)] max-w-[73.5rem] grid-cols-[15rem_minmax(0,1fr)] gap-5 lg:grid-cols-[19.75rem_minmax(0,1fr)] lg:gap-6"
+      }
+    >
       {heading}
       {list}
       {notices || conversation}

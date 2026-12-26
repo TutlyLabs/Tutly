@@ -133,6 +133,7 @@ export class DraftKeeper {
   private version: number | null;
   private isDirty: boolean;
   private isSaving = false;
+  private saving = Promise.resolve();
   private isClosed = true;
   private other: ServerDraft | null;
   private isKept = true;
@@ -185,6 +186,17 @@ export class DraftKeeper {
   async flush(): Promise<void> {
     clearTimeout(this.timer);
     if (!this.isDirty || this.isSaving || this.other || this.isClosed) return;
+    this.saving = this.send();
+    await this.saving;
+  }
+
+  /** Like `flush`, but also waits for a save that is on its way already. */
+  async settle(): Promise<void> {
+    await this.saving;
+    await this.flush();
+  }
+
+  private async send(): Promise<void> {
     this.isSaving = true;
     this.waitingSince = null;
     const sent = this.files;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, Play } from "lucide-react";
 
-import { dayName, dueWords, timeOfDay } from "@/lib/when";
+import { dayName, dueDay, timeOfDay } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { Parts } from "@tutly/ui/parts";
 import { RowMark } from "@tutly/ui/row";
@@ -28,10 +28,7 @@ export const markWords = (score: number, maxScore: number | null) =>
 export function workWords({ status, dueDate }: OutlineWork) {
   if (status.kind === "waiting") return "With your mentor";
   if (status.kind === "marked") return markWords(status.score, status.maxScore);
-  if (dueDate) {
-    const { day } = dueWords(dueDate);
-    return day.startsWith("Was") ? day : `Due ${day.toLowerCase()}`;
-  }
+  if (dueDate) return dueDay(dueDate);
   return status.started ? "Started" : "Not handed in";
 }
 

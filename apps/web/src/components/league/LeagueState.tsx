@@ -1,5 +1,3 @@
-import { Plus } from "lucide-react";
-
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 
 /** A panel in place of the ranking, while there is nothing to rank. */
@@ -44,10 +42,8 @@ export function Seats({ taken, needed }: { taken: number; needed: number }) {
         ) : (
           <span
             key={index}
-            className="inset-ring-track text-muted-foreground grid size-11 place-items-center rounded-full inset-ring-2"
-          >
-            <Plus className="size-4.5" />
-          </span>
+            className="inset-ring-track size-11 rounded-full inset-ring-2"
+          />
         ),
       )}
     </span>

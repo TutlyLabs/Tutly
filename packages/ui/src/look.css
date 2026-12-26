@@ -85,6 +85,14 @@
 
   --logo-tile: #f6f6f5;
 
+  /* code that is being written, on a panel */
+  --ed-key: #8a3ec8;
+  --ed-text: #17804a;
+  --ed-call: #2b62c9;
+  --ed-number: #b0561f;
+  --ed-note: #6f737a;
+  --ed-line: #ececea;
+
   /* behind portraits and nowhere else, the same in both themes */
   --tile-mint: #bde5cf;
   --tile-lav: #d3cbf7;
@@ -214,6 +222,13 @@
   --success: #58cf8c;
 
   --logo-tile: #f4f4f4;
+
+  --ed-key: #c792ea;
+  --ed-text: #a5d6a7;
+  --ed-call: #82aaff;
+  --ed-number: #f0b083;
+  --ed-note: #8d8d8d;
+  --ed-line: #222222;
 
   --float: 0 0 0 1px #ffffff14, 0 16px 48px #00000080;
 
