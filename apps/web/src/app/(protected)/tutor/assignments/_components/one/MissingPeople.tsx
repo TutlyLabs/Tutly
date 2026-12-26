@@ -105,9 +105,7 @@ export function MissingPeople({
             }
             facts={[
               person.username,
-              startedAt
-                ? `Started, last change ${dayName(startedAt)}`
-                : "Not started",
+              startedAt ? `Last change ${dayName(startedAt)}` : "Not started",
             ]}
           >
             <MessageButton userId={person.id} name={person.name} />
