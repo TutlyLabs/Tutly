@@ -1,0 +1,66 @@
+import { z } from "zod";
+
+import {
+  canManageCourse,
+  requireCourseManageAccess,
+  requireCourseReadAccess,
+  requireUser,
+} from "../lib/authorization";
+import { courseReport, reportStudents } from "../lib/reports/course";
+import { mentorGroup } from "../lib/reports/mentor";
+import { studentsIn } from "../lib/reports/people";
+import { studentReport } from "../lib/reports/student";
+import { courseIdSchema, usernameSchema } from "../schemas/common";
+import {
+  courseReportSchema,
+  mentorGroupSchema,
+  oneStudentSchema,
+  reportFileSchema,
+  reportStudentsInput,
+  reportStudentsSchema,
+} from "../schemas/reports";
+import { createTRPCRouter, permissionProcedure } from "../trpc";
+
+/** A whole course for those who run it, the own group for a mentor. */
+const staff = permissionProcedure("enrollment", "list")
+  .input(z.object({ courseId: courseIdSchema }))
+  .use(async ({ ctx, input: { courseId }, next }) => {
+    const course = await requireCourseReadAccess(ctx, courseId);
+    const user = requireUser(ctx);
+    const mentorUsername = canManageCourse(user, course)
+      ? undefined
+      : user.username;
+    return next({ ctx: { scope: { courseId, mentorUsername } } });
+  });
+
+export const reportsRouter = createTRPCRouter({
+  course: staff
+    .output(courseReportSchema)
+    .query(({ ctx }) => courseReport(ctx.db, ctx.scope)),
+
+  students: staff
+    .input(reportStudentsInput)
+    .output(reportStudentsSchema)
+    .query(({ ctx, input }) => reportStudents(ctx.db, ctx.scope, input)),
+
+  file: staff.output(reportFileSchema).query(async ({ ctx }) => {
+    const { students } = await studentsIn(ctx.db, ctx.scope, new Date());
+    return students;
+  }),
+
+  /** Only for those who run the course: it has the number of the mentor. */
+  mentor: permissionProcedure("enrollment", "list")
+    .input(z.object({ courseId: courseIdSchema, username: usernameSchema }))
+    .output(mentorGroupSchema)
+    .query(async ({ ctx, input: { courseId, username } }) => {
+      await requireCourseManageAccess(ctx, courseId);
+      return mentorGroup(ctx.db, { courseId, mentorUsername: username });
+    }),
+
+  student: staff
+    .input(z.object({ username: usernameSchema }))
+    .output(oneStudentSchema)
+    .query(({ ctx, input }) =>
+      studentReport(ctx.db, ctx.scope, input.username),
+    ),
+});

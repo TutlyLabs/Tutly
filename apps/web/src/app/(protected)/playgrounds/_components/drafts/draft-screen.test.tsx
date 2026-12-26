@@ -41,7 +41,8 @@ vi.mock("@/trpc/react", () => {
         }),
     },
   };
-  const utils = { client: { drafts } };
+  const list = { invalidate: () => Promise.resolve() };
+  const utils = { client: { drafts }, drafts: { list } };
   return { api: { useUtils: () => utils } };
 });
 vi.mock("next-themes", () => ({
