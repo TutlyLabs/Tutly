@@ -1,5 +1,11 @@
 # runner-orchestrator
 
+## 0.5.1
+
+### Patch Changes
+
+- [#417](https://github.com/TutlyLabs/Tutly/pull/417) [`224dde7`](https://github.com/TutlyLabs/Tutly/commit/224dde751ae2138bd6ad60172eb00ccbf4b87758) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - A run is over when its tests are done. It used to wait for every download of the page, and some never end, so a run could take a minute longer or end as an error.
+
 ## 0.5.0
 
 ### Minor Changes
