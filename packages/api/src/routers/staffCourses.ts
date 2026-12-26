@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { recogniseLink } from "@tutly/utils/video-link";
+
 import {
   canManageCourse,
   requireClassReadAccess,
@@ -14,6 +16,7 @@ import { classIdSchema, courseIdSchema } from "../schemas/common";
 import { okSchema } from "../schemas/engagement";
 import {
   classResultsSchema,
+  linkedRecordingSchema,
   moveClassesSchema,
   staffCoursePageSchema,
   staffCourseSchema,
@@ -51,6 +54,29 @@ export const staffCoursesRouter = createTRPCRouter({
         mentorUsername: user.role === "MENTOR" ? user.username : undefined,
       });
       return { ...results, canManage: canManageCourse(user, course) };
+    }),
+
+  /** The latest first. `classPage.lookUpLink` tells who can open one. */
+  recordings: permissionProcedure("class", "update")
+    .input(z.object({ courseId: courseIdSchema }))
+    .output(z.array(linkedRecordingSchema))
+    .query(async ({ ctx, input: { courseId } }) => {
+      await requireCourseManageAccess(ctx, courseId);
+      const classes = await ctx.db.class.findMany({
+        where: { courseId, video: { videoLink: { not: null } } },
+        select: {
+          id: true,
+          video: { select: { videoLink: true, videoType: true } },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      });
+      return classes.flatMap(({ id, video }) => {
+        const link = recogniseLink(video.videoLink);
+        return (link?.kind === "DRIVE" || link?.kind === "YOUTUBE") &&
+          link.kind === video.videoType
+          ? [{ classId: id, link: link.url, place: link.kind }]
+          : [];
+      });
     }),
 
   /** Says nothing in the course chat and tells nobody. */

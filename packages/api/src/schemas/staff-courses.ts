@@ -60,6 +60,13 @@ export const classResultsSchema = z.object({
   ),
 });
 
+/** Recordings that can be closed for students without Tutly knowing. */
+export const linkedRecordingSchema = z.object({
+  classId: z.string(),
+  link: z.string(),
+  place: z.enum(["DRIVE", "YOUTUBE"]),
+});
+
 export const moveClassesSchema = z.object({
   courseId: courseIdSchema,
   classIds: z.array(classIdSchema).min(1).max(200),

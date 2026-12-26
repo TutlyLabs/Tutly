@@ -158,6 +158,41 @@ describe("the numbers of one class", () => {
   });
 });
 
+describe("the recordings of a course", () => {
+  it("are the links that somebody else can close", async () => {
+    const courseId = room.course.id;
+    const videos = [
+      {
+        videoType: "DRIVE",
+        videoLink: "https://drive.google.com/open?id=1xQ7bTabc-_9",
+      },
+      {
+        videoType: "ZOOM",
+        videoLink: "https://us06web.zoom.us/rec/share/kP2v",
+      },
+      { videoType: "DRIVE", videoLink: null },
+    ] as const;
+    const classes = [];
+    for (const [index, video] of videos.entries()) {
+      const cls = await createClass(room.course, {
+        createdAt: daysAgo(-index - 1),
+      });
+      await db.video.update({ where: { id: cls.videoId }, data: video });
+      classes.push(cls);
+    }
+    expect(await instructor.recordings({ courseId })).toEqual([
+      {
+        classId: classes[0]!.id,
+        link: "https://drive.google.com/file/d/1xQ7bTabc-_9/view",
+        place: "DRIVE",
+      },
+    ]);
+    await expectDenied(mentor.recordings({ courseId }));
+    const other = (await as((await createClassroom()).instructor)).staffCourses;
+    await expectDenied(other.recordings({ courseId }));
+  });
+});
+
 describe("moving classes to another week", () => {
   const numbered = async (course: { id: string }, folder: string) => {
     const { id } = await db.folder.create({ data: { title: folder } });
