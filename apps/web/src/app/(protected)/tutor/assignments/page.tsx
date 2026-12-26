@@ -1,14 +1,28 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import {
   ListSkeleton,
   PageHeaderSkeleton,
 } from "@/components/loader/Skeletons";
 import NoDataFound from "@/components/NoDataFound";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import AssignmentBoard from "@/app/(protected)/assignments/_components/AssignmentBoard";
 
+import { ListSkeleton as NewListSkeleton } from "./_components/list/ListSkeleton";
+
+const StaffAssignments = dynamic(
+  () => import("./_components/list/StaffAssignments"),
+  { loading: () => <NewListSkeleton /> },
+);
+
 export default function TutorAssignmentsPage() {
+  return useLook() === "new" ? <StaffAssignments /> : <Board />;
+}
+
+function Board() {
   const q = api.assignments.getBoardCourses.useQuery();
 
   if (q.isLoading) {

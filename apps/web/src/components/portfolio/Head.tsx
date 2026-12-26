@@ -12,6 +12,7 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { cn } from "@tutly/utils";
 
 import type { Page } from "./types";
+import { lineOf } from "./line";
 import { ShareButton } from "./ShareButton";
 import { firstName, githubLink, textOf, webLink } from "./types";
 
@@ -36,19 +37,6 @@ function linksOf({ profile, name }: Page) {
       ]
     : social;
 }
-
-/** The line under the name: their own, or what they are learning. */
-const lineOf = ({ profile, enrolledUsers, role }: Page) => {
-  const own = profile?.headline?.trim();
-  if (own) return own;
-  const course = enrolledUsers.find((each) => each.course)?.course?.title;
-  if (role === "STUDENT") return course ? `Learning ${course}` : null;
-  return role === "MENTOR"
-    ? "Mentor"
-    : role === "INSTRUCTOR"
-      ? "Teacher"
-      : null;
-};
 
 export function Head({
   page,
