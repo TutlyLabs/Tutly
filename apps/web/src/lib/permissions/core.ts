@@ -142,8 +142,8 @@ export function isCourseAdmin(
  */
 
 /**
- * The RESTRICTING reading, used by the UI: whoever runs courses, flagged `isAdmin`, is
- * treated as a read-only observer and loses write affordances.
+ * The RESTRICTING reading, used by the UI: whoever runs courses and is flagged
+ * `isAdmin` is treated as a read-only observer and loses write affordances.
  *
  * Not the role ADMIN, which runs a college.
  */

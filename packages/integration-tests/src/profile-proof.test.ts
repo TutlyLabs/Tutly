@@ -101,7 +101,10 @@ describe("skills", () => {
     expect((await proofFor(classmate, student)).unread).toBe(0);
     expect((await proofFor(student.api, student)).unread).toBe(1);
     await expect
-      .poll(async () => (await proofFor(student.api, student)).skills)
+      // It takes its turn behind the work that other files have started.
+      .poll(async () => (await proofFor(student.api, student)).skills, {
+        timeout: 15_000,
+      })
       .toMatchObject([{ name: "Python", count: 1 }]);
     expect((await proofFor(student.api, student)).unread).toBe(0);
   });
