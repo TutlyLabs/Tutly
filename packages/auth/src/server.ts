@@ -25,6 +25,7 @@ import {
 } from "./admin-policy";
 import { CLIENT_IP_HEADER } from "./client-ip";
 import { hashPassword, verifyPassword } from "./password";
+import { ownSessionOnly } from "./own-session";
 import { upgradePasswordHash } from "./password-upgrade";
 import { ac } from "./permissions";
 import { accountRateLimit, addressRateLimit } from "./rate-limit";
@@ -177,6 +178,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
     },
     plugins: [
       accountRateLimit(),
+      ownSessionOnly(opts.db),
       expo(),
       usernameCase(opts.db),
       username({

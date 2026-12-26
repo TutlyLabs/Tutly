@@ -20,6 +20,10 @@
       "types": "./src/usernames.ts",
       "default": "./src/usernames.ts"
     },
+    "./own-session": {
+      "types": "./src/own-session.ts",
+      "default": "./src/own-session.ts"
+    },
     "./session": {
       "types": "./src/session.ts",
       "default": "./src/session.ts"
