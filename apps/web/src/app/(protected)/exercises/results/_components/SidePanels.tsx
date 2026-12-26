@@ -67,11 +67,7 @@ export function ChangedTests({ results }: { results: Results }) {
           ? "Something on our side did not work, so they have no points yet."
           : `${plural(count, "hand-in")} ${count === 1 ? "was" : "were"} checked before that. All points stay as they are until you run them again.`}
       </p>
-      <Button
-        className={WIDE}
-        disabled={again.isPending}
-        onClick={run}
-      >
+      <Button className={WIDE} disabled={again.isPending} onClick={run}>
         <RotateCw />
         {isOnlyBroken ? "Run them again" : "Run all hand-ins again"}
       </Button>
