@@ -28,7 +28,7 @@ export function SharedTracker({
       }
       onUse={() => {
         if (user) return router.push(sharedHref(linkKey));
-        keepInvite(linkKey);
+        keepInvite({ thing: "tracker", key: linkKey });
         router.push("/sign-in");
       }}
     />

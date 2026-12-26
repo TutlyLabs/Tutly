@@ -2,16 +2,14 @@
 
 import { useState } from "react";
 
-import { instantOf } from "@/components/plan/words";
+import { TakePanel } from "@/components/share/TakePanel";
 import { useNow } from "@/lib/planner/use-now";
 import type { Group } from "@/lib/planner/trackers";
 import { finishDay } from "@/lib/planner/trackers";
 import type { SharedTracker, TrackerItem } from "@/lib/planner/types";
-import { dayMonthWords } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
 import { Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
-import { Stepper } from "@tutly/ui/stepper";
 import { addDays, dayKeyOf } from "@tutly/utils/engagement";
 
 import { GroupRows } from "./GroupRows";
@@ -111,7 +109,6 @@ export function SharedList({
   );
 }
 
-/** Beside the list, and on a phone always at the bottom. */
 function UsePanel({
   list: { kind, items, perDay, unit },
   note,
@@ -121,50 +118,19 @@ function UsePanel({
   const isList = kind === "LIST";
   const [count, setCount] = useState(perDay ?? 1);
   const today = dayKeyOf(now);
-  const end = isList && finishDay(items.length, count, addDays(today, -1));
   return (
-    <aside
-      data-slot="panel"
-      className="bg-panel rounded-panel max-lg:bg-raised max-lg:shadow-float self-start px-5 py-4.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-(--shared-bottom,0px) max-lg:z-30 max-lg:rounded-b-none max-lg:px-4 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]"
-    >
-      {kind !== "DAILY" && (
-        <div className="flex items-center justify-between gap-4 lg:flex-col lg:items-stretch lg:gap-3">
-          <h2 className="font-semibold tracking-[-0.015em] max-lg:sr-only">
-            How {isList ? "many" : "much"} a day?
-          </h2>
-          <div className="max-lg:max-w-60 max-lg:flex-1">
-            <Stepper
-              label={`How ${isList ? "many" : "much"} a day`}
-              value={count}
-              min={1}
-              max={isList ? 50 : 1440}
-              step={!isList && count >= 10 ? 5 : 1}
-              unit={isList ? "a day" : unit === "minutes" ? "min" : unit}
-              onChange={setCount}
-            />
-          </div>
-          {end && (
-            <p className="leading-tight max-lg:text-right lg:flex lg:items-baseline lg:justify-between">
-              <span className="text-muted-foreground text-small max-lg:block">
-                Done on
-              </span>
-              <b className="text-base font-semibold">
-                {dayMonthWords(instantOf(end))}
-              </b>
-            </p>
-          )}
-        </div>
-      )}
-      <Button
-        size="lg"
-        className="mt-3 w-full first:mt-0"
-        onClick={() => onUse(kind === "DAILY" ? null : count)}
-      >
-        Use this too
-      </Button>
-      <p className="text-muted-foreground text-small mt-2 text-center">
-        {note}
-      </p>
-    </aside>
+    <TakePanel
+      question={
+        kind === "DAILY" ? null : `How ${isList ? "many" : "much"} a day?`
+      }
+      value={count}
+      max={isList ? 50 : 1440}
+      step={!isList && count >= 10 ? 5 : 1}
+      unit={isList ? "a day" : unit === "minutes" ? "min" : unit}
+      onChange={setCount}
+      end={isList ? finishDay(items.length, count, addDays(today, -1)) : null}
+      note={note}
+      onTake={() => onUse(kind === "DAILY" ? null : count)}
+    />
   );
 }
