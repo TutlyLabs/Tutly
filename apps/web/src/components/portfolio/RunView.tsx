@@ -7,6 +7,7 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import type { Page, Project, Work } from "./types";
 import { ReportButton } from "./ReportButton";
 import { RunProject } from "./RunProject";
+import { TakeDown } from "./TakeDown";
 
 /** The work alone, with one line above it that always says whose it is. */
 export function RunView({
@@ -41,7 +42,15 @@ export function RunView({
             Made by {page.name}
           </span>
         </p>
-        <ReportButton address={address} id={work.id} />
+        {page.canTakeDown ? (
+          <TakeDown
+            address={address}
+            id={work.id}
+            isTakenDown={work.takenDown !== null}
+          />
+        ) : (
+          <ReportButton address={address} id={work.id} />
+        )}
       </header>
       <main className="min-h-0 flex-1">
         <RunProject
