@@ -93,7 +93,7 @@ export function MostFailAt({ results }: { results: Results }) {
           Nothing. Every test passes for everybody who has handed in.
         </p>
       )}
-      <ul className="grid gap-3.5">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
         {shown.map((test) => (
           <li key={test.id}>
             <div className="flex justify-between gap-3">
@@ -271,7 +271,7 @@ export function Similar({ id }: { id: string }) {
   if (!groups?.length) return null;
   return (
     <Panel title="Similar solutions">
-      <ul className="text-muted-foreground grid gap-1.5">
+      <ul className="text-muted-foreground grid grid-cols-[minmax(0,1fr)] gap-1.5">
         {groups.slice(0, FEW).map(({ students }) => (
           <li key={students[0]!.id} className="truncate">
             {namesOf(students)}

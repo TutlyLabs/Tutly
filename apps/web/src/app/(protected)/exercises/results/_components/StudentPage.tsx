@@ -253,6 +253,9 @@ function OneHandIn({
   );
 }
 
+/** The boxes inside are white on a desktop and grey on a phone. */
+const GROUND = "md:bg-panel md:rounded-2xl md:p-4.5";
+
 function Tests({
   exercise,
   handIn,
@@ -278,20 +281,22 @@ function Tests({
   if (compile && didNotStart(tests))
     return (
       <Section title="It does not start" aside={points}>
-        <NotStarted
-          exercise={exercise}
-          run={{
-            language,
-            result: { status: "DID_NOT_COMPILE", compile, results: [] },
-          }}
-        />
+        <div className={GROUND}>
+          <NotStarted
+            exercise={exercise}
+            run={{
+              language,
+              result: { status: "DID_NOT_COMPILE", compile, results: [] },
+            }}
+          />
+        </div>
       </Section>
     );
   const test = tests.find(({ id }) => id === chosen);
   const example = exercise.examples.find(({ id }) => id === chosen);
   return (
     <Section title={passWords(result.passed, result.total)} aside={points}>
-      <div className="md:bg-panel grid gap-3.5 md:rounded-2xl md:p-4.5">
+      <div className={cn("grid gap-3.5", GROUND)}>
         <TestTabs
           isSmall
           value={chosen ?? ""}
