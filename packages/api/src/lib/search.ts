@@ -17,6 +17,8 @@ const coursesOf = (db: Db, { id, username, role }: Viewer) =>
       role === "STUDENT"
         ? { isPublished: true, enrolledUsers: { some: { username } } }
         : {
+            // Mentors see a course from the day it opens, as in the list.
+            ...(role === "MENTOR" && { isPublished: true }),
             OR: [
               { createdById: id },
               { courseAdmins: { some: { id } } },
