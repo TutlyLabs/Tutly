@@ -144,7 +144,15 @@ export function Shot({
 /** Comes after the buttons where they would not be in sight otherwise. */
 const LOW_SCREEN = "[@media(max-height:760px)]:md:order-1";
 
-function LargeWork({ work, address }: { work: Work; address: string }) {
+function LargeWork({
+  work,
+  address,
+  isQuiet,
+}: {
+  work: Work;
+  address: string;
+  isQuiet?: boolean;
+}) {
   const kind = KIND_WORDS[work.kind];
   return (
     <article
@@ -179,7 +187,7 @@ function LargeWork({ work, address }: { work: Work; address: string }) {
         />
         <WorkMarks work={work} className={LOW_SCREEN} />
         <p className="mt-5 flex gap-2 max-md:*:flex-1">
-          <OpenWork work={work} address={address} />
+          <OpenWork work={work} address={address} quiet={isQuiet} />
           <CodeLink work={work} />
         </p>
       </div>
@@ -296,7 +304,16 @@ const SMALL_ON_PHONE = 2;
 
 export const isPictured = (work: Work) => Boolean(work.picture) || work.isPage;
 
-export function WorkSection({ page }: { page: Page }) {
+export function WorkSection({
+  page,
+  action,
+  isOwn,
+}: {
+  page: Page;
+  action?: React.ReactNode;
+  /** On the own page the filled button is "Share". */
+  isOwn?: boolean;
+}) {
   const address = page.handle ?? page.username ?? "";
   const pictured = page.work.filter(isPictured);
   const plain = page.work.filter((work) => !isPictured(work));
@@ -321,8 +338,8 @@ export function WorkSection({ page }: { page: Page }) {
   );
 
   return (
-    <Section title="Work">
-      {large && <LargeWork work={large} address={address} />}
+    <Section title="Work" aside={action}>
+      {large && <LargeWork work={large} address={address} isQuiet={isOwn} />}
       {small.length > SMALL_ON_PHONE ? (
         <Expandable total={pictured.length} className="md:hidden">
           {smallWorks}
@@ -337,7 +354,7 @@ export function WorkSection({ page }: { page: Page }) {
             work={work}
             address={address}
             lead={<WorkTile work={work} />}
-            isFirst={!large && index === 0}
+            isFirst={!isOwn && !large && index === 0}
           />
         ))}
         {typed.map((project, index) => (

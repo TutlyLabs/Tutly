@@ -215,6 +215,16 @@ describe("running chosen work", () => {
     expect(await code()).toBe("newer");
   });
 
+  it("shows a student their own hand-in before it is chosen", async () => {
+    const [student, other] = await Promise.all([newStudent(), newStudent()]);
+    const { work } = await sandboxWork(student);
+    const look = (api: Api) =>
+      api.portfolio.handInProject({ submissionId: work.id });
+    expect((await look(student.api)).files).toEqual({ "/App.js": "my app" });
+    await expectError(look(other.api), "NOT_FOUND");
+    await expectError(look(mentor), "NOT_FOUND");
+  });
+
   it("follows who may see the profile and its projects", async () => {
     const student = await newStudent();
     const { id } = await student.api.portfolio.add({

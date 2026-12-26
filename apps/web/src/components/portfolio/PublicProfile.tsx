@@ -33,7 +33,7 @@ export function LoadedPortfolio({ address }: { address: string }) {
   return <Portfolio page={query.data} />;
 }
 
-function PortfolioSkeleton() {
+export function PortfolioSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading">
       <div className="flex items-center gap-4 md:gap-6">

@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
+import { draftNameFrom } from "@/lib/drafts/place";
 import { api } from "@/trpc/react";
 import Playground from "../_components/Playground";
 
@@ -38,7 +39,9 @@ export default function HtmlCssJsPlaygroundPage() {
 
   const isStudent = user.role === "STUDENT";
   const ownWork = isStudent ? { assignmentId } : null;
-  const draftPlace = assignmentId ? ownWork : { template: "html-css-js" };
+  const draftPlace = assignmentId
+    ? ownWork
+    : { template: "html-css-js", name: draftNameFrom(sp.get("draft")) };
 
   return (
     <Playground
