@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CodeRun } from "@tutly/utils/code-run";
 import { bestOf, handInSaved } from "@tutly/api/lib/exercises/hand-in";
 import { copyExercise } from "@tutly/api/lib/exercises/store";
 import { db } from "@tutly/db";
