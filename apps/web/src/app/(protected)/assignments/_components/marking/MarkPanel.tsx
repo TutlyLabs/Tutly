@@ -10,9 +10,9 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { cn } from "@tutly/utils";
 
 import { HandInMenu } from "./HandInMenu";
+import { MOST } from "./HandInRow";
 import type { QueueItem } from "./Stage";
 
-export const MOST = 10;
 const FAILED_SHOWN = 4;
 /** Until there are sentences of one's own. */
 const FIRST_SENTENCES = [

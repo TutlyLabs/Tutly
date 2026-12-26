@@ -37,7 +37,6 @@ export const markingOverviewSchema = z.object({
   marked: z.number().int(),
   /** Without a mark for so long that nobody has to do it any more. */
   older: z.number().int(),
-  olderThan: z.date(),
   /** Assignments with something to mark, the newest hand-in first. */
   piles: z.array(
     workRefSchema.extend({
@@ -61,7 +60,8 @@ export const handInSchema = z.object({
   work: workRefSchema,
   handedInAt: z.date(),
   tests: testsSchema.nullable(),
-  marks: totalSchema.nullable(),
+  /** The mark a person gave, without the points of the tests. */
+  own: z.number().int().nullable(),
   /** Marked by the tests alone. */
   isByTests: z.boolean(),
 });
