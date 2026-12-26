@@ -24,6 +24,7 @@ import {
 } from "./admin-policy";
 import { CLIENT_IP_HEADER } from "./client-ip";
 import { hashPassword, verifyPassword } from "./password";
+import { ownSessionOnly } from "./own-session";
 import { upgradePasswordHash } from "./password-upgrade";
 import { ac } from "./permissions";
 import { accountRateLimit, addressRateLimit } from "./rate-limit";
@@ -91,6 +92,9 @@ const MCP_CONSENT_PAGE = "/oauth/consent";
 
 const canManageOAuthClients = (user?: Record<string, unknown>) =>
   hasPermission(user?.role as Role | undefined, { apiKey: ["create"] });
+
+/** What another service gave us is used on the server and nowhere else. */
+const SERVER_ONLY_PATHS = ["/get-access-token", "/refresh-token"];
 
 const PASSWORD_SIGN_IN_PATHS = new Set(["/sign-in/email", "/sign-in/username"]);
 
@@ -175,6 +179,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
     },
     plugins: [
       accountRateLimit(),
+      ownSessionOnly(opts.db),
       expo(),
       usernameCase(opts.db),
       resetByUsername(opts.db),
@@ -256,7 +261,11 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         return hideTokenFromBrowser(result, Boolean(ctx.request));
       }),
     ],
-    disabledPaths: [...DISABLED_ADMIN_PATHS, ...(opts.mcp ? ["/token"] : [])],
+    disabledPaths: [
+      ...DISABLED_ADMIN_PATHS,
+      ...SERVER_ONLY_PATHS,
+      ...(opts.mcp ? ["/token"] : []),
+    ],
     databaseHooks: {
       session: {
         create: {

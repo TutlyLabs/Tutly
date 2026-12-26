@@ -9,6 +9,7 @@ import { notifyCollegeNotice } from "./notify-college-notice";
 import { readSkills } from "./read-skills";
 import { readMissingTestNames } from "./read-test-names";
 import { refreshCodingScore } from "./refresh-coding-score";
+import { removeFiles } from "./remove-deleted-files";
 import { sendEmail } from "./send-email";
 import { sendPushes } from "./send-pushes";
 import { sweepNotifications } from "./sweep-notifications";
@@ -25,6 +26,7 @@ export const jobs = [
   readMissingTestNames,
   readSkills,
   refreshCodingScore,
+  removeFiles,
   sendEmail,
   sendPushes,
   sweepNotifications,

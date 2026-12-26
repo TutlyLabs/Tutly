@@ -31,6 +31,8 @@ export const DISABLED_ADMIN_PATHS = [
   "/admin/remove-user",
   "/admin/set-user-password",
   "/admin/has-permission",
+  // Not of the plugin, but it answers with what signs a device in.
+  "/list-sessions",
 ];
 
 export async function assertCanImpersonate(

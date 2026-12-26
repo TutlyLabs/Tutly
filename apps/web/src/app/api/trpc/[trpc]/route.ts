@@ -30,7 +30,12 @@ const handler = withRequestContext(async (req: NextRequest) => {
         session: user && session ? { user, session } : null,
         authMethod,
       }),
-    responseMeta: ({ errors }) => ({ headers: retryAfterHeaders(errors) }),
+    responseMeta: ({ errors }) => ({
+      headers: {
+        "Cache-Control": "private, no-store",
+        ...retryAfterHeaders(errors),
+      },
+    }),
     onError:
       process.env.NODE_ENV === "development"
         ? ({ path, error }) => {

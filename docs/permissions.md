@@ -39,6 +39,11 @@ drift. Two consequences you will hit immediately:
    college keeps from its instructors is a switch, see `keepsRight` in
    `@tutly/auth/modules`; the server asks for it besides the permission.
 
+To ask whether somebody runs courses, use `runsCourses(role)` from
+`@tutly/auth/roles`: an instructor for their own courses, an admin for those of
+the whole college. A comparison with `"INSTRUCTOR"` alone locks the admin out,
+and a test finds it.
+
 ## Gating a button
 
 ```tsx
@@ -126,7 +131,7 @@ in opposite directions.
 **It ESCALATES on the API.** `testRuns.reapStaleRuns` accepts
 `INSTRUCTOR || isAdmin` — the flag *adds* a capability.
 
-**It RESTRICTS in the UI.** `shouldAllowActions = role === "INSTRUCTOR" && !isAdmin`
+**It RESTRICTS in the UI.** `shouldAllowActions = runsCourses(role) && !isAdmin`
 — the flag *removes* affordances, treating an `isAdmin` instructor as a
 read-only observer. Found at:
 
@@ -146,7 +151,7 @@ half of the app. Instead both readings are named explicitly in
 `@/lib/permissions/core`, so a call site has to say which one it means and a
 future cleanup can grep for them:
 
-- `canActAsInstructor(ctx)` — the restricting reading, exactly `role === "INSTRUCTOR" && !isAdmin`
+- `canActAsInstructor(ctx)` — the restricting reading, exactly `runsCourses(role) && !isAdmin`
 - `canEscalateViaIsAdmin(ctx, check)` — the escalating reading, exactly `isAdmin || can(ctx, check)`
 
 Neither is used by the sidebar or by any converted call site yet; they exist so
@@ -203,9 +208,6 @@ conflict. Each preserves today's behaviour and is left for a follow-up.
 
 | Site | Conflict |
 | --- | --- |
-| `app/(protected)/tutor/layout.tsx:7` | Allows `INSTRUCTOR`/`MENTOR` only, so `ADMIN` and `SUPER_ADMIN` are locked out of `/tutor/*` — but their sidebar still links there, so those links 404 for them. Inexpressible as a permission, since ADMIN and INSTRUCTOR hold identical grants. |
-| `app/(protected)/tutor/glimpse/page.tsx:13`, `tutor/video-runs/page.tsx:126` | Additionally allow `ADMIN`/`SUPER_ADMIN`, but the parent layout has already rejected them — dead branches. |
-| `app/(protected)/courses/manage/page.tsx:16` | `role !== "INSTRUCTOR"`. Converting to `course:manage` would newly admit `ADMIN`/`SUPER_ADMIN`. Correct under the new model, but a behaviour change. |
 | `app/(protected)/ai/page.tsx:14` | Same shape: `role !== "INSTRUCTOR"` vs `ai:execute` (INSTRUCTOR+). |
 | `app/(protected)/courses/class/page.tsx:27` | `isCourseAdmin = user.role === "INSTRUCTOR"` conflates global instructor with per-course admin. |
 | `app/(protected)/courses/class/_components/Class.tsx:311` | Uses loose `==` for the role comparison. |

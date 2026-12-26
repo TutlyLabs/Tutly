@@ -1,5 +1,43 @@
 # web
 
+## 4.14.3
+
+### Patch Changes
+
+- [#475](https://github.com/TutlyLabs/Tutly/pull/475) [`913310f`](https://github.com/TutlyLabs/Tutly/commit/913310fe8e5f15ead0243dd95208ad103bb03cf3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The page of connected services only receives what it shows, and answers with personal data are not kept by the browser.
+
+- [#493](https://github.com/TutlyLabs/Tutly/pull/493) [`7e22118`](https://github.com/TutlyLabs/Tutly/commit/7e221181ba3fbe20c9cf7c82d2e62a397e4ad07e) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Light and dark follow the setting of the system again until somebody chooses one of them.
+
+- [#481](https://github.com/TutlyLabs/Tutly/pull/481) [`cdf56f5`](https://github.com/TutlyLabs/Tutly/commit/cdf56f57bf3f25767681f38f2f3284cb58174e47) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Keep headings, lists and line breaks when a text from the old editor is opened to change it. The boxes of checklists can be seen and ticked again.
+
+- [#483](https://github.com/TutlyLabs/Tutly/pull/483) [`e288ab1`](https://github.com/TutlyLabs/Tutly/commit/e288ab17b65710448f759336f223224dd01402fc) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - What a person decides about their own account, such as their devices and connected programs, is up to them alone, also while staff view Tutly as them.
+
+- [#485](https://github.com/TutlyLabs/Tutly/pull/485) [`cb811d5`](https://github.com/TutlyLabs/Tutly/commit/cb811d53ae7f2eba99ed28e3e76e0cced8b0472c) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Watching a class without a network no longer shows a message every minute. The place in the video is kept and sent later, as before.
+
+## 4.14.2
+
+### Patch Changes
+
+- [#440](https://github.com/TutlyLabs/Tutly/pull/440) [`2366dfd`](https://github.com/TutlyLabs/Tutly/commit/2366dfdb41d9e3c6e119cff442bbd7b4e1e9a672) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - A person who signs in with a first password now gets a page to choose their own, and then lands where they wanted to go. When the first password has run out, Tutly says so and tells them to ask their college for a new one.
+
+- [#463](https://github.com/TutlyLabs/Tutly/pull/463) [`be945f5`](https://github.com/TutlyLabs/Tutly/commit/be945f5194dd02eff907b9fe3dcabba84f24c546) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - A first password that has run out no longer stands in the way once staff set a new one or the person resets it by email. A password is always chosen by the person it belongs to.
+
+- [#424](https://github.com/TutlyLabs/Tutly/pull/424) [`153816c`](https://github.com/TutlyLabs/Tutly/commit/153816c501d62cd13d7dae23841897e410dddd2e) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The date a temporary password expires is now kept out of every response, like the password itself. Creating a person with a chosen password no longer leaves an empty temporary-password field on the result.
+
+- [#454](https://github.com/TutlyLabs/Tutly/pull/454) [`c3d3e49`](https://github.com/TutlyLabs/Tutly/commit/c3d3e495d5263a51c27819aca1bd030334915e3d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Colleges can now have individual features switched on or off. A `modules` map on the organization holds the switches, and a shared helper reads each one so the same answer gates both the menu and the server. The AI assistant and the course-outcomes report start off until a college turns them on.
+
+- [#414](https://github.com/TutlyLabs/Tutly/pull/414) [`f1c19c7`](https://github.com/TutlyLabs/Tutly/commit/f1c19c7ff347b5b5dc08588a6722574ef7a78e63) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Show answers of the assistant as text and tables only, with links to pages of Tutly.
+
+- [#419](https://github.com/TutlyLabs/Tutly/pull/419) [`65f706a`](https://github.com/TutlyLabs/Tutly/commit/65f706a4ea4fb69754e1b28e7dbb4e1aae2e141d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Show how many classes a course has really had on its statistics page. Every course said 13.
+
+- [#419](https://github.com/TutlyLabs/Tutly/pull/419) [`3f8c90f`](https://github.com/TutlyLabs/Tutly/commit/3f8c90f8f8bcf5bf96c8d2b3ce1e369567634ee3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Keep every value in its own cell when a report or a list of users is exported for a spreadsheet, also with a comma or a quote in a name. A name can no longer run as a formula there.
+
+- [#468](https://github.com/TutlyLabs/Tutly/pull/468) [`3b73657`](https://github.com/TutlyLabs/Tutly/commit/3b73657d384af1b7b4b7f016922cbec2eeeb2670) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The app no longer writes changes that wait for a connection into the cache it saves on the device.
+
+- [#453](https://github.com/TutlyLabs/Tutly/pull/453) [`f34da71`](https://github.com/TutlyLabs/Tutly/commit/f34da7181bf9f8ae8e25727a62e4d3ce95e9e3f4) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The sign-in form now submits over POST and stays disabled until the page is interactive, so the email and password are never placed in the page URL.
+
+- [#388](https://github.com/TutlyLabs/Tutly/pull/388) [`48508ec`](https://github.com/TutlyLabs/Tutly/commit/48508ec3b4f1ab9bb0286a0522759994eba03775) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - New people can sign in for the first time with a temporary password that is shown to staff once and never stored in the clear. A session holding one can do nothing but set a real password, and staff can hand fresh ones to accounts that cannot sign in yet.
+
 ## 4.14.1
 
 ### Patch Changes
