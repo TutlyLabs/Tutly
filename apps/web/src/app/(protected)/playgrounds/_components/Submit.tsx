@@ -2,7 +2,8 @@
 
 import { useSandpack } from "@codesandbox/sandpack-react";
 import { useState } from "react";
-import Confetti from "react-confetti";
+import { Check } from "lucide-react";
+import { useCelebration } from "@tutly/ui/celebrate";
 import { toast } from "@tutly/ui/toast";
 import { IoWarningOutline } from "react-icons/io5";
 import { useRouter } from "next/navigation";
@@ -33,9 +34,9 @@ const Submit = ({
   mentorDetails: any;
   isLoading?: boolean;
 }) => {
-  const [confetti, setConfetti] = useState(false);
   const [isSubmitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState("Submit");
+  const [isDone, setDone] = useState(false);
+  const button = useCelebration<HTMLButtonElement>("handedIn", isDone);
   const { sandpack } = useSandpack();
   const { files } = sandpack || {};
   const router = useRouter();
@@ -48,7 +49,6 @@ const Submit = ({
       return;
     }
 
-    let work: ReturnType<typeof toast.working> | undefined;
     try {
       const maxSubmissions = assignmentDetails.maxSubmissions;
       if (maxSubmissions <= assignmentDetails.submissions.length) {
@@ -56,9 +56,8 @@ const Submit = ({
         return;
       }
       setSubmitting(true);
-      work = toast.working("Handing in");
 
-      const result = await createSubmission.mutateAsync({
+      await createSubmission.mutateAsync({
         assignmentDetails,
         mentorDetails,
         files,
@@ -66,13 +65,10 @@ const Submit = ({
       });
       submissionKey.done();
 
-      setConfetti(true);
-      setTimeout(() => setConfetti(false), 5000);
-      work.done("Handed in");
-      setStatus("Submitted");
-      router.push("/assignments");
+      setDone(true);
+      setTimeout(() => router.push("/assignments"), 1_000);
     } catch (e) {
-      work?.failed("hand it in", e);
+      toast.failed("hand it in", e);
     } finally {
       setSubmitting(false);
     }
@@ -82,30 +78,14 @@ const Submit = ({
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
+          ref={button}
           className="rounded border text-white hover:bg-white hover:text-black"
-          disabled={isSubmitting || status === "Submitted"}
+          disabled={isSubmitting || isDone}
         >
-          {status}
+          {isDone && <Check />}
+          {isDone ? "Handed in" : isSubmitting ? "Handing in" : "Submit"}
         </Button>
       </AlertDialogTrigger>
-      <div>
-        {confetti && (
-          <Confetti
-            width={1600}
-            height={window.innerHeight || 1000}
-            numberOfPieces={400}
-            friction={0.99}
-            colors={[
-              "#ff0000",
-              "#00ff00",
-              "#0000ff",
-              "#ffff00",
-              "#ff00ff",
-              "#00ffff",
-            ]}
-          />
-        )}
-      </div>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Confirm Submission</AlertDialogTitle>
@@ -130,7 +110,7 @@ const Submit = ({
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
-            disabled={isLoading || isSubmitting || status === "Submitted"}
+            disabled={isLoading || isSubmitting || isDone}
             className="bg-red-500 text-white hover:bg-red-600"
             onClick={handleSubmit}
           >

@@ -189,7 +189,6 @@ export function OfflineDownloadButton({
     pendingResumeRef.current = false;
     setProgress(null);
     setPhase("idle");
-    toast.done("Cancelled");
   };
 
   const doDelete = async () => {

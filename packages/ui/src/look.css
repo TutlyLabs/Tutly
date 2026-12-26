@@ -556,7 +556,7 @@
   }
 }
 
-/* Above the tabs on a phone. */
+/* 12 px above the tabs on a phone. */
 :root {
   --toast-bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
 }
@@ -565,10 +565,6 @@
     --toast-bottom: 1.5rem;
   }
 }
-[data-sonner-toaster][data-sonner-toaster] {
-  font-family: inherit;
-}
-
 @media (prefers-reduced-motion: reduce) {
   [data-look="new"] *,
   [data-look="new"] ::before,

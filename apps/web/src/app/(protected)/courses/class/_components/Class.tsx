@@ -468,13 +468,12 @@ export default function Class({
 
   const toggleBookMark = async () => {
     try {
-      const { bookmarked } = await toggleBookmark.mutateAsync({
+      await toggleBookmark.mutateAsync({
         objectId: classId,
         category: "CLASS",
         causedObjects: { classId: classId, courseId: courseId },
       });
 
-      toast.done(bookmarked ? "Bookmark added" : "Bookmark removed");
       refresh();
     } catch (error) {
       toast.failed("save the bookmark");

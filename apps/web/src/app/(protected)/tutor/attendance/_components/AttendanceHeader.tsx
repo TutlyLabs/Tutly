@@ -349,7 +349,6 @@ export default function AttendanceHeader({
                               } else if (files && files.length > 0) {
                                 const file = files[0];
                                 onSelectFile(file as Blob);
-                                toast.done("File chosen");
                               }
                             }}
                           />

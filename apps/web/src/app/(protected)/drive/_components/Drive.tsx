@@ -52,13 +52,7 @@ const Drive = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const refresh = useRefresh();
 
-  const { uploadFile } = useFileUpload({
-    fileType: "OTHER",
-    onUpload: async (file) => {
-      if (!file?.publicUrl) return;
-      toast.done("File uploaded");
-    },
-  });
+  const { uploadFile } = useFileUpload({ fileType: "OTHER" });
 
   const { mutateAsync: archiveFile } = api.fileupload.archiveFile.useMutation({
     onSuccess: () => {
@@ -87,7 +81,6 @@ const Drive = () => {
     if (!file) return;
     try {
       await uploadFile(file);
-      toast.done("File uploaded");
     } catch (err) {
       toast.failed("upload the file");
       console.error("Upload error:", err);

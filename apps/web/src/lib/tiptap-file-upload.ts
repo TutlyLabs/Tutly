@@ -120,7 +120,6 @@ export const useTiptapFileUpload = (fileUploadOptions?: FileUploadOptions) => {
           throw new Error("Failed to get file URL");
         }
 
-        toast.done("Image uploaded");
         return updatedFile.publicUrl;
       } catch (error) {
         if (abortSignal?.aborted) {

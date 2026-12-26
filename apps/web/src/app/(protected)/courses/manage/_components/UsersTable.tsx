@@ -89,7 +89,6 @@ const UserTable = ({ courseId }: { courseId: string }) => {
   };
 
   const handleEnroll = async (username: string) => {
-    const work = toast.working("Adding to the course");
     try {
       setLoading(true);
 
@@ -98,18 +97,17 @@ const UserTable = ({ courseId }: { courseId: string }) => {
         username,
       });
 
-      work.done(`${username} is in the course`);
+      toast.done(`${username} is in the course`);
       refresh();
       setLoading(false);
     } catch (err: any) {
       refresh();
       setLoading(false);
-      work.failed("add this person", err);
+      toast.failed("add this person", err);
     }
   };
 
   const handleUnenroll = async (username: string) => {
-    const work = toast.working("Removing from the course");
     try {
       setLoading(true);
 
@@ -118,12 +116,12 @@ const UserTable = ({ courseId }: { courseId: string }) => {
         username,
       });
 
-      work.done(`${username} is not in the course any more`);
+      toast.done(`${username} is not in the course any more`);
       setLoading(false);
       refresh();
     } catch (err: any) {
       setLoading(false);
-      work.failed("remove this person", err);
+      toast.failed("remove this person", err);
     }
   };
 
@@ -131,7 +129,6 @@ const UserTable = ({ courseId }: { courseId: string }) => {
     username: string,
     mentorUsername: string,
   ) => {
-    const work = toast.working("Saving the mentor");
     try {
       setLoading(true);
 
@@ -141,12 +138,12 @@ const UserTable = ({ courseId }: { courseId: string }) => {
         mentorUsername,
       });
 
-      work.done("Mentor saved");
+      toast.done("Mentor saved");
       setLoading(false);
       refresh();
     } catch (err: any) {
       setLoading(false);
-      work.failed("save the mentor", err);
+      toast.failed("save the mentor", err);
     }
   };
 

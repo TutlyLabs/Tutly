@@ -7,10 +7,6 @@ const config = [
     ignores: ["node_modules/**"],
   },
   {
-    files: ["src/toast.tsx"],
-    rules: { "no-restricted-imports": "off" },
-  },
-  {
     files: ["src/**/*.{ts,tsx}"],
     rules: {
       // TS handles unused-vars, undef, and redeclare better than base ESLint

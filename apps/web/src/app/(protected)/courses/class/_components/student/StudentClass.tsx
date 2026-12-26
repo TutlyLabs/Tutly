@@ -215,8 +215,6 @@ function BookmarkButton({
   const key = { userId: user.id, objectId: classId };
   const { data } = api.bookmarks.getBookmark.useQuery(key);
   const toggle = api.bookmarks.toggleBookmark.useMutation({
-    onSuccess: ({ bookmarked }) =>
-      toast.done(bookmarked ? "Bookmark added" : "Bookmark removed"),
     onError: () => toast.failed("save the bookmark"),
     onSettled: () => utils.bookmarks.invalidate(),
   });

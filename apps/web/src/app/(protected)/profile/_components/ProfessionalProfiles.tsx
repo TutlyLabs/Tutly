@@ -140,11 +140,9 @@ export default function ProfessionalProfiles({
           ([_, value]) => value !== "" && value !== undefined,
         ),
       );
-      const work = toast.working("Checking the names");
-      validateHandles(
-        { handles: validationValues as Record<string, string> },
-        { onSettled: () => work.close() },
-      );
+      validateHandles({
+        handles: validationValues as Record<string, string>,
+      });
     } catch (error) {
       toast.failed("check the names");
     }

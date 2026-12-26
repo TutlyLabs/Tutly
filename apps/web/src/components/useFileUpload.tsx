@@ -114,7 +114,6 @@ export const useFileUpload = (options: FileUploadOptions) => {
 
       if (!updatedFile) throw new Error("Failed to mark file as uploaded");
 
-      toast.done("File uploaded");
       if (onUpload) {
         await onUpload(updatedFile);
       }

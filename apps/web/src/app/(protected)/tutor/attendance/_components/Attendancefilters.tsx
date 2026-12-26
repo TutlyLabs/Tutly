@@ -248,20 +248,16 @@ export default function AttendanceClient({
       return;
     }
 
-    const work = toast.working("Saving the attendance");
-    saveReport.mutate(
-      {
-        classId: currentClass.id,
-        presentFrom: Number(maxInstructionDuration),
-        people: report.placed.map(({ username, joins }) => ({
-          username,
-          joins,
-        })),
-        open: report.open.map(({ name, joins }) => ({ name, joins })),
-        settled: chosen,
-      },
-      { onSettled: () => work.close() },
-    );
+    saveReport.mutate({
+      classId: currentClass.id,
+      presentFrom: Number(maxInstructionDuration),
+      people: report.placed.map(({ username, joins }) => ({
+        username,
+        joins,
+      })),
+      open: report.open.map(({ name, joins }) => ({ name, joins })),
+      settled: chosen,
+    });
   };
 
   const nameOf = (username: string) =>

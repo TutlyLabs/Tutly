@@ -33,10 +33,12 @@ export default [
       "no-restricted-imports": [
         "error",
         {
-          paths: [
+          patterns: [
             {
-              name: "sonner",
-              message: "Use `toast` from @tutly/ui/toast.",
+              regex:
+                "^(sonner|react-hot-toast|react-toastify|(react|canvas)-confetti)$",
+              message:
+                "Use `toast` from @tutly/ui/toast or `useCelebration` from @tutly/ui/celebrate.",
             },
           ],
         },
