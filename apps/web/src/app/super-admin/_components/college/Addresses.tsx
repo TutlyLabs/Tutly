@@ -69,6 +69,7 @@ export function Addresses({ college }: { college: OneCollege }) {
             return (
               <Fragment key={address.id}>
                 <Row
+                  className={isWaiting ? "border-b-0!" : undefined}
                   lead={
                     <RowMark>
                       <Globe />
