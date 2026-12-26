@@ -111,7 +111,7 @@ export function repeatLabel({
   const names = weekdays.map((weekday) => NAMES[weekday - 1]);
   const list =
     names.length > 1
-      ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+      ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
       : names[0];
   return step === 1 ? `Every ${list}` : `${unit} on ${list}`;
 }
