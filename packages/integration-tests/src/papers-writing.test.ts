@@ -157,6 +157,11 @@ describe("writing a test", () => {
     expect(minutesLeft(await start(test.id, extra.api))).toBe(35);
     const front = await extra.api.papers.front({ testId: test.id });
     expect(front.minutes).toBe(45);
+    // Closes in 20 minutes: too late for all of the 30. With 15 minutes extra it ends later.
+    expect(front.fullTimeUntil < front.now).toBe(true);
+    expect(front.latestEnd.getTime() - front.closesAt.getTime()).toBe(
+      15 * MINUTE,
+    );
   });
 
   it("goes on after a crash with the same questions, answers and end", async () => {
@@ -368,6 +373,8 @@ describe("writing a test", () => {
       expect(
         await api.papers.enter({ testId: test.id, seat: seat("a") }),
       ).toEqual({ state: "OTHER_NETWORK" });
+      const { isInNetwork } = await api.papers.front({ testId: test.id });
+      expect(isInNetwork).toBe(false);
       expect(
         await db.submission.count({ where: { attachmentId: test.id } }),
       ).toBe(0);

@@ -135,7 +135,7 @@ describe("a coding exercise in a test", () => {
     await enter(testId);
     await Promise.all(calls(classmate).map(expectDenied));
     const seen = await student.exercises.open({ id: exerciseId });
-    expect(seen).toMatchObject({ results: "visible", canHandIn: true });
+    expect(seen).toMatchObject({ results: "visible", canHandIn: false });
     expect(seen.endsAt).toBeInstanceOf(Date);
     expect(JSON.stringify(seen)).not.toContain("the solution");
     expect(JSON.stringify(seen)).not.toContain(HIDDEN);

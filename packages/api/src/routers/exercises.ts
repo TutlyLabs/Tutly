@@ -109,8 +109,8 @@ export const exercisesRouter = createTRPCRouter({
       ...toSolve(exercise),
       courseId: access.courseId,
       canEdit: access.isStaff,
-      /** Staff who are not in the course can run, but have nothing to hand in. */
-      canHandIn: access.enrollment !== null,
+      /** Not for staff outside the course, and not in a test. */
+      canHandIn: access.enrollment !== null && !access.endsAt,
       endsAt: access.endsAt,
       results: access.results,
       saved,

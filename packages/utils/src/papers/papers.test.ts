@@ -14,10 +14,12 @@ import {
   inRollOrder,
   isOver,
   markAnswer,
+  marksInWords,
   paperProblems,
   questionCount,
   questionProblems,
   questionStats,
+  readRecord,
   roundedMark,
   splitAtBlanks,
   stageOf,
@@ -431,6 +433,40 @@ describe("the record", () => {
     expect(
       describeEntry({ at, kind: "moreTime", minutes: 1, by: "Asha" }),
     ).toBe("1 more minute by Asha");
+  });
+});
+
+describe("reading the record", () => {
+  const at = (time: string) => `2026-12-28T05:${time}Z`;
+  it("puts leaving and coming back into one line, where it began", () => {
+    const lines = readRecord([
+      { at: at("00:00"), kind: "started", device: "computer" },
+      { at: at("10:00"), kind: "left" },
+      { at: at("10:40"), kind: "returned", seconds: 40 },
+      { at: at("20:00"), kind: "timeOver" },
+      { at: at("24:00"), kind: "offline", seconds: 540 },
+      { at: at("24:00"), kind: "lateAnswers", answers: 3 },
+      { at: at("30:00"), kind: "left" },
+    ]);
+    expect(
+      lines.map((line) => [line.at.toISOString().slice(14, 19), line.text]),
+    ).toEqual([
+      ["00:00", "Started on a computer"],
+      ["10:00", "Left the window for 40 seconds"],
+      ["15:00", "No internet for 9 minutes"],
+      ["20:00", "Time over, handed in by itself"],
+      ["24:00", "3 answers arrived after the end"],
+      ["30:00", "Left the window"],
+    ]);
+  });
+
+  it("says marks as people do", () => {
+    expect([50, 100, 250, 600].map(marksInWords)).toEqual([
+      "Half a mark",
+      "1 mark",
+      "2.5 marks",
+      "6 marks",
+    ]);
   });
 });
 

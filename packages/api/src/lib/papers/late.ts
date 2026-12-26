@@ -63,7 +63,8 @@ export async function sendLate(
       input.answers,
     )) {
       const before = known.work.answers[number] ?? null;
-      const isKnown = Number(number) <= drawn.length;
+      // Code is saved by the exercise itself.
+      const isKnown = Boolean(drawn[Number(number) - 1]?.question);
       if (isKnown && JSON.stringify(before) !== JSON.stringify(given))
         answers[number] = { given, writtenAt: notAfterNow(writtenAt) };
     }
