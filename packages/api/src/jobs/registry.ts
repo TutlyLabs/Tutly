@@ -13,6 +13,7 @@ import { refreshCodingScore } from "./refresh-coding-score";
 import { sendEmail } from "./send-email";
 import { sendPushes } from "./send-pushes";
 import { sweepNotifications } from "./sweep-notifications";
+import { tellLate } from "./tell-late";
 import { tellMarks } from "./tell-marks";
 
 /** Every job a worker can run. Add new ones here, repeating ones included. */
@@ -31,5 +32,6 @@ export const jobs = [
   sendEmail,
   sendPushes,
   sweepNotifications,
+  tellLate,
   tellMarks,
 ] as unknown as readonly JobDefinition[];

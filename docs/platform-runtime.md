@@ -86,6 +86,7 @@ create one file with `defineJob(...)`, add it to `registry.ts`, and start it wit
 | `papers.close`                | Hands in for students whose time in a test is over, every minute                         |
 | `papers.delete-records`       | Deletes what was noticed during tests, 90 days after them or as the college has set      |
 | `papers.mark`                 | Marks a test after it has ended for everybody                                            |
+| `papers.tell-late`            | Tells a student whether answers that came after the end count                            |
 | `papers.tell-marks`           | Tells everybody who wrote a test that the marks are out                                  |
 | `assignments.read-test-names` | Reads the names of visible tests from templates saved before they were kept, every night |
 
