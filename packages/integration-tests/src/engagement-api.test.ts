@@ -335,7 +335,7 @@ describe("engagement API against a real database", () => {
       });
     });
 
-    it("are only compared where points are on", async () => {
+    it("are only compared where points or the streak are on", async () => {
       const student = await world.addStudent();
       const cls = await world.addClass(ist(MONDAY));
       const reads = vi.fn();
@@ -371,8 +371,11 @@ describe("engagement API against a real database", () => {
       expect(reads).toHaveBeenCalledTimes(1);
       const place = { courseId: world.courseId };
       await world.switchOn(["engagement.points"], place, false);
+      await save("Closures remember where they were made, and when");
+      expect(reads).toHaveBeenCalledTimes(2);
+      await world.switchOn(["engagement.streak"], place, false);
       await save("Closures remember where they were made, and why");
-      expect(reads).toHaveBeenCalledTimes(1);
+      expect(reads).toHaveBeenCalledTimes(2);
       expect(
         await db.notes.findFirst({ where: { objectId: cls.id } }),
       ).toMatchObject({ description: expect.stringContaining("and why") });
