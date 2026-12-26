@@ -123,7 +123,7 @@ export function Paper({
             }}
           >
             <img
-              src={logo ?? "/figures/crest.webp"}
+              src={logo || "/figures/crest.webp"}
               alt=""
               crossOrigin={logo ? "anonymous" : undefined}
               style={{ width: logo ? "100%" : "78%" }}

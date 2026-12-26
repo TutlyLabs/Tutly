@@ -57,7 +57,7 @@ export function CollegeMark({
       )}
     >
       <img
-        src={logo ?? "/figures/crest.webp"}
+        src={logo || "/figures/crest.webp"}
         alt=""
         width={56}
         height={56}
