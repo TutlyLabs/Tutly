@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { api } from "@/trpc/react";
-import { toast } from "@tutly/ui/toast";
 
 /** On the screen for this long counts as seen. */
 const SEEN_AFTER_MS = 1_000;
@@ -19,23 +18,20 @@ export function useUnread() {
 }
 
 /** The feed, page by page. What was seen keeps its dot until this closes. */
-export function useNotices(unreadOnly = false) {
+export function useNotices() {
   const utils = api.useUtils();
-  const input = { unreadOnly };
-  const feed = api.notifications.feed.useInfiniteQuery(input, {
-    getNextPageParam: (page) => page.next,
-    // Rows must not move or vanish while somebody reads or writes.
-    refetchOnWindowFocus: false,
-    staleTime: 0,
-  });
+  const feed = api.notifications.feed.useInfiniteQuery(
+    {},
+    {
+      getNextPageParam: (page) => page.next,
+      // Rows must not move or vanish while somebody reads or writes.
+      refetchOnWindowFocus: false,
+      staleTime: 0,
+    },
+  );
   const { mutate: send } = api.notifications.markSeen.useMutation({
     onSettled: () => utils.notifications.unread.invalidate(),
   });
-  const { mutate: markAll } =
-    api.notifications.markAllNotificationsAsRead.useMutation({
-      onError: () => toast.failed("mark them as read"),
-      onSettled: () => utils.notifications.invalidate(),
-    });
 
   const waiting = useRef(new Map<string, string[]>());
   const seen = useRef(new Set<string>());
@@ -83,10 +79,6 @@ export function useNotices(unreadOnly = false) {
       if (!feed.isFetchingNextPage) void feed.fetchNextPage();
     },
     markSeen,
-    markAll: () => {
-      utils.notifications.unread.setData(undefined, { count: 0 });
-      markAll();
-    },
   };
 }
 

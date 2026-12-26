@@ -206,6 +206,81 @@ describe("phones", () => {
   });
 });
 
+describe("the own choices", () => {
+  const kindsOf = async (api: Api) =>
+    Object.fromEntries(
+      (await api.notificationSettings.getMine()).kinds.map(({ kind, isOn }) => [
+        kind,
+        isOn,
+      ]),
+    );
+
+  it("keep a kind off the phone, but not from behind the bell", async () => {
+    await addPhone(room.student);
+    await addPhone(room.classmate);
+    const student = await as(room.student);
+    expect(await kindsOf(student)).toMatchObject({ classes: true });
+    await student.notificationSettings.setKind({
+      kind: "classes",
+      isOn: false,
+    });
+    // Twice changes nothing.
+    await student.notificationSettings.setKind({
+      kind: "classes",
+      isOn: false,
+    });
+    expect(await kindsOf(student)).toMatchObject({
+      classes: false,
+      marks: true,
+    });
+
+    await addClasses("Quiet one");
+    await sendClasses();
+    const phones = createPhones();
+    await phones.send(NOON);
+    expect(phones.rung.map(({ token }) => token)).toEqual([
+      room.classmate.username,
+    ]);
+    expect(await inbox(room.student)).toHaveLength(1);
+  });
+
+  it("bring back what an older app has hidden completely", async () => {
+    const student = await as(room.student);
+    await student.notificationSettings.setMine({
+      ...{ event: "CLASS_CREATED", channel: "NOTIFICATION", enabled: false },
+    });
+    expect(await kindsOf(student)).toMatchObject({ classes: false });
+    await student.notificationSettings.setKind({ kind: "classes", isOn: true });
+    const { events } = await student.notificationSettings.getMine();
+    expect(events.find(({ event }) => event === "CLASS_CREATED")).toMatchObject(
+      { inApp: true, push: true },
+    );
+  });
+
+  it("let the phone ring at night, only for those who want it", async () => {
+    await addPhone(room.student);
+    await addPhone(room.classmate);
+    const student = await as(room.student);
+    expect((await student.notificationSettings.getMine()).quiet).toEqual({
+      ...{ start: 22 * 60, end: 8 * 60, isOn: true },
+    });
+    await student.notificationSettings.setQuiet({ isOn: false });
+
+    await addClasses("Late class");
+    await sendClasses(NIGHT);
+    const phones = createPhones();
+    await phones.send(NIGHT);
+    expect(phones.rung.map(({ token }) => token)).toEqual([
+      room.student.username,
+    ]);
+    await phones.send(MORNING);
+    expect(phones.rung.map(({ token }) => token)).toEqual([
+      room.student.username,
+      room.classmate.username,
+    ]);
+  });
+});
+
 describe("two servers at the same time", () => {
   it("send every message once, in the app and on the phone", async () => {
     await addPhone(room.student);

@@ -20,10 +20,7 @@ const make = (
   content,
   ...rest,
 });
-const say = (notice: Notice, showCourse = false) => {
-  const { text, ...rest } = noticeWords(notice, showCourse);
-  return { text: text.map(({ words }) => words).join(" "), ...rest };
-};
+const say = noticeWords;
 const cls = (
   title: string,
   number: number | null = null,
@@ -40,20 +37,18 @@ describe("what a row says", () => {
     expect(
       say(make({ kind: "class", classes: [cls("session-52", 52)] })),
     ).toEqual({
-      text: "New class: Class 52",
-      facts: [],
-      quote: null,
+      title: "New: Class 52",
+      about: null,
       href: "/courses/class?id=c1&classId=session-52",
       action: "Watch",
     });
   });
 
-  it("adds the number to a class with a name, and the course when asked", () => {
-    const { facts, action } = say(
+  it("adds the number to a class with a name", () => {
+    const { about, action } = say(
       make({ kind: "class", classes: [cls("Closures", 7, false)] }),
-      true,
     );
-    expect(facts).toEqual(["Class 7", "Web Development"]);
+    expect(about).toBe("Class 7");
     expect(action).toBe("Open");
   });
 
@@ -62,15 +57,15 @@ describe("what a row says", () => {
       (title) => cls(title),
     );
     expect(say(make({ kind: "class", classes }, { count: 4 }))).toMatchObject({
-      text: "4 new classes",
-      facts: ["Classes 1, 2 and 2 more"],
+      title: "4 new classes",
+      about: "Classes 1, 2 and 2 more",
       href: "/courses/detail?id=c1",
       action: "Open",
     });
     expect(
       say(make({ kind: "class", classes: classes.slice(0, 3) }, { count: 3 }))
-        .facts,
-    ).toEqual(["Classes 1, 2 and 3"]);
+        .about,
+    ).toBe("Classes 1, 2 and 3");
     expect(
       say(
         make(
@@ -80,20 +75,20 @@ describe("what a row says", () => {
           },
           { count: 3 },
         ),
-      ).facts,
-    ).toEqual(["Closures, The event loop and 1 more"]);
+      ).about,
+    ).toBe("Closures, The event loop and 1 more");
   });
 
   it("says that a missed class can be watched", () => {
     expect(
       say(make({ kind: "missed", classes: [cls("session-9", 9)] })),
     ).toMatchObject({
-      text: "You missed Class 9",
-      facts: ["The recording is up"],
+      title: "You missed Class 9",
+      about: "The recording is up",
       action: "Watch",
     });
     expect(
-      say(make({ kind: "recording", classes: [cls("session-9", 9)] })).text,
+      say(make({ kind: "recording", classes: [cls("session-9", 9)] })).title,
     ).toBe("Arjun Menon sent you the recording of Class 9");
   });
 
@@ -120,12 +115,28 @@ describe("what a row says", () => {
             },
           ],
         }),
-      ).facts[0];
+      ).about;
     expect(due(1)).toMatch(/^Due tomorrow, /);
     expect(due(3)).toMatch(/^Due [A-Z][a-z]+day, /);
     expect(work({ kind: "waiting" })).toMatchObject({
-      facts: ["Handed in"],
+      about: "Handed in",
       action: "Open",
+    });
+  });
+
+  it("takes a numbered title apart", () => {
+    const titled = (title: string) => {
+      const status = { kind: "todo", started: false } as const;
+      const work = [{ id: "a", title, dueDate: null, status }];
+      return say(make({ kind: "assignment", work }));
+    };
+    expect(titled("Assignment 11: a form that validates")).toMatchObject({
+      title: "New: Assignment 11",
+      about: "a form that validates",
+    });
+    expect(titled("Note: read this")).toMatchObject({
+      title: "New: Note: read this",
+      about: null,
     });
   });
 
@@ -138,12 +149,11 @@ describe("what a row says", () => {
       feedback: "Clean",
     };
     expect(say(make({ kind: "marked", work: [marked] }))).toMatchObject({
-      text: "Arjun Menon marked Cart",
-      facts: ["8 of 10"],
-      quote: "Clean",
+      title: "Arjun Menon marked Cart",
+      about: "8 of 10, “Clean”",
     });
     expect(
-      say(make({ kind: "marked", work: [marked] }, { person: null })).text,
+      say(make({ kind: "marked", work: [marked] }, { person: null })).title,
     ).toBe("Cart was marked");
   });
 
@@ -163,17 +173,18 @@ describe("what a row says", () => {
         ),
       );
     expect(chat(true)).toMatchObject({
-      text: "Arjun Menon mentioned you in Team",
+      title: "Arjun Menon mentioned you in Team",
+      about: "Hi",
       action: "Reply",
     });
     expect(chat(false).action).toBe("Open");
-    expect(chat(true, 3).text).toBe("You were mentioned 3 times in Team");
+    expect(chat(true, 3).title).toBe("You were mentioned 3 times in Team");
   });
 
   it("shows other messages as they are and follows only safe links", () => {
     expect(
       say(make({ kind: "text", text: "Fees: due today", url: "/x" })),
-    ).toMatchObject({ text: "Fees", facts: ["due today"], href: "/x" });
+    ).toMatchObject({ title: "Fees", about: "due today", href: "/x" });
     for (const url of [
       "//evil.test",
       "/\\evil.test",
@@ -190,14 +201,13 @@ describe("when it was", () => {
   const now = new Date("2026-12-24T10:00:00+05:30"); // a Thursday
   const at = (time: string) => new Date(`2026-12-${time}:00+05:30`);
 
-  it("sorts into four groups by the day in India", () => {
+  it("sorts into three groups by the day in India", () => {
     const items = ["24T00:10", "23T23:50", "20T12:00", "10T12:00"].map((time) =>
       make({ kind: "text", text: time, url: null }, { at: at(time) }),
     );
     expect(groupNotices(items, now).map(([group]) => group)).toEqual([
       "Today",
       "Yesterday",
-      "This week",
       "Earlier",
     ]);
   });
