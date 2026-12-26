@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check, Play } from "lucide-react";
 
 import { OfflineDownloadButton } from "@/components/OfflineDownloadButton";
@@ -68,7 +69,9 @@ export function ClassPlayer({
   const { ref, mode, toggle } = useFullScreen<HTMLElement>();
   const link = recogniseLink(video.videoLink);
   const isUpload = video.videoType === "HLS";
-  const startAtSec = useKeepPlace(
+  // From a time in a note: "&at=212".
+  const wanted = Number(useSearchParams().get("at")) || null;
+  const savedAtSec = useKeepPlace(
     player,
     video.can.resume && !live ? video.id : undefined,
     isUpload
@@ -77,6 +80,7 @@ export function ClassPlayer({
         ? link.id
         : "",
   );
+  const startAtSec = wanted ?? savedAtSec;
   usePlayerKeys(player, video.chapters, toggle);
   const offlineCopy = useOfflineCopy(video.id);
   const hasEnded = usePlayerState((state) => state.hasEnded);
@@ -121,6 +125,7 @@ export function ClassPlayer({
         resourceKey={link.resourceKey}
         title={title}
         canJump={video.can.jumpToChapter}
+        startAtSec={wanted ?? 0}
       />
     ) : null;
 

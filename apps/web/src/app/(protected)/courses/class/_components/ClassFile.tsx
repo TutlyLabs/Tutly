@@ -51,6 +51,7 @@ export function ClassFile({ file }: { file: Attachment }) {
             <DialogTitle>{file.title}</DialogTitle>
           </DialogHeader>
           <ContentPreview
+            plain
             content={file.details ?? ""}
             jsonContent={file.detailsJson}
           />

@@ -63,6 +63,88 @@ describe("notes", () => {
   });
 });
 
+describe("what a note or a bookmark belongs to", () => {
+  it("is named with its class and course", async () => {
+    const { cls, assignment, course } = room;
+    const question = await db.doubt.create({
+      data: {
+        userId: room.student.id,
+        courseId: course.id,
+        description: "Why does it wait?",
+      },
+    });
+    const saved = [
+      { category: "CLASS", objectId: cls.id },
+      { category: "ASSIGNMENT", objectId: assignment.id },
+      { category: "DOUBT", objectId: question.id },
+      { category: "CLASS", objectId: uid() },
+    ] as const;
+    await db.bookMarks.createMany({
+      data: saved.map((one) => ({ ...one, userId: room.student.id })),
+    });
+    const { items, counts } = await student.bookmarks.listBookmarks({});
+    const place = { course: { id: course.id, title: course.title } };
+    const placeOf = (id: string) =>
+      items.find(({ objectId }) => objectId === id)?.place;
+    expect(placeOf(cls.id)).toEqual({
+      ...place,
+      title: cls.title,
+      number: 1,
+      classId: cls.id,
+    });
+    expect(placeOf(assignment.id)).toEqual({
+      ...place,
+      title: assignment.title,
+      number: 1,
+      classId: cls.id,
+    });
+    expect(placeOf(question.id)).toMatchObject({
+      ...place,
+      title: "Why does it wait?",
+      number: null,
+    });
+    expect(placeOf(saved[3].objectId)).toBeNull();
+    expect(counts).toContainEqual({ category: "CLASS", count: 2 });
+  });
+
+  it("stays unknown outside the own courses", async () => {
+    const other = await createClassroom();
+    await student.bookmarks.toggleBookmark({
+      category: "CLASS",
+      objectId: other.cls.id,
+    });
+    const { items } = await student.bookmarks.listBookmarks({});
+    expect(items).toMatchObject([{ objectId: other.cls.id, place: null }]);
+  });
+
+  it("can be searched, without finding the names of the format", async () => {
+    await db.notes.create({
+      data: {
+        userId: room.student.id,
+        objectId: room.cls.id,
+        category: "CLASS",
+        descriptionJson: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Hash " },
+                { type: "text", text: "joins", marks: [{ type: "bold" }] },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const found = async (search: string) =>
+      (await student.notes.listNotes({ search })).total;
+    expect(await found("hash joins")).toBe(1);
+    expect(await found(room.cls.title.toUpperCase())).toBe(1);
+    expect(await found("paragraph")).toBe(0);
+  });
+});
+
 describe("bookmarks", () => {
   it("are paged per category and counted together", async () => {
     await db.bookMarks.createMany({

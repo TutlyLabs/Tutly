@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { cn } from "@tutly/utils";
@@ -18,11 +19,12 @@ export function PanelTabs({
   tabs,
   className,
 }: {
-  /** The first one is open. */
+  /** The first one is open, unless the address says `tab=notes`. */
   tabs: PanelTab[];
   className?: string;
 }) {
-  const [chosen, setChosen] = useState(tabs[0]!.id);
+  const wanted = useSearchParams().get("tab");
+  const [chosen, setChosen] = useState(wanted ?? tabs[0]!.id);
   const [opened, setOpened] = useState([chosen]);
   // A tab can go away, such as the chapters of a removed recording.
   const tab = tabs.some(({ id }) => id === chosen) ? chosen : tabs[0]!.id;
