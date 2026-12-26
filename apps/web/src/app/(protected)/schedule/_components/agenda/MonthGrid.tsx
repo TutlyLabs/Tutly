@@ -99,7 +99,7 @@ function Chip({ item }: { item: ScheduleItem }) {
       <SubjectLogo
         course={item.course.title}
         size={18}
-        className="dark:text-foreground bg-transparent max-lg:hidden"
+        className="dark:bg-logo-tile bg-transparent max-lg:hidden"
       />
       <span className="truncate">
         {item.kind === "due" && <span className="sr-only">Due: </span>}
