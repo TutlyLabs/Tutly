@@ -16,12 +16,13 @@ import { compareLines } from "./compare-lines";
 import { attemptsLeft } from "./ExerciseResult";
 import type { OpenedExercise } from "./use-code-run";
 
-type Attempt = OpenedExercise["attempts"][number];
+export type Attempt = OpenedExercise["attempts"][number];
 
 /** "Today, 4:12 pm" */
-const when = (date: Date) => `${capital(dayName(date))}, ${timeOfDay(date)}`;
+export const when = (date: Date) =>
+  `${capital(dayName(date))}, ${timeOfDay(date)}`;
 
-function statusWords({ state, result }: Attempt) {
+export function statusWords({ state, result }: Attempt) {
   if (state === "WAITING") return "Waiting";
   if (state === "CHECKING") return "The tests are running";
   if (state === "NOT_RUN") return "The tests did not run";
@@ -29,7 +30,7 @@ function statusWords({ state, result }: Attempt) {
 }
 
 /** What changed from one hand-in to the next, line by line. */
-function Changes({ from, to }: { from: Attempt; to: Attempt }) {
+export function Changes({ from, to }: { from: Attempt; to: Attempt }) {
   const [before, after] = [
     api.exercises.attempt.useQuery({ attemptId: from.id }),
     api.exercises.attempt.useQuery({ attemptId: to.id }),

@@ -7,7 +7,7 @@ import { cn } from "@tutly/utils";
 import { dayKeyOf, PACES } from "@tutly/utils/engagement";
 
 import type { Streak } from "./words";
-import { EasyToday } from "./EasyToday";
+import { EasyToday, useEasyThing } from "./EasyToday";
 import { isTodayDone } from "./use-streak";
 import { WeekDays } from "./WeekDays";
 import { daysText, weekLine } from "./words";
@@ -20,7 +20,11 @@ export function StreakPanel({
   onLeave: () => void;
 }) {
   const { run, bestRun, week } = streak;
-  const { fact, next } = weekLine(streak, dayKeyOf(new Date()));
+  const { thing, codes } = useEasyThing();
+  const { fact, next } = weekLine(streak, dayKeyOf(new Date()), {
+    hasEasyThing: thing !== null,
+    codes,
+  });
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-4">
@@ -57,11 +61,13 @@ export function StreakPanel({
         {fact && <b className="text-foreground font-semibold">{fact} </b>}
         {next}
       </p>
-      {!isTodayDone(streak) && <EasyToday onLeave={onLeave} />}
+      {thing && !isTodayDone(streak) && (
+        <EasyToday thing={thing} onLeave={onLeave} />
+      )}
       <DaysAWeek streak={streak} />
       <p className="text-muted-foreground text-small mt-3.5">
-        A day counts with a class, something handed in, or ten minutes with
-        notes or code. You never need every day.
+        A day counts with {streak.doClassesCount && "a class, "}something handed
+        in, or ten minutes with notes or code. You never need every day.
       </p>
     </>
   );

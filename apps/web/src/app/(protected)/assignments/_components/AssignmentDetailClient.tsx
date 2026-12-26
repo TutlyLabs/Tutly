@@ -82,7 +82,11 @@ export default function AssignmentDetailClient({
     assignmentData;
 
   if (assignment.submissionMode === "CODE")
-    return <Navigate to={`/exercises/solve?id=${assignmentId}`} />;
+    return (
+      <Navigate
+        to={`/exercises/${currentUser.role === "STUDENT" ? "solve" : "results"}?id=${assignmentId}`}
+      />
+    );
 
   return (
     <AssignmentPage

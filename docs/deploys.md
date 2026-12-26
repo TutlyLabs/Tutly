@@ -26,6 +26,29 @@ A deploy or rollback stops when the older version reads less than the newer one 
 
 A change that must break the old version needs a manual run of the deploy workflow with `allow_breaking_schema`. That run is not rolled back automatically.
 
+## Updating the test runner
+
+A new runner can judge the same hand-in differently, for example after an update of the browser. So compare it with the running one first. This runs the newest 50 hand-ins again with the new images and stores nothing. It waits while the runner has work of its own.
+
+```bash
+docker run --rm \
+  --volumes-from runner-orchestrator --network container:runner-orchestrator \
+  --env-file <(docker exec runner-orchestrator env) \
+  -e BROWSER_IMAGE=ghcr.io/tutlylabs/tutly-browser-runner:NEW \
+  ghcr.io/tutlylabs/tutly-runner-orchestrator:NEW \
+  node --import tsx src/compare.ts 50
+```
+
+It prints one line for each hand-in, without names and code, and a summary: how many are the same, the time before and now, and the most memory. The web app has to be up to date, because it hands out the earlier runs.
+
+A line with `DIFFERENT` names the run. Not every one is a fault of the runner:
+
+- `missing` and `new` tests usually mean that the assignment was changed after the run.
+- A project that loads data from the internet can pass once and fail once. Run it again before looking further.
+- `fails now` with the same tests is what to look at.
+
+After the update, hand in one solution that passes and one that fails, and look at `/health` of the runner.
+
 ## Going back by hand
 
 Run **Roll Back Production** with the service and the version to return to.

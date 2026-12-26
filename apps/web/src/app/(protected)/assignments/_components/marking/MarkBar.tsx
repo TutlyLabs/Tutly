@@ -68,6 +68,10 @@ export function MarkBar(panel: MarkPanelProps) {
               setOpen(false);
               onSave();
             }}
+            onDeleted={() => {
+              setOpen(false);
+              panel.onDeleted();
+            }}
           />
         </SheetContent>
       </Sheet>

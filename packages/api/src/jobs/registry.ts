@@ -10,11 +10,13 @@ import { notifyChatMessage } from "./notify-chat-message";
 import { readSkills } from "./read-skills";
 import { readMissingTestNames } from "./read-test-names";
 import { refreshCodingScore } from "./refresh-coding-score";
+import { runExerciseAgain } from "./run-exercise-again";
 import { sendEmail } from "./send-email";
 import { sendPushes } from "./send-pushes";
 import { sweepNotifications } from "./sweep-notifications";
 import { tellLate } from "./tell-late";
 import { tellMarks } from "./tell-marks";
+import { writeToStudents } from "./write-to-students";
 
 /** Every job a worker can run. Add new ones here, repeating ones included. */
 export const jobs = [
@@ -29,9 +31,11 @@ export const jobs = [
   readMissingTestNames,
   readSkills,
   refreshCodingScore,
+  runExerciseAgain,
   sendEmail,
   sendPushes,
   sweepNotifications,
   tellLate,
   tellMarks,
+  writeToStudents,
 ] as unknown as readonly JobDefinition[];
