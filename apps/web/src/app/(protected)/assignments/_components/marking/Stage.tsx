@@ -21,7 +21,7 @@ import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
 import { CodeText } from "../CodeText";
-import { filesOf, type CodeFile } from "../code";
+import { exerciseFile, filesOf, type CodeFile } from "../code";
 import { webPageOf } from "./web-page";
 
 const ProjectPreview = dynamic(() => import("./ProjectPreview"), {
@@ -41,12 +41,14 @@ export const workInput = (assignmentId: string, submissionId: string) => ({
 
 const isWebPage = (mode: string) => mode === "HTML_CSS_JS";
 const isLink = (mode: string) => mode === "EXTERNAL_LINK";
+const isExercise = (mode: string) => mode === "CODE";
 const hasFiles = ({ mode, hasProject }: Queue["work"]) =>
   isWebPage(mode) ||
   (hasProject && !isLink(mode) && mode !== "WORKSPACE" && mode !== "GIT");
 
 function openAt(work: Queue["work"], item: QueueItem) {
   if (item.link) return item.link;
+  if (isExercise(work.mode)) return `/exercises/solve?id=${work.id}`;
   if (isWebPage(work.mode))
     return `/playgrounds/html-css-js?submissionId=${item.id}`;
   return hasFiles(work) ? `/playgrounds/sandbox?submissionId=${item.id}` : null;
@@ -62,12 +64,17 @@ export function Stage({
 }) {
   const [wanted, setWanted] = useState<View>("page");
   const [isPhone, setPhone] = useState(false);
+  const hasPage = !isExercise(work.mode);
   const tabs = [
-    { name: "page" as const, label: "Page" },
-    ...(hasFiles(work) ? [{ name: "code" as const, label: "Code" }] : []),
+    ...(hasPage ? [{ name: "page" as const, label: "Page" }] : []),
+    ...(hasFiles(work) || !hasPage
+      ? [{ name: "code" as const, label: "Code" }]
+      : []),
     { name: "task" as const, label: "Task" },
   ];
-  const view = tabs.find(({ name }) => name === wanted)?.name ?? "page";
+  const view =
+    tabs.find(({ name }) => name === wanted)?.name ??
+    (hasPage ? "page" : "code");
   const href = openAt(work, item);
   const sizes = [
     { label: "Wide", icon: Monitor, value: false },
@@ -207,7 +214,10 @@ function Files({
       { staleTime: 5 * 60_000 },
     );
   const stored: unknown = data?.submission?.data;
-  const files = useMemo(() => filesOf(stored), [stored]);
+  const files = useMemo(
+    () => (isExercise(work.mode) ? exerciseFile(stored) : filesOf(stored)),
+    [stored, work.mode],
+  );
   const page = useMemo(
     () => (isWebPage(work.mode) ? webPageOf(stored) : null),
     [stored, work.mode],

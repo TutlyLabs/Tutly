@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { submissionMode } from "@tutly/db/browser";
+
 import { refSchema } from "./classroom";
 import { idSchema, paginationSchema } from "./common";
 import { personSchema } from "./home";
@@ -79,7 +81,7 @@ export const markingQueueSchema = z.object({
   work: workRefSchema.extend({
     details: z.string().nullable(),
     detailsJson: z.unknown(),
-    mode: z.string(),
+    mode: z.enum(submissionMode),
     hasProject: z.boolean(),
   }),
   items: z.array(

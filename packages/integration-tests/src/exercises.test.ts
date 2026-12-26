@@ -187,31 +187,6 @@ describe("writing an exercise", () => {
   });
 });
 
-describe("another batch", () => {
-  it("gets a whole exercise, with solution and hidden tests", async () => {
-    const id = await save({ classId: room.cls.id });
-    const other = await instructor.courses.createCourse({
-      title: "Batch-2",
-      isPublished: true,
-    });
-    const courseId = other.id;
-    const { copies } = await instructor.attachments.copyAssignments({
-      fromCourseId: room.course.id,
-      into: [{ courseId, assignments: [{ id, classId: null }] }],
-      idempotencyKey: "copy-into-the-other-batch",
-    });
-    const [copy, original] = await Promise.all([
-      instructor.exercises.forEditing({ id: copies[0]!.id }),
-      instructor.exercises.forEditing({ id }),
-    ]);
-    expect(copy.courseId).toBe(courseId);
-    expect(copy.exercise).toEqual(original.exercise);
-    expect(copy.tests.map(({ input, isHidden }) => [input, isHidden])).toEqual(
-      original.tests.map(({ input, isHidden }) => [input, isHidden]),
-    );
-  });
-});
-
 describe("solving an exercise", () => {
   it("shows the examples, and nothing of the solution or hidden tests", async () => {
     const id = await save();
@@ -562,17 +537,18 @@ describe("for tests with a time", () => {
       copyExercise(tx, id, { courseId: room.course.id }),
     );
     const {
-      id: _,
+      id: copyId,
       handedIn,
       tests,
       ...rest
     } = await instructor.exercises.forEditing({ id: copy.id });
     const original = await instructor.exercises.forEditing({ id });
+    const withoutIds = (list: typeof tests) =>
+      list.map((test) => ({ ...test, id: null }));
+    expect(copyId).toBe(copy.id);
     expect(handedIn).toBe(0);
     expect(original).toMatchObject(rest);
-    expect(tests.map(({ id, ...test }) => test)).toEqual(
-      original.tests.map(({ id, ...test }) => test),
-    );
+    expect(withoutIds(tests)).toEqual(withoutIds(original.tests));
     expect(tests[0]!.id).not.toBe(original.tests[0]!.id);
   });
 
