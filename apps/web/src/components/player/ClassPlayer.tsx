@@ -107,7 +107,9 @@ export function ClassPlayer({
     >
       <div
         className={cn(
-          "relative bg-[#1a1a1a]",
+          "relative",
+          // Drive shows its own pages on white.
+          isDrive ? "bg-panel" : "bg-[#1a1a1a]",
           mode ? "min-h-0 flex-1" : "aspect-video",
         )}
       >
