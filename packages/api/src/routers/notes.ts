@@ -19,7 +19,8 @@ export const notesRouter = createTRPCRouter({
         category: z.nativeEnum(NoteCategory),
         description: z.string().nullable(),
         descriptionJson: z.any().nullable().optional(),
-        tags: z.array(z.string()),
+        /** Left out, they stay as they are. */
+        tags: z.array(z.string()).optional(),
         objectId: z.string(),
         causedObjects: z.record(z.string(), z.string()).optional(),
       }),
@@ -36,7 +37,20 @@ export const notesRouter = createTRPCRouter({
         causedObjects = {},
       } = input;
 
+      const where = { userId_objectId: { userId: currentUserId, objectId } };
       if (!description && !descriptionJson) {
+        if (!tags) {
+          const kept = await ctx.db.notes.findUnique({
+            where,
+            select: { tags: true },
+          });
+          if (kept?.tags.length) {
+            return ctx.db.notes.update({
+              where,
+              data: { description: null, descriptionJson: Prisma.DbNull },
+            });
+          }
+        }
         // Clearing a note that was never persisted is a no-op, not an error.
         await ctx.db.notes.deleteMany({
           where: { userId: currentUserId, objectId },
@@ -44,7 +58,6 @@ export const notesRouter = createTRPCRouter({
         return null;
       }
 
-      const where = { userId_objectId: { userId: currentUserId, objectId } };
       const courseId =
         category === "CLASS"
           ? await countedCourseOf(ctx.db, ctx.session.user, objectId)

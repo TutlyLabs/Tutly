@@ -8,6 +8,7 @@ import { ClassMark } from "@/components/learn/ClassMark";
 import { useHeading } from "@/components/shell/heading";
 import { inLanes } from "@/lib/in-lanes";
 import { capital, dayName } from "@/lib/when";
+import { plural } from "@/lib/plural";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
@@ -184,7 +185,7 @@ function Checked({
         )}
       </div>
       <aside className="flex flex-col gap-4 max-lg:mt-7">
-        <Panel title={isDone ? `${total} recordings` : "Checking"}>
+        <Panel title={isDone ? plural(total, "recording") : "Checking"}>
           {!isDone && (
             <div role="status">
               <Progress value={done} max={total} label="Recordings checked" />

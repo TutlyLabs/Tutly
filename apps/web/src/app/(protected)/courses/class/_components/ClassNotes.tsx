@@ -18,11 +18,6 @@ import { formatBytes } from "@tutly/utils";
 
 import { NoteBar } from "./notes/NoteBar";
 
-interface SavedNote {
-  text: unknown;
-  tags: string[];
-}
-
 /** An editor that was emptied still sends an empty paragraph. */
 const isEmpty = (text: unknown) => {
   const json = JSON.stringify(text ?? "");
@@ -70,10 +65,7 @@ export default function ClassNotes({
       classId={classId}
       courseId={courseId}
       knowsTime={knowsTime}
-      saved={{
-        text: note?.descriptionJson ?? note?.description ?? "",
-        tags: note?.tags ?? [],
-      }}
+      saved={note?.descriptionJson ?? note?.description ?? ""}
     />
   );
 }
@@ -87,16 +79,15 @@ function Editor({
   classId: string;
   courseId: string;
   knowsTime: boolean;
-  saved: SavedNote;
+  saved: unknown;
 }) {
   const player = usePlayer();
   const [editor, setEditor] = useState<TextEditor | null>(null);
   // Left while a file was on its way, it is newer than what the server has.
   const [draft] = useState(
-    () => noteUploads.draftOf(classId) ?? createNoteDraft(saved.text),
+    () => noteUploads.draftOf(classId) ?? createNoteDraft(saved),
   );
   const [initial] = useState(draft.text);
-  const [{ tags }] = useState(saved);
   const update = api.notes.updateNote.useMutation();
   const { mutateAsync } = update;
   const send = useSendToNote(classId, draft);
@@ -108,12 +99,11 @@ function Editor({
           objectId: classId,
           category: "CLASS",
           description: null,
-          descriptionJson: isEmpty(text) && tags.length === 0 ? null : text,
-          tags,
+          descriptionJson: isEmpty(text) ? null : text,
           causedObjects: { classId, courseId },
         }),
       ),
-    [draft, mutateAsync, classId, courseId, tags],
+    [draft, mutateAsync, classId, courseId],
   );
 
   // Leaving the page or the browser tab must not lose the last words.
