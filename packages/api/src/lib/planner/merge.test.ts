@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { clockOf, mergeChange } from "./sync";
+import { clockOf, mergeChange } from "./merge";
+import { todoTable } from "./tables";
 
 const NOW = new Date("2026-12-26T12:00:00Z");
 const clock = clockOf(NOW.getTime(), NOW);
 const ago = (seconds: number) => NOW.getTime() - seconds * 1000;
 
-type Change = Parameters<typeof mergeChange>[1];
+const merge = (
+  stored: ReturnType<typeof mergeChange<typeof todoTable.empty>>,
+  change: Change,
+) => mergeChange(todoTable.empty, stored, change, clock);
+type Change = Parameters<typeof mergeChange<typeof todoTable.empty>>[2];
 const apply = (changes: Change[]) =>
-  changes.reduce<ReturnType<typeof mergeChange>>(
-    (stored, change) => mergeChange(stored, change, clock) ?? stored,
+  changes.reduce<ReturnType<typeof merge>>(
+    (stored, change) => merge(stored, change) ?? stored,
     null,
   );
 
@@ -50,8 +55,7 @@ describe("merging changes of several devices", () => {
 
   it("does nothing the second time", () => {
     const stored = apply(changes);
-    for (const change of changes)
-      expect(mergeChange(stored, change, clock)).toBeNull();
+    for (const change of changes) expect(merge(stored, change)).toBeNull();
   });
 });
 

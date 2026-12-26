@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCaller, createTRPCContext } from "@tutly/api";
-import { forgetDeleted } from "@tutly/api/lib/planner/sync";
+import { forgetDeleted } from "@tutly/api/lib/planner/tables";
 import { enrichSession } from "@tutly/auth/enrich-session";
 import { db } from "@tutly/db";
 
@@ -29,9 +29,8 @@ import {
 import { as } from "./harness/session";
 
 type Room = Awaited<ReturnType<typeof createRoom>>;
-type Change = Parameters<
-  Awaited<ReturnType<typeof as>>["planner"]["sync"]
->[0]["changes"][number];
+type Request = Parameters<Awaited<ReturnType<typeof as>>["planner"]["sync"]>[0];
+type Change = NonNullable<Request["todos"]>[number];
 
 let room: Room;
 beforeEach(async () => {
@@ -45,14 +44,21 @@ function deviceOf(user: TestUser, clockOffset = 0) {
   let cursor: string | null = null;
   const clock = () => Date.now() + clockOffset;
   return {
-    change: (id: string, set: Change["set"]): Change => ({
+    change: <Set extends object>(id: string, set: Set) => ({
       id,
       set,
       at: Object.fromEntries(Object.keys(set).map((key) => [key, clock()])),
     }),
-    sync: async (...changes: Change[]) => {
+    async sync(...todos: Change[]) {
+      return this.syncAll({ todos });
+    },
+    async syncAll(changes: Omit<Request, "cursor" | "sentAt">) {
       const { planner } = await as(user);
-      const answer = await planner.sync({ cursor, sentAt: clock(), changes });
+      const answer = await planner.sync({
+        cursor,
+        sentAt: clock(),
+        ...changes,
+      });
       cursor = answer.cursor;
       return answer;
     },
@@ -254,7 +260,7 @@ describe("the owner of a plan", () => {
           authMethod,
         }),
       );
-    const nothing = { cursor: null, sentAt: NOW.getTime(), changes: [] };
+    const nothing = { cursor: null, sentAt: NOW.getTime() };
     const owner = await callAs({ impersonatedBy: null });
     await owner.planner.sync(nothing);
     for (const caller of [

@@ -13,7 +13,7 @@ import { api } from "@/trpc/react";
 
 import type { PlannerStorage } from "./storage";
 import type { Plan, PlannerStore } from "./store";
-import type { Change, CourseWork } from "./types";
+import type { Changes, CourseWork } from "./types";
 import { forgetPlans, storageOf } from "./storage";
 import { createPlannerStore } from "./store";
 
@@ -94,7 +94,7 @@ function usePlanner(): Planner {
   return planner;
 }
 
-export function usePlan(): Plan & { change: (changes: Change[]) => void } {
+export function usePlan(): Plan & { change: (changes: Changes) => void } {
   const { store } = usePlanner();
   const plan = useSyncExternalStore(store.subscribe, store.getPlan);
   return useMemo(() => ({ ...plan, change: store.change }), [plan, store]);

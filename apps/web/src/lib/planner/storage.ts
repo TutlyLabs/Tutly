@@ -1,7 +1,7 @@
 import SuperJSON from "superjson";
 
 import type { Unsent } from "./outbox";
-import type { CourseWork, Todo } from "./types";
+import type { CourseWork, Kind, SyncAnswer } from "./types";
 
 /*
  * localStorage, because it is written before the next line runs. A tab that is
@@ -11,10 +11,8 @@ import type { CourseWork, Todo } from "./types";
 
 const PREFIX = "tutly:plan:";
 
-interface Known {
-  cursor: string;
-  todos: Todo[];
-}
+/** What the server knows, up to `cursor`. */
+export type Known = Omit<SyncAnswer, "isAll">;
 
 const deviceStorage = () => localStorage;
 
@@ -61,21 +59,25 @@ export function storageOf(userId: string, storage = deviceStorage) {
     readKnown: () => read<Known>(known),
     writeKnown: (value: Known) => write(known, value),
 
-    readUnsent: () =>
-      new Map(
-        keysWith(unsentPrefix).flatMap((key): [string, Unsent][] => {
-          const value = read<Unsent>(key);
-          return value ? [[key.slice(unsentPrefix.length), value]] : [];
+    readUnsent<K extends Kind>(kind: K): Map<string, Unsent<K>> {
+      const prefix = `${unsentPrefix}${kind}:`;
+      return new Map(
+        keysWith(prefix).flatMap((key): [string, Unsent<K>][] => {
+          const value = read<Unsent<K>>(key);
+          return value ? [[key.slice(prefix.length), value]] : [];
         }),
-      ),
-    readUnsentOf: (id: string) => read<Unsent>(unsentPrefix + id) ?? undefined,
-    writeUnsent(id: string, value: Unsent | undefined) {
-      if (!value) return remove(unsentPrefix + id);
-      if (write(unsentPrefix + id, value)) return;
+      );
+    },
+    readUnsentOf: <K extends Kind>(kind: K, id: string) =>
+      read<Unsent<K>>(`${unsentPrefix}${kind}:${id}`) ?? undefined,
+    writeUnsent(kind: Kind, id: string, value: Unsent | undefined) {
+      const key = `${unsentPrefix}${kind}:${id}`;
+      if (!value) return remove(key);
+      if (write(key, value)) return;
       // Full: the lists can be fetched again, this cannot.
       remove(known);
       remove(work);
-      write(unsentPrefix + id, value);
+      write(key, value);
     },
 
     readWork: () => read<CourseWork>(work) ?? undefined,

@@ -11,18 +11,27 @@ afterEach(() => void vi.useRealTimers());
 const refusal = (code: string) =>
   Object.assign(new Error(code), { data: { code } });
 
+const answer = (more: Partial<SyncAnswer> = {}): SyncAnswer => ({
+  cursor: "9",
+  isAll: false,
+  todos: [],
+  trackers: [],
+  entries: [],
+  ...more,
+});
+
 /** A server that takes every change. */
 function setup() {
   const server = new Map<string, Todo>();
   let revision = 0;
   const send = vi.fn((request: SyncRequest): Promise<SyncAnswer> => {
-    const todos = request.changes.map(({ id, set }) => {
+    const todos = request.todos!.map(({ id, set }) => {
       const next = { ...(server.get(id) ?? todo({ id })), ...set } as Todo;
       server.set(id, next);
       return next;
     });
     revision += 1;
-    return Promise.resolve({ cursor: `${revision}`, isAll: false, todos });
+    return Promise.resolve(answer({ cursor: `${revision}`, todos }));
   });
   const area = memoryStorage();
   const open = () =>
@@ -43,7 +52,7 @@ describe("a change", () => {
     const store = open();
     const listener = vi.fn();
     store.subscribe(listener);
-    store.change(add("a"));
+    store.change({ todos: add("a") });
     expect(titles(store)).toEqual(["a"]);
     expect(store.getPlan()).toMatchObject({ isReady: false, unsent: 1 });
     expect(listener).toHaveBeenCalledTimes(1);
@@ -55,7 +64,7 @@ describe("a change", () => {
 
   it("survives a tab that is closed right after it", async () => {
     const { open, server } = setup();
-    open().change(add("a"));
+    open().change({ todos: add("a") });
     const next = open();
     expect(titles(next)).toEqual(["a"]);
     await next.sync();
@@ -66,18 +75,18 @@ describe("a change", () => {
     const { open, send, server } = setup();
     const store = open();
     send.mockRejectedValue(new TypeError("Failed to fetch"));
-    store.change(add("a"));
+    store.change({ todos: add("a") });
     await vi.advanceTimersByTimeAsync(10 * 60_000);
-    store.change(add("b"));
+    store.change({ todos: add("b") });
     expect(store.getPlan()).toMatchObject({ isOffline: true, unsent: 2 });
     expect(titles(store)).toEqual(["a", "b"]);
     // About once a minute, not a storm.
     expect(send.mock.calls.length).toBeLessThan(20);
 
     send.mockReset();
-    send.mockImplementation(({ changes }) => {
-      changes.forEach(({ id }) => server.set(id, todo({ id })));
-      return Promise.resolve({ cursor: "9", isAll: false, todos: [] });
+    send.mockImplementation(({ todos }) => {
+      todos!.forEach(({ id }) => server.set(id, todo({ id })));
+      return Promise.resolve(answer());
     });
     await store.sync();
     expect([...server.keys()]).toEqual(["a", "b"]);
@@ -87,17 +96,17 @@ describe("a change", () => {
   it("is not lost when it comes while another is on its way", async () => {
     const { open, send, server } = setup();
     const store = open();
-    store.change(add("a"));
-    let answer: () => void = () => undefined;
+    store.change({ todos: add("a") });
+    let finish: () => void = () => undefined;
     const slow = send.getMockImplementation()!;
     send.mockImplementationOnce(async (request) => {
-      await new Promise<void>((resolve) => (answer = resolve));
+      await new Promise<void>((resolve) => (finish = resolve));
       return slow(request);
     });
     const syncing = store.sync();
     await vi.advanceTimersByTimeAsync(10);
-    store.change([{ id: "a", set: { title: "newer" } }]);
-    answer();
+    store.change({ todos: [{ id: "a", set: { title: "newer" } }] });
+    finish();
     await syncing;
     expect(titles(store)).toEqual(["newer"]);
     expect(server.get("a")?.title).toBe("newer");
@@ -108,11 +117,11 @@ describe("a change", () => {
     const store = open();
     const accept = send.getMockImplementation()!;
     send.mockImplementation((request) =>
-      request.changes.some(({ id }) => id === "bad")
+      request.todos!.some(({ id }) => id === "bad")
         ? Promise.reject(refusal("BAD_REQUEST"))
         : accept(request),
     );
-    store.change([...add("a"), ...add("bad"), ...add("b")]);
+    store.change({ todos: [...add("a"), ...add("bad"), ...add("b")] });
     await store.sync();
     expect([...server.keys()]).toEqual(["a", "b"]);
     expect(titles(store).sort()).toEqual(["a", "b", "bad"]);
@@ -129,11 +138,13 @@ describe("the plan", () => {
     const { open, send } = setup();
     const store = open();
     expect(store.getPlan().isReady).toBe(false);
-    send.mockResolvedValueOnce({
-      cursor: "1",
-      isAll: true,
-      todos: [todo({ title: "Kept", doneAt: new Date("2026-12-26") })],
-    });
+    send.mockResolvedValueOnce(
+      answer({
+        cursor: "1",
+        isAll: true,
+        todos: [todo({ title: "Kept", doneAt: new Date("2026-12-26") })],
+      }),
+    );
     await store.sync();
     const next = open();
     expect(next.getPlan()).toMatchObject({
@@ -147,14 +158,14 @@ describe("the plan", () => {
   it("forgets what the server no longer has, but nothing unsent", async () => {
     const { open, send } = setup();
     const store = open();
-    store.change(add("a"));
+    store.change({ todos: add("a") });
     await store.sync();
     send.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    store.change(add("unsent"));
+    store.change({ todos: add("unsent") });
     await store.sync();
-    send.mockResolvedValueOnce({ cursor: "9", isAll: true, todos: [] });
+    send.mockResolvedValueOnce(answer({ isAll: true }));
     const syncing = store.sync();
-    store.change(add("just now"));
+    store.change({ todos: add("just now") });
     await syncing;
     expect(titles(store)).not.toContain("a");
     expect(titles(store)).toContain("just now");
@@ -164,16 +175,16 @@ describe("the plan", () => {
     const { open, area, send } = setup();
     const [one, two] = [open(), open()];
     const keys = () => Object.keys(area);
-    one.change(add("a"));
+    one.change({ todos: add("a") });
     keys().forEach((key) => two.hear(key));
     expect(titles(two)).toEqual(["a"]);
-    two.change([{ id: "a", set: { note: "from two" } }]);
+    two.change({ todos: [{ id: "a", set: { note: "from two" } }] });
     keys().forEach((key) => one.hear(key));
     expect(one.getPlan().todos).toMatchObject([
       { title: "a", note: "from two" },
     ]);
     await one.sync();
-    expect(send.mock.lastCall?.[0].changes).toMatchObject([
+    expect(send.mock.lastCall?.[0].todos).toMatchObject([
       { set: { title: "a", note: "from two" } },
     ]);
   });
@@ -196,8 +207,8 @@ describe("the plan", () => {
       }),
       send,
     );
-    store.change(add("a"));
-    store.change([{ id: "a", set: { note: "b" } }]);
+    store.change({ todos: add("a") });
+    store.change({ todos: [{ id: "a", set: { note: "b" } }] });
     expect(store.getPlan().todos).toMatchObject([{ title: "a", note: "b" }]);
     await store.sync();
     expect(store.getPlan().unsent).toBe(0);

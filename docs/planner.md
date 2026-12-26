@@ -5,8 +5,10 @@ What students plan for themselves.
 ## Who sees it
 
 Only the owner. `routers/planner.ts` refuses an admin who is signed in as the
-student, API keys and connected apps. Do not read `Todo` in any other router,
-report, search or job, not even as a number.
+student, API keys and connected apps. Do not read `Todo`, `Tracker` or
+`TrackerEntry` in any other router, report, search or job, not even as a number.
+The only exception is `planner.shared`: the list of a tracker behind a link, with a
+first name and without anything that was done.
 
 ## Todos
 
@@ -30,6 +32,23 @@ report, search or job, not even as a number.
 | `due`      | when it has to be done                                                 |
 | `parentId` | it is a step of another todo                                           |
 | `repeat`   | see `nextDay` in `@tutly/utils/planner`. The device makes the next one |
+
+## Trackers
+
+| `kind`   | For                                 | A day is done when     |
+| -------- | ----------------------------------- | ---------------------- |
+| `LIST`   | problems, chapters: `items` to tick | `perDay` items, if set |
+| `AMOUNT` | minutes, pages                      | `perDay` of the unit   |
+| `DAILY`  | every day, yes or no                | ticked                 |
+
+What was done are rows of `TrackerEntry`, never a number that is counted up. So two
+devices and the timer can add at once. A tick has the id `<tracker>:<item>`, a yes
+`<tracker>:<day>`, and everything else an id of its own.
+
+Todos, trackers and entries go through the same sync (`lib/planner/tables.ts`).
+
+A shared tracker is copied when somebody takes it. Later changes do not reach the
+copy.
 
 ## Course work
 

@@ -4,13 +4,17 @@ import { isDayKey } from "@tutly/utils/engagement";
 
 import { personSchema } from "./home";
 
-export const TODO_LIMITS = {
+export const PLAN_LIMITS = {
   title: 500,
   note: 10_000,
   /** Of one request; a device sends the rest in the next one. */
   changes: 200,
-  /** Open ones of one student. */
-  open: 3000,
+  /** Of one student. */
+  openTodos: 3000,
+  trackers: 200,
+  entries: 40_000,
+  /** Of one list. */
+  items: 1000,
   doneDays: 60,
   deletedDays: 60,
 } as const;
@@ -33,13 +37,21 @@ export const repeatSchema = z.object({
   until: daySchema.optional(),
 });
 
-const todoId = z.string().regex(/^[\w:.~-]{1,100}$/, "Not an id");
+const planId = z.string().regex(/^[\w:.~-]{1,100}$/, "Not an id");
+
+/** What a device changed: fields, and when, by the clock of the device. */
+const changeOf = <T extends z.ZodRawShape>(fields: z.ZodObject<T>) =>
+  z.object({
+    id: z.string().regex(/^[\w:.~-]{1,200}$/, "Not an id"),
+    set: fields.partial(),
+    at: z.record(z.string().max(40), instant),
+  });
 
 /** What a device may change. Each field is merged on its own. */
 export const todoFieldsSchema = z.object({
-  parentId: todoId.nullable(),
-  title: z.string().max(TODO_LIMITS.title),
-  note: z.string().max(TODO_LIMITS.note),
+  parentId: planId.nullable(),
+  title: z.string().max(PLAN_LIMITS.title),
+  note: z.string().max(PLAN_LIMITS.note),
   day: daySchema.nullable(),
   time: timeSchema.nullable(),
   due: dueSchema.nullable(),
@@ -56,38 +68,90 @@ export const todoFieldsSchema = z.object({
 });
 
 export type TodoFields = z.infer<typeof todoFieldsSchema>;
-export const todoFieldNames = todoFieldsSchema.keyof().options;
-
-export const todoChangeSchema = z.object({
-  id: todoId,
-  set: todoFieldsSchema.partial(),
-  /** When each field was changed, by the clock of the device. */
-  at: z.partialRecord(todoFieldsSchema.keyof(), instant),
-});
-
-export type TodoChange = z.infer<typeof todoChangeSchema>;
 
 export const todoSchema = todoFieldsSchema.extend({
   id: z.string(),
   createdAt: z.date(),
 });
-
 export type Todo = z.infer<typeof todoSchema>;
+
+export const trackerItemSchema = z.object({
+  id: planId,
+  title: z.string().min(1).max(PLAN_LIMITS.title),
+  group: z.string().max(200).nullable(),
+  link: z
+    .url({ protocol: /^https?$/ })
+    .max(2048)
+    .nullable(),
+});
+export type TrackerItem = z.infer<typeof trackerItemSchema>;
+
+export const trackerFieldsSchema = z.object({
+  title: z.string().max(PLAN_LIMITS.title),
+  icon: z.string().regex(/^[a-z0-9-]{1,40}$/, "Not an icon"),
+  kind: z.enum(["LIST", "AMOUNT", "DAILY"]),
+  unit: z.string().max(30),
+  perDay: z.number().int().min(1).max(10_000).nullable(),
+  until: daySchema.nullable(),
+  untilName: z.string().max(100),
+  items: z.array(trackerItemSchema).max(PLAN_LIMITS.items),
+  order: z.number(),
+  finishedAt: z.date().nullable(),
+  deletedAt: z.date().nullable(),
+});
+export type TrackerFields = z.infer<typeof trackerFieldsSchema>;
+
+export const trackerSchema = trackerFieldsSchema.extend({
+  id: z.string(),
+  createdAt: z.date(),
+});
+
+export const trackerEntryFieldsSchema = z.object({
+  trackerId: planId,
+  itemId: planId.nullable(),
+  day: daySchema,
+  amount: z.number().int().min(0).max(100_000),
+  note: z.string().max(PLAN_LIMITS.note),
+  deletedAt: z.date().nullable(),
+});
+export type TrackerEntryFields = z.infer<typeof trackerEntryFieldsSchema>;
+
+export const trackerEntrySchema = trackerEntryFieldsSchema.extend({
+  id: z.string(),
+  createdAt: z.date(),
+});
+
+const changesOf = <T extends z.ZodRawShape>(fields: z.ZodObject<T>) =>
+  z.array(changeOf(fields)).max(PLAN_LIMITS.changes).default([]);
 
 export const syncInputSchema = z.object({
   /** From the last answer. Without it, everything is sent. */
   cursor: z.string().max(40).nullable(),
   /** The clock of the device now, to correct the times of the changes. */
   sentAt: instant,
-  changes: z.array(todoChangeSchema).max(TODO_LIMITS.changes),
+  todos: changesOf(todoFieldsSchema),
+  trackers: changesOf(trackerFieldsSchema),
+  entries: changesOf(trackerEntryFieldsSchema),
 });
+export type SyncInput = z.infer<typeof syncInputSchema>;
 
 export const syncOutputSchema = z.object({
   cursor: z.string(),
-  /** `todos` is all there is: forget the others. */
+  /** This is all there is: forget the others. */
   isAll: z.boolean(),
   todos: z.array(todoSchema),
+  trackers: z.array(trackerSchema),
+  entries: z.array(trackerEntrySchema),
 });
+
+/** A list behind a link: what is to be done, and nothing about who did what. */
+export const sharedTrackerSchema = trackerFieldsSchema
+  .pick({ title: true, icon: true, kind: true, unit: true, perDay: true })
+  .extend({
+    items: z.array(trackerItemSchema),
+    sharedBy: z.string(),
+  });
+export type SharedTracker = z.infer<typeof sharedTrackerSchema>;
 
 export const courseWorkSchema = z.object({
   /** What matters now, what is planned, and what was done lately. */
