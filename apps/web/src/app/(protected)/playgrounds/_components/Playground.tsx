@@ -12,8 +12,9 @@ import { HTML_STARTER } from "@tutly/utils/playground-starter";
 
 import { useBundlerUrl } from "@/hooks/use-bundler-url";
 import type { SessionUser } from "@/lib/auth";
+import type { DraftPlace } from "@/lib/drafts/place";
 
-import { type DraftPlace, DraftProvider } from "./drafts/DraftProvider";
+import { DraftProvider } from "./drafts/DraftProvider";
 import { DraftStatus } from "./drafts/DraftStatus";
 import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
