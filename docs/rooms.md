@@ -52,8 +52,20 @@ even when the room is gone, and are forgotten 90 days after the college decided.
 Two people can report each other when they were in a room at the same time, also after one
 of them left or was taken out, for 30 days. When somebody goes, an entry in the chat that
 no page shows keeps from when to when they were there (`lib/rooms/stays.ts`). `rooms.past`
-lists the rooms a person is no longer in, and `rooms.met` the people there. To everybody
-else such a room does not exist.
+lists the rooms a person is no longer in, found by `Room.goneIds`, and `rooms.met` the
+people there. To everybody else such a room does not exist. "Report" stands in the message
+somebody sees right after they were taken out, and in their list of rooms.
+
+## The pages
+
+`/rooms` is the list, `/rooms/room?id=…` one room, and `/r/<key>` the link that is sent. The
+page of the link says nothing about the room; who is signed in goes on to
+`/rooms/shared?key=…`, where the name and the friends are.
+
+Opening a room is sitting down. The seat is kept on the device (`lib/rooms/seat.ts`), so it
+holds on every page and after a reload, until somebody leaves. `RoomProvider` starts the
+own timer once for each round, for the thing chosen in the room. After that the own timer
+is the usual one: it runs without a connection, and pausing it is a break of one's own.
 
 ## Live
 
@@ -65,7 +77,8 @@ enough for one server. After a lost connection every page asks for everything.
 Being connected is what shows the others that somebody is there. Each server renews the
 seats of all its open pages with one statement a minute. A seat counts as empty after two
 and a half minutes, or as long as the own timer runs. A page connects again every 15
-minutes, which checks its session again, and at once when its server stops.
+minutes, which checks its session again, and at once when its server stops. One person has
+at most five lines open on a server; the oldest gives way.
 
 What it costs, counted in `rooms-live.test.ts`:
 
