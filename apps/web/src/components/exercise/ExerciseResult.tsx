@@ -595,21 +595,6 @@ export function ExerciseResult({
     );
 
   const total = exercise.examples.length;
-  // In a test nothing is handed in here: the code counts when the test ends.
-  const isTest = exercise.endsAt !== null;
-  const { hiddenTests: hidden } = exercise;
-  if (isTest && exercise.results === "none")
-    return (
-      <>
-        <Head title={done ? "It ran" : "Not run yet"} aside={time}>
-          {tabs}
-        </Head>
-        <Says title="How many tests pass is shown after the test">
-          Your code is saved while you write, and what stands there at the end
-          counts.
-        </Says>
-      </>
-    );
   const passed =
     done?.result.results.filter(({ outcome }) => outcome === "PASSED").length ??
     0;
@@ -619,17 +604,12 @@ export function ExerciseResult({
         <Head title={passWords(passed, total)} aside={time}>
           {tabs}
         </Head>
-        <Good
-          of={done.result}
-          title={isTest ? "These tests pass" : "Ready to hand in"}
-        >
-          {hidden > 0 &&
-            `${hidden} more ${hidden === 1 ? "test runs" : "tests run"} ${isTest ? "at the end" : "then"}. `}
-          {isTest
-            ? "What stands in the editor then counts."
-            : exercise.maxAttempts === null
-              ? "You can hand in as often as you like."
-              : attemptsLeft(exercise)}
+        <Good of={done.result} title="Ready to hand in">
+          {exercise.hiddenTests > 0 &&
+            `${exercise.hiddenTests} more ${exercise.hiddenTests === 1 ? "test runs" : "tests run"} then. `}
+          {exercise.maxAttempts === null
+            ? "You can hand in as often as you like."
+            : attemptsLeft(exercise)}
         </Good>
       </>
     );
@@ -649,9 +629,7 @@ export function ExerciseResult({
       </Head>
       {total === 0 ? (
         <Says title="Try it with your own input">
-          {isTest
-            ? `The ${hidden} hidden tests run at the end, with what stands in the editor then.`
-            : `Handing in runs the ${hidden} hidden tests.`}
+          Handing in runs the {exercise.hiddenTests} hidden tests.
         </Says>
       ) : (
         <Tests
