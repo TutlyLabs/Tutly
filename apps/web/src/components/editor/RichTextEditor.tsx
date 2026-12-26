@@ -31,6 +31,7 @@ import {
 
 // --- Tiptap Node ---
 import { ImageUploadNode } from "@/components/tiptap-node/image-upload-node/image-upload-node-extension";
+import { CodeWithCopy } from "@/components/tiptap-node/code-block-node/code-with-copy";
 import { HorizontalRule } from "@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension";
 import { ImageResize } from "@/components/tiptap-node/image-resize";
 import { NoteFileBlock } from "@/components/tiptap-node/note-file-node/note-file-node-extension";
@@ -78,6 +79,7 @@ import { useCursorVisibility } from "@/hooks/use-cursor-visibility";
 // --- Lib ---
 import { fromSaved } from "@/lib/note-files";
 import { htmlOfOldText } from "@/lib/old-text";
+import { useLook } from "@/lib/use-look";
 import {
   useImageUploadNodeManager,
   useTiptapFileUpload,
@@ -258,6 +260,7 @@ export default function RichTextEditor({
     return { initialContent: htmlOfOldText(initialValue), isOldText: true };
   }, [initialValue]);
 
+  const isNew = useLook() === "new";
   const isMobile = useIsMobile();
   const { height: windowHeight } = useWindowSize();
   const [mobileView, setMobileView] = React.useState<
@@ -300,12 +303,14 @@ export default function RichTextEditor({
     },
     extensions: [
       StarterKit.configure({
+        ...(isNew && { codeBlock: false }),
         horizontalRule: false,
         link: {
           openOnClick: false,
           enableClickSelection: true,
         },
       }),
+      ...(isNew ? [CodeWithCopy] : []),
       HorizontalRule,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TaskList,
