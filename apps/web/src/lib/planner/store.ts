@@ -157,9 +157,9 @@ export function createPlannerStore(
     } as SyncRequest);
     const { isAll } = answer;
     known = {
-      todos: withAnswer(known.todos, answer.todos, isAll),
-      trackers: withAnswer(known.trackers, answer.trackers, isAll),
-      entries: withAnswer(known.entries, answer.entries, isAll),
+      todos: withAnswer<"todos">(known.todos, answer.todos, isAll),
+      trackers: withAnswer<"trackers">(known.trackers, answer.trackers, isAll),
+      entries: withAnswer<"entries">(known.entries, answer.entries, isAll),
     };
     cursor = answer.cursor;
     const changed = KINDS.filter(
