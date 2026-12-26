@@ -25,16 +25,20 @@ interface Explained {
   explanation?: string;
 }
 
+interface Choice<K> {
+  kind: K;
+  body: { options: Option[] };
+  /** Of a single choice with several, each one alone is right. */
+  answer: Explained & { right: string[] };
+}
+
 /**
  * `text` is Markdown. A blank is written as three underscores or more, and the
  * code of an `OUTPUT` question stands in a code block.
  */
 export type QuestionContent = { text: string } & (
-  | {
-      kind: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
-      body: { options: Option[] };
-      answer: Explained & { right: string[] };
-    }
+  | Choice<"SINGLE_CHOICE">
+  | Choice<"MULTIPLE_CHOICE">
   | {
       kind: "BLANKS";
       body: Record<string, never>;
@@ -164,8 +168,6 @@ export function questionProblems(question: QuestionContent): string[] {
       if (right.length === 0) problems.push("No right answer is given");
       else if (right.some((id) => !options.some((option) => option.id === id)))
         problems.push("The right answer is not one of the options");
-      else if (question.kind === "SINGLE_CHOICE" && right.length > 1)
-        problems.push("Only one option can be right");
       break;
     }
     case "BLANKS": {
@@ -211,7 +213,7 @@ export function questionProblems(question: QuestionContent): string[] {
 const tidy = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** Equal for questions that ask the same, whatever the order of the options. */
-export function questionSignature(question: QuestionContent): string {
+function signatureOf(question: QuestionContent): string {
   const { body } = question;
   const parts =
     "options" in body
@@ -220,4 +222,23 @@ export function questionSignature(question: QuestionContent): string {
         ? [...body.left, ...body.right].map((entry) => tidy(entry.text)).sort()
         : [];
   return JSON.stringify([question.kind, tidy(question.text), ...parts]);
+}
+
+/** A short name for a question, to find the same one again in a large bank. */
+export function fingerprintOf(question: QuestionContent): string {
+  const text = signatureOf(question);
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a =
+    Math.imul(a ^ (a >>> 16), 2246822507) ^
+    Math.imul(b ^ (b >>> 13), 3266489909);
+  b =
+    Math.imul(b ^ (b >>> 16), 2246822507) ^
+    Math.imul(a ^ (a >>> 13), 3266489909);
+  const hex = (part: number) => (part >>> 0).toString(16).padStart(8, "0");
+  return hex(a) + hex(b);
 }

@@ -3,7 +3,7 @@ import type { Entered, OpenPaper } from "@tutly/api/lib/papers/write";
 import type { Prisma } from "@tutly/db";
 import type { Paper, QuestionContent } from "@tutly/utils/papers";
 import { db } from "@tutly/db";
-import { EMPTY_PAPER, questionSignature } from "@tutly/utils/papers";
+import { EMPTY_PAPER, fingerprintOf } from "@tutly/utils/papers";
 
 import type { Classroom } from "./factories";
 import { uid } from "./factories";
@@ -89,7 +89,7 @@ export async function createQuestions(
     text: content.text,
     body: content.body as Prisma.InputJsonValue,
     answer: content.answer as Prisma.InputJsonValue,
-    fingerprint: questionSignature(content),
+    fingerprint: fingerprintOf(content),
   }));
   await db.question.createMany({ data: rows });
   return rows.map((row) => row.id);

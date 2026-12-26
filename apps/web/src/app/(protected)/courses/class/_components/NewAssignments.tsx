@@ -35,7 +35,7 @@ import { api } from "@/trpc/react";
 import { DueDateChoices } from "./DueDateChoices";
 
 // Tests and coding exercises are made on pages of their own.
-type AssignmentType = Exclude<attachmentType, "TEST">;
+type AssignmentType = Exclude<attachmentType, "TEST" | "PRACTICE">;
 type AssignmentMode = Exclude<submissionMode, "CODE">;
 
 const formSchema = z.object({
