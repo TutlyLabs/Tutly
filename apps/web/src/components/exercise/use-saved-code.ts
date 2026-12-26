@@ -163,6 +163,7 @@ export function useSavedCode(
     },
     /** Before handing in, so nothing newer is on the way. */
     flush: saver.flush,
+    settle: saver.settle,
     keepMine: () => {
       const { language, codes } = latest.current;
       saver.continueFrom(newer, { language, codes });

@@ -21,6 +21,10 @@ const PAUSE_MS = 1200;
 /** The server refuses two saves within two seconds. */
 const APART_MS = 2500;
 const RETRY_MS = 6000;
+/** Between two tries of somebody who waits for it. */
+const SOON_MS = 800;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The time of a test is over. The page around it says so. */
 const isRefused = (error: unknown) =>
@@ -91,6 +95,21 @@ export function createSaver({
     },
     /** At once, for leaving the page or handing in. */
     flush,
+    /**
+     * Waits until everything has arrived. False when it has not within this
+     * time, or cannot any more.
+     */
+    async settle(withinMs = 8000): Promise<boolean> {
+      const until = Date.now() + withinMs;
+      for (;;) {
+        const early = savedAt + APART_MS - Date.now();
+        if (next && early > 0) await pause(early);
+        await flush();
+        if (!next && !running) return true;
+        if (isStopped || Date.now() >= until) return false;
+        await pause(SOON_MS);
+      }
+    },
     /** Goes on from another version: over it, or after loading it. */
     continueFrom(newer: number | null, snapshot: Snapshot | null) {
       version = newer;

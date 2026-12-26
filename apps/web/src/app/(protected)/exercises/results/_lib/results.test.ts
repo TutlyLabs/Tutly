@@ -7,7 +7,7 @@ import {
   isIn,
   marksRows,
   missingText,
-  namesOf,
+  testWords,
   whenWords,
   type Failing,
   type Group,
@@ -132,11 +132,9 @@ it("gives every student a line in the file, also without a mark", () => {
   ]);
 });
 
-it("names a few people, and counts the rest", () => {
-  const people = ["Asha", "Bilal", "Chitra", "Dev"].map((name) => ({ name }));
-  expect(namesOf(people.slice(0, 2))).toBe("Asha and Bilal");
-  expect(namesOf(people.slice(0, 3))).toBe("Asha, Bilal and Chitra");
-  expect(namesOf(people)).toBe("Asha, Bilal and 2 more");
+it("calls the end of a test the same everywhere", () => {
+  expect(testWords(9, "WRONG_OUTPUT")).toBe("Test 9: wrong output");
+  expect(testWords(2, "PASSED")).toBe("Test 2: passes");
 });
 
 it("gives the time only for today", () => {

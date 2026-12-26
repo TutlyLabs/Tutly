@@ -323,6 +323,9 @@ const short = (text: string) => {
   return !line ? "nothing" : line.length > 40 ? `${line.slice(0, 40)}…` : line;
 };
 
+const NEEDS_TABLES =
+  "Students need one test they can see. It shows them the tables.";
+
 /** Why it cannot be published yet. `null`: it can. */
 export function whatIsMissing(
   form: Form,
@@ -340,6 +343,11 @@ export function whatIsMissing(
   if (hasProblem) return "Your solution does not start yet.";
   const wanted = states.filter(({ kind }) => kind !== "empty");
   if (wanted.length === 0) return "Add a test first.";
+  if (
+    form.kind === "SQL" &&
+    form.tests.every((test, i) => test.isHidden || states[i]?.kind === "empty")
+  )
+    return NEEDS_TABLES;
   const bad = states.findIndex(({ kind }) => kind === "problem");
   if (bad >= 0) return `Look at test ${bad + 1} first.`;
   if (states.some(({ kind }) => kind === "open"))

@@ -146,6 +146,44 @@ describe("a coding exercise in a test", () => {
     });
   });
 
+  it("keeps the rows of a query back when results come later", async () => {
+    const { testId, exerciseId, input } = await newTest();
+    const { id: query } = await teacher.exercises.save({
+      courseId: room.course.id,
+      title: "All names",
+      exercise: { kind: "SQL", languages: ["sql"] },
+      tests: [
+        {
+          input: "CREATE TABLE people (name TEXT);",
+          expected: { columns: ["name"], rows: [["Asha"]] },
+          isHidden: false,
+          points: 1,
+        },
+      ],
+    });
+    const { id: queryId } = await teacher.papers.addExercise({
+      testId,
+      exerciseId: query,
+    });
+    input.paper.exerciseResults = "none";
+    input.paper.parts[0]!.items.push({
+      id: "query",
+      exercise: queryId,
+      points: 100,
+    });
+    await teacher.papers.saveTest({ ...input, testId, opensAt: fromNow(-5) });
+    await enter(testId);
+
+    const { examples } = await student.exercises.open({ id: queryId });
+    expect(examples[0]).toMatchObject({
+      input: "CREATE TABLE people (name TEXT);",
+    });
+    expect(examples[0]!.expected).toBeUndefined();
+    // The answer of this one stands in the text.
+    const sum = await student.exercises.open({ id: exerciseId });
+    expect(sum.examples[0]!.expected).toBe("3\n");
+  });
+
   it("counts what stands in the editor at the end", async () => {
     const { testId, exerciseId } = await newTest();
     const { questions, sittingId } = await enter(testId);

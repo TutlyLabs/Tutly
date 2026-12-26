@@ -7,6 +7,7 @@ import { readTables, type NamedTable } from "@/lib/code-runner";
 import { capital } from "@/lib/when";
 import { LANGUAGES, type Language } from "@tutly/utils/code-run";
 import { Parts } from "@tutly/ui/parts";
+import { cn } from "@tutly/utils";
 
 import { namedInput, TableView, TextBox, CODE_TEXT } from "./boxes";
 import { isRichText, RichText } from "./RichText";
@@ -46,31 +47,38 @@ function Tables({ setup }: { setup: string }) {
 export function ExerciseText({
   exercise,
   language,
+  intro,
 }: {
   exercise: OpenedExercise;
   language: Language;
+  /** Above the title, instead of the facts below it. */
+  intro?: React.ReactNode;
 }) {
   const { kind, examples, signature, difficulty, topics } = exercise;
   const limit = exercise.limits[language];
-  const [first] = examples;
   return (
     <article className="leading-[1.6]">
-      <h1 className="text-title">{exercise.title}</h1>
-      <Parts className="text-muted-foreground mt-0.75 mb-3.5 text-[0.90625rem]">
-        {difficulty && capital(difficulty.toLowerCase())}
-        {kind === "SQL" && "SQL"}
-        {topics.map((topic) => (
-          <span key={topic}>{topic}</span>
-        ))}
-        {kind !== "SQL" && limit && limitWords(limit.timeMs)}
-      </Parts>
+      {intro}
+      <h1 className={cn("text-title", intro !== undefined && "mb-2.5")}>
+        {exercise.title}
+      </h1>
+      {intro === undefined && (
+        <Parts className="text-muted-foreground mt-0.75 mb-3.5 text-[0.90625rem]">
+          {difficulty && capital(difficulty.toLowerCase())}
+          {kind === "SQL" && "SQL"}
+          {topics.map((topic) => (
+            <span key={topic}>{topic}</span>
+          ))}
+          {kind !== "SQL" && limit && limitWords(limit.timeMs)}
+        </Parts>
+      )}
       {isRichText(exercise.detailsJson) ? (
         <RichText value={exercise.detailsJson} />
       ) : (
         exercise.details && <ContentPreview content={exercise.details} />
       )}
 
-      {kind === "SQL" && first && <Tables setup={first.input} />}
+      {exercise.tables && <Tables setup={exercise.tables} />}
       {kind !== "SQL" &&
         examples
           .slice(0, MOST_EXAMPLES)

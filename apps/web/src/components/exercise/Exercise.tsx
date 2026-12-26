@@ -1,7 +1,13 @@
 "use client";
 
 import { ChevronDown, Database, Play, RotateCcw, Type, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 
 import { lazy } from "@/lib/lazy";
 import { api } from "@/trpc/react";
@@ -59,10 +65,21 @@ export type ExerciseEvent =
   | { kind: "handedIn"; attempt: number }
   | { kind: "saved" | "notSaved" };
 
+export interface ExerciseHandle {
+  /** Resolves when everything typed is on the server, `false` if it is not. */
+  flush: () => Promise<boolean>;
+}
+
 export interface ExerciseProps {
   id: string;
-  /** Inside a test: nothing can be handed in after this. */
+  ref?: React.Ref<ExerciseHandle>;
+  /**
+   * Inside a test. There is no hand-in then: what is saved when the test ends
+   * counts, and nothing can be written after this.
+   */
   endsAt?: Date;
+  /** In a test: above the title, instead of the facts below it. */
+  intro?: React.ReactNode;
   /** Only text from the clipboard; what was copied here stays allowed. */
   noPaste?: boolean;
   onEvent?: (event: ExerciseEvent) => void;
@@ -318,7 +335,9 @@ export function Workbench({
   exercise,
   languages,
   preview,
-  endsAt,
+  ref,
+  endsAt: givenEnd,
+  intro,
   noPaste,
   onEvent,
   onNext,
@@ -328,6 +347,10 @@ export function Workbench({
   preview?: Preview;
 }) {
   const isPhone = useIsMobile();
+  const endsAt = givenEnd ?? exercise.endsAt;
+  const isInTest = endsAt !== null;
+  /** A test has a bar of its own there. */
+  const hasFooter = isPhone && !isInTest;
   const editor = useRef<CodeEditorHandle>(null);
   const say = useRef(onEvent);
   useEffect(() => {
@@ -340,14 +363,20 @@ export function Workbench({
       say.current?.({ kind: "notSaved" });
   }, []);
   const code = useSavedCode(exercise, languages, onStatus, !preview);
+  const { settle } = code;
+  useImperativeHandle(ref, () => ({ flush: () => settle() }), [settle]);
   const { run, execute, stop } = useCodeRun(exercise, preview);
   const handedIn = useHandIn(exercise.id);
   const triedOut = usePreviewHandIn(preview);
   const handIn = preview ? triedOut : handedIn;
   const [last, setLast] = useState<"run" | "handIn">("run");
-  const [side, setSide] = useState<"tests" | "own">("tests");
-  const [ownInput, setOwnInput] = useState(() =>
-    namedInput(exercise.examples[0]?.input ?? "", exercise.signature?.params),
+  const [side, setSide] = useState<"tests" | "own">(
+    exercise.examples.length > 0 ? "tests" : "own",
+  );
+  const [ownInput, setOwnInput] = useState(
+    () =>
+      exercise.tables ??
+      namedInput(exercise.examples[0]?.input ?? "", exercise.signature?.params),
   );
   const [phoneTab, setPhoneTab] = useState<PhoneTab>("text");
   const [textTab, setTextTab] = useState<TextTab>("exercise");
@@ -366,8 +395,12 @@ export function Workbench({
   const { language } = code;
   const isRunning = last === "run" && run.state === "waiting";
   const used = exercise.attempts.length;
+  const hasHandIn = exercise.canHandIn && !isInTest;
+  // After a test its final run can be looked at, once the teacher allows it.
+  const hasList =
+    !isInTest || (isOver && exercise.results === "all" && used > 0);
   const mayHandIn =
-    exercise.canHandIn &&
+    hasHandIn &&
     !isOver &&
     !handIn.isBusy &&
     (exercise.maxAttempts === null || used < exercise.maxAttempts);
@@ -431,17 +464,17 @@ export function Workbench({
         variant="secondary"
         onClick={isRunning ? stop : press.run}
         title={isRunning ? undefined : "Run the examples (Ctrl Enter)"}
-        className="bg-track max-md:h-11.5 max-md:flex-1"
+        className={cn("bg-track", hasFooter && "h-11.5 flex-1")}
       >
         {isRunning ? <X /> : <Play className="fill-current" />}
         {isRunning ? "Stop" : "Run"}
       </Button>
-      {exercise.canHandIn && (
+      {hasHandIn && (
         <Button
           disabled={!mayHandIn}
           onClick={press.handIn}
           title="Run all tests (Ctrl Shift Enter)"
-          className="max-md:h-11.5 max-md:flex-1"
+          className={cn(hasFooter && "h-11.5 flex-1")}
         >
           Hand in
         </Button>
@@ -451,7 +484,7 @@ export function Workbench({
 
   const text = (
     <section className="flex h-full min-h-0 flex-col md:pl-3.5">
-      {(!isPhone || used > 0) && (
+      {hasList && (!isPhone || used > 0) && (
         <TabRow
           quiet
           label="Exercise and hand-ins"
@@ -465,8 +498,12 @@ export function Workbench({
         />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto pb-6 max-md:px-4 md:pr-7">
-        {textTab === "exercise" ? (
-          <ExerciseText exercise={exercise} language={language} />
+        {textTab === "exercise" || !hasList ? (
+          <ExerciseText
+            exercise={exercise}
+            language={language}
+            intro={isInTest ? (intro ?? null) : undefined}
+          />
         ) : (
           <HandIns
             exercise={exercise}
@@ -488,7 +525,7 @@ export function Workbench({
     >
       <header className="flex shrink-0 items-center gap-1 py-2 pr-2.5 pl-3.5 md:pt-2.5">
         <Tools languages={languages} code={code} size={size} onSize={setSize} />
-        {!isPhone && <div className="ml-auto flex gap-2">{buttons}</div>}
+        {!hasFooter && <div className="ml-auto flex gap-2">{buttons}</div>}
       </header>
       <SaveProblem code={code} />
       <div className="min-h-0 flex-1">
@@ -507,7 +544,7 @@ export function Workbench({
           noPaste={noPaste}
           onPaste={(paste) => onEvent?.({ kind: "paste", ...paste })}
           onRun={press.run}
-          onHandIn={press.handIn}
+          onHandIn={hasHandIn ? press.handIn : undefined}
         />
       </div>
       {isPhone && (
@@ -526,6 +563,7 @@ export function Workbench({
     >
       <ExerciseResult
         exercise={exercise}
+        isInTest={isInTest}
         run={run}
         handIn={handIn}
         isHandIn={last === "handIn"}
@@ -561,9 +599,11 @@ export function Workbench({
             {result}
           </div>
         </div>
-        <footer className="border-line flex shrink-0 gap-2 border-t px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
-          {buttons}
-        </footer>
+        {hasFooter && (
+          <footer className="border-line flex shrink-0 gap-2 border-t px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+            {buttons}
+          </footer>
+        )}
       </div>
     );
 

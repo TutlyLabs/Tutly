@@ -128,7 +128,11 @@ export const exercisesRouter = createTRPCRouter({
       ? await listAttempts(ctx.db, submission.id)
       : [];
     return {
-      ...toSolve(exercise),
+      // Other languages have the answer of an example in the text.
+      ...toSolve(
+        exercise,
+        access.results === "none" && exercise.exercise.kind === "SQL",
+      ),
       courseId: access.courseId,
       canEdit: access.isStaff,
       /** Not for staff outside the course, and not in a test. */

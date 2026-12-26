@@ -99,14 +99,19 @@ export function useCodeRun(exercise: OpenedExercise, preview?: Preview) {
       try {
         let result: CodeResult | null = null;
         if (runsInBrowser(language)) {
-          const { examples, limits } = exercise;
+          const { examples, limits, results } = exercise;
+          // Without results the code only runs, nothing is compared.
+          const toRun =
+            results === "none"
+              ? examples.map(({ id, input }) => ({ id, input }))
+              : examples;
           result = await runInBrowser(
             toCodeRun(
               exercise,
               language,
               code,
               limits[language] ?? limitsFor(language),
-              isOwn ? [{ id: "own", input }] : examples,
+              isOwn ? [{ id: "own", input }] : toRun,
             ),
           );
         }
