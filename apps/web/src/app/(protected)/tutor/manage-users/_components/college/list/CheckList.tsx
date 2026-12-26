@@ -356,7 +356,7 @@ function Add({
           ...(problems > 0 ? [{ name: "To check", value: problems }] : []),
         ]}
       />
-      <div className="mt-2 grid gap-2">
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
         <Select value={role} onValueChange={(value) => setRole(value as Role)}>
           <SelectTrigger aria-label="Add them as" className="w-full">
             <SelectValue />

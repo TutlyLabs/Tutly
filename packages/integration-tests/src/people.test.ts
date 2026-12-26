@@ -71,6 +71,7 @@ describe("everybody in a college", () => {
       where: { id: room.outsider.id },
       data: { disabledAt: new Date() },
     });
+    const stranger = await createUser(room.organization);
     const people = await instructor.cannotSignIn({});
     const stateOf = (user: { id: string }) =>
       people.find(({ person }) => person.id === user.id)?.hasUnused;
@@ -84,9 +85,9 @@ describe("everybody in a college", () => {
     const inCourse = await instructor.cannotSignIn({
       courseId: room.course.id,
     });
-    expect(inCourse.map(({ person }) => person.id)).not.toContain(
-      room.instructor.id,
-    );
+    expect(stateOf(stranger)).toBe(false);
+    expect(inCourse.map(({ person }) => person.id)).not.toContain(stranger.id);
+    expect(inCourse.length).toBeLessThan(people.length);
   });
 
   it("is closed to mentors, students and other colleges", async () => {

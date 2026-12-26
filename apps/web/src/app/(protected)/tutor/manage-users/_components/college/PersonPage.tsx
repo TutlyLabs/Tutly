@@ -138,6 +138,15 @@ function Loaded({ data }: { data: Person }) {
             onChange={setDraft}
             canChangeRole={!isSelf}
           />
+          {!isSame && (
+            <Button
+              type="submit"
+              disabled={save.isPending}
+              className="max-md:w-full md:justify-self-start"
+            >
+              Save
+            </Button>
+          )}
           <Section title="Courses" className="mt-1">
             {courses.length === 0 ? (
               <p className="text-muted-foreground">Not in a course yet.</p>
@@ -157,15 +166,6 @@ function Loaded({ data }: { data: Person }) {
           {!isSelf && <Rare person={person} />}
         </div>
         <aside className="flex flex-col gap-4 max-lg:mt-8">
-          <Panel>
-            <Button
-              type="submit"
-              disabled={isSame || save.isPending}
-              className="w-full"
-            >
-              Save
-            </Button>
-          </Panel>
           {!isSelf && <SignIn data={data} />}
         </aside>
       </div>

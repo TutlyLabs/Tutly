@@ -13,6 +13,11 @@ import { useMakePasswords } from "../passwords/use-make-passwords";
 import { CheckList, type Added } from "./CheckList";
 import { ChooseList, type Source } from "./ChooseList";
 
+const between = ([fewest, most]: [number, number]) =>
+  fewest === most
+    ? `${most}`
+    : `${fewest} ${most - fewest === 1 ? "or" : "to"} ${most}`;
+
 /** A list of people in three steps: the list, its columns, first passwords. */
 export function AddListPage({ courseId }: { courseId: string | undefined }) {
   const back = courseId ? `/courses/manage?id=${courseId}` : EVERYBODY;
@@ -43,8 +48,7 @@ export function AddListPage({ courseId }: { courseId: string | undefined }) {
             {created.length > 0 && `${created.length} new`}
             {known > 0 && `${known} on Tutly already`}
             {course}
-            {perMentor &&
-              `${perMentor[0] === perMentor[1] ? perMentor[0] : perMentor.join(" or ")} more for each mentor`}
+            {perMentor && `${between(perMentor)} more for each mentor`}
           </Parts>
         }
         onDone={() => router.push(back)}
