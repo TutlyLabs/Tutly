@@ -2,16 +2,29 @@
 
 import { useEffect } from "react";
 
-import { keepSessionOffline } from "@/lib/auth/offline-session";
+import { recallSession, rememberSession } from "@/lib/auth/offline-session";
 import { authClient } from "@/server/auth/client";
 import { AppShellLoading } from "@/components/shell";
 import { Navigate } from "./Navigate";
 
 export function ProtectedShell({ children }: { children: React.ReactNode }) {
-  const { data, isPending } = authClient.useSession();
-  useEffect(() => keepSessionOffline(authClient.$store.atoms.session!), []);
+  const state = authClient.useSession();
+  const { data, error, isPending } = state;
+  // Decided while rendering: without a connection the check fails at once, and
+  // the way to the sign-in page would be faster than an effect.
+  const known = recallSession(state);
 
-  if (isPending) return <AppShellLoading />;
+  useEffect(() => {
+    rememberSession({ data, error, isPending });
+    if (!known) return;
+    // Everything that asks for the session gets the same answer.
+    const { session } = authClient.$store.atoms;
+    session?.set({ ...session.get(), data: known });
+    // `known` is a new object each time; what it depends on is listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, error, isPending]);
+
+  if (isPending || known) return <AppShellLoading />;
   if (!data?.user) return <Navigate to="/sign-in" />;
   return <>{children}</>;
 }
