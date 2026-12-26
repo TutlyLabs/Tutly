@@ -5,6 +5,7 @@ import { addDays, dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 
 import type { WorkStatus } from "./student-work";
 import { canManageCourse, isStaff } from "./authorization";
+import { ofTheCollege } from "./seen-courses";
 import {
   CLASS_FIELDS,
   orderClasses,
@@ -57,17 +58,14 @@ export type ScheduleItem =
       canEdit: boolean;
     };
 
-const ownCourses = ({
-  id,
-  username,
-  role,
-}: SessionUser): Prisma.CourseWhereInput => ({
+const ownCourses = (user: SessionUser): Prisma.CourseWhereInput => ({
   OR: [
-    { enrolledUsers: { some: { username } } },
-    { createdById: id },
-    { courseAdmins: { some: { id } } },
+    { enrolledUsers: { some: { username: user.username } } },
+    { createdById: user.id },
+    { courseAdmins: { some: { id: user.id } } },
+    ...ofTheCollege(user),
   ],
-  ...(role === "STUDENT" && { isPublished: true }),
+  ...(user.role === "STUDENT" && { isPublished: true }),
 });
 
 async function classesOf(db: Db, courses: Map<string, Course>, now: Date) {

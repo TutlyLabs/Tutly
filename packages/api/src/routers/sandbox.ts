@@ -1,25 +1,21 @@
 import { CodeSandbox } from "@codesandbox/sdk";
-import {
-  readSandpackTemplate,
-  readSubmission,
-  type Locator,
-} from "@tutly/storage";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Locator } from "@tutly/storage";
+import { runsCourses } from "@tutly/auth/roles";
+import { db } from "@tutly/db";
+import { readSandpackTemplate, readSubmission } from "@tutly/storage";
+
+import type { SandpackTemplate } from "../lib/template-policy";
 import {
   canManageAssignment,
   requireAssignmentReadAccess,
   requireSubmissionReadAccess,
 } from "../lib/authorization";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
-import {
-  mergeForAudience,
-  type SandpackTemplate,
-} from "../lib/template-policy";
-
+import { mergeForAudience } from "../lib/template-policy";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
-import { TRPCError } from "@trpc/server";
-import { db } from "@tutly/db";
 
 /** Resolves to null when the caller has no access, so the page can say so. */
 async function orNull<T>(access: Promise<T>): Promise<T | null> {
@@ -84,12 +80,19 @@ export const sandboxRouter = createTRPCRouter({
               enrolledUser: {
                 include: {
                   user: {
-                    select: { id: true, name: true, username: true, image: true },
+                    select: {
+                      id: true,
+                      name: true,
+                      username: true,
+                      image: true,
+                    },
                   },
                 },
               },
               points: true,
-              assignment: { omit: { hiddenTestFiles: true, sandboxTemplate: true } },
+              assignment: {
+                omit: { hiddenTestFiles: true, sandboxTemplate: true },
+              },
             },
           })
         : null;
@@ -100,9 +103,14 @@ export const sandboxRouter = createTRPCRouter({
       const mentorAccess =
         currentUser.role === "MENTOR" &&
         submission?.enrolledUser.mentorUsername === currentUser.username;
-      const instructorAccess = currentUser.role === "INSTRUCTOR";
+      const instructorAccess = runsCourses(currentUser.role);
 
-      if (input.submissionId && !studentAccess && !mentorAccess && !instructorAccess) {
+      if (
+        input.submissionId &&
+        !studentAccess &&
+        !mentorAccess &&
+        !instructorAccess
+      ) {
         return { allowed: false as const };
       }
 
@@ -166,7 +174,10 @@ export const sandboxRouter = createTRPCRouter({
       const audience: "student" | "instructor" = canEditTemplate
         ? "instructor"
         : "student";
-      if (decodedSandboxTemplate && typeof decodedSandboxTemplate === "object") {
+      if (
+        decodedSandboxTemplate &&
+        typeof decodedSandboxTemplate === "object"
+      ) {
         decodedSandboxTemplate = mergeForAudience(
           decodedSandboxTemplate,
           submissionFiles,

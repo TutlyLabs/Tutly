@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import dynamic from "next/dynamic";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
@@ -19,7 +20,7 @@ const OpenNames = dynamic(() => import("../_components/staff/OpenNames"), {
 export default function OpenNamesPage() {
   const { user } = useAuthSession();
   const isNew = useLook() === "new";
-  if (!isNew || user?.role !== "INSTRUCTOR")
+  if (!isNew || !runsCourses(user?.role))
     return <Navigate to="/tutor/attendance" />;
   return <OpenNames />;
 }

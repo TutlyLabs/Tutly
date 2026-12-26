@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Card, CardContent } from "@tutly/ui/card";
@@ -172,7 +173,7 @@ export default function AssignmentBoard({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuthSession();
-  const isInstructor = user?.role === "INSTRUCTOR";
+  const isInstructor = runsCourses(user?.role);
   const isStaff = user && user.role !== "STUDENT";
   const [createOpen, setCreateOpen] = useState(false);
 

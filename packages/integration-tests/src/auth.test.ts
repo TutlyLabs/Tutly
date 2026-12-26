@@ -120,6 +120,36 @@ describe("disabled account", () => {
   });
 });
 
+describe("another service", () => {
+  beforeAll(freshUser);
+
+  it("can be removed, and the other ones and the password stay", async () => {
+    // Both services may know this person by the same number.
+    await db.account.createMany({
+      data: ["google", "github"].map((providerId) => ({
+        userId: user.id,
+        providerId,
+        accountId: "12345",
+      })),
+    });
+    await browser.signIn(user.username, PASSWORD);
+    const connected = async () =>
+      (await browser.api.users.getUserSessions.query()).accounts;
+    const github = (await connected()).find(
+      ({ providerId }) => providerId === "github",
+    );
+
+    const answer = await browser.auth("/unlink-account", {
+      accountId: github?.id,
+    });
+    expect(answer.ok).toBe(true);
+    expect(
+      (await connected()).map(({ providerId }) => providerId).sort(),
+    ).toEqual(["credential", "google"]);
+    expect(await canSignIn(user.username, PASSWORD)).toBe(true);
+  });
+});
+
 describe("password change", () => {
   beforeAll(freshUser);
 

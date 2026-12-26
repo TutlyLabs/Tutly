@@ -25,6 +25,16 @@ function Watch({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/**
+ * `RunProject` covers the project until it runs. The cover of the runner can
+ * miss the end and lie on it for good, so only errors may cover it. Most pages
+ * expect white below them, where the playground makes the runner dark.
+ */
+export const RUNNER_CLASSES = {
+  "sp-preview-container": "[&>div:not(.sp-error)]:hidden!",
+  "sp-preview-iframe": "bg-white!",
+};
+
 /** A project with packages. It is put together in the browser. */
 export default function ProjectFrame({
   project,
@@ -40,6 +50,7 @@ export default function ProjectFrame({
     () => ({
       bundlerURL: bundlerUrl,
       externalResources: project.externalResources,
+      classes: RUNNER_CLASSES,
     }),
     [bundlerUrl, project.externalResources],
   );

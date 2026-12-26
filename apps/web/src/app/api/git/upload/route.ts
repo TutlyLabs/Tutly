@@ -1,3 +1,4 @@
+import { runsCourses } from "@tutly/auth/roles";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { temporaryPasswordBlock } from "@/lib/auth/temporary-password-gate";
@@ -88,10 +89,7 @@ async function handlePost(req: NextRequest) {
     let gitRepoPath = submission?.gitRepoPath;
 
     // INSTRUCTOR OVERRIDE: If instructor/admin, use template repo
-    if (
-      enrolledUser.user.role === "INSTRUCTOR" ||
-      enrolledUser.user.role === "ADMIN"
-    ) {
+    if (runsCourses(enrolledUser.user.role)) {
       const attachment = await db.attachment.findUnique({
         where: { id: assignmentId },
       });
@@ -108,9 +106,7 @@ async function handlePost(req: NextRequest) {
     }
 
     // Block updates if already submitted (unless instructor override)
-    const isInstructor =
-      enrolledUser.user.role === "INSTRUCTOR" ||
-      enrolledUser.user.role === "ADMIN";
+    const isInstructor = runsCourses(enrolledUser.user.role);
 
     if (!isInstructor && submission?.status === "SUBMITTED") {
       return NextResponse.json(

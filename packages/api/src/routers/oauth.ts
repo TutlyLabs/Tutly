@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { requireOwnSession } from "../lib/authorization";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import { db } from "@tutly/db";
 
@@ -58,7 +59,8 @@ export const oauthRouter = createTRPCRouter({
   removeProgram: protectedProcedure
     .input(z.object({ clientId: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const where = { clientId: input.clientId, userId: ctx.session.user.id };
+      const { id: userId } = requireOwnSession(ctx);
+      const where = { clientId: input.clientId, userId };
       await ctx.db.$transaction([
         ctx.db.oauthUserConsent.deleteMany({ where }),
         ctx.db.oauthOpaqueAccessToken.deleteMany({ where }),

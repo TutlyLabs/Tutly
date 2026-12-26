@@ -1,5 +1,6 @@
 "use client";
 
+import { worksWithStudents } from "@tutly/auth/roles";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
@@ -73,7 +74,7 @@ function Frame({
     staleTime: 60_000,
   });
   const { data: staffMenu } = api.menu.staff.useQuery(undefined, {
-    enabled: user.role === "INSTRUCTOR" || user.role === "MENTOR",
+    enabled: worksWithStudents(user.role),
     staleTime: 60_000,
   });
   // Nothing is planned in most courses, so students see it only when it is.

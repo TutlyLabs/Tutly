@@ -1,6 +1,7 @@
 import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 import type { Prisma } from "@tutly/db/client";
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import { classTitle } from "@tutly/utils/titles";
 
 import type { Found } from "../schemas/search";
@@ -9,7 +10,7 @@ import { PERSON } from "./home/own-course";
 import { openWorkOf } from "./open-work";
 import { seenBy } from "./seen-courses";
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 const SHOWN = 5;
 
@@ -68,7 +69,7 @@ async function peopleOf(
   courseIds: string[],
   query: string,
 ): Promise<Found["people"]> {
-  if (role !== "INSTRUCTOR" && role !== "MENTOR") return [];
+  if (!worksWithStudents(role)) return [];
   const text = { contains: query, mode: "insensitive" } as const;
   const named = { OR: [{ name: text }, { username: text }] };
   const inCourses = { courseId: { in: courseIds } };
@@ -83,7 +84,7 @@ async function peopleOf(
         {
           OR: [
             { role: "STUDENT", enrolledUsers: { some: learns } },
-            ...(role === "INSTRUCTOR"
+            ...(runsCourses(role)
               ? [{ assignedMentees: { some: inCourses } }]
               : []),
           ],

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "@tutly/ui/toast";
 
 import { loadWithRetry } from "@/lib/load-with-retry";
+import { smallerPicture } from "@/lib/smaller-picture";
 import { api } from "@/trpc/react";
 import { getExtension } from "@/utils/file";
 
@@ -35,7 +36,6 @@ const ExtImage: string[] = [
   "jfif",
 ];
 
-const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 export const useFileUpload = (options: FileUploadOptions) => {
@@ -72,18 +72,9 @@ export const useFileUpload = (options: FileUploadOptions) => {
 
       const isImage = ExtImage.includes(extWithoutDot);
 
-      if (isImage && file.size > MAX_IMAGE_SIZE) {
-        const compressionOptions = {
-          maxSizeMB: 2,
-          maxWidthOrHeight: 1920,
-          useWebWorker: true,
-          initialQuality: 0.8,
-        };
-        const { default: imageCompression } = await loadWithRetry(
-          () => import("browser-image-compression"),
-        );
-        fileToUpload = await imageCompression(file, compressionOptions);
-      } else if (!isImage && file.size > MAX_FILE_SIZE) {
+      if (isImage) {
+        fileToUpload = await smallerPicture(file);
+      } else if (file.size > MAX_FILE_SIZE) {
         throw new Error("Files must not exceed 10MB");
       }
 

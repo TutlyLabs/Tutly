@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 
 import type { Prisma } from "@tutly/db/client";
+import { runsCourses } from "@tutly/auth/roles";
 
 import type { TRPCContext } from "../trpc";
 import { courseAccessSelect } from "./workspace-access";
@@ -66,6 +67,19 @@ export function isMentorOrAbove(user: AuthedUser) {
 export function requireUser(ctx: TRPCContext): AuthedUser {
   const user = ctx.session?.user;
   if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+  return user;
+}
+
+/** For what only the person themselves decides, not staff viewing as them. */
+export function requireOwnSession(ctx: TRPCContext): AuthedUser {
+  const user = requireUser(ctx);
+  const session: object = ctx.session?.session ?? {};
+  if ("impersonatedBy" in session && session.impersonatedBy) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the person themselves can change this",
+    });
+  }
   return user;
 }
 
@@ -212,7 +226,7 @@ export async function requireCourseManageAccess(
 
 export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can create courses",
@@ -221,13 +235,13 @@ export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   return user;
 }
 
-/** Stricter than manage: only the instructor who created the course. */
+/** Stricter than manage: only whoever created the course. */
 export async function requireCourseDeleteAccess(
   ctx: TRPCContext,
   courseId: string,
 ) {
   const user = requireUser(ctx);
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can delete courses",

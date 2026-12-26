@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
@@ -28,6 +29,6 @@ export default function ManageCoursePage() {
   if (look === "new" && user.role !== "STUDENT") {
     return <PeoplePage courseId={id} />;
   }
-  if (user.role !== "INSTRUCTOR") return <NoDataFound message="Not found" />;
+  if (!runsCourses(user.role)) return <NoDataFound message="Not found" />;
   return <CourseManageClient courseId={id} currentUser={user} />;
 }

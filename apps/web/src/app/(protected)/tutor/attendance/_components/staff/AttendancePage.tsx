@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useMemo } from "react";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
@@ -13,7 +14,7 @@ export default function AttendancePage() {
   const { user } = useAuthSession();
   const { data, isError, refetch } = api.attendances.overview.useQuery();
   const overview = useMemo(() => data && toOverview(data), [data]);
-  const canAdd = user?.role === "INSTRUCTOR";
+  const canAdd = runsCourses(user?.role);
 
   if (!overview)
     return isError ? (

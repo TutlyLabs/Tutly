@@ -1,3 +1,4 @@
+import { worksWithStudents } from "@tutly/auth/roles";
 import { Prisma } from "@tutly/db/client";
 
 import type { TRPCContext } from "../../trpc";
@@ -260,7 +261,7 @@ async function buildPage(
   shows: ReadonlySet<ProfileSection>,
 ) {
   const isClose = viewer === "SELF" || viewer === "STAFF";
-  const teaches = person.role === "INSTRUCTOR" || person.role === "MENTOR";
+  const teaches = worksWithStudents(person.role);
   const showsCollege = shows.has("college");
 
   const [certificates, badges, work, proof, activityHeatmap, stats, teaching] =

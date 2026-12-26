@@ -11,6 +11,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { createLogger, requestIdHeaders } from "@tutly/logger";
 
 import type { TRPCContext } from "../trpc";
@@ -169,7 +170,7 @@ export const videosRouter = createTRPCRouter({
       }
 
       const user = ctx.session.user;
-      if (user.role !== "INSTRUCTOR" && user.role !== "ADMIN") {
+      if (!runsCourses(user.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Only instructors can upload class videos",
@@ -419,7 +420,7 @@ export const videosRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      const isAdmin = user.role === "INSTRUCTOR" || user.role === "ADMIN";
+      const isAdmin = runsCourses(user.role);
       const adminCourseIds: string[] = isAdmin
         ? []
         : (user.adminForCourses ?? []).map((c: { id: string }) => c.id);
@@ -606,7 +607,7 @@ export const videosRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const user = ctx.session.user;
-      if (user.role !== "INSTRUCTOR" && user.role !== "ADMIN") {
+      if (!runsCourses(user.role)) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
       if (!ALLOWED_VIDEO_MIME.has(input.mimeType)) {
@@ -659,7 +660,7 @@ export const videosRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const user = ctx.session.user;
       // Same gate as startMultipartUpload: signing part URLs is the same write.
-      if (user.role !== "INSTRUCTOR" && user.role !== "ADMIN") {
+      if (!runsCourses(user.role)) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
       const video = await ctx.db.video.findUnique({
@@ -705,7 +706,7 @@ export const videosRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const user = ctx.session.user;
       // Same gate as startMultipartUpload.
-      if (user.role !== "INSTRUCTOR" && user.role !== "ADMIN") {
+      if (!runsCourses(user.role)) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
       const video = await ctx.db.video.findUnique({
@@ -744,7 +745,7 @@ export const videosRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const user = ctx.session.user;
       // Same gate as startMultipartUpload.
-      if (user.role !== "INSTRUCTOR" && user.role !== "ADMIN") {
+      if (!runsCourses(user.role)) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
       const video = await ctx.db.video.findUnique({

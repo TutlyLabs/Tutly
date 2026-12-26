@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import {
   AlertCircle,
   Check,
@@ -38,7 +39,7 @@ import { authClient } from "@/server/auth/client";
 interface UserPageProps {
   data: Record<string, any>[];
   totalItems: number;
-  userRole?: "INSTRUCTOR" | "MENTOR";
+  userRole?: "INSTRUCTOR" | "MENTOR" | "ADMIN";
   isAdmin?: boolean;
 }
 
@@ -310,7 +311,7 @@ const UserPage = ({
     });
   };
 
-  const shouldAllowActions = userRole === "INSTRUCTOR" && !isAdmin;
+  const shouldAllowActions = runsCourses(userRole) && !isAdmin;
 
   return (
     <>

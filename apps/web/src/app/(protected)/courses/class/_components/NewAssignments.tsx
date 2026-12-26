@@ -63,6 +63,7 @@ export interface NewAttachmentPageProps {
   courseId?: string;
   classId?: string;
   isEditing?: boolean;
+  startsAs?: attachmentType;
   /** Only what the form shows, so that a new column never matters here. */
   attachment?: Pick<
     Attachment,
@@ -86,6 +87,7 @@ const NewAttachmentPage = ({
   courseId,
   classId,
   isEditing = false,
+  startsAs = "ASSIGNMENT",
   attachment,
   onCancel,
   onComplete,
@@ -108,7 +110,7 @@ const NewAttachmentPage = ({
     defaultValues: {
       title: attachment?.title ?? "",
       link: attachment?.link ?? "",
-      attachmentType: attachment?.attachmentType ?? "ASSIGNMENT",
+      attachmentType: attachment?.attachmentType ?? startsAs,
       submissionMode: attachment?.submissionMode ?? "SANDBOX",
       class: classId ?? attachment?.classId ?? "",
       courseId: courseId ?? "",
@@ -288,6 +290,7 @@ const NewAttachmentPage = ({
                 </FormLabel>
                 <FormControl>
                   <Input
+                    data-first-focus
                     className="text-base"
                     disabled={isSubmitting}
                     placeholder="eg., Assignment 1"

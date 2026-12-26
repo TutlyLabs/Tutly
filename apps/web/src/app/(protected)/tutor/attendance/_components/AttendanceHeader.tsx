@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import dayjs from "dayjs";
 import { useEffect, useId, useState } from "react";
 import { toast } from "@tutly/ui/toast";
@@ -290,7 +291,7 @@ export default function AttendanceHeader({
             </div>
           </div>
 
-          {role === "INSTRUCTOR" && (
+          {runsCourses(role) && (
             <div className="mt-2 w-full lg:mt-0 lg:w-auto">
               {!hasRecords ? (
                 <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-end">
