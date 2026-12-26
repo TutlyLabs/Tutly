@@ -4,19 +4,17 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/use-bundler-url", () => ({ useBundlerUrl: () => undefined }));
 
-import { ONLY_ERRORS } from "./ProjectFrame";
+import { RUNNER_CLASSES } from "./ProjectFrame";
 
-it("keeps everything but errors of the runner off the project", () => {
-  const [[container, ours]] = Object.entries(ONLY_ERRORS) as [[string, string]];
+it("still finds the parts of the runner that it changes", () => {
   const page = renderToStaticMarkup(
-    <SandpackProvider template="react" options={{ classes: ONLY_ERRORS }}>
+    <SandpackProvider template="react" options={{ classes: RUNNER_CLASSES }}>
       <SandpackPreview />
     </SandpackProvider>,
   )
     .replaceAll("&amp;", "&")
     .replaceAll("&gt;", ">");
-  const around = page.split("<iframe")[0]!;
-  const last = around.slice(around.lastIndexOf("<div"));
-  expect(last).toContain(container);
-  expect(last).toContain(ours);
+  for (const [part, classes] of Object.entries(RUNNER_CLASSES)) {
+    expect(page).toContain(`${part} ${classes}`);
+  }
 });

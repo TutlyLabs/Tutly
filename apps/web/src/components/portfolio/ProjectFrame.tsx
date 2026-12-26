@@ -26,11 +26,13 @@ function Watch({ onReady }: { onReady: () => void }) {
 }
 
 /**
- * `RunProject` covers the project until it runs. The cover of the runner misses
- * the end when a project starts twice, and would lie on it for good.
+ * `RunProject` covers the project until it runs. The cover of the runner can
+ * miss the end and lie on it for good, so only errors may cover it. Most pages
+ * expect white below them, where the playground makes the runner dark.
  */
-export const ONLY_ERRORS = {
+export const RUNNER_CLASSES = {
   "sp-preview-container": "[&>div:not(.sp-error)]:hidden!",
+  "sp-preview-iframe": "bg-white!",
 };
 
 /** A project with packages. It is put together in the browser. */
@@ -49,7 +51,7 @@ export default function ProjectFrame({
       bundlerURL:
         bundlerUrl && !withDialogs ? withoutWindows(bundlerUrl) : bundlerUrl,
       externalResources: project.externalResources,
-      classes: ONLY_ERRORS,
+      classes: RUNNER_CLASSES,
     }),
     [bundlerUrl, withDialogs, project.externalResources],
   );
