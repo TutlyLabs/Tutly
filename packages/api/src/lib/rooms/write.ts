@@ -8,10 +8,11 @@ import type { ChangeRoom, MakeRoom, PlanRoom } from "../../schemas/room";
 import type { Transaction } from "../idempotency";
 import type { Me } from "./member";
 import { ROOM_LIMITS } from "../../schemas/room";
-import { withLock } from "../idempotency";
+import { holdLock, withLock } from "../idempotency";
 import { keepNewKey } from "../share-key";
 import { notFound, requireMember, requireOpen } from "./member";
-import { hostOf, sessionsIn } from "./people";
+import { HERE_MS, hostOf, sessionsIn } from "./people";
+import { noteGone } from "./stays";
 
 const LINK_MS = 24 * 60 * 60_000;
 
@@ -26,10 +27,9 @@ export const inRoom = <T>(
   work: (tx: Transaction) => Promise<T>,
 ) => withLock(db, ["room", roomId], work);
 
-export async function requireSpace(
-  tx: Pick<Transaction, "groupMember">,
-  userId: string,
-) {
+/** Holds the rooms of a person, so two at once do not go over the limit. */
+export async function requireSpace(tx: Transaction, userId: string) {
+  await holdLock(tx, ["rooms of", userId]);
   const rooms = await tx.groupMember.count({
     where: { userId, group: { type: "ROOM", archivedAt: null } },
   });
@@ -55,7 +55,7 @@ export async function makeRoom(
   }
   let roomId = "";
   await keepNewKey(name, (shareKey) =>
-    withLock(db, ["rooms of", userId], async (tx) => {
+    db.$transaction(async (tx) => {
       await requireSpace(tx, userId);
       const group = await tx.chatGroup.create({
         data: {
@@ -171,27 +171,36 @@ async function requireHost(
   if (hostOf(members, sessions, now) !== userId) throw onlyHost();
 }
 
-/** One can sit in one room only. Also the sign that the page is still open. */
+/**
+ * One can sit in one room only. `isNew` when the others do not see them there
+ * yet: a page connects again every few minutes, and that is no news.
+ */
 export async function sitDown(
   db: Db,
   me: Me,
   roomId: string,
   now = new Date(),
-) {
-  const { id } = await requireMember(db, me.id, roomId);
+): Promise<{ isNew: boolean; left: string[] }> {
+  const { id, hereAt } = await requireMember(db, me.id, roomId);
   await requireOpen(db, me, now);
-  const elsewhere = { userId: me.id, hereAt: { not: null }, id: { not: id } };
-  await db.$transaction([
-    db.groupMember.updateMany({
-      where: { id, hereAt: null },
-      data: { hereSince: now },
-    }),
-    db.groupMember.update({ where: { id }, data: { hereAt: now } }),
-    db.groupMember.updateMany({
-      where: { ...elsewhere, group: { type: "ROOM" } },
-      data: { hereAt: null, hereSince: null },
-    }),
-  ]);
+  const isNew = !hereAt || now.getTime() - hereAt.getTime() >= HERE_MS;
+  await db.groupMember.update({
+    where: { id },
+    data: { hereAt: now, ...(isNew && { hereSince: now }) },
+  });
+  const left = isNew
+    ? await db.groupMember.updateManyAndReturn({
+        where: {
+          userId: me.id,
+          id: { not: id },
+          hereAt: { not: null },
+          group: { type: "ROOM" },
+        },
+        data: { hereAt: null, hereSince: null },
+        select: { groupId: true },
+      })
+    : [];
+  return { isNew, left: left.map(({ groupId }) => groupId) };
 }
 
 /** Without a word to the others. The person still belongs to the room. */
@@ -267,13 +276,13 @@ export async function leaveRoom(db: Db, me: Me, roomId: string) {
   await requireMember(db, me.id, roomId);
   await inRoom(db, roomId, async (tx) => {
     const { isMaker } = await requireMember(tx, me.id, roomId);
-    await remove(tx, roomId, me.id);
+    await noteGone(tx, roomId, me.id, me.id);
     const next = await tx.groupMember.findFirst({
       where: { groupId: roomId },
       orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
       select: { id: true },
     });
-    // Not deleted, because the college may still read a report about it.
+    // Not deleted, because it can be reported for some time.
     if (!next)
       await tx.chatGroup.update({
         where: { id: roomId },
@@ -286,9 +295,6 @@ export async function leaveRoom(db: Db, me: Me, roomId: string) {
       });
   });
 }
-
-const remove = (tx: Transaction, groupId: string, userId: string) =>
-  tx.groupMember.deleteMany({ where: { groupId, userId } });
 
 /** Stays out, with this link and with every later one. */
 export async function takeOut(
@@ -308,7 +314,7 @@ export async function takeOut(
     // Whoever made the room is not taken out of it by a host for one evening.
     if (!person || userId === me.id || person.role === "ADMIN")
       throw notFound();
-    await remove(tx, roomId, userId);
+    await noteGone(tx, roomId, userId, me.id);
     await tx.room.update({
       where: { groupId: roomId },
       data: { outIds: { push: userId } },

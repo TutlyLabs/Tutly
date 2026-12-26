@@ -1,3 +1,5 @@
+export { createChannel } from "./channel";
+export type { Channel } from "./channel";
 export { createRedisClient, getRedis } from "./client";
 export type { RedisClient, RedisClientOptions } from "./client";
 export {

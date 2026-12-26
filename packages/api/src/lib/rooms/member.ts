@@ -60,12 +60,14 @@ export async function requireMember(
     select: {
       id: true,
       role: true,
+      hereAt: true,
       group: { select: { name: true, room: true } },
     },
   });
   if (!member?.group.room) throw notFound();
   const { room, name } = member.group;
-  return { id: member.id, isMaker: member.role === "ADMIN", name, room };
+  const { id, hereAt } = member;
+  return { id, hereAt, isMaker: member.role === "ADMIN", name, room };
 }
 
 /** The chat is closed while the timer runs, for everything one can do in it. */

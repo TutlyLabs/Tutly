@@ -5,7 +5,7 @@ import type { RoomPerson } from "../../schemas/room";
 import { PLAN_LIMITS } from "../../schemas/planner";
 
 /** Longer than the time between two signs of an open page, see `stillHere`. */
-const HERE_MS = 150_000;
+export const HERE_MS = 150_000;
 
 interface Seat {
   userId: string;

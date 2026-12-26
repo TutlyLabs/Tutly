@@ -134,6 +134,23 @@ export const roomRowSchema = z.object({
 });
 export type RoomRow = z.infer<typeof roomRowSchema>;
 
+/** Somebody one can report, because both were in the room together. */
+export const metPersonSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  image: z.string().nullable(),
+});
+
+/** Not theirs any more, but what happened there can still be reported. */
+export const pastRoomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  goneAt: z.date(),
+  /** The host took them out. */
+  isOut: z.boolean(),
+});
+export type PastRoom = z.infer<typeof pastRoomSchema>;
+
 /** Behind the link, for somebody of the same college. */
 export const roomInviteSchema = z.object({
   ...meetingShape,

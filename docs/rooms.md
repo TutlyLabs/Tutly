@@ -49,5 +49,36 @@ with `rooms`. What was worked until then is kept.
 About a person, also without a message. The last ten messages are kept with the report,
 even when the room is gone, and are forgotten 90 days after the college decided.
 
+Two people can report each other when they were in a room at the same time, also after one
+of them left or was taken out, for 30 days. When somebody goes, an entry in the chat that
+no page shows keeps from when to when they were there (`lib/rooms/stays.ts`). `rooms.past`
+lists the rooms a person is no longer in, and `rooms.met` the people there. To everybody
+else such a room does not exist.
+
+## Live
+
+An open page keeps one request open (`/api/rooms/live`). It only says "ask again", for the
+room or for the chat, so what a person may see is decided in one place. News goes to all
+servers over Redis (`createChannel`); without Redis it stays in the process, which is
+enough for one server. After a lost connection every page asks for everything.
+
+Being connected is what shows the others that somebody is there. Each server renews the
+seats of all its open pages with one statement a minute. A seat counts as empty after two
+and a half minutes, or as long as the own timer runs. A page connects again every 15
+minutes, which checks its session again, and at once when its server stops.
+
+What it costs, counted in `rooms-live.test.ts`:
+
+|                    | Reads             | Writes |
+| ------------------ | ----------------- | ------ |
+| A look at the room | 7                 | 0      |
+| A look at the chat | 5                 | 0      |
+| Connecting again   | 3 and the session | 1      |
+| A message          | 3                 | 1      |
+
+A full room of eight with two rounds in an hour, a few people who come and go, and twenty
+messages needs about 2,700 small reads and 140 writes, most of them messages and own
+timers. The seats add 60 writes an hour for a whole server, however many rooms there are.
+
 `rooms.test.ts` asks every query of the API as every kind of person, before and after a
 room is used, and calls every procedure with its ids.

@@ -6,6 +6,7 @@ import { proveFocus } from "../lib/planner/focus";
 import { sharedTracker, shareTracker, stopSharing } from "../lib/planner/share";
 import { syncPlan } from "../lib/planner/sync";
 import { weekCard } from "../lib/planner/week-card";
+import { tellOwnRoom } from "../lib/rooms/live";
 import { idSchema } from "../schemas/common";
 import { okSchema } from "../schemas/engagement";
 import {
@@ -27,7 +28,12 @@ export const plannerRouter = createTRPCRouter({
   sync: ownerProcedure
     .input(syncInputSchema)
     .output(syncOutputSchema)
-    .mutation(({ ctx, input }) => syncPlan(ctx.db, ctx.session.user.id, input)),
+    .mutation(async ({ ctx, input }) => {
+      const { id } = ctx.session.user;
+      const answer = await syncPlan(ctx.db, id, input);
+      if (input.sessions.length > 0) await tellOwnRoom(ctx.db, id);
+      return answer;
+    }),
 
   courseWork: ownerProcedure
     .output(courseWorkSchema)

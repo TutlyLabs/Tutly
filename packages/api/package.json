@@ -20,6 +20,10 @@
       "types": "./src/lib/rate-limit.ts",
       "default": "./src/lib/rate-limit.ts"
     },
+    "./lib/rooms/live": {
+      "types": "./src/lib/rooms/live.ts",
+      "default": "./src/lib/rooms/live.ts"
+    },
     "./jobs/enqueue": {
       "types": "./src/jobs/enqueue.ts",
       "default": "./src/jobs/enqueue.ts"
