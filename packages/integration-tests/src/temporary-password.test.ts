@@ -130,7 +130,7 @@ describe("temporary passwords", () => {
 
     // No password column means no credential: nothing to sign in with yet.
     const without = await db.user.findFirstOrThrow({
-      where: { username: `without_${withoutId}` },
+      where: { email: `${withoutId.toLowerCase()}@example.test` },
     });
     const credential = await db.account.findFirst({
       where: { userId: without.id, providerId: "credential" },
