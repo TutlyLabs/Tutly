@@ -2,22 +2,30 @@ import { z } from "zod";
 
 import { openExercise } from "../lib/exercises/access";
 import { endTest, giveTime, letIn, tellEverybody } from "../lib/papers/act";
+import { copyTest, tryTest } from "../lib/papers/again";
+import { answersToRead, giveMarks } from "../lib/papers/by-hand";
+import {
+  correctAnswer,
+  countAgain,
+  keepAnswer,
+} from "../lib/papers/corrections";
 import { addExercise } from "../lib/papers/exercises";
 import { testFront } from "../lib/papers/front";
+import { decideLate, sendLate } from "../lib/papers/late";
+import { staffTests, studentTests } from "../lib/papers/lists";
 import { releaseResults } from "../lib/papers/release";
-import {
-  answersToRead,
-  countAgain,
-  giveMarks,
-  myResult,
-  studentTest,
-  testResults,
-} from "../lib/papers/results";
+import { testResults } from "../lib/papers/results";
 import { lookIntoRoom, studentRecord } from "../lib/papers/room";
 import { deleteTest, getTest, saveTest } from "../lib/papers/setup";
+import { myResult, studentTest } from "../lib/papers/student-test";
 import { enterTest, saveWork } from "../lib/papers/write";
 import { idSchema, usernameSchema } from "../schemas/common";
-import { changesSchema, seatSchema, testInputSchema } from "../schemas/papers";
+import {
+  changesSchema,
+  lateSchema,
+  seatSchema,
+  testInputSchema,
+} from "../schemas/papers";
 import {
   createTRPCRouter,
   mentorProcedure,
@@ -39,6 +47,26 @@ const workSchema = z.object({
 
 /** Timed tests. Every rule is in `lib/papers`. */
 export const papersRouter = createTRPCRouter({
+  /** For staff: every test with who writes and what is left to do. */
+  list: mentorProcedure
+    .input(z.object({ courseId: idSchema.optional() }))
+    .query(({ ctx, input }) => staffTests(ctx, input)),
+
+  /** For a student: what is planned, open and done. */
+  mine: protectedProcedure
+    .input(z.object({ courseId: idSchema.optional() }))
+    .query(({ ctx, input }) => studentTests(ctx, input)),
+
+  /** As a student sees it, with nothing stored. */
+  tryTest: permissionProcedure("assignment", "update")
+    .input(testIdInput)
+    .query(({ ctx, input }) => tryTest(ctx, input.testId)),
+
+  /** A draft with the same questions, also for those who were absent. */
+  copyTest: permissionProcedure("assignment", "create")
+    .input(testIdInput.extend({ onlyAbsent: z.boolean().default(false) }))
+    .mutation(({ ctx, input }) => copyTest(ctx, input)),
+
   /** Makes a test or changes it. Without `opensAt` it stays a draft. */
   saveTest: permissionProcedure("assignment", "update")
     .input(testInputSchema)
@@ -61,7 +89,7 @@ export const papersRouter = createTRPCRouter({
 
   /**
    * The live view. Send back `mark` as `since` to get only what has changed.
-   * A mentor sees the own students.
+   * A mentor sees the own students and helps them one by one.
    */
   room: mentorProcedure
     .input(testIdInput.extend({ since: z.string().max(80).optional() }))
@@ -120,10 +148,31 @@ export const papersRouter = createTRPCRouter({
     )
     .mutation(({ ctx, input }) => giveMarks(ctx, input)),
 
-  /** After the right answer of a question was corrected. */
+  /** Another right option for this test alone. First as a preview. */
+  correctAnswer: permissionProcedure("assignment", "evaluate")
+    .input(
+      testIdInput.extend({
+        item: idSchema,
+        right: z.array(z.number().int().min(0)).min(1).max(10),
+        isPreview: z.boolean(),
+      }),
+    )
+    .mutation(({ ctx, input }) => correctAnswer(ctx, input)),
+
+  /** Takes the note "check the answer" away. */
+  keepAnswer: permissionProcedure("assignment", "evaluate")
+    .input(testIdInput.extend({ item: idSchema }))
+    .mutation(({ ctx, input }) => keepAnswer(ctx, input)),
+
+  /** After a question was corrected in the bank. */
   countAgain: permissionProcedure("assignment", "evaluate")
-    .input(testIdInput)
-    .mutation(({ ctx, input }) => countAgain(ctx, input.testId)),
+    .input(testIdInput.extend({ isPreview: z.boolean().default(false) }))
+    .mutation(({ ctx, input }) => countAgain(ctx, input)),
+
+  /** Whether answers that came after the end count. */
+  decideLate: permissionProcedure("assignment", "evaluate")
+    .input(oneStudent.extend({ isCounted: z.boolean() }))
+    .mutation(({ ctx, input }) => decideLate(ctx, input)),
 
   release: permissionProcedure("assignment", "evaluate")
     .input(testIdInput.extend({ marks: z.boolean(), answers: z.boolean() }))
@@ -151,6 +200,11 @@ export const papersRouter = createTRPCRouter({
   save: protectedProcedure
     .input(workSchema)
     .mutation(({ ctx, input }) => saveWork(ctx, input)),
+
+  /** What was written without internet and arrives after the end. */
+  sendLate: protectedProcedure
+    .input(lateSchema.extend({ sittingId: idSchema }))
+    .mutation(({ ctx, input }) => sendLate(ctx, input)),
 
   /** With the last changes, so that nothing is lost between two calls. */
   handIn: protectedProcedure

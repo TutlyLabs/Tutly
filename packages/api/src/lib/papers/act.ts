@@ -26,14 +26,18 @@ async function inRoom(ctx: TRPCContext, testId: string) {
   const { user, test, mentor } = await requireTestToWatch(ctx, testId);
   const times = timesOf(test);
   if (!times) throw refuse("This test is still a draft");
-  const forEverybody = () => {
-    if (mentor)
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Only a teacher of the course can do this for everybody",
-      });
-  };
-  return { user, test, times, mentor, forEverybody };
+  return { user, test, times, mentor };
+}
+
+/** What is for everybody. A mentor helps the own students one by one. */
+async function asTeacher(ctx: TRPCContext, testId: string) {
+  const room = await inRoom(ctx, testId);
+  if (room.mentor)
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only a teacher of the course can do this",
+    });
+  return room;
 }
 
 /** One of the students this person may look after. */
@@ -79,12 +83,13 @@ export async function giveTime(
   input: { testId: string; username?: string; minutes: number },
 ): Promise<void> {
   const { testId, username, minutes } = input;
-  const { user, test, times, mentor, forEverybody } = await inRoom(ctx, testId);
+  const { user, test, times, mentor } = username
+    ? await inRoom(ctx, testId)
+    : await asTeacher(ctx, testId);
   const now = new Date();
   const line = entryOf(now, "moreTime", { minutes, by: user.name });
 
   if (!username) {
-    forEverybody();
     await withLock(ctx.db, ["test", testId], async (tx) => {
       // Both ends move, so the time of nobody is counted twice.
       await tx.attachment.update({
@@ -172,10 +177,11 @@ export async function endTest(
   input: { testId: string; username?: string },
 ): Promise<{ ended: number }> {
   const { testId, username } = input;
-  const { user, test, mentor, forEverybody } = await inRoom(ctx, testId);
+  const { user, test, mentor } = username
+    ? await inRoom(ctx, testId)
+    : await asTeacher(ctx, testId);
   const now = new Date();
   if (username) await requireStudent(ctx, test.courseId, username, mentor);
-  else forEverybody();
 
   const ended = await ctx.db.$transaction(async (tx) => {
     if (!username && test.closesAt && test.closesAt > now) {
@@ -201,6 +207,7 @@ export async function endTest(
   if (username)
     await markSittings(
       ctx.db,
+      testId,
       ended.map(({ id }) => id),
     );
   else await enqueueAndForget(markTest, { testId });
@@ -216,8 +223,7 @@ export async function tellEverybody(
   input: { testId: string; text: string },
 ): Promise<void> {
   const { testId, text } = input;
-  const { test, forEverybody } = await inRoom(ctx, testId);
-  forEverybody();
+  const { test } = await asTeacher(ctx, testId);
   if (test.paper.messages.length >= MOST_MESSAGES)
     throw refuse(`At most ${MOST_MESSAGES} messages are possible in one test`);
   const message = { at: new Date().toISOString(), text };

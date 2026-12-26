@@ -73,7 +73,13 @@ describe("the room of a test", () => {
     const writing = await enter(test.id);
     await say(writing.sittingId, {
       answers: { "1": [0], "2": ["x", ""], "3": null },
-      events: [{ kind: "paste", length: 40 }],
+      events: [
+        { kind: "paste", length: 40 },
+        { kind: "paste", length: 9, isBlocked: true },
+        { kind: "offline", seconds: 120 },
+        { kind: "left" },
+        { kind: "returned", seconds: 30 },
+      ],
     });
     const gone = await enter(test.id, away.api);
     await say(gone.sittingId, { events: [{ kind: "left" }] }, away.api);
@@ -109,8 +115,12 @@ describe("the room of a test", () => {
     expect(rowOf(seen, room.student)).toMatchObject({
       stand: "writing",
       answered: 2,
+      questions: 3,
       pasted: 1,
-      left: 0,
+      blocked: 1,
+      offlineSeconds: 120,
+      left: 1,
+      leftSeconds: 30,
       awaySince: null,
       silentSince: null,
     });
@@ -179,7 +189,7 @@ describe("the room of a test", () => {
     ).toBe(40);
 
     const { sittingId, endsAt } = await enter(testId);
-    await mentor.papers.giveTime({
+    await teacher.papers.giveTime({
       testId,
       username: room.student.username,
       minutes: 5,
@@ -193,7 +203,7 @@ describe("the room of a test", () => {
     expect(sitting.log[1]).toMatchObject({
       kind: "moreTime",
       minutes: 5,
-      by: room.mentor.name,
+      by: room.instructor.name,
     });
   });
 
@@ -259,7 +269,7 @@ describe("the room of a test", () => {
     const username = room.student.username;
     const { sittingId } = await enter(testId);
     await letTimeRunOut(sittingId);
-    expect(await say(sittingId, { answers: { "1": [0] } })).toEqual({
+    expect(await say(sittingId, { answers: { "1": [0] } })).toMatchObject({
       state: "HANDED_IN",
     });
     await expectError(
@@ -295,13 +305,16 @@ describe("the room of a test", () => {
     });
 
     expect(
-      await mentor.papers.end({ testId, username: room.student.username }),
+      await teacher.papers.end({ testId, username: room.student.username }),
     ).toEqual({ ended: 1 });
-    expect(await say(first.sittingId)).toEqual({ state: "HANDED_IN" });
+    expect(await say(first.sittingId)).toMatchObject({
+      state: "HANDED_IN",
+      handedIn: { by: "teacher", teacher: room.instructor.name },
+    });
     const { sitting } = await stored(first.sittingId);
     expect(sitting.log[sitting.log.length - 1]).toMatchObject({
       kind: "ended",
-      by: room.mentor.name,
+      by: room.instructor.name,
     });
     expect(sitting.marks).toBeDefined();
 
@@ -337,12 +350,28 @@ describe("the room of a test", () => {
     await expectDenied(
       colleague.papers.giveTime({ testId, username, minutes: 5 }),
     );
+    await expectDenied(colleague.papers.end({ testId, username }));
+    await expectDenied(
+      colleague.papers.letIn({ testId, username, minutes: 5 }),
+    );
+    // A mentor helps the own students, but does nothing for everybody.
     await expectDenied(mentor.papers.giveTime({ testId, minutes: 5 }));
     await expectDenied(mentor.papers.end({ testId }));
     await expectDenied(mentor.papers.tell({ testId, text: "Hello" }));
+    await mentor.papers.letIn({ testId, username, minutes: 0 });
+    await mentor.papers.giveTime({ testId, username, minutes: 5 });
+    await mentor.papers.end({ testId, username });
+    await mentor.papers.letIn({ testId, username, minutes: 5 });
     await expectDenied(mentor.papers.room({ testId: draft.id }));
 
     const record = await mentor.papers.studentRecord({ testId, username });
-    expect(record?.record).toMatchObject([{ kind: "started" }]);
+    expect(record?.record).toMatchObject([
+      { kind: "started" },
+      { kind: "letIn", by: room.mentor.name },
+      { kind: "moreTime", minutes: 5, by: room.mentor.name },
+      { kind: "ended", by: room.mentor.name },
+      { kind: "letIn", by: room.mentor.name },
+      { kind: "moreTime", minutes: 5, by: room.mentor.name },
+    ]);
   });
 });

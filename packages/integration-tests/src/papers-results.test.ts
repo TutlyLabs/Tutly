@@ -194,8 +194,12 @@ describe("marks and results", () => {
       where: { id: questions[0]!.question! },
       data: { answer: { right: ["secret-id-1"] } },
     });
-    expect(await teacher.papers.countAgain({ testId })).toEqual({ changed: 1 });
-    expect(await teacher.papers.countAgain({ testId })).toEqual({ changed: 0 });
+    const change = { groups: [{ by: 50, students: 1 }], students: 1 };
+    const count = (isPreview: boolean) =>
+      teacher.papers.countAgain({ testId, isPreview });
+    expect(await count(true)).toEqual(change);
+    expect(await count(false)).toEqual(change);
+    expect(await count(true)).toEqual({ groups: [], students: 0 });
     const { sitting } = await stored(sittingId);
     expect(sitting.marks?.total).toBe(50);
     expect(await pointsOf(testId)).toMatchObject([{ score: 1 }]);
@@ -246,6 +250,7 @@ describe("marks and results", () => {
     });
     expect(results.rows[11]).toMatchObject({ section: "B", total: 50 });
     const [one, blanks] = results.questions;
+    expect(one?.options?.[1]?.isPreferred).toBe(true);
     expect(one).toMatchObject({
       asked: 11,
       right: 5,
@@ -257,6 +262,60 @@ describe("marks and results", () => {
       ],
     });
     expect(blanks).toMatchObject({ asked: 11, empty: 5, right: 6 });
+    await boss.papers.keepAnswer({ testId, item: one!.item });
+    const checked = await boss.papers.results({ testId });
+    expect(checked.questions[0]?.note).toBeNull();
+  });
+
+  it("corrects the right answer for one test, and shows it first", async () => {
+    const testId = await newTest({ kinds: ["one"] });
+    const sittingId = await write(testId, { SINGLE_CHOICE: ["wrong"] });
+    await write(testId, { SINGLE_CHOICE: ["right"] }, classmate);
+    await close(testId);
+    const { questions } = await teacher.papers.results({ testId });
+    const { item, question } = questions[0]!;
+    const correct = (right: number[], isPreview: boolean) =>
+      teacher.papers.correctAnswer({ testId, item, right, isPreview });
+
+    const swapped = await correct([1], true);
+    expect(swapped).toEqual({
+      groups: [
+        { by: 50, students: 1 },
+        { by: -50, students: 1 },
+      ],
+      students: 2,
+    });
+    expect((await stored(sittingId)).sitting.marks?.total).toBe(0);
+    // Both count, so nobody loses anything.
+    expect(await correct([0, 1], false)).toMatchObject({ students: 1 });
+    expect((await stored(sittingId)).sitting.marks?.total).toBe(50);
+    const after = await teacher.papers.results({ testId });
+    expect(after.questions[0]).toMatchObject({
+      right: 2,
+      options: [{ isRight: true }, { isRight: true }, { isRight: false }],
+    });
+    // Saving the test again, such as for its name, keeps the correction.
+    const saved = await teacher.papers.getTest({ testId });
+    await teacher.papers.saveTest({
+      testId,
+      courseId: saved.courseId,
+      title: "A better name",
+      opensAt: saved.opensAt,
+      closesAt: saved.closesAt,
+      minutes: null,
+      paper: saved.paper,
+    });
+    expect(
+      await teacher.papers.countAgain({ testId, isPreview: true }),
+    ).toEqual({ groups: [], students: 0 });
+    // The question in the bank stays as it is.
+    const { content } = await teacher.questions.get({ id: question! });
+    expect(content.answer).toMatchObject({ right: ["secret-id-0"] });
+    await expectError(correct([9], true), "BAD_REQUEST");
+
+    await teacher.papers.release({ testId, marks: true, answers: true });
+    const mine = await student.papers.myResult({ testId });
+    expect(mine?.questions?.[0]?.rightAnswer).toHaveLength(2);
   });
 
   it("tells everybody once that the marks are out", async () => {

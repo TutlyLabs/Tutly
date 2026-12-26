@@ -8,7 +8,7 @@ import type { ExerciseMark } from "./exercises";
 import type { Sitting, SittingMarks, Work } from "./sitting";
 import { readPaper } from "../../schemas/papers";
 import { exerciseMarks, finishExercises, markExercise } from "./exercises";
-import { loadWithAnswers } from "./questions";
+import { loadForTest } from "./questions";
 import { entryOf, sqlJson, sqlTime, withEntries } from "./sitting";
 import { publishTotals } from "./totals";
 
@@ -46,59 +46,87 @@ export function countMarks(
 
 const AT_ONCE = 50;
 
+const loadToMark = (db: Db, testId: string, ids: string[]) =>
+  db.submission.findMany({
+    where: { id: { in: ids }, attachmentId: testId },
+    select: {
+      id: true,
+      data: true,
+      sitting: true,
+      enrolledUserId: true,
+      enrolledUser: { select: { user: { select: { id: true } } } },
+    },
+  });
+
+/** Counts without storing anything. */
+async function evaluate(
+  db: Db,
+  paper: Pick<StoredPaper, "corrections" | "severalRight">,
+  rows: Awaited<ReturnType<typeof loadToMark>>,
+) {
+  const sittings = rows.flatMap(({ id, data, sitting, ...row }) =>
+    sitting
+      ? [
+          {
+            id,
+            enrolledUserId: row.enrolledUserId,
+            userId: row.enrolledUser.user.id,
+            answers: (data as Partial<Work> | null)?.answers ?? {},
+            sitting: sitting as unknown as Sitting,
+          },
+        ]
+      : [],
+  );
+  const asked = sittings.flatMap(({ sitting }) =>
+    sitting.drawn.flatMap((item) => item.question ?? []),
+  );
+  const questions = await loadForTest(db, paper, [...new Set(asked)]);
+  const exerciseOf = await exerciseMarks(db, sittings);
+  const now = new Date();
+  return sittings.map(({ id, answers, sitting, enrolledUserId }) => ({
+    id,
+    before: sitting.marks ?? null,
+    marks: countMarks(
+      sitting,
+      answers,
+      questions,
+      paper.severalRight,
+      (exerciseId) => exerciseOf(enrolledUserId, exerciseId),
+      now,
+    ),
+  }));
+}
+
+function* parts(ids: string[]) {
+  for (let from = 0; from < ids.length; from += AT_ONCE)
+    yield ids.slice(from, from + AT_ONCE);
+}
+
+const loadPaper = async (db: Db, testId: string) =>
+  readPaper(
+    (
+      await db.attachment.findUniqueOrThrow({
+        where: { id: testId },
+        select: { paper: true },
+      })
+    ).paper,
+  );
+
 /** Counts the marks again from what was written. Safe to repeat. */
-export async function markSittings(db: Db, ids: string[]): Promise<void> {
-  for (let from = 0; from < ids.length; from += AT_ONCE) {
-    const rows = await db.submission.findMany({
-      where: { id: { in: ids.slice(from, from + AT_ONCE) } },
-      select: {
-        id: true,
-        data: true,
-        sitting: true,
-        attachmentId: true,
-        assignment: { select: { paper: true } },
-        enrolledUserId: true,
-        enrolledUser: { select: { user: { select: { id: true } } } },
-      },
-    });
-    const papers = new Map<string, StoredPaper>();
-    const sittings = rows.flatMap((row) => {
-      const { id, data, sitting, attachmentId: testId, assignment } = row;
-      if (!sitting) return [];
-      const paper = papers.get(testId) ?? readPaper(assignment.paper);
-      papers.set(testId, paper);
-      return [
-        {
-          id,
-          testId,
-          enrolledUserId: row.enrolledUserId,
-          userId: row.enrolledUser.user.id,
-          answers: (data as Partial<Work> | null)?.answers ?? {},
-          sitting: sitting as unknown as Sitting,
-          severalRight: paper.severalRight,
-        },
-      ];
-    });
-    const asked = sittings.flatMap(({ sitting }) =>
-      sitting.drawn.flatMap((item) => item.question ?? []),
-    );
-    const questions = await loadWithAnswers(db, [...new Set(asked)]);
-    await finishExercises(db, sittings);
-    const exerciseOf = await exerciseMarks(db, sittings);
-    const now = new Date();
-    const marked = sittings.map(
-      ({ id, answers, sitting, severalRight, enrolledUserId }) => ({
-        id,
-        marks: countMarks(
-          sitting,
-          answers,
-          questions,
-          severalRight,
-          (exerciseId) => exerciseOf(enrolledUserId, exerciseId),
-          now,
-        ),
-      }),
-    );
+export async function markSittings(
+  db: Db,
+  testId: string,
+  ids: string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  const paper = await loadPaper(db, testId);
+  for (const some of parts(ids)) {
+    const rows = await loadToMark(db, testId, some);
+    await finishExercises(db, rows);
+    const marked = (await evaluate(db, paper, rows)).map(({ id, marks }) => ({
+      id,
+      marks,
+    }));
     if (marked.length === 0) continue;
     // Not a new activity of the student, so "updatedAt" stays.
     await db.$executeRaw`
@@ -106,16 +134,51 @@ export async function markSittings(db: Db, ids: string[]): Promise<void> {
       set sitting = s.sitting || jsonb_build_object('marks', m.marks)
       from jsonb_to_recordset(${sqlJson(marked)}) as m(id text, marks jsonb)
       where s.id = m.id`;
-    for (const [testId, { marksShownAt }] of papers) {
-      const own = sittings.filter((sitting) => sitting.testId === testId);
-      if (marksShownAt)
-        await publishTotals(
-          db,
-          testId,
-          own.map(({ id }) => id),
-        );
+    if (paper.marksShownAt)
+      await publishTotals(
+        db,
+        testId,
+        marked.map(({ id }) => id),
+      );
+  }
+}
+
+export interface Changed {
+  /** Students whose total changes, and by how much, the largest group first. */
+  groups: { by: number; students: number }[];
+  students: number;
+}
+
+/** What counting again would change, with other right answers if given. */
+export async function previewMarks(
+  db: Db,
+  testId: string,
+  corrections?: StoredPaper["corrections"],
+): Promise<Changed> {
+  const stored = await loadPaper(db, testId);
+  const paper = corrections ? { ...stored, corrections } : stored;
+  const done = await db.submission.findMany({
+    where: { attachmentId: testId, status: "SUBMITTED" },
+    select: { id: true },
+  });
+  const byChange = new Map<number, number>();
+  for (const some of parts(done.map(({ id }) => id))) {
+    const rows = await loadToMark(db, testId, some);
+    for (const { before, marks } of await evaluate(db, paper, rows)) {
+      // Also for tests with texts nobody has read yet.
+      const sum = (points: Mark[] = []) =>
+        points.reduce<number>((total, mark) => total + (mark ?? 0), 0);
+      const by = sum(marks.points) - sum(before?.points);
+      if (by !== 0) byChange.set(by, (byChange.get(by) ?? 0) + 1);
     }
   }
+  const groups = [...byChange]
+    .map(([by, students]) => ({ by, students }))
+    .sort((a, b) => b.students - a.students || b.by - a.by);
+  return {
+    groups,
+    students: groups.reduce((sum, { students }) => sum + students, 0),
+  };
 }
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -148,17 +211,17 @@ export async function closeOverdue(db: Db, scope: Scope = {}): Promise<number> {
 
 /** Marks whoever is not marked yet, or waits for a check of their code. */
 export async function markUnmarked(db: Db, scope: Scope = {}): Promise<void> {
-  const unmarked = await db.$queryRaw<{ id: string }[]>`
-    select s.id from submission s
+  const unmarked = await db.$queryRaw<{ id: string; testId: string }[]>`
+    select s.id, a.id as "testId" from submission s
     join "Attachment" a on a.id = s."attachmentId"
     where a."attachmentType" = 'TEST' and ${inScope(scope)}
       and s.status = 'SUBMITTED' and s.sitting is not null
       and (s.sitting->'marks' is null
         or s.sitting->'marks'->>'isWaiting' = 'true')`;
-  await markSittings(
-    db,
-    unmarked.map(({ id }) => id),
-  );
+  const byTest = new Map<string, string[]>();
+  for (const { id, testId } of unmarked)
+    byTest.set(testId, [...(byTest.get(testId) ?? []), id]);
+  for (const [testId, ids] of byTest) await markSittings(db, testId, ids);
 }
 
 /** Before anybody looks at results. */
