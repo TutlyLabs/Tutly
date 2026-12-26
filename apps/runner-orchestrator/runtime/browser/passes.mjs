@@ -20,7 +20,6 @@ const TOOLS = [
 const TEST_FILE = /\.(test|spec)\.[tj]sx?$|\/setupTests\.[tj]sx?$/;
 
 const IN_PAGE_TIMEOUT_MS = 45_000;
-const KEPT_BYTES = 60 * 1024 * 1024;
 
 /** Serves the bundler and the page around it, nothing of the work itself. */
 async function startServer(runtimeDir) {
@@ -52,31 +51,9 @@ async function startServer(runtimeDir) {
 
 export async function createPasses({ browser, runtimeDir }) {
   const server = await startServer(runtimeDir);
-  const isOwn = (url) =>
-    url.startsWith(new URL(server.page).origin) ||
-    url.startsWith(new URL(server.bundler).origin);
-  /** Packages of the first pass, for the second one without a network. */
-  const loaded = new Map();
-  let keptBytes = 0;
 
-  async function keep(response) {
-    const request = response.request();
-    if (isOwn(response.url()) || request.method() !== "GET") return;
-    const body = await response.body().catch(() => null);
-    if (!body || keptBytes + body.length > KEPT_BYTES) return;
-    keptBytes += body.length;
-    const { "content-encoding": _encoding, ...headers } = response.headers();
-    const answer = { status: response.status(), headers, body };
-    // Every address that led here gives the same answer.
-    for (let from = request; from; from = from.redirectedFrom()) {
-      loaded.set(from.url(), answer);
-    }
-  }
-
-  async function run(manifest, { isOffline = false } = {}) {
-    const context = await browser.newContext({
-      serviceWorkers: isOffline ? "block" : "allow",
-    });
+  async function run(manifest) {
+    const context = await browser.newContext();
     const log = [];
     const note = (line) => {
       if (log.length < 100) log.push(line);
@@ -91,22 +68,6 @@ export async function createPasses({ browser, runtimeDir }) {
         testFiles: ownFiles.filter((path) => TEST_FILE.test(path)),
         ownFiles,
       });
-      const pending = [];
-      if (isOffline) {
-        await context.route(
-          (url) => !isOwn(url.href),
-          (route) => {
-            const known = loaded.get(route.request().url());
-            return known && route.request().method() === "GET"
-              ? route.fulfill(known)
-              : route.abort("internetdisconnected");
-          },
-        );
-        await context.routeWebSocket(/.*/, (socket) => socket.close());
-      } else {
-        context.on("response", (response) => pending.push(keep(response)));
-      }
-
       const page = await context.newPage();
       page.on("console", (message) =>
         note(`[${message.type()}] ${message.text()}`),
@@ -138,7 +99,6 @@ export async function createPasses({ browser, runtimeDir }) {
         });
         tests.catch(() => undefined);
         const outcome = await Promise.race([tests, incomplete]);
-        await Promise.all(pending);
         return { ok: true, ...outcome, consoleLog: log, pageErrors };
       } catch (error) {
         const phase = await page
