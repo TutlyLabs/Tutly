@@ -18,6 +18,8 @@ const reader = new Marked({
     html: ({ text }) =>
       /^<(br|img)\b[^>]*>\s*$/i.test(text) ? text : escape(text),
     checkbox: ({ checked }) => (checked ? "[x] " : "[ ] "),
+    code: ({ text, lang }) =>
+      `<pre><code${lang ? ` class="language-${escape(lang)}"` : ""}>${escape(text)}</code></pre>`,
     list({ items }) {
       if (!items.every(({ task }) => task)) return false;
       const rows = items.map(({ checked, tokens }) => {

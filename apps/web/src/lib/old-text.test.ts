@@ -16,6 +16,12 @@ it("keeps headings, lists, code and links", () => {
   );
 });
 
+it("adds no empty line to code", () => {
+  expect(htmlOfOldText("```\none\ntwo\n```")).toBe(
+    "<pre><code>one\ntwo</code></pre>",
+  );
+});
+
 it("keeps the lines of a plain text", () => {
   expect(flat("First line\nSecond line")).toBe(
     "<p>First line<br>Second line</p>",
