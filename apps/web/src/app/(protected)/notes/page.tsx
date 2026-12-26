@@ -2,15 +2,17 @@
 
 import dynamic from "next/dynamic";
 
+import { Navigate } from "@/components/auth/Navigate";
 import { useLook } from "@/lib/use-look";
 
-import { NotesSkeleton, OwnNotes } from "./_components/OwnNotes";
-
-const NotesComponent = dynamic(
-  () => import("./_components/Notes").then((module) => module.NotesComponent),
-  { loading: () => <NotesSkeleton /> },
+const NotesComponent = dynamic(() =>
+  import("./_components/Notes").then((module) => module.NotesComponent),
 );
 
 export default function NotesPage() {
-  return useLook() === "new" ? <OwnNotes /> : <NotesComponent />;
+  return useLook() === "new" ? (
+    <Navigate to="/saved?tab=notes" />
+  ) : (
+    <NotesComponent />
+  );
 }

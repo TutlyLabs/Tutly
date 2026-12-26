@@ -1,4 +1,4 @@
-import { ClipboardList, MessageCircle } from "lucide-react";
+import { CircleQuestionMark, ClipboardList } from "lucide-react";
 
 import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref } from "@/components/learn/ClassRow";
@@ -6,9 +6,9 @@ import type { RouterOutputs } from "@/trpc/react";
 import { RowMark } from "@tutly/ui/row";
 import { classTitle } from "@tutly/utils/titles";
 
-type Bookmark = RouterOutputs["bookmarks"]["listBookmarks"]["items"][number];
+export type SavedItem = RouterOutputs["saved"]["list"]["items"][number];
 
-export type Saved = Pick<Bookmark, "category" | "objectId" | "place">;
+type Saved = Pick<SavedItem, "category" | "objectId" | "place">;
 
 /** The class, assignment or question that somebody saved something about. */
 export function placeWords({ category, place }: Saved) {
@@ -28,7 +28,7 @@ export function placeHref({ category, objectId, place }: Saved, tab?: string) {
 export function PlaceMark({ category, place }: Saved) {
   if (category === "CLASS" || !place)
     return <ClassMark number={place?.number ?? null} />;
-  const Icon = category === "ASSIGNMENT" ? ClipboardList : MessageCircle;
+  const Icon = category === "ASSIGNMENT" ? ClipboardList : CircleQuestionMark;
   return (
     <RowMark>
       <Icon aria-hidden />

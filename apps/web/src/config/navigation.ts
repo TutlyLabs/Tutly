@@ -17,7 +17,6 @@ import {
   KeyRound,
   ListChecks,
   MessagesSquare,
-  NotebookPen,
   Plug,
   Sparkles,
   SquareTerminal,
@@ -86,12 +85,7 @@ const PLAYGROUNDS = link("Playgrounds", "/playgrounds", CodeXml, {
 const COMMUNITY = link("Community", "/community", MessagesSquare, {
   all: [{ chat: ["list"] }],
 });
-const NOTES = link("Notes", "/notes", NotebookPen, {
-  all: [{ note: ["list"] }],
-});
-const BOOKMARKS = link("Bookmarks", "/bookmarks", Bookmark, {
-  all: [{ bookmark: ["list"] }],
-});
+const SAVED = link("Saved", "/saved", Bookmark, { all: [{ note: ["list"] }] });
 const FILES = link("Files", "/drive", HardDrive, { all: [{ file: ["list"] }] });
 const DOWNLOADS: GatedLink = {
   ...link("Downloads", "/downloads", Download, { all: [{ file: ["list"] }] }),
@@ -135,7 +129,7 @@ const LEARNER_NAV: GatedGroup[] = [
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, BOOKMARKS, FILES, DOWNLOADS],
+    links: [COMMUNITY, SAVED, FILES, DOWNLOADS],
   },
 ];
 
@@ -176,7 +170,7 @@ const STAFF_NAV: GatedGroup[] = [
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, BOOKMARKS, PLAYGROUNDS, FILES, DOWNLOADS],
+    links: [COMMUNITY, SAVED, PLAYGROUNDS, FILES, DOWNLOADS],
   },
   {
     id: "people",

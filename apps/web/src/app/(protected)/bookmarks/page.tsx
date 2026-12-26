@@ -2,14 +2,15 @@
 
 import dynamic from "next/dynamic";
 
+import { Navigate } from "@/components/auth/Navigate";
 import { useLook } from "@/lib/use-look";
 
-import { BookmarksSkeleton, OwnBookmarks } from "./_components/OwnBookmarks";
-
-const Bookmarks = dynamic(() => import("./_components/Bookmarks"), {
-  loading: () => <BookmarksSkeleton />,
-});
+const Bookmarks = dynamic(() => import("./_components/Bookmarks"));
 
 export default function BookmarksPage() {
-  return useLook() === "new" ? <OwnBookmarks /> : <Bookmarks />;
+  return useLook() === "new" ? (
+    <Navigate to="/saved?tab=bookmarks" />
+  ) : (
+    <Bookmarks />
+  );
 }

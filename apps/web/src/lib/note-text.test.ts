@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { noteText } from "./note-text";
+import { excerpt, notePictures, noteText } from "./note-text";
 
 const text = (words: string) => ({ type: "text", text: words });
 const paragraph = (...content: object[]) => ({ type: "paragraph", content });
@@ -42,5 +42,31 @@ describe("noteText", () => {
       }),
     ).toBe("Joins Hash joins are fast");
     expect(noteText({ description: null, descriptionJson: null })).toBe("");
+  });
+});
+
+describe("a note in a list", () => {
+  it("knows its pictures, however deep they stand", () => {
+    const image = (src: string) => ({ type: "image", attrs: { src } });
+    const item = { type: "listItem", content: [image("/b.png")] };
+    expect(
+      notePictures({
+        type: "doc",
+        content: [
+          image("/a.png"),
+          { type: "bulletList", content: [item] },
+          { type: "image", attrs: {} },
+        ],
+      }),
+    ).toEqual(["/a.png", "/b.png"]);
+    expect(notePictures(null)).toEqual([]);
+  });
+
+  it("begins near the hit when that stands far behind", () => {
+    const far = `${"word ".repeat(40)}Pythagoras and more`;
+    expect(excerpt(far, "pythagoras")).toMatch(/^… (word ){7,8}Pythagoras/);
+    expect(excerpt("Pythagoras first", "pythagoras")).toBe("Pythagoras first");
+    expect(excerpt(far, "")).toBe(far);
+    expect(excerpt(far, "nowhere")).toBe(far);
   });
 });
