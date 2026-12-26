@@ -36,7 +36,8 @@ export function LayoutContent({ children }: LayoutContentProps) {
       ref={mainRef}
       className={cn(
         "flex-1 overflow-auto p-4 pb-[calc(env(safe-area-inset-bottom)+72px)] sm:p-6 sm:pb-6",
-        "look:pt-0 look:max-md:pb-[calc(env(safe-area-inset-bottom)+92px)] look:md:pr-10 look:md:pb-16 look:md:pl-7",
+        // Room for the focus ring of what stands first.
+        "look:-mt-1.25 look:pt-1.25 look:max-md:pb-[calc(env(safe-area-inset-bottom)+92px)] look:md:pr-10 look:md:pb-16 look:md:pl-7",
         className,
       )}
     >

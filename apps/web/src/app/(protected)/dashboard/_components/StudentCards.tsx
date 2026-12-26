@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Cell, Pie, Tooltip } from "recharts";
 import { PieChart as RechartsPieChart, ResponsiveContainer } from "recharts";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -228,10 +228,10 @@ const ProfessionalProfilesModal = ({
   const { data: userProfile } = api.users.getUserProfile.useQuery();
   const { mutate: updateProfile } = api.users.updateUserProfile.useMutation({
     onSuccess: () => {
-      toast.success("Profile updated successfully");
+      toast.saved("profile");
     },
     onError: () => {
-      toast.error("Failed to update profile");
+      toast.failed("save the profile");
     },
   });
 
@@ -273,7 +273,7 @@ const ProfessionalProfilesModal = ({
               });
               onUpdate?.(profile);
             } catch (error) {
-              toast.error("Something went wrong");
+              toast.failed("save the profiles");
               console.error(error);
             }
           }}

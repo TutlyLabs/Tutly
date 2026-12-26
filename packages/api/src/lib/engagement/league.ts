@@ -98,6 +98,49 @@ export async function tierOfStudent(
   return held?.tier ?? 1;
 }
 
+/** Finished weeks in a row with enough players, up to and with the last one. */
+interface Opening {
+  /** The first week with a visible league, or `null` while it is closed. */
+  opensOn: WeekKey | null;
+  goodWeeks: number;
+}
+
+/** An open league stays open, so each college is only worked out once. */
+const opened = new Map<string, WeekKey>();
+
+/**
+ * Until a college has enough players for two weeks in a row, its league runs
+ * unseen: students still join and weeks still close, which is what is counted.
+ */
+export async function openingOf(
+  db: Pick<Tx, "leagueMember">,
+  organizationId: string,
+  week: WeekKey,
+): Promise<Opening> {
+  const known = opened.get(organizationId);
+  if (known && known <= week)
+    return { opensOn: known, goodWeeks: LEAGUE.opensAfterWeeks };
+  const good = await db.leagueMember.groupBy({
+    by: ["weekKey"],
+    where: { organizationId, weekKey: { lt: week }, finalPoints: { gt: 0 } },
+    having: { userId: { _count: { gte: LEAGUE.opensWithPlayers } } },
+    orderBy: { weekKey: "asc" },
+  });
+  let inARow = 0;
+  let last: WeekKey | null = null;
+  for (const { weekKey } of good) {
+    inARow = last && addDays(last, 7) === weekKey ? inARow + 1 : 1;
+    last = weekKey;
+    if (inARow >= LEAGUE.opensAfterWeeks) {
+      const opensOn = addDays(weekKey, 7);
+      opened.set(organizationId, opensOn);
+      return { opensOn, goodWeeks: inARow };
+    }
+  }
+  const isRunning = last === addDays(week, -7);
+  return { opensOn: null, goodWeeks: isRunning ? inARow : 0 };
+}
+
 /** How many played the week before. */
 const playersBefore = (
   db: Pick<Tx, "leagueMember">,
@@ -172,9 +215,15 @@ export async function joinLeague(
   now: Date,
   userIds: readonly string[],
 ): Promise<void> {
+  const week = leagueWeekOf(now);
+  // Most acts are of students who have joined, and those need no lock.
+  const joined = await db.leagueMember.findMany({
+    where: { weekKey: week, userId: { in: [...userIds] } },
+    select: { userId: true },
+  });
+  if (joined.length === new Set(userIds).size) return;
   const reach = await leagueReach(db, organizationId);
   if (isNowhere(reach)) return;
-  const week = leagueWeekOf(now);
   const where = { organizationId, weekKey: week };
   if ((await db.leagueMember.count({ where })) === 0) {
     if (await isLeaguePaused(db, organizationId, week)) return;
@@ -295,7 +344,7 @@ const closeGroup = (db: Db, key: GroupKey): Promise<boolean> =>
       })) === 0
     )
       return false;
-    const [[result], tiers] = await Promise.all([
+    const [[result], tiers, { opensOn }] = await Promise.all([
       tx.$queryRaw<{ ranked: number }[]>`
         with earned as (
           select m."userId", greatest(0, coalesce(sum(p.points), 0))::int as points,
@@ -325,7 +374,9 @@ const closeGroup = (db: Db, key: GroupKey): Promise<boolean> =>
         )
         select count("finalPlace")::int as ranked from result`,
       openTiersIn(tx, organizationId, weekKey),
+      openingOf(tx, organizationId, weekKey),
     ]);
+    if (!opensOn) return true;
     await tx.leagueMember.updateMany({
       where: {
         ...key,

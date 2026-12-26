@@ -2,7 +2,7 @@
 
 import { Check, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -29,8 +29,8 @@ const ChangePassword = ({
   const router = useRouter();
 
   const { mutate: changePassword } = api.users.changePassword.useMutation({
-    onSuccess: (data) => {
-      toast.success(data.message || "Password changed successfully");
+    onSuccess: () => {
+      toast.done("Password changed");
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -38,7 +38,7 @@ const ChangePassword = ({
       router.push("/sign-in");
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to change password");
+      toast.failed("change the password", error);
     },
   });
 
@@ -86,37 +86,24 @@ const ChangePassword = ({
     e.preventDefault();
 
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match");
+      toast.check("The two passwords are not the same");
       return;
     }
 
     if (newPasswordScore < 4) {
-      toast.error("Please ensure password meets all requirements");
+      toast.check("Choose a stronger password");
       return;
     }
 
     setIsResetting(true);
-    const loadingToast = toast.loading(
-      isPasswordExists ? "Changing password..." : "Setting password...",
-    );
-
-    try {
-      changePassword({
+    changePassword(
+      {
         password: newPassword,
         confirmPassword,
         oldPassword: isPasswordExists ? oldPassword : undefined,
-      });
-    } catch (error) {
-      toast.dismiss(loadingToast);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "An error occurred while changing password",
-      );
-      console.error("Password change error:", error);
-    } finally {
-      setIsResetting(false);
-    }
+      },
+      { onSettled: () => setIsResetting(false) },
+    );
   };
 
   const renderPasswordStep = () => (

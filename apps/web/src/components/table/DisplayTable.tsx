@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import React, { useCallback, useEffect, useState, useMemo } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { useQueryState } from "nuqs";
 import { useDebounce } from "use-debounce";
 
@@ -362,13 +362,13 @@ export default function DisplayTable({
     try {
       const result = await onView(row);
       if (result.error) {
-        toast.error(result.error.message);
+        toast.failed("open it", result.error.message);
         return;
       }
       setSelectedRow(row);
       setIsViewModalOpen(true);
     } catch (error: any) {
-      toast.error(error.message || "An error occurred");
+      toast.failed("open it", error);
     }
   };
 
@@ -402,10 +402,10 @@ export default function DisplayTable({
     if (!onCreate) return;
     try {
       await onCreate(data);
-      toast.success("Created successfully");
+      toast.done("Added");
       setIsCreateModalOpen(false);
     } catch (error: any) {
-      toast.error(error.message || "An error occurred");
+      toast.failed("add it", error);
     }
   };
 
@@ -413,10 +413,10 @@ export default function DisplayTable({
     if (!onEdit) return;
     try {
       await onEdit(row);
-      toast.success("Updated successfully");
+      toast.saved();
       setIsEditModalOpen(false);
     } catch (error: any) {
-      toast.error(error.message || "An error occurred");
+      toast.failed("save it", error);
     }
   };
 
@@ -424,10 +424,10 @@ export default function DisplayTable({
     if (!onDelete) return;
     try {
       await onDelete(row);
-      toast.success("Deleted successfully");
+      toast.deleted();
       setIsDeleteModalOpen(false);
     } catch (error: any) {
-      toast.error(error.message || "An error occurred");
+      toast.failed("delete it", error);
     }
   };
 
@@ -552,7 +552,7 @@ export default function DisplayTable({
     try {
       await action.onClick(row);
     } catch (error: any) {
-      toast.error(error.message || "An error occurred");
+      toast.failed("do that", error);
     }
   };
 

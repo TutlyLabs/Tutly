@@ -1,4 +1,6 @@
+import { getDisk } from "./disk";
 import {
+  copyFiles,
   existsAtPrefix,
   readFilesMap,
   writeFilesMap,
@@ -25,6 +27,18 @@ export function readSandpackTemplate(
   loc: Locator,
 ): Promise<SandpackTemplateShape | null> {
   return readSandpack(Keys.template(loc));
+}
+
+/** Starter code, tests and their flags, for new assignments. */
+export function copySandpackTemplates(
+  copies: { from: Locator; to: Locator }[],
+): Promise<void> {
+  return copyFiles(
+    copies.map(({ from, to }) => ({
+      from: Keys.template(from),
+      to: Keys.template(to),
+    })),
+  );
 }
 
 export function writeHiddenTests(loc: Locator, files: FilesMap): Promise<void> {
@@ -63,4 +77,21 @@ export function hasSubmission(
   submissionId: string,
 ): Promise<boolean> {
   return existsAtPrefix(Keys.submission(loc, submissionId));
+}
+
+/** The code of a project as its owner chose to show it, as one JSON text. */
+export function writeWork(
+  userId: string,
+  workId: string,
+  project: string,
+): Promise<void> {
+  return getDisk().put(Keys.work(userId, workId), project);
+}
+
+export function readWork(userId: string, workId: string): Promise<string> {
+  return getDisk().get(Keys.work(userId, workId));
+}
+
+export function deleteWork(userId: string, workId: string): Promise<void> {
+  return getDisk().delete(Keys.work(userId, workId));
 }

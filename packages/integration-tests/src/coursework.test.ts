@@ -210,6 +210,24 @@ describe("submitting", () => {
     });
     expect(opened.initialFiles).toMatchObject(files);
   });
+
+  it("takes work for an assignment without a class, from a student without a mentor", async () => {
+    const newcomer = await createUser(room.organization);
+    await enroll(newcomer, room.course);
+    const api = await as(newcomer);
+    const { id } = await createAssignment(room.cls, {
+      submissionMode: "HTML_CSS_JS",
+      classId: null,
+    });
+    const { assignment } =
+      await api.assignments.getAssignmentDetailsForSubmission({ id });
+    expect(assignment).toMatchObject({ id, class: null, submissions: [] });
+    await api.submissions.createSubmission({
+      assignmentDetails: assignment,
+      files: { "/index.html": "<h1>Mine</h1>" },
+    });
+    expect(await submissionsOf(id)).toHaveLength(1);
+  });
 });
 
 describe("workspace submissions", () => {

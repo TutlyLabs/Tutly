@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { FiRefreshCw, FiTerminal } from "react-icons/fi";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { Button } from "@tutly/ui/button";
 import {
   Tooltip,
@@ -56,7 +56,7 @@ export const GitSubmissionSection = ({ assignment }: { assignment: any }) => {
 
   const createSubmissionRepo = async () => {
     if (!hasTemplateRepo) {
-      toast.error("Assignment not configured. Please contact your instructor.");
+      toast.check("This assignment is not ready. Tell your instructor.");
       return;
     }
 
@@ -79,14 +79,12 @@ export const GitSubmissionSection = ({ assignment }: { assignment: any }) => {
           lastUpdated: new Date(),
           id: data.submissionId,
         });
-        toast.success(
-          repoData ? "Workspace refreshed!" : "Workspace initialized!",
-        );
+        toast.done("Workspace ready");
       } else {
-        toast.error(data.error || "Failed to initialize workspace");
+        toast.failed("open the workspace", data.error);
       }
     } catch (error) {
-      toast.error("Error initializing workspace");
+      toast.failed("open the workspace");
     } finally {
       setIsCreating(false);
     }
@@ -150,7 +148,7 @@ export const GitSubmissionSection = ({ assignment }: { assignment: any }) => {
                 throw new Error("Failed to get config");
               } catch (error) {
                 console.error("Error launching playground:", error);
-                toast.error("Failed to launch playground");
+                toast.failed("open the playground");
               } finally {
                 setIsLaunching(false);
               }

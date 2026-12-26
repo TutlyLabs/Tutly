@@ -91,6 +91,10 @@ export function buildContentSecurityPolicy(): string {
   return report ? `${policy}; report-uri ${report}` : policy;
 }
 
+/** For the code of previews, which never gets the origin of the app. */
+export const PREVIEW_POLICY =
+  "sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock allow-presentation; frame-ancestors 'self'";
+
 export function cspEnforced(): boolean {
   return process.env.CSP_ENFORCE === "true";
 }

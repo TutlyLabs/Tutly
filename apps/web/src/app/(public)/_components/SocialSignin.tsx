@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@tutly/ui/button";
@@ -48,10 +48,7 @@ export function SocialSignin({
       setIsGoogleLoading(true);
       await startSocialSignIn("google");
     } catch (error) {
-      toast.error("Failed to initiate Google sign in", {
-        duration: 3000,
-        position: "top-center",
-      });
+      toast.failed("reach Google");
       console.error("Error during Google sign in:", error);
     } finally {
       setIsGoogleLoading(false);
@@ -63,10 +60,7 @@ export function SocialSignin({
       setIsGithubLoading(true);
       await startSocialSignIn("github");
     } catch (error) {
-      toast.error("Failed to initiate GitHub sign in", {
-        duration: 3000,
-        position: "top-center",
-      });
+      toast.failed("reach GitHub");
       console.error("Error during GitHub sign in:", error);
     } finally {
       setIsGithubLoading(false);

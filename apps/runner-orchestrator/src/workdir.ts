@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 
-import { env, runnerImage, runnerMode } from "./env.js";
+import { env } from "./env.js";
 import { logger } from "./logger.js";
 
 // nlink 0 means the directory was deleted while still mounted.
@@ -38,14 +38,14 @@ let pulling: Promise<void> | null = null;
 
 // Image cleanups (ours or Coolify's) can remove the idle runner image; pull before the job timer starts.
 export async function ensureRunnerImage(): Promise<void> {
-  const image = runnerImage();
+  const image = env.BROWSER_IMAGE;
   if ((await runDocker(["image", "inspect", image], 15_000)) === 0) {
     return;
   }
   pulling ??= (async () => {
-    logger.warn(`${runnerMode} image missing; pulling`);
+    logger.warn("browser image missing; pulling");
     const code = await runDocker(["pull", image], 15 * 60_000);
-    logger.info({ code }, `${runnerMode} image pull finished`);
+    logger.info({ code }, "browser image pull finished");
   })().finally(() => {
     pulling = null;
   });
@@ -56,14 +56,7 @@ export async function killOrphanRunners(): Promise<void> {
   const ids = await new Promise<string[]>((resolve) => {
     const child = spawn(
       "docker",
-      [
-        "ps",
-        "-q",
-        "--filter",
-        "name=^tutly-browser-",
-        "--filter",
-        "name=^tutly-jest-",
-      ],
+      ["ps", "-q", "--filter", "name=^tutly-browser-"],
       { stdio: ["ignore", "pipe", "ignore"] },
     );
     let out = "";

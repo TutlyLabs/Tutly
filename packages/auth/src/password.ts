@@ -1,4 +1,4 @@
-import { compare, genSalt, hash as bcryptHash } from "bcryptjs";
+import { compare } from "bcryptjs";
 
 /** Argon2id. Peak memory is `memoryCost` KiB times the libuv pool size (4). */
 export const ARGON2_PARAMS = {
@@ -21,9 +21,9 @@ function argon2(): Promise<Argon2> {
   return (argon2Module ??= import("@node-rs/argon2"));
 }
 
-/** Writes bcrypt for now; a later release switches new hashes to Argon2id. */
 export async function hashPassword(password: string): Promise<string> {
-  return bcryptHash(password, await genSalt(10));
+  const { hash } = await argon2();
+  return hash(password, ARGON2_PARAMS);
 }
 
 export async function verifyPassword(data: {

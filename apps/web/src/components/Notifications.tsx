@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import {
@@ -279,13 +279,13 @@ function NotificationsCTA() {
       if (status === "granted") {
         await PushNotifications.register();
         setPushStatus("granted");
-        toast.success("Notifications enabled");
+        toast.done("Notifications are on");
       } else {
         setPushStatus("denied");
-        toast.error("Notification permission denied");
+        toast.check("Notifications are blocked in the settings of your phone");
       }
     } catch (err) {
-      toast.error("Could not enable notifications");
+      toast.failed("turn notifications on");
       console.error(err);
     } finally {
       setBusy(false);
@@ -606,7 +606,7 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
         void utils.notifications.invalidate();
       },
       onError: () => {
-        toast.error("Failed to update notification");
+        toast.failed("save the notification");
       },
     });
   const { mutate: markAllAsRead } =
@@ -615,7 +615,7 @@ export default function Notifications({ user: _user }: { user: SessionUser }) {
         void utils.notifications.invalidate();
       },
       onError: () => {
-        toast.error("Failed to mark all as read");
+        toast.failed("mark them as read");
       },
     });
 

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { setBearerToken } from "@/lib/bearer-token";
 import { isNative } from "@/lib/native";
@@ -32,7 +32,7 @@ export default function AppLifecycle() {
       }
 
       if (error || !token) {
-        toast.error("Sign-in failed. Please try again.");
+        toast.failed("sign in");
         router.push("/sign-in");
         return;
       }

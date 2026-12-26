@@ -1,10 +1,10 @@
 "use client";
 
-import { isTRPCClientError } from "@trpc/client";
 import { useSandpack } from "@codesandbox/sandpack-react";
 import { useState } from "react";
-import Confetti from "react-confetti";
-import { toast } from "sonner";
+import { Check } from "lucide-react";
+import { useCelebration } from "@tutly/ui/celebrate";
+import { toast } from "@tutly/ui/toast";
 import { IoWarningOutline } from "react-icons/io5";
 import { useRouter } from "next/navigation";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
@@ -26,17 +26,15 @@ import { Button } from "@tutly/ui/button";
 const Submit = ({
   user,
   assignmentDetails,
-  mentorDetails,
   isLoading,
 }: {
   user: any;
   assignmentDetails: any;
-  mentorDetails: any;
   isLoading?: boolean;
 }) => {
-  const [confetti, setConfetti] = useState(false);
   const [isSubmitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState("Submit");
+  const [isDone, setDone] = useState(false);
+  const button = useCelebration<HTMLButtonElement>("handedIn", isDone);
   const { sandpack } = useSandpack();
   const { files } = sandpack || {};
   const router = useRouter();
@@ -44,39 +42,30 @@ const Submit = ({
   const submissionKey = useIdempotencyKey();
 
   const handleSubmit = async () => {
-    if (!user?.username || !user.email || !assignmentDetails?.title) {
-      toast.error("Error submitting assignment");
+    if (!user?.username || !assignmentDetails?.title) {
+      toast.failed("hand it in");
       return;
     }
 
     try {
       const maxSubmissions = assignmentDetails.maxSubmissions;
       if (maxSubmissions <= assignmentDetails.submissions.length) {
-        toast.error("Assignment has reached maximum number of submissions");
+        toast.check("You have used all attempts");
         return;
       }
       setSubmitting(true);
-      toast.loading("Submitting assignment");
 
-      const result = await createSubmission.mutateAsync({
+      await createSubmission.mutateAsync({
         assignmentDetails,
-        mentorDetails,
         files,
         idempotencyKey: submissionKey.keyFor([assignmentDetails.id, files]),
       });
       submissionKey.done();
 
-      toast.dismiss();
-
-      setConfetti(true);
-      setTimeout(() => setConfetti(false), 5000);
-      toast.success("Assignment submitted successfully");
-      setStatus("Submitted");
-      router.push("/assignments");
+      setDone(true);
+      setTimeout(() => router.push("/assignments"), 1_000);
     } catch (e) {
-      toast.dismiss();
-      // tRPC failures already toast via the global mutation handler.
-      if (!isTRPCClientError(e)) toast.error("Error submitting assignment");
+      toast.failed("hand it in", e);
     } finally {
       setSubmitting(false);
     }
@@ -86,30 +75,14 @@ const Submit = ({
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
+          ref={button}
           className="rounded border text-white hover:bg-white hover:text-black"
-          disabled={isSubmitting || status === "Submitted"}
+          disabled={isSubmitting || isDone}
         >
-          {status}
+          {isDone && <Check />}
+          {isDone ? "Handed in" : isSubmitting ? "Handing in" : "Submit"}
         </Button>
       </AlertDialogTrigger>
-      <div>
-        {confetti && (
-          <Confetti
-            width={1600}
-            height={window.innerHeight || 1000}
-            numberOfPieces={400}
-            friction={0.99}
-            colors={[
-              "#ff0000",
-              "#00ff00",
-              "#0000ff",
-              "#ffff00",
-              "#ff00ff",
-              "#00ffff",
-            ]}
-          />
-        )}
-      </div>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Confirm Submission</AlertDialogTitle>
@@ -134,7 +107,7 @@ const Submit = ({
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
-            disabled={isLoading || isSubmitting || status === "Submitted"}
+            disabled={isLoading || isSubmitting || isDone}
             className="bg-red-500 text-white hover:bg-red-600"
             onClick={handleSubmit}
           >

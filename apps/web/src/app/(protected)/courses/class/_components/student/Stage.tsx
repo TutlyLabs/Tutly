@@ -1,127 +1,206 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { Copy } from "lucide-react";
-import { toast } from "sonner";
 
 import type { Outline } from "@/components/learn/ClassRow";
-import type { SessionUser } from "@/lib/auth";
+import {
+  ClassPlayer,
+  MarkAsDone,
+  type EndOfClass,
+} from "@/components/player/ClassPlayer";
 import { getLiveStatus } from "@/lib/live-class";
-import type { EmbeddedVideo } from "@/lib/video-link";
 import { capital, dayName, timeOfDay } from "@/lib/when";
+import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { Panel } from "@tutly/ui/panel";
-import { cn } from "@tutly/utils";
+import { toast } from "@tutly/ui/toast";
 import { classTitle } from "@tutly/utils/titles";
+import { recogniseLink } from "@tutly/utils/video-link";
 
 import type { ClassDetails } from "./StudentClass";
 
-const HlsVideoPlayer = dynamic(() => import("../videoEmbeds/HlsVideoPlayer"));
-const VideoPlayer = dynamic(() => import("../videoEmbeds/VideoPlayer"));
-
-const FRAME =
-  "relative isolate w-full overflow-hidden aspect-video md:rounded-panel";
-const DARK = "bg-[#1a1a1a] text-white dark:shadow-[0_0_0_1px_#ffffff14]";
-/** Drive shows its own pages on white. */
-const LIGHT = "bg-panel shadow-[0_0_0_1px_var(--line)]";
+const LIVE = (
+  <span className="bg-live rounded-chip mb-2.5 inline-flex h-6 items-center px-2.25 text-[0.8125rem] font-[550] text-white">
+    Live
+  </span>
+);
 
 export function Stage({
-  user,
   details,
-  course,
-  video,
+  courseId,
+  username,
+  teacher,
   page,
   live,
   hasRecording,
+  end,
+  onChapters,
 }: {
-  user: SessionUser;
   details: ClassDetails;
-  course: Outline;
-  video: EmbeddedVideo | null;
+  courseId: string;
+  username: string;
+  teacher: Outline["teacher"];
   /** The recording can only be watched there. */
   page: string | null;
   live: boolean;
   hasRecording: boolean;
+  end: EndOfClass;
+  onChapters: () => void;
 }) {
-  if (live || !hasRecording) {
-    return <Waiting details={details} course={course} live={live} />;
-  }
-  if (page) {
-    const place = details.video.videoType === "ZOOM" ? "Zoom" : "another page";
+  const { video, startTime, endTime } = details;
+  const isUpload = video.videoType === "HLS";
+  const link = recogniseLink(video.videoLink);
+  // A stream on YouTube plays here, and its recording is the same video.
+  const isStream = live && !isUpload && link?.kind === "YOUTUBE";
+  const isRunning = isStream && getLiveStatus(startTime, endTime) === "live";
+
+  if ((live && !isRunning) || !hasRecording) {
     return (
-      <StagePanel
-        title={`The recording is on ${place}`}
-        text="It opens in a new tab."
-      >
-        <Button asChild size="lg" className="mt-5">
-          <a href={page} target="_blank" rel="noopener noreferrer">
-            Watch the recording
-          </a>
-        </Button>
-      </StagePanel>
+      <Waiting
+        details={details}
+        teacher={teacher}
+        live={live}
+        playsHere={isStream}
+      />
     );
   }
+  if (page) return <ElsewherePanel details={details} page={page} />;
+  if (isUpload && !video.hlsPlaylistUrl) {
+    return <Preparing details={details} teacher={teacher} />;
+  }
   return (
-    <div className={cn(FRAME, video?.type === "DRIVE" ? LIGHT : DARK)}>
-      {video ? (
-        <VideoPlayer
-          key={`${details.video.id}:${video.id}`}
-          bare
-          progressId={details.video.id}
-          videoId={video.id}
-          videoType={video.type}
-        />
-      ) : (
-        <HlsVideoPlayer
-          key={details.video.id}
-          videoId={details.video.id}
-          initialStatus={details.video.status}
-          initialPlaylistUrl={details.video.hlsPlaylistUrl}
-          initialThumbnailUrl={details.video.thumbnailUrl}
-          initialDuration={details.video.duration}
-          classTitle={classTitle(details.title)}
-          classId={details.id}
-          courseId={course.course.id}
-          isStaff={false}
-          viewerLabel={user.username}
-        />
+    <ClassPlayer
+      key={`${video.id}:${link?.url ?? video.hlsPlaylistUrl}`}
+      classId={details.id}
+      courseId={courseId}
+      viewerLabel={username}
+      video={video}
+      title={classTitle(details.title)}
+      end={end}
+      live={
+        isRunning && startTime
+          ? { since: `Since ${timeOfDay(startTime)}` }
+          : null
+      }
+      onChapters={onChapters}
+      // On a phone it stays in sight while the page below scrolls.
+      className="max-md:sticky max-md:top-[env(safe-area-inset-top)] max-md:z-20"
+    />
+  );
+}
+
+/** Zoom and other pages do not play inside Tutly. */
+function ElsewherePanel({
+  details,
+  page,
+}: {
+  details: ClassDetails;
+  page: string;
+}) {
+  const isZoom = recogniseLink(page)?.kind === "ZOOM_RECORDING";
+  return (
+    <StagePanel
+      title={`The recording is on ${isZoom ? "Zoom" : "another page"}`}
+      text="It opens in a new tab."
+    >
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <Button asChild size="lg">
+          <a href={page} target="_blank" rel="noopener noreferrer">
+            {isZoom ? "Watch on Zoom" : "Watch the recording"}
+          </a>
+        </Button>
+        <MarkAsDone classId={details.id} videoId={details.video.id} onPage />
+      </div>
+      {isZoom && (
+        <div className="text-muted-foreground text-small mt-3">
+          <CopyLine name="Passcode" value={details.meetingPasscode} />
+        </div>
       )}
-    </div>
+    </StagePanel>
+  );
+}
+
+/** An upload on its way. The page changes by itself once it is ready. */
+function Preparing({
+  details: { id, video },
+  teacher,
+}: {
+  details: ClassDetails;
+  teacher: Outline["teacher"];
+}) {
+  const utils = api.useUtils();
+  const { data } = api.videos.getStatus.useQuery(
+    { videoId: video.id },
+    {
+      refetchInterval: (query) => {
+        const status = query.state.data?.status ?? video.status;
+        if (status === "READY")
+          void utils.classes.getClassDetails.invalidate({ id });
+        return status === "READY" || status === "FAILED" ? false : 10_000;
+      },
+    },
+  );
+  const status = data?.status ?? video.status;
+  if (status === "FAILED") {
+    return (
+      <StagePanel
+        title="The recording did not work out"
+        text={`${teacher.name} has to add it again.`}
+      />
+    );
+  }
+  const progress = data?.progress ?? 0;
+  return (
+    <StagePanel
+      title="The recording is almost ready"
+      text={
+        progress > 0
+          ? `${progress}% is done. It shows up here by itself.`
+          : "It shows up here by itself."
+      }
+    />
   );
 }
 
 /** A live class, or a class whose recording is not there yet. */
 function Waiting({
   details,
-  course,
+  teacher,
   live,
+  playsHere,
 }: {
   details: ClassDetails;
-  course: Outline;
+  teacher: Outline["teacher"];
   live: boolean;
+  playsHere: boolean;
 }) {
   const { startTime, endTime, meetingUrl } = details;
   const status = live ? getLiveStatus(startTime, endTime) : "ended";
+  const until = endTime ? `Until ${timeOfDay(endTime)}.` : "";
   const words = {
     live: {
       title: "The class is running",
-      text: `Started at ${startTime ? timeOfDay(startTime) : ""}. It opens in a new tab.`,
+      text: `Since ${startTime ? timeOfDay(startTime) : ""}. It opens in a new tab.`,
     },
     upcoming: {
       title: startTime
         ? capital(`${dayName(startTime)}, ${timeOfDay(startTime)}`)
         : "The date is not set yet",
-      text: endTime ? `Until ${timeOfDay(endTime)}.` : "",
+      text: playsHere ? `${until} It plays here.`.trim() : until,
     },
     ended: {
       title: "The recording is not up yet",
-      text: `${course.teacher.name} adds it after the class.`,
+      text: `${teacher.name} adds it after the class.`,
     },
   }[status];
 
   return (
-    <StagePanel title={words.title} text={words.text} live={status === "live"}>
-      {status !== "ended" && (
+    <StagePanel
+      label={status === "live" && LIVE}
+      title={words.title}
+      text={words.text}
+    >
+      {status !== "ended" && !playsHere && (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
           {meetingUrl && (
             <Button asChild size="lg">
@@ -142,23 +221,19 @@ function Waiting({
 
 /** Stands where the video would be. */
 function StagePanel({
+  label,
   title,
   text,
-  live,
   children,
 }: {
+  label?: React.ReactNode;
   title: string;
   text: string;
-  live?: boolean;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
-    <Panel className="flex flex-col items-center justify-center py-9 text-center max-md:mx-4 lg:aspect-video">
-      {live && (
-        <span className="bg-live rounded-chip mb-2.5 inline-flex h-6 items-center px-2.25 text-[0.8125rem] font-[550] text-white">
-          Live
-        </span>
-      )}
+    <Panel className="flex flex-col items-center justify-center py-9 text-center max-md:mx-4 lg:min-h-126">
+      {label}
       <h2 className="text-title mb-1.5 text-balance">{title}</h2>
       <p className="text-muted-foreground max-w-85">{text}</p>
       {children}
@@ -173,11 +248,11 @@ function CopyLine({ name, value }: { name: string; value: string | null }) {
       type="button"
       onClick={() => {
         void navigator.clipboard.writeText(value);
-        toast.success(`${name} copied`);
+        toast.copied(name);
       }}
       className="hover:text-foreground flex cursor-pointer items-center gap-1.5 py-0.5"
     >
-      {name} {value}
+      {name} <b className="text-foreground font-semibold">{value}</b>
       <Copy className="size-3.5" aria-label="Copy" />
     </button>
   );

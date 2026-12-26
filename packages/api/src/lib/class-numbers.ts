@@ -1,3 +1,4 @@
+import type { Db } from "@tutly/db";
 import { numberClasses } from "@tutly/utils/titles";
 
 interface DatedClass {
@@ -21,3 +22,11 @@ export function classNumbers(classes: readonly DatedClass[]) {
     }),
   );
 }
+
+/** The numbers of all classes of one course. */
+export const numbersOf = async (db: Db, courseId: string) =>
+  classNumbers(
+    await db.$queryRaw<DatedClass[]>`
+      select id, "courseId", title from "Class" where "courseId" = ${courseId}
+      order by coalesce("startTime", "createdAt"), id`,
+  );

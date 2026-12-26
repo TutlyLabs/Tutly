@@ -1,7 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { EditorContent, EditorContext, useEditor } from "@tiptap/react";
+import {
+  EditorContent,
+  EditorContext,
+  useEditor,
+  type Editor,
+} from "@tiptap/react";
 
 // --- Tiptap Core Extensions ---
 import { StarterKit } from "@tiptap/starter-kit";
@@ -26,6 +31,7 @@ import {
 import { ImageUploadNode } from "@/components/tiptap-node/image-upload-node/image-upload-node-extension";
 import { HorizontalRule } from "@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension";
 import { ImageResize } from "@/components/tiptap-node/image-resize";
+import { VideoTime } from "@/components/tiptap-node/video-time-node/video-time-node-extension";
 import "@/components/tiptap-node/blockquote-node/blockquote-node.scss";
 import "@/components/tiptap-node/code-block-node/code-block-node.scss";
 import "@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node.scss";
@@ -109,6 +115,8 @@ export interface RichTextEditorProps {
   /** For a narrow place: the usual buttons only, and as high as the place. */
   compact?: boolean;
   className?: string;
+  /** To insert something from outside. `null` when the editor is gone. */
+  onEditor?: (editor: Editor | null) => void;
 }
 
 const CompactToolbarContent = ({
@@ -248,6 +256,7 @@ export default function RichTextEditor({
   readonly = false,
   compact = false,
   className,
+  onEditor,
 }: RichTextEditorProps) {
   const [isLegacyContent, setIsLegacyContent] = React.useState(false);
   const [isBannerDismissed, setIsBannerDismissed] = React.useState(false);
@@ -378,6 +387,7 @@ export default function RichTextEditor({
       Superscript,
       Subscript,
       Selection,
+      VideoTime,
       ...(allowUpload
         ? [
             ImageUploadNode.configure({
@@ -406,6 +416,11 @@ export default function RichTextEditor({
       editor.commands.setContent(initialContent, { emitUpdate: false });
     }
   }, [editor, readonly, initialContent]);
+
+  React.useEffect(() => {
+    onEditor?.(editor);
+    return () => onEditor?.(null);
+  }, [editor, onEditor]);
 
   const rect = useCursorVisibility({
     editor,

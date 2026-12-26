@@ -14,7 +14,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { MdHolidayVillage } from "react-icons/md";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import {
   AlertDialog,
@@ -99,21 +99,21 @@ export const Calendar = ({
 
   const { mutate: deleteHoliday } = api.holidays.deleteHoliday.useMutation({
     onSuccess: () => {
-      toast.success("Holiday deleted successfully");
+      toast.deleted("holiday");
       refresh();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to delete holiday");
+      toast.failed("delete the holiday", error);
     },
   });
 
   const { mutate: editHolidays } = api.holidays.editHolidays.useMutation({
     onSuccess: () => {
-      toast.success("Holiday updated successfully");
+      toast.saved("holiday");
       refresh();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to update holiday");
+      toast.failed("save the holiday", error);
     },
   });
 
