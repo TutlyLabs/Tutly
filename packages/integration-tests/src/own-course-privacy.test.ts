@@ -42,7 +42,11 @@ const ABOUT_OTHER_THINGS = new Set([
   // One notice of the college.
   "collegeNotices.notYet",
   "collegeNotices.one",
+  "messageReports.judges",
+  // The key somebody added for an own account.
+  "aiQuery.getAvailableModels",
   // One hand-in, project, import, workspace or link.
+  "drafts.shared",
   "portfolio.handInProject",
   "portfolio.run",
   "submissions.getSubmissionForPlayground",
@@ -60,6 +64,7 @@ const LISTS = ["courseIds", "intoCourseIds", "classIds"];
 
 const queries = procedures.filter(({ type }) => type === "query");
 const TITLE = "Zither from the beginning";
+const DEPARTMENT = "Physics";
 const NEW_WITH_EVERY_CALL =
   /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.]+Z/g;
 
@@ -97,10 +102,18 @@ beforeAll(async () => {
   ) as Record<string, Api>;
   owner = await as(student);
 
+  // A department needs two courses.
+  const second = await createCourse(room.instructor);
+  await db.course.updateMany({
+    where: { id: { in: [course.id, second.id] } },
+    data: { department: DEPARTMENT },
+  });
+
   const known = {
+    department: DEPARTMENT,
     courseId: course.id,
     fromCourseId: course.id,
-    intoCourseIds: [(await createCourse(room.instructor)).id],
+    intoCourseIds: [second.id],
     classId: cls.id,
     videoId: cls.videoId,
     assignmentId: assignment.id,

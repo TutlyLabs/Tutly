@@ -83,6 +83,8 @@ export async function featuresOfMyCourses(
   const [courses, flags] = await Promise.all([
     ctx.db.course.findMany({
       where: {
+        // Nothing is earned in one's own courses.
+        isPersonal: false,
         OR: [
           { createdById: id },
           { courseAdmins: { some: { id } } },
