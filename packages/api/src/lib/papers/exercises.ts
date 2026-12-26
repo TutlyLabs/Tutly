@@ -95,8 +95,8 @@ interface Finished {
 }
 
 /**
- * Hands in the code that was saved last, for exercises the student did not hand
- * in. Safe to repeat: the same code is never handed in twice.
+ * Hands in the code that was saved last. Safe to repeat: the same code is never
+ * handed in twice. Whoever was let back in can have several, and the best counts.
  */
 export async function finishExercises(
   db: Db,

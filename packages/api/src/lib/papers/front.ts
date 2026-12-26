@@ -28,7 +28,7 @@ export interface TestFront {
   /** In hundredths. */
   marks: number;
   parts: { title: string | null; questions: number; marks: number }[];
-  /** Code needs a computer. */
+  /** Code is easier on a computer. */
   hasCode: boolean;
   /** Marks are taken away for a wrong choice somewhere. */
   hasMinus: boolean;

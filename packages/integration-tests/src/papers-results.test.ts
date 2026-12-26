@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Prisma } from "@tutly/db";
 import { tellMarks } from "@tutly/api/jobs/tell-marks";
+import { tellTest } from "@tutly/api/jobs/tell-test";
 import { db } from "@tutly/db";
 
 import type { Classroom, TestUser } from "./harness/factories";
@@ -347,6 +348,34 @@ describe("marks and results", () => {
       {
         intendedForId: room.student.id,
         message: expect.stringContaining("Your marks are out") as string,
+      },
+    ]);
+  });
+
+  it("tells those who write it that a test is planned, once", async () => {
+    const mine = room.student;
+    const testId = (
+      await createTest(room, {
+        opensAt: fromNow(60),
+        closesAt: fromNow(120),
+        only: [mine.username],
+      })
+    ).id;
+    const context = {
+      db,
+      jobId: "test",
+      attempt: 1,
+      reportProgress: async () => {},
+    };
+    await tellTest.run({ testId }, context);
+    await tellTest.run({ testId }, context);
+    const told = await db.notification.findMany({
+      where: { customLink: { contains: testId } },
+    });
+    expect(told).toMatchObject([
+      {
+        intendedForId: mine.id,
+        message: expect.stringContaining("A test is planned") as string,
       },
     ]);
   });

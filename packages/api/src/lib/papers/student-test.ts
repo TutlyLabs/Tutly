@@ -193,7 +193,9 @@ export async function studentTest(
       username,
       ...(mentor && { mentorUsername: mentor }),
     },
-    select: { user: { select: { name: true, username: true, image: true } } },
+    select: {
+      user: { select: { id: true, name: true, username: true, image: true } },
+    },
   });
   if (!enrolment)
     throw new TRPCError({ code: "NOT_FOUND", message: "Student not found" });

@@ -16,7 +16,7 @@ import { staffTests, studentTests } from "../lib/papers/lists";
 import { releaseResults } from "../lib/papers/release";
 import { testResults } from "../lib/papers/results";
 import { lookIntoRoom, studentRecord } from "../lib/papers/room";
-import { deleteTest, getTest, saveTest } from "../lib/papers/setup";
+import { aroundTest, deleteTest, getTest, saveTest } from "../lib/papers/setup";
 import { myResult, studentTest } from "../lib/papers/student-test";
 import { enterTest, saveWork } from "../lib/papers/write";
 import { idSchema, usernameSchema } from "../schemas/common";
@@ -75,6 +75,11 @@ export const papersRouter = createTRPCRouter({
   getTest: permissionProcedure("assignment", "update")
     .input(testIdInput)
     .query(({ ctx, input }) => getTest(ctx, input.testId)),
+
+  /** For setting up a test: the students, and the network of the teacher. */
+  around: permissionProcedure("assignment", "update")
+    .input(z.object({ courseId: idSchema }))
+    .query(({ ctx, input }) => aroundTest(ctx, input.courseId)),
 
   /** Copies a coding exercise into a test. Then save the test with it. */
   addExercise: permissionProcedure("assignment", "update")

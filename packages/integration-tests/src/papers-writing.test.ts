@@ -232,9 +232,27 @@ describe("writing a test", () => {
     const test = await createTest(room);
     const { sittingId } = await start(test.id);
     const { tab } = seat("a");
+    await db.submission.update({
+      where: { id: sittingId },
+      data: { editTime: new Date(Date.now() + 1_000) },
+    });
     await expect(
       api.papers.handIn({ sittingId, tab, changes: {}, isTimeOver: true }),
     ).resolves.toMatchObject({ handedIn: { by: "time" } });
+  });
+
+  it("does not believe a page that says so before the end", async () => {
+    const test = await createTest(room);
+    const { sittingId, endsAt } = await start(test.id);
+    const { tab } = seat("a");
+    const changes = { answers: { "1": [1] } };
+    expect(
+      await api.papers.handIn({ sittingId, tab, changes, isTimeOver: true }),
+    ).toMatchObject({ state: "SAVED", endsAt });
+    const { sitting, status, data } = await stored(sittingId);
+    expect(status).toBe("IN_PROGRESS");
+    expect(kindsOf(sitting)).toEqual(["started"]);
+    expect(data).toMatchObject({ answers: { "1": [1] } });
   });
 
   it("hands in for a student who is gone, once", async () => {
@@ -297,6 +315,7 @@ describe("writing a test", () => {
         leaving: true,
         fullScreen: false,
         noPaste: false,
+        oneDevice: false,
       });
       await save(sittingId, { events: [{ kind: "left" }] });
       await save(sittingId, {
@@ -467,8 +486,19 @@ describe("setting up a test", () => {
 
   it("starts as a draft and is planned later", async () => {
     const input = await inputFor();
-    const { id } = await teacher.papers.saveTest(input);
+    const wantedAt = fromNow(60).toISOString();
+    const { id } = await teacher.papers.saveTest({
+      ...input,
+      paper: { ...input.paper, wantedAt },
+    });
     await expectDenied(student.papers.front({ testId: id }));
+    const draft = await teacher.papers.getTest({ testId: id });
+    expect(draft).toMatchObject({ opensAt: null, paper: { wantedAt } });
+    const [first] = draft.paper.parts[0]!.items;
+    expect(draft.sources[first!.question!]).toEqual({
+      kind: "SINGLE_CHOICE",
+      text: "Which one is right?",
+    });
 
     const planned = { ...input, testId: id, opensAt: fromNow(-1) };
     await expectError(teacher.papers.saveTest(planned), "BAD_REQUEST");
@@ -480,6 +510,20 @@ describe("setting up a test", () => {
       problems: [],
       started: 0,
     });
+  });
+
+  it("knows the students of the course", async () => {
+    const input = { courseId: room.course.id };
+    const { students } = await teacher.papers.around(input);
+    expect(students.map(({ username }) => username)).toContain(
+      room.student.username,
+    );
+    expect(students.map(({ username }) => username)).not.toContain(
+      room.mentor.username,
+    );
+    const elsewhere = await createClassroom();
+    const stranger = await as(elsewhere.instructor);
+    await expectDenied(stranger.papers.around(input));
   });
 
   it("does not plan a test that cannot work", async () => {

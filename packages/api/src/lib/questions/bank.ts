@@ -101,6 +101,8 @@ export async function listQuestions(
       isMine: createdById === user.id,
       author: createdBy?.name ?? null,
       tests: usedIn.get(row.id)?.length ?? 0,
+      /** When a test with it opened, the last one. */
+      usedAt: lastOf(usedIn.get(row.id) ?? []),
     })),
     total,
     { page, limit },
@@ -115,7 +117,7 @@ export async function chooseQuestions(
   const { user, visible } = requireBank(ctx);
   return ctx.db.question.findMany({
     where: whereOf(visible, user.id, filter),
-    select: { id: true, points: true },
+    select: { id: true, points: true, kind: true, text: true },
     orderBy: NEWEST,
     take: PAPER_LIMITS.items,
   });
@@ -142,7 +144,15 @@ export interface UsedIn {
   title: string;
   /** Somebody has written it already. */
   isStarted: boolean;
+  opensAt: Date | null;
 }
+
+const lastOf = (tests: UsedIn[]) =>
+  tests.reduce<Date | null>(
+    (last, { isStarted, opensAt }) =>
+      isStarted && opensAt && (!last || opensAt > last) ? opensAt : last,
+    null,
+  );
 
 async function testsWith(
   ctx: TRPCContext,
@@ -150,7 +160,7 @@ async function testsWith(
 ): Promise<Map<string, UsedIn[]>> {
   if (ids.length === 0) return new Map();
   const rows = await ctx.db.$queryRaw<(UsedIn & { question: string })[]>`
-    select used.question, a.id, a.title,
+    select used.question, a.id, a.title, a."opensAt",
       exists (select 1 from submission s where s."attachmentId" = a.id)
         as "isStarted"
     from "Attachment" a

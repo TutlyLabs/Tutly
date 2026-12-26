@@ -117,10 +117,14 @@ describe("the question bank", () => {
     await student.papers.enter({ testId, seat: seat("a") });
 
     const corrected = choice("Is it really so?", "2");
-    expect(await teacher.questions.save({ id, content: corrected })).toEqual({
+    expect(
+      await teacher.questions.save({ id, content: corrected }),
+    ).toMatchObject({
       state: "ANSWERED",
       tests: [{ id: testId, title: "Short test", isStarted: true }],
     });
+    const { items } = await teacher.questions.list({ search: "really so" });
+    expect(items).toMatchObject([{ id, tests: 1, usedAt: expect.any(Date) }]);
     const longer = structuredClone(corrected);
     longer.body.options.push({ id: "3", text: "maybe" });
     await expectError(

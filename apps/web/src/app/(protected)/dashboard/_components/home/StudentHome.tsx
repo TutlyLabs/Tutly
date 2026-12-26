@@ -15,6 +15,7 @@ import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref } from "@/components/learn/ClassRow";
 import { CoursePicker } from "@/components/learn/CoursePicker";
 import { MessageButton } from "@/components/learn/MessageButton";
+import { StudentTests } from "@/components/timed-test/StudentTests";
 import { WorkRow } from "@/components/learn/WorkRow";
 import { capital, dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
@@ -75,6 +76,7 @@ export default function StudentHome() {
       </CoursePicker>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
         <div>
+          <StudentTests which="ahead" className="mt-0 mb-9" />
           <WatchNext data={data} courseId={course.id} />
           {data.isNew ? (
             <FirstSteps mentor={data.mentor} codes={codes} />

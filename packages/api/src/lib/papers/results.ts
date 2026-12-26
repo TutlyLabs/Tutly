@@ -12,6 +12,7 @@ import type { Sitting, Work } from "./sitting";
 import { requireTestToWatch } from "./access";
 import { closeAndMark } from "./mark";
 import { loadExerciseTitles, loadForTest, questionIdsOf } from "./questions";
+import { showParts } from "./view";
 
 interface SatRow {
   id: string;
@@ -75,6 +76,7 @@ function lateOf(sitting?: Sitting): ResultRow["late"] {
 }
 
 export interface ResultRow {
+  id: string;
   username: string;
   name: string;
   image: string | null;
@@ -99,6 +101,8 @@ export interface ResultQuestion extends QuestionStats {
   points: number;
   question: string | null;
   exercise: string | null;
+  /** A good answer to a text, for reading the others. */
+  sample: string | null;
   kind: QuestionContent["kind"] | "EXERCISE";
   text: string;
   options:
@@ -114,6 +118,10 @@ export interface ResultQuestion extends QuestionStats {
 
 export interface Results {
   title: string;
+  /** Sees the own students, and leaves decisions to the teachers. */
+  isMentor: boolean;
+  /** The names of the parts. */
+  parts: (string | null)[];
   course: { id: string; title: string };
   closesAt: Date | null;
   marksShownAt: string | null;
@@ -181,6 +189,7 @@ export async function testResults(
       select: {
         user: {
           select: {
+            id: true,
             username: true,
             name: true,
             image: true,
@@ -228,6 +237,8 @@ export async function testResults(
   let number = 0;
   return {
     title: test.title,
+    isMentor: mentor !== null,
+    parts: showParts(paper),
     course: { id: course.id, title: course.title },
     closesAt: test.closesAt,
     marksShownAt: paper.marksShownAt ?? null,
@@ -266,6 +277,10 @@ export async function testResults(
           points: item.points,
           question: item.question ?? null,
           exercise: item.exercise ?? null,
+          sample:
+            question && "sample" in question.answer
+              ? (question.answer.sample ?? null)
+              : null,
           kind: question ? question.kind : item.exercise ? "EXERCISE" : "TEXT",
           text: question
             ? question.text

@@ -2,12 +2,16 @@ import type { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
 import type { Prisma } from "@tutly/db/browser";
+import type { QuestionKind } from "@tutly/utils/papers";
+import { resolveClientIp } from "@tutly/auth/client-ip";
 import { fullMarks, paperProblems, questionCount } from "@tutly/utils/papers";
 
 import type { StoredPaper, testInputSchema } from "../../schemas/papers";
 import type { TRPCContext } from "../../trpc";
 import type { Transaction } from "../idempotency";
 import type { Test } from "./access";
+import { enqueueAndForget } from "../../jobs/enqueue";
+import { tellTest } from "../../jobs/tell-test";
 import { requireCourseManageAccess, requireUser } from "../authorization";
 import { withLock } from "../idempotency";
 import { loadTest, requireTestToManage, timesOf } from "./access";
@@ -131,7 +135,7 @@ export async function saveTest(
       corrections: {},
       checked: [],
     };
-    return ctx.db.attachment.create({
+    const made = await ctx.db.attachment.create({
       data: {
         ...data,
         attachmentType: "TEST",
@@ -141,6 +145,8 @@ export async function saveTest(
       },
       select: { id: true },
     });
+    if (opensAt) await tellStudents(made.id);
+    return made;
   }
 
   await withLock(ctx.db, ["test", testId], async (tx) => {
@@ -183,22 +189,61 @@ export async function saveTest(
       });
   });
   forgetLiveTest(testId);
+  if (opensAt) await tellStudents(testId);
   return { id: testId };
 }
+
+/** Once, however often the test is changed afterwards. */
+const tellStudents = (testId: string) =>
+  enqueueAndForget(tellTest, { testId }, { key: `planned:${testId}` });
 
 /** Everything a teacher has set, for the page where it is changed. */
 export async function getTest(ctx: TRPCContext, testId: string) {
   const { course, ...test } = await requireTestToManage(ctx, testId);
-  const started = await ctx.db.submission.count({
-    where: { attachmentId: testId },
-  });
+  const [started, questions, exercises] = await Promise.all([
+    ctx.db.submission.count({ where: { attachmentId: testId } }),
+    ctx.db.question.findMany({
+      where: { id: { in: questionIdsOf(test.paper) } },
+      select: { id: true, kind: true, text: true },
+    }),
+    ctx.db.attachment.findMany({
+      where: { partOfId: testId },
+      select: { id: true, title: true },
+    }),
+  ]);
+  /** What stands behind the items, by the id of the question or exercise. */
+  const sources: Record<
+    string,
+    { kind: QuestionKind | "EXERCISE"; text: string }
+  > = {};
+  for (const { id, kind, text } of questions) sources[id] = { kind, text };
+  for (const { id, title } of exercises)
+    sources[id] = { kind: "EXERCISE", text: title };
   return {
     ...test,
     course: { id: course.id, title: course.title },
     questions: questionCount(test.paper as Parameters<typeof questionCount>[0]),
     marks: fullMarks(test.paper as Parameters<typeof fullMarks>[0]),
     problems: paperProblems(test.paper),
+    sources,
     started,
+  };
+}
+
+/** Who writes, and the network the teacher is in, to allow only that one. */
+export async function aroundTest(ctx: TRPCContext, courseId: string) {
+  await requireCourseManageAccess(ctx, courseId);
+  const rows = await ctx.db.enrolledUsers.findMany({
+    where: { courseId, user: { role: "STUDENT" } },
+    select: {
+      user: { select: { id: true, name: true, username: true, image: true } },
+    },
+    distinct: ["username"],
+    orderBy: { username: "asc" },
+  });
+  return {
+    students: rows.map(({ user }) => user),
+    network: resolveClientIp(ctx.headers),
   };
 }
 

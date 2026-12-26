@@ -327,6 +327,9 @@ export function getTabs(groups: NavGroup[]): NavLink[] {
   return picked.length > 0 ? picked : links.slice(0, 4);
 }
 
+/** Work with pages of its own, reached from the list of all work. */
+const WORK = /^\/(?:assignments|tests|exercises|tutor\/tests)(?:\/|$)/;
+
 /** The most specific link wins, so a child page never lights up its parent. */
 export function activeLink(
   groups: NavGroup[],
@@ -336,10 +339,10 @@ export function activeLink(
   const [closest] = links
     .filter(({ url }) => pathname === url || pathname.startsWith(`${url}/`))
     .sort((a, b) => b.url.length - a.url.length);
-  // Staff open one assignment at the same address as students.
-  return closest || !pathname.startsWith("/assignments/")
+  // Staff open work at the same address as students.
+  return closest || !WORK.test(pathname)
     ? closest
-    : links.find(({ url }) => url === "/tutor/assignments");
+    : links.find(({ url }) => url.endsWith("/assignments"));
 }
 
 const OUTSIDE_THE_MENU: Record<string, string> = {

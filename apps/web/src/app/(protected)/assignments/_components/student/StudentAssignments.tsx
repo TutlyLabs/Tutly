@@ -7,6 +7,7 @@ import { Check, ChevronRight, Clock } from "lucide-react";
 import { markWords } from "@/components/learn/ClassRow";
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { WorkRow } from "@/components/learn/WorkRow";
+import { StudentTests } from "@/components/timed-test/StudentTests";
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { dayName } from "@/lib/when";
 import { api, type RouterOutputs } from "@/trpc/react";
@@ -125,6 +126,7 @@ export default function StudentAssignments() {
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <PhoneTitle>Assignments</PhoneTitle>
+      <StudentTests which="ahead" className="mt-0 mb-8" />
       {data.items.length === 0 ? (
         <EmptyPage thing="memo" title="No assignment yet">
           The first one comes with your first class. You see it here and on your
@@ -133,6 +135,7 @@ export default function StudentAssignments() {
       ) : (
         <Assignments own={data} />
       )}
+      <StudentTests which="over" />
     </div>
   );
 }

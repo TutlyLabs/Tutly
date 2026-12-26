@@ -52,6 +52,7 @@ export interface OpenPaper {
     leaving: boolean;
     fullScreen: boolean;
     noPaste: boolean;
+    oneDevice: boolean;
   };
   messages: { at: string; text: string }[];
 }
@@ -78,6 +79,7 @@ const watchFor = ({ paper }: Test, username: string) => ({
   leaving: paper.watch.leaving && !paper.needs[username]?.ignoreLeaving,
   fullScreen: paper.watch.fullScreen,
   noPaste: paper.watch.noPaste,
+  oneDevice: paper.watch.oneDevice,
 });
 
 /**
@@ -252,6 +254,9 @@ async function write(
   return row ?? null;
 }
 
+/** The clock of a page follows the server, but the way there takes a moment. */
+const CLOCKS_APART_MS = 5_000;
+
 /** Saves answers, or only says that the page is still open. */
 export async function saveWork(
   ctx: TRPCContext & { session: { user: { username: string } } },
@@ -260,21 +265,26 @@ export async function saveWork(
     tab: string;
     changes: Changes;
     handIn?: boolean;
-    /** The page hands in by itself, because the time is over. */
+    /**
+     * The page believes that the time is over. Before the end it is only a
+     * save: the student may just have got more time.
+     */
     isTimeOver?: boolean;
   },
 ): Promise<Saved> {
   const { username } = ctx.session.user;
-  const { sittingId, tab, handIn = false } = input;
+  const { sittingId, tab, isTimeOver = false } = input;
   const { events = [], ...changes } = input.changes;
   const now = new Date();
 
   const own = await ctx.db.submission.findFirst({
     where: { id: sittingId, enrolledUser: { username } },
-    select: { attachmentId: true },
+    select: { attachmentId: true, editTime: true },
   });
   if (!own)
     throw new TRPCError({ code: "NOT_FOUND", message: "Test not found" });
+  const isAtTheEnd = now.getTime() >= own.editTime.getTime() - CLOCKS_APART_MS;
+  const handIn = Boolean(input.handIn) && (!isTimeOver || isAtTheEnd);
   const live = await liveTest(ctx.db, own.attachmentId);
   const watchesLeaving =
     live.watchesLeaving && !live.ignoreLeaving.has(username);
@@ -283,8 +293,7 @@ export async function saveWork(
       ({ kind }) => watchesLeaving || (kind !== "left" && kind !== "returned"),
     )
     .map(({ kind, ...more }) => entry(now, kind, more));
-  if (handIn)
-    entries.push(entry(now, input.isTimeOver ? "timeOver" : "handedIn"));
+  if (handIn) entries.push(entry(now, isTimeOver ? "timeOver" : "handedIn"));
 
   const saved = await write(ctx.db, {
     sittingId,

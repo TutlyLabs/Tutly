@@ -22,6 +22,7 @@ export type Stand =
 
 /** One line of the live view. Only what a person looks at from afar. */
 export interface RoomRow {
+  id: string;
   username: string;
   /** Rows come in this order when all of them are sent. */
   rollNumber: string;
@@ -66,6 +67,7 @@ const SILENT_MS = 90_000;
 const ONLINE_MS = 150_000;
 
 interface RawRow {
+  userId: string;
   username: string;
   name: string;
   image: string | null;
@@ -103,7 +105,7 @@ const readRoom = (db: Db, test: Test) => db.$queryRaw<RawRow[]>`
     where s."attachmentId" = ${test.id} and s.sitting is not null
     order by e.username, s."createdAt"
   )
-  select u.username, u.name, u.image, p.mentors, u."lastSeen", sat.id,
+  select u.id as "userId", u.username, u.name, u.image, p.mentors, u."lastSeen", sat.id,
     coalesce(sat.status = 'SUBMITTED', false) as "isHandedIn",
     sat."createdAt" as "startedAt", sat."editTime" as "endsAt",
     sat."updatedAt" as "heardAt", sat."submissionDate" as "handedInAt",
@@ -153,6 +155,7 @@ function toRow(raw: RawRow, test: Test, now: Date): RoomRow {
         ? "online"
         : "notStarted";
   return {
+    id: raw.userId,
     username: raw.username,
     rollNumber: raw.roll?.trim() || raw.username,
     name: raw.name,
@@ -268,6 +271,11 @@ function countRows(rows: RoomRow[]): RoomCounts {
 }
 
 export interface Room {
+  title: string;
+  /** Sees and helps the own students only. */
+  isMentor: boolean;
+  /** Nobody can be let back in once the marks are out. */
+  isReleased: boolean;
   /** Send it back to get only the rows that have changed since. */
   mark: string;
   /** All rows, or only the changed ones. */
@@ -296,6 +304,9 @@ export async function lookIntoRoom(
     ({ mentors }) => !mentor || mentors.includes(mentor),
   );
   return {
+    title: test.title,
+    isMentor: mentor !== null,
+    isReleased: Boolean(test.paper.marksShownAt),
     mark: `${id}:${version}`,
     isComplete,
     now: new Date(),
