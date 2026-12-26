@@ -126,7 +126,7 @@ const LEARNER_NAV: GatedGroup[] = [
     title: "Practice",
     links: [
       PLAYGROUNDS,
-      link("Leaderboard", "/leaderboard", Trophy, {
+      link("League", "/leaderboard", Trophy, {
         all: [{ leaderboard: ["read"] }],
         none: STAFF,
       }),
@@ -165,7 +165,7 @@ const STAFF_NAV: GatedGroup[] = [
       link("Reports", "/tutor/report", ChartColumn, {
         all: [{ report: ["read"] }],
       }),
-      link("Leaderboard", "/tutor/leaderboard", Trophy, {
+      link("League", "/tutor/leaderboard", Trophy, {
         all: [{ leaderboard: ["read"] }, { submission: ["list"] }],
       }),
     ],
@@ -241,11 +241,11 @@ export interface NavFlags {
   schedule?: boolean;
   /** Off for a student who has nothing to do with code. */
   code?: boolean;
-  /** Weekly leagues are on in a course of this person. */
+  /** On in a course of this person. Nothing else ranks people. */
   league?: boolean;
 }
 
-const RANKINGS = new Set(["/leaderboard", "/tutor/leaderboard"]);
+const LEAGUE = new Set(["/leaderboard", "/tutor/leaderboard"]);
 
 const contextOf = (role: Role): PermissionContext => ({
   role,
@@ -276,11 +276,8 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
       .filter((link) => can(ctx, link.permission))
       .filter((link) => link !== SCHEDULE || (flags.schedule ?? true))
       .filter((link) => !ABOUT_CODE.includes(link) || (flags.code ?? true))
-      .map(({ permission: _permission, ...link }) =>
-        flags.league && RANKINGS.has(link.url)
-          ? { ...link, title: "League" }
-          : link,
-      ),
+      .filter((link) => !LEAGUE.has(link.url) || flags.league)
+      .map(({ permission: _permission, ...link }) => link),
   }));
 
   const extras: NavLink[] = [
@@ -298,8 +295,16 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
   return groups.filter((group) => group.links.length > 0);
 }
 
+const TABS = 4;
+/** The first ones that are in the menu. */
 const TAB_URLS = {
-  learner: ["/dashboard", "/courses", "/assignments", "/leaderboard"],
+  learner: [
+    "/dashboard",
+    "/courses",
+    "/assignments",
+    "/leaderboard",
+    "/community",
+  ],
   staff: [
     "/dashboard",
     "/courses",
@@ -315,7 +320,7 @@ export function getTabs(groups: NavGroup[]): NavLink[] {
   const picked = TAB_URLS[staff ? "staff" : "learner"].flatMap(
     (url) => links.find((item) => item.url === url) ?? [],
   );
-  return picked.length > 0 ? picked : links.slice(0, 4);
+  return (picked.length > 0 ? picked : links).slice(0, TABS);
 }
 
 /** The most specific link wins, so a child page never lights up its parent. */

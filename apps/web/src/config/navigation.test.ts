@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ROLE_NAMES } from "@tutly/auth/permissions";
 import type { Role } from "@tutly/db/browser";
 
+import type { NavFlags } from "./navigation";
 import {
   activeLink,
   getAccountLinks,
@@ -23,8 +24,10 @@ const reachable = (role: Role) =>
     .filter((url) => url !== "/notifications")
     .filter((url) => !MOVED.includes(url));
 
-const urls = (role: Role) =>
-  getNavigation(role).flatMap((group) => group.links.map((link) => link.url));
+const urls = (role: Role, flags: NavFlags = {}) =>
+  getNavigation(role, { league: true, ...flags }).flatMap((group) =>
+    group.links.map((link) => link.url),
+  );
 const everywhere = (role: Role) => [
   ...urls(role),
   ...getAccountLinks(role).map(({ url }) => url),
@@ -39,17 +42,13 @@ describe("getNavigation", () => {
   );
 
   it("leaves out the schedule while nothing is planned", () => {
-    const links = getNavigation("STUDENT", { schedule: false });
-    expect(
-      links.flatMap((group) => group.links).map((link) => link.url),
-    ).toEqual(urls("STUDENT").filter((url) => url !== "/schedule"));
+    expect(urls("STUDENT", { schedule: false })).toEqual(
+      urls("STUDENT").filter((url) => url !== "/schedule"),
+    );
   });
 
   it("leaves out what is only for code in another subject", () => {
-    const links = getNavigation("STUDENT", { code: false });
-    expect(
-      links.flatMap((group) => group.links).map((link) => link.url),
-    ).toEqual(
+    expect(urls("STUDENT", { code: false })).toEqual(
       urls("STUDENT").filter(
         (url) =>
           !["/playgrounds", "/coding-platforms/leaderboard"].includes(url),
@@ -57,20 +56,19 @@ describe("getNavigation", () => {
     );
   });
 
-  it("says League where one is switched on", () => {
-    const names = (role: "STUDENT" | "INSTRUCTOR", league: boolean) =>
-      getNavigation(role, { league })
-        .flatMap((group) => group.links)
-        .filter(({ url }) => url.endsWith("/leaderboard"))
-        .map(({ title }) => title);
-    expect(names("STUDENT", true)).toContain("League");
-    expect(names("INSTRUCTOR", true)).toEqual(["League"]);
-    expect(names("STUDENT", false)).toContain("Leaderboard");
-    expect(names("STUDENT", false)).not.toContain("League");
-  });
+  it.each(["STUDENT", "INSTRUCTOR"] as const)(
+    "has no ranking for %s where the League is off",
+    (role) => {
+      const isRanking = (url: string) => /^(\/tutor)?\/leaderboard$/.test(url);
+      expect(urls(role).filter(isRanking)).toHaveLength(1);
+      expect(urls(role, { league: false }).filter(isRanking)).toEqual([]);
+    },
+  );
 
   it("opens with what an instructor needs, and folds the rest", () => {
-    const open = getNavigation("INSTRUCTOR").filter(({ folded }) => !folded);
+    const open = getNavigation("INSTRUCTOR", { league: true }).filter(
+      ({ folded }) => !folded,
+    );
     expect(
       open.flatMap(({ links }) => links.map(({ title }) => title)),
     ).toEqual([
@@ -81,7 +79,7 @@ describe("getNavigation", () => {
       "Submissions",
       "Attendance",
       "Reports",
-      "Leaderboard",
+      "League",
       "Community",
       "Notes",
       "Files",
@@ -113,6 +111,21 @@ describe("getTabs", () => {
     const tabs = getTabs(getNavigation(role)).map((tab) => tab.url);
     expect(tabs).toHaveLength(4);
     expect(urls(role)).toEqual(expect.arrayContaining(tabs));
+  });
+});
+
+describe("getTabs of a student", () => {
+  it.each([
+    [true, "/leaderboard"],
+    [false, "/community"],
+  ])("ends with the League when it is on (%s), else with %s", (league, url) => {
+    const tabs = getTabs(getNavigation("STUDENT", { league }));
+    expect(tabs.map((tab) => tab.url)).toEqual([
+      "/dashboard",
+      "/courses",
+      "/assignments",
+      url,
+    ]);
   });
 });
 
