@@ -209,3 +209,37 @@ describe("marking", () => {
     expect((await elsewhere.marking.list({ tab: "toMark" })).total).toBe(0);
   });
 });
+
+describe("words that the student may show", () => {
+  it("need a yes for exactly these words", async () => {
+    const { id: submissionId } = await createSubmission(room.enrollment, work);
+    const { id: otherId } = room.mentor;
+    const agreedBy = async () =>
+      (
+        await db.submission.findUniqueOrThrow({
+          where: { id: submissionId },
+          select: { feedbackSharedById: true },
+        })
+      ).feedbackSharedById;
+    const mayShow = async () =>
+      (await mentor.marking.queue({ assignmentId: work.id })).items[0]?.mayShow;
+    const save = (words: string, answer?: boolean, api = mentor) =>
+      api.marking.save({ submissionId, score: 8, words, mayShow: answer });
+
+    await save("Clean code");
+    expect(await mayShow()).toBe(false);
+    await save("Clean code", true);
+    expect(await mayShow()).toBe(true);
+    expect(await agreedBy()).toBe(otherId);
+
+    await save("Clean code");
+    expect(await mayShow()).toBe(true);
+    await save("Please fix the search");
+    expect(await mayShow()).toBe(false);
+
+    await save("Good search", true, instructor);
+    expect(await agreedBy()).toBe(room.instructor.id);
+    await save("", true);
+    expect(await agreedBy()).toBeNull();
+  });
+});

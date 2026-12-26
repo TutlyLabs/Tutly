@@ -7,6 +7,7 @@ import { capital, dayName, timeOfDay } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
+import { Switch } from "@tutly/ui/switch";
 import { cn } from "@tutly/utils";
 
 import type { QueueItem } from "./Stage";
@@ -23,6 +24,8 @@ const FIRST_SENTENCES = [
 export interface Draft {
   score: number | null;
   words: string;
+  /** The student may show these words on their profile. */
+  mayShow: boolean;
 }
 
 /** "8 of 10". Older marks can be higher, with a limit nobody stored. */
@@ -167,6 +170,21 @@ export function MarkPanel({
                 {sentence}
               </button>
             ))}
+          </div>
+        )}
+        {words.trim() !== "" && (
+          <div className="mt-3.5 flex items-center gap-2.5">
+            <Switch
+              id={`${field}-show`}
+              checked={draft.mayShow}
+              onCheckedChange={(mayShow) => onChange({ ...draft, mayShow })}
+            />
+            <label
+              htmlFor={`${field}-show`}
+              className="cursor-pointer text-[0.90625rem]"
+            >
+              {firstName} may show this on the profile
+            </label>
           </div>
         )}
       </section>
