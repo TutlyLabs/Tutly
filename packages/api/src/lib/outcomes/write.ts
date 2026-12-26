@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
 import type { OutcomeRules } from "@tutly/utils/papers";
+import { numberOutcomes } from "@tutly/utils/papers";
 
 import type {
   SaveOutcomes,
@@ -27,24 +28,14 @@ const change = (
     });
   });
 
-/**
- * Numbers stay as they are printed on papers. Only while no question belongs
- * to an outcome are they counted from 1 again.
- */
 export const saveOutcomes = (db: Db, { courseId, outcomes }: SaveOutcomes) =>
   change(db, courseId, async (now, tx) => {
     const asked = await askedInCourse(tx, courseId, now);
-    const isFree = asked.every(({ outcome }) => outcome === null);
-    const known = new Set(now.list.map(({ number }) => number));
-    const taken = new Set<number>();
-    let last = Math.max(0, ...known);
-    const list = outcomes.map(({ number, text }, index) => {
-      if (isFree) return { number: index + 1, text };
-      const isOwn = number && known.has(number) && !taken.has(number);
-      const own = isOwn ? number : ++last;
-      taken.add(own);
-      return { number: own, text };
-    });
+    const list = numberOutcomes(
+      outcomes,
+      now.list.map(({ number }) => number),
+      asked.every(({ outcome }) => outcome === null),
+    );
     const left = new Set(list.map(({ number }) => number));
     return {
       ...now,

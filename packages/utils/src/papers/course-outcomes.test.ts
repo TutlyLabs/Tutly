@@ -4,6 +4,7 @@ import type { OutcomeAnswer } from ".";
 import {
   areRules,
   averageLevel,
+  numberOutcomes,
   outcomeNumber,
   outcomeReach,
   outcomesFrom,
@@ -129,5 +130,26 @@ describe("the words of a teacher", () => {
       "3 ways to talk with patients",
       "IV lines are kept clean",
     ]);
+  });
+});
+
+describe("the number of an outcome", () => {
+  const numbersOf = (list: (number | undefined)[], isFree: boolean) =>
+    numberOutcomes(
+      list.map((number) => ({ number })),
+      [1, 2, 3],
+      isFree,
+    ).map(({ number }) => number);
+
+  it("stays, and a new one takes the next that was never used", () => {
+    expect(numbersOf([1, 3, undefined, undefined], false)).toEqual([
+      1, 3, 4, 5,
+    ]);
+    // Neither one that is unknown nor one that is used twice.
+    expect(numbersOf([2, 2, 9], false)).toEqual([2, 4, 5]);
+  });
+
+  it("starts from 1 while no question belongs to any", () => {
+    expect(numbersOf([3, undefined], true)).toEqual([1, 2]);
   });
 });

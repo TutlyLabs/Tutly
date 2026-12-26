@@ -9,13 +9,15 @@ import { api } from "@/trpc/react";
 
 import { ReportsPage } from "./_components/ReportsPage";
 
+const TABS = ["students", "outcomes"] as const;
+
 export default function ReportPage() {
   const sp = useSearchParams();
   if (useLook() === "new") {
     return (
       <ReportsPage
         chosen={sp.get("id")}
-        tab={sp.get("tab") === "students" ? "students" : "overview"}
+        tab={TABS.find((name) => name === sp.get("tab")) ?? "overview"}
       />
     );
   }

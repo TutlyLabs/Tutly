@@ -113,3 +113,26 @@ export const outcomesFrom = (text: string): string[] =>
         .trim(),
     )
     .filter(Boolean);
+
+/**
+ * A number stays with its outcome, as it is printed on papers, and a new one
+ * takes the next. Only while no question belongs to any (`isFree`) are they
+ * counted from 1 again.
+ */
+export function numberOutcomes<T extends { number?: number }>(
+  outcomes: readonly T[],
+  known: readonly number[],
+  isFree: boolean,
+): (T & { number: number })[] {
+  const taken = new Set<number>();
+  let last = Math.max(0, ...known);
+  return outcomes.map((outcome, index) => {
+    if (isFree) return { ...outcome, number: index + 1 };
+    const { number } = outcome;
+    const isOwn =
+      number !== undefined && known.includes(number) && !taken.has(number);
+    const own = isOwn ? number : ++last;
+    taken.add(own);
+    return { ...outcome, number: own };
+  });
+}
