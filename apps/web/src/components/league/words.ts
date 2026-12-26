@@ -132,12 +132,8 @@ const WAYS: Record<Way["kind"], string> = {
   STAFF_ADJUSTMENT: "Changed by staff",
 };
 
-export function wayText(
-  { kind, points, countsThisWeek }: Way,
-  codes: boolean,
-) {
-  const name =
-    kind === "STUDY" && !codes ? "Ten minutes of notes" : WAYS[kind];
+export function wayText({ kind, points, countsThisWeek }: Way, codes: boolean) {
+  const name = kind === "STUDY" && !codes ? "Ten minutes of notes" : WAYS[kind];
   return {
     name: countsThisWeek ? name : `${name}, once it is recorded`,
     value: kind === "ASSIGNMENT_QUALITY" ? `up to ${points}` : String(points),

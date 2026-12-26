@@ -237,9 +237,7 @@ describe("the League page", () => {
     expect(text()).toContain("An assignment brings 10 points.");
     expect(text()).not.toMatch(/mentor|upper|lower/i);
     // The week is the only list of people.
-    expect(document.querySelector("aside")!.textContent).not.toContain(
-      "Student",
-    );
+    expect(document.querySelectorAll("aside ol")).toHaveLength(0);
   });
 
   it("says nothing about code to whoever does not learn it", async () => {
