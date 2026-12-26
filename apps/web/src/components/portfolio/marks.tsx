@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  AlignLeft,
   CircleCheck,
   CodeXml,
   FileText,
@@ -30,11 +31,16 @@ export function WorkMarks({
   work: Work;
   className?: string;
 }) {
-  if (!work.reviewedAt && !work.testsPassed) return null;
+  if (!work.reviewedAt && !work.testsPassed && !work.isTakenDown) return null;
   return (
     <p className={cn("mt-2 flex flex-wrap gap-x-3.5 gap-y-1", className)}>
       {work.reviewedAt && <Checked>Reviewed by a mentor</Checked>}
       {work.testsPassed && <Checked>All tests passed</Checked>}
+      {work.isTakenDown && (
+        <span className="text-danger text-[0.84375rem] font-[550]">
+          Taken down
+        </span>
+      )}
     </p>
   );
 }
@@ -126,6 +132,7 @@ const KIND_ICONS = {
   PICTURE: Image,
   PDF: FileText,
   VIDEO: Play,
+  TEXT: AlignLeft,
 } as const;
 
 /** What the work is made with, or what kind of thing it is. */
@@ -138,10 +145,13 @@ export function WorkTile({ work, size = 44 }: { work: Work; size?: number }) {
 export function MadeWith({
   skills,
   size = 28,
+  isPlain,
   className,
 }: {
   skills: string[];
   size?: number;
+  /** Straight on the page instead of on a grey panel. */
+  isPlain?: boolean;
   className?: string;
 }) {
   const known = skills.filter(logoOf);
@@ -150,7 +160,11 @@ export function MadeWith({
     <ul className={cn("flex flex-wrap gap-1.5", className)}>
       {known.map((skill) => (
         <li key={skill} title={skill}>
-          <Tile logo={logoOf(skill)} size={size} className="look:bg-raised" />
+          <Tile
+            logo={logoOf(skill)}
+            size={size}
+            className={cn(!isPlain && "look:bg-raised")}
+          />
           <span className="sr-only">{skill}</span>
         </li>
       ))}

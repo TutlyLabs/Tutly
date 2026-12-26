@@ -132,6 +132,7 @@ describe("a page for anyone", () => {
       handle,
       username: null,
       isSelf: false,
+      canTakeDown: false,
       name: user.name,
       image: null,
       role: "STUDENT",

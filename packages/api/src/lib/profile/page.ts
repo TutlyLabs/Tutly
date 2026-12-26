@@ -250,7 +250,7 @@ async function buildPage(
     await Promise.all([
       shows.has("certificates") ? getCertificates(ctx.db, person.id) : [],
       shows.has("projects")
-        ? getWork(ctx.db, person, { isSelf: viewer === "SELF", showsCollege })
+        ? getWork(ctx.db, person, { viewer, showsCollege })
         : [],
       person.role === "STUDENT"
         ? getProof(ctx.db, person, { isSelf: viewer === "SELF", shows })
@@ -274,6 +274,8 @@ async function buildPage(
     handle: person.profile?.handle ?? null,
     username: isClose ? person.username : null,
     isSelf: viewer === "SELF",
+    /** Staff and the mentor may take a piece of work down. */
+    canTakeDown: viewer === "STAFF",
     name: person.name,
     image: person.image,
     role: person.role,

@@ -299,7 +299,66 @@ describe("reporting work", () => {
   });
 });
 
+describe("taking work down", () => {
+  it("is for staff and the mentor, and hides it from everyone else", async () => {
+    const student = await newStudent();
+    const { id } = await student.api.portfolio.add({
+      source: { project: PROJECT },
+    });
+    const address = student.user.username;
+    const take = (api: Api, isTakenDown = true) =>
+      api.portfolio.setTakenDown({ address, id, isTakenDown });
+    const [instructor, otherMentor] = await Promise.all([
+      as(room.instructor),
+      as(room.otherMentor),
+    ]);
+    for (const api of [student.api, classmate, otherMentor])
+      await expectError(take(api), "NOT_FOUND");
+    await expectDenied(take(visitor));
+
+    await take(mentor);
+    expect(await pageWork(classmate, address)).toEqual([]);
+    await expectError(classmate.portfolio.run({ address, id }), "NOT_FOUND");
+    for (const api of [student.api, instructor])
+      expect(await pageWork(api, address)).toMatchObject([
+        { id, isTakenDown: true },
+      ]);
+
+    await take(instructor, false);
+    expect(await pageWork(classmate, address)).toMatchObject([
+      { id, isTakenDown: false },
+    ]);
+  });
+});
+
 describe("work that is not code", () => {
+  it("can be a text", async () => {
+    const student = await newStudent();
+    const { portfolio } = student.api;
+    const { id } = await portfolio.add({
+      source: { text: "  Two stops before the sea.  " },
+      title: "The last bus",
+    });
+    expect(await pageWork(classmate, student.user.username)).toMatchObject([
+      { kind: "TEXT", text: "Two stops before the sea.", link: null },
+    ]);
+    await portfolio.edit({ id, text: "One stop before the sea." });
+    expect(await portfolio.work()).toMatchObject([
+      { text: "One stop before the sea." },
+    ]);
+    await expectError(
+      portfolio.update({ id, project: PROJECT }),
+      "BAD_REQUEST",
+    );
+    const other = await portfolio.add({ source: { project: PROJECT } });
+    await expectError(
+      portfolio.edit({ id: other.id, text: "Not a text" }),
+      "BAD_REQUEST",
+    );
+    await portfolio.remove({ id });
+    expect(await portfolio.work()).toHaveLength(1);
+  });
+
   const upload = (student: Student, internalName: string, data = {}) =>
     db.file.create({
       data: {
