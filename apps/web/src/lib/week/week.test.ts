@@ -69,7 +69,7 @@ describe("what was finished in a week", () => {
   it("knows habits and minutes", () => {
     const { things } = weekOf({
       trackers: [
-        tracker({ id: "s", title: "sketching", kind: "DAILY" }),
+        tracker({ id: "s", title: "Sketching", kind: "DAILY" }),
         tracker({
           id: "g",
           title: "Guitar",
@@ -86,7 +86,7 @@ describe("what was finished in a week", () => {
       ],
     });
     expect(things.map(({ words, small }) => [words, small])).toEqual([
-      ["Three days of sketching.", "One day at a time"],
+      ["Sketching. Three days.", "One day at a time"],
       ["1 h 20 min. Guitar.", "1 h 20 min on Thursday"],
     ]);
   });
@@ -161,6 +161,8 @@ describe("the words", () => {
     );
     expect(listWords(three)).toBe("Linked lists, 2 steps and Class 52.");
     expect(listWords(three.slice(0, 1))).toBe("Linked lists.");
+    const long = ownThing("Assignment 8: Fetch Users", []);
+    expect(listWords([long])).toBe("Assignment 8.");
   });
 
   it("stand as large as they fit", () => {
@@ -181,5 +183,9 @@ describe("the words", () => {
     for (const line of long.lines)
       expect((line.length / 2) * long.size).toBeLessThanOrEqual(952);
     expect(fit("Yes.")).toEqual({ lines: ["Yes."], size: 206 });
+    // Taller letters get more room between the lines.
+    expect(fit("मैंने पूरा अध्याय पढ़ लिया").size).toBeLessThan(
+      fit("I have read the chapter").size,
+    );
   });
 });

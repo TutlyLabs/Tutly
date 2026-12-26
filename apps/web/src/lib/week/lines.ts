@@ -1,5 +1,10 @@
 const MOST_LINES = 4;
-export const LINE_HEIGHT = 0.93;
+/** More lines are fine while the letters stay nearly as large. */
+const NEARLY = 0.92;
+
+/** The scripts of India have signs above and below the letters. */
+export const lineHeightOf = (text: string) =>
+  /[\u0900-\u0dff]/.test(text) ? 1.22 : 0.93;
 
 /** Every way to break the words into so many lines, the most even one. */
 function broken(
@@ -22,10 +27,7 @@ function broken(
   return best!;
 }
 
-/**
- * The words as large as they fit. `widthOf` measures a text at size 1; more
- * lines win only when the letters get larger.
- */
+/** The words as large as they fit. `widthOf` measures a text at size 1. */
 export function fitWords(
   text: string,
   box: { width: number; height: number; largest: number },
@@ -38,9 +40,9 @@ export function fitWords(
     const size = Math.min(
       box.largest,
       box.width / width,
-      box.height / (count * LINE_HEIGHT),
+      box.height / (count * lineHeightOf(text)),
     );
-    if (size > best.size * 1.02) best = { lines, size };
+    if (size >= best.size * NEARLY) best = { lines, size };
   }
   return { ...best, size: Math.floor(best.size) };
 }

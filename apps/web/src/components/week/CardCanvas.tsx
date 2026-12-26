@@ -11,7 +11,8 @@ const CREST = "/figures/crest.png";
 const load = (src: string) =>
   new Promise<HTMLImageElement | null>((resolve) => {
     const image = new Image();
-    image.onload = () => resolve(image);
+    // Without a size it cannot be drawn.
+    image.onload = () => resolve(image.naturalWidth > 0 ? image : null);
     image.onerror = () => resolve(null);
     image.src = src;
   });

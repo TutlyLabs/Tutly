@@ -32,7 +32,9 @@ export function askOf(thing: Thing, tracked: Tracked | undefined): string {
 
 /** "Linked lists, 2 steps and 3 classes", for the row on Today. */
 export function listWords(things: readonly Thing[]): string {
-  const names = things.slice(0, 3).map(({ title }) => title);
+  const names = things
+    .slice(0, 3)
+    .map(({ title }) => title.split(/:\s/)[0] ?? title);
   if (names.length < 2) return `${names.join("")}.`;
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`;
 }

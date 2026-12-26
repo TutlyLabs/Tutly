@@ -1,5 +1,5 @@
 import type { Look } from "./looks";
-import { fitWords, LINE_HEIGHT } from "./lines";
+import { fitWords, lineHeightOf } from "./lines";
 
 export type Form = "post" | "story";
 
@@ -15,8 +15,8 @@ export interface Card {
   /** What a friend can do, and where. */
   ask: string;
   link: string;
-  photo: CanvasImageSource | null;
-  crest: CanvasImageSource | null;
+  photo: HTMLImageElement | null;
+  crest: HTMLImageElement | null;
   /** The font of the page. */
   font: string;
 }
@@ -28,14 +28,18 @@ const EDGE = 64;
 const INSIDE = WIDTH - 2 * EDGE;
 const LETTERS = "MTWTFSS";
 
-/** Other apps cover the ends of a story, so no words stand there. */
+/**
+ * Other apps cover the ends of a story, so no words stand there. `words` and
+ * `alone` are the heights for the large words, with and without a photo; the
+ * small line and the highest day follow right below.
+ */
 const PLACES = {
   post: {
     top: 64,
     band: 158,
     free: 0,
-    words: 592,
-    alone: 470,
+    words: 550,
+    alone: 437,
     largest: 206,
     bars: 350,
     barsAlone: 470,
@@ -47,8 +51,8 @@ const PLACES = {
     top: 150,
     band: 300,
     free: 110,
-    words: 860,
-    alone: 860,
+    words: 740,
+    alone: 600,
     largest: 264,
     bars: 520,
     barsAlone: 660,
@@ -150,10 +154,10 @@ function drawDays(
 /** Fills the place like a photo in a frame. */
 function drawCovering(
   pen: Pen,
-  picture: CanvasImageSource,
+  picture: HTMLImageElement,
   place: { left: number; top: number; width: number; height: number },
 ) {
-  const { width, height } = picture as { width: number; height: number };
+  const { naturalWidth: width, naturalHeight: height } = picture;
   const scale = Math.max(place.width / width, place.height / height);
   const [shownWidth, shownHeight] = [place.width / scale, place.height / scale];
   pen.drawImage(
@@ -219,11 +223,12 @@ export function drawCard(pen: Pen, card: Card) {
   pen.lineJoin = "round";
   pen.strokeStyle = look.ink;
   line = place.top + 87;
+  const lineHeight = lineHeightOf(card.words);
   for (const text of lines) {
-    const base = line + size * (LINE_HEIGHT / 2 + 0.35);
+    const base = line + size * (lineHeight / 2 + 0.35);
     pen.fillText(text, EDGE - size * 0.045, base);
     pen.strokeText(text, EDGE - size * 0.045, base);
-    line += size * LINE_HEIGHT;
+    line += size * lineHeight;
   }
 
   if (card.small) {

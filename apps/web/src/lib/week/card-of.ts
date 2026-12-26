@@ -33,6 +33,8 @@ export function linkOf(
   return known?.page ?? "";
 }
 
+const MOST_SMALL = 42;
+
 /** Puts together what stands on the card. */
 export function cardOf({
   thing,
@@ -54,17 +56,20 @@ export function cardOf({
 }): CardContent {
   const person = known?.person;
   const path = linkOf(known, thing, shareKey);
-  const small = [
-    thing.small,
-    choice.hasHours && minutes > 0 && focusWords(minutes),
-  ].filter(Boolean);
+  const hours = choice.hasHours && minutes > 0 ? focusWords(minutes) : "";
+  const both = [thing.small, hours].filter(Boolean).join(". ");
+  // Both have to fit beside the photo.
+  const small =
+    both.length > MOST_SMALL
+      ? [thing.small.split(". ")[0], hours].join(". ")
+      : both;
   return {
     form: choice.form,
     look: choice.look,
     heading: person && choice.hasName ? `${person.name}’s week` : "My week",
     dates: weekWords(week),
     words: thing.words,
-    small: small.join(". "),
+    small,
     days: thing.days,
     ask: askOf(thing, tracked) || (path ? "See what I do" : "Learn with me"),
     link: `${hostOf()}${path}`.replace(/^https?:\/\//, ""),

@@ -198,10 +198,10 @@ export function thingsOf(
     const inWords = `${NUMBERS[active]} ${singular(active, "days")}`;
     things.push({
       id,
-      title: isYesNo ? `${inWords} of ${title}` : amount,
-      of: isYesNo ? "Every day" : title,
+      title: isYesNo ? title : amount,
+      of: isYesNo ? inWords : title,
       words: isYesNo
-        ? sentence(`${inWords} of ${title}`)
+        ? `${sentence(title)} ${sentence(inWords)}`
         : `${sentence(amount)} ${sentence(title)}`,
       small: isYesNo ? "One day at a time" : `${amount} ${whenWords(days)}`,
       days,
