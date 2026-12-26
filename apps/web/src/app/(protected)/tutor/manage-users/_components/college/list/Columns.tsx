@@ -40,11 +40,11 @@ export function Columns({
   return (
     <div>
       <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <table className="w-full border-separate border-spacing-x-1.5 border-spacing-y-0 text-left text-[0.90625rem]">
+        <table className="w-full border-collapse text-left text-[0.90625rem]">
           <thead>
             <tr>
               {uses.map((use, i) => (
-                <th key={i} className="min-w-34 pb-1.5 align-top font-normal">
+                <th key={i} className="min-w-34 pr-1.5 pb-1.5 align-top font-normal last:pr-0">
                   <Select
                     value={use}
                     onValueChange={(value) => choose(i, value as Use)}
