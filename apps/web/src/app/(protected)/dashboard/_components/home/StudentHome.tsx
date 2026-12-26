@@ -28,7 +28,7 @@ import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
 import { classTitle } from "@tutly/utils/titles";
 
-import { Lately } from "./Lately";
+import { Lately } from "@/components/learn/Lately";
 import { CodingPlatforms, ThisWeek, YourProgress } from "./StudentPanels";
 import { StudentHomeSkeleton } from "./StudentHomeSkeleton";
 
