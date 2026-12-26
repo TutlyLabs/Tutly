@@ -89,7 +89,7 @@ export const papersRouter = createTRPCRouter({
 
   /**
    * The live view. Send back `mark` as `since` to get only what has changed.
-   * A mentor sees the own students, and can only let them in.
+   * A mentor sees the own students and helps them one by one.
    */
   room: mentorProcedure
     .input(testIdInput.extend({ since: z.string().max(80).optional() }))

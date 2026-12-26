@@ -350,20 +350,22 @@ describe("the room of a test", () => {
     await expectDenied(
       colleague.papers.giveTime({ testId, username, minutes: 5 }),
     );
-    // A mentor lets own students in with another device, and nothing else.
-    await mentor.papers.letIn({ testId, username, minutes: 0 });
-    await expectDenied(mentor.papers.letIn({ testId, username, minutes: 5 }));
-    await expectDenied(
-      mentor.papers.giveTime({ testId, username, minutes: 5 }),
-    );
-    await expectDenied(mentor.papers.end({ testId, username }));
+    await expectDenied(colleague.papers.end({ testId, username }));
+    // A mentor helps the own students, but does nothing for everybody.
+    await expectDenied(mentor.papers.giveTime({ testId, minutes: 5 }));
+    await expectDenied(mentor.papers.end({ testId }));
     await expectDenied(mentor.papers.tell({ testId, text: "Hello" }));
+    await mentor.papers.letIn({ testId, username, minutes: 0 });
+    await mentor.papers.giveTime({ testId, username, minutes: 5 });
+    await mentor.papers.end({ testId, username });
     await expectDenied(mentor.papers.room({ testId: draft.id }));
 
     const record = await mentor.papers.studentRecord({ testId, username });
     expect(record?.record).toMatchObject([
       { kind: "started" },
       { kind: "letIn", by: room.mentor.name },
+      { kind: "moreTime", minutes: 5, by: room.mentor.name },
+      { kind: "ended", by: room.mentor.name },
     ]);
   });
 });
