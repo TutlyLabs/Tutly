@@ -65,11 +65,7 @@ export interface NewAttachmentPageProps {
   isEditing?: boolean;
   attachment?: Omit<
     Attachment,
-    | "gitTemplateRepo"
-    | "hiddenTestFiles"
-    | "sandboxTemplate"
-    | "staysPrivate"
-    | "testNames"
+    "gitTemplateRepo" | "hiddenTestFiles" | "sandboxTemplate" | "testNames"
   >;
   onCancel?: () => void;
   onComplete?: () => void;
