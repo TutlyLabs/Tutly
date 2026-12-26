@@ -6,7 +6,7 @@ import type { NavGroup, NavLink } from "./navigation";
 const ACCOUNT: NavLink[] = [
   { title: "Notifications", url: "/notifications", icon: Bell },
   { title: "Edit profile", url: "/profile", icon: UserRound },
-  { title: "Password", url: "/change-password", icon: LockKeyhole },
+  { title: "Sign-in", url: "/sessions", icon: LockKeyhole },
 ];
 
 /** What else people call a page. */
@@ -30,7 +30,7 @@ const WORDS: Partial<Record<string, string>> = {
   "/tutor/api-keys": "tokens integrations",
   "/notifications": "bell alerts settings",
   "/profile": "account settings photo portfolio",
-  "/change-password": "security sign in",
+  "/sessions": "password security devices signed in programs",
 };
 
 const startsWith = (words: string, asked: readonly string[]) =>

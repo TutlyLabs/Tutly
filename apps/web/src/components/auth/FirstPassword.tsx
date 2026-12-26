@@ -1,23 +1,21 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useState } from "react";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
-import Image from "next/image";
+import { useState } from "react";
+import { Eye, KeyRound, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@tutly/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
-import { Input } from "@tutly/ui/input";
-import { Label } from "@tutly/ui/label";
+import { PersonAvatar } from "@tutly/ui/person-avatar";
 
 import { useLogout } from "@/hooks/use-logout";
 import type { SessionUser } from "@/lib/auth";
-import { clearBearerToken, setBearerToken } from "@/lib/bearer-token";
+import { signInWithPassword } from "@/lib/auth/sign-in";
+import { clearBearerToken } from "@/lib/bearer-token";
+import { firstName } from "@/lib/first-name";
 import { authClient } from "@/server/auth/client";
 import { api } from "@/trpc/react";
-
-const SHORTEST = 8;
-const LONGEST = 128;
+import { NewPasswordField, passwordProblem, SignInForm } from "./fields";
+import { RoundMark, WayIn } from "./WayIn";
 
 /** Stands in for the whole app until a person has a password of their own. */
 export function FirstPassword({
@@ -28,16 +26,13 @@ export function FirstPassword({
   isImpersonated: boolean;
 }) {
   if (isImpersonated) return <NotYet name={user.name} />;
-  if (user.passwordState === "expired") return <Expired />;
+  if (user.passwordState === "expired") return <Expired user={user} />;
   return <Choose user={user} />;
 }
 
 function Choose({ user }: { user: SessionUser }) {
   const router = useRouter();
   const logout = useLogout();
-  const [password, setPassword] = useState("");
-  const [again, setAgain] = useState("");
-  const [isShown, setShown] = useState(false);
   const [isBusy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const { mutateAsync: save } = api.users.setInitialPassword.useMutation({
@@ -46,22 +41,16 @@ function Choose({ user }: { user: SessionUser }) {
       setProblem(
         status < 500
           ? error.message
-          : "Could not save the password. Please try again.",
+          : "Not saved. Check your connection and try again.",
       );
     },
   });
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (password.length < SHORTEST) {
-      setProblem(`Use at least ${SHORTEST} characters.`);
-      return;
-    }
-    if (password !== again) {
-      setProblem("The two passwords are not the same.");
-      return;
-    }
-    setProblem(undefined);
+  const submit = async (values: FormData) => {
+    const password = values.get("password") as string;
+    const wrong = passwordProblem(password);
+    setProblem(wrong);
+    if (wrong) return;
     setBusy(true);
     try {
       await save({ newPassword: password });
@@ -71,27 +60,20 @@ function Choose({ user }: { user: SessionUser }) {
     }
     // Saving ends every session, so sign in again with the new password.
     clearBearerToken();
-    const result = await authClient.signIn
-      .username(
-        { username: user.username, password, rememberMe: true },
-        {
-          onSuccess: ({ response }) => {
-            const token = response.headers.get("set-auth-token");
-            if (token) setBearerToken(token);
-          },
-        },
-      )
-      .catch(() => null);
+    const result = await signInWithPassword(user.username, password).catch(
+      () => null,
+    );
     if (!result?.data) router.replace("/sign-in");
   };
 
-  const type = isShown ? "text" : "password";
   return (
-    <Page
-      title="Choose your password"
-      detail="You are in with your first password. From now on you use your own."
+    <WayIn
+      sign={<PersonAvatar accountId={user.id} src={user.image} size={56} />}
+      title={`Hello ${firstName(user.name)}`}
+      text="Choose your own password. After that the one from the slip stops working."
+      foot="A short sentence is easier to remember than one word with signs."
     >
-      <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+      <SignInForm button="Save and start" isBusy={isBusy} onSubmit={submit}>
         <input
           type="text"
           autoComplete="username"
@@ -99,86 +81,57 @@ function Choose({ user }: { user: SessionUser }) {
           readOnly
           hidden
         />
-        <div className="grid gap-2">
-          <Label htmlFor="new-password">New password</Label>
-          <div className="relative">
-            <Input
-              id="new-password"
-              type={type}
-              autoComplete="new-password"
-              maxLength={LONGEST}
-              className="pr-10"
-              value={password}
-              disabled={isBusy}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-describedby="new-password-rule"
-              autoFocus
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShown(!isShown)}
-              className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 grid w-10 place-items-center"
-              aria-label={isShown ? "Hide the password" : "Show the password"}
-            >
-              {isShown ? (
-                <EyeOff className="size-4" />
-              ) : (
-                <Eye className="size-4" />
-              )}
-            </button>
-          </div>
-          <p id="new-password-rule" className="text-muted-foreground text-sm">
-            At least {SHORTEST} characters.
-          </p>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="same-password">The same once more</Label>
-          <Input
-            id="same-password"
-            type={type}
-            autoComplete="new-password"
-            maxLength={LONGEST}
-            value={again}
-            disabled={isBusy}
-            onChange={(event) => setAgain(event.target.value)}
-            required
-          />
-        </div>
-        {problem && (
-          <p role="alert" className="text-destructive text-sm">
-            {problem}
-          </p>
-        )}
-        <Button type="submit" className="h-10 w-full" disabled={isBusy}>
-          {isBusy && <Loader2 className="size-4 animate-spin" />}
-          Save and continue
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="w-full"
-          disabled={isBusy}
-          onClick={() => void logout()}
-        >
-          Sign out
-        </Button>
-      </form>
-    </Page>
+        <NewPasswordField
+          label="New password"
+          name="password"
+          problem={problem}
+          autoFocus
+        />
+      </SignInForm>
+      <Button
+        variant="secondary"
+        size="lg"
+        className="-mt-1.5 w-full"
+        disabled={isBusy}
+        onClick={() => void logout()}
+      >
+        Sign out
+      </Button>
+    </WayIn>
   );
 }
 
-function Expired() {
+function Expired({ user }: { user: SessionUser }) {
   const logout = useLogout();
+  const office = user.organization?.contactEmail;
   return (
-    <Page
-      title="This password has run out"
-      detail="A first password works for 30 days. Ask your college for a new one, everything else is still here."
+    <WayIn
+      sign={
+        <RoundMark>
+          <KeyRound />
+        </RoundMark>
+      }
+      title="This first password is too old"
+      text="It worked for 30 days. Your college can make you a new one in a minute."
+      foot={office}
     >
-      <Button className="h-10 w-full" onClick={() => void logout()}>
-        Sign out
+      {office && (
+        <Button asChild size="lg" className="w-full">
+          <a href={`mailto:${office}`}>
+            <Mail />
+            Write to the office
+          </a>
+        </Button>
+      )}
+      <Button
+        variant={office ? "secondary" : "default"}
+        size="lg"
+        className={office ? "-mt-1.5 w-full" : "w-full"}
+        onClick={() => void logout()}
+      >
+        Back to sign in
       </Button>
-    </Page>
+    </WayIn>
   );
 }
 
@@ -192,50 +145,23 @@ function NotYet({ name }: { name: string }) {
     else window.location.reload();
   };
   return (
-    <Page
+    <WayIn
+      sign={
+        <RoundMark>
+          <Eye />
+        </RoundMark>
+      }
       title={`${name} has not signed in yet`}
-      detail="You can see Tutly as this person once they have chosen their own password."
+      text="You can see Tutly as this person once they have chosen their own password."
     >
-      <Button className="h-10 w-full" onClick={() => void goBack()}>
+      <Button size="lg" className="w-full" onClick={() => void goBack()}>
         Back to your account
       </Button>
       {isFailed && (
-        <p role="alert" className="text-destructive mt-3 text-sm">
-          That did not work. Please try again.
+        <p role="alert" className="text-danger text-center text-[0.84375rem]">
+          That did not work. Try again.
         </p>
       )}
-    </Page>
-  );
-}
-
-function Page({
-  title,
-  detail,
-  children,
-}: {
-  title: string;
-  detail: string;
-  children: ReactNode;
-}) {
-  return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <Card className="bg-card/95 w-full max-w-[400px] border shadow-xl">
-        <CardHeader className="space-y-2 text-center">
-          <Image
-            src="/icon.png"
-            alt="Tutly"
-            width={56}
-            height={56}
-            priority
-            className="mx-auto h-14 w-14 rounded-2xl shadow-md"
-          />
-          <CardTitle className="text-2xl font-semibold tracking-tight text-balance">
-            <h1>{title}</h1>
-          </CardTitle>
-          <p className="text-muted-foreground text-sm text-balance">{detail}</p>
-        </CardHeader>
-        <CardContent>{children}</CardContent>
-      </Card>
-    </main>
+    </WayIn>
   );
 }

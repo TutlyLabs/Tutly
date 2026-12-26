@@ -107,9 +107,9 @@ export function AccountMenu({
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/change-password">
+          <Link href="/sessions">
             <LockKeyhole />
-            Password
+            Sign-in
           </Link>
         </DropdownMenuItem>
         {getAccountLinks(user.role).map(({ title, url, icon: Icon }) => (

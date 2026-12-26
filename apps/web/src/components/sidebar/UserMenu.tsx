@@ -111,7 +111,7 @@ export function UserMenu({ user }: UserMenuProps) {
                 View Public Profile
               </DropdownMenuItem>
             </Link>
-            <Link href={`/change-password`}>
+            <Link href={`/sessions`}>
               <DropdownMenuItem className="flex cursor-pointer items-center gap-2">
                 <LockIcon className="h-5 w-5" />
                 Manage Password

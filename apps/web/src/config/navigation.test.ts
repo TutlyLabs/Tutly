@@ -166,7 +166,7 @@ describe("pageTitle", () => {
     ["/courses", { title: "Courses" }],
     ["/courses/detail", { title: "Courses", back: "/courses" }],
     ["/coding-platforms/leaderboard", { title: "Coding profiles" }],
-    ["/change-password", { title: "Password" }],
+    ["/sessions", { title: "Sign-in" }],
     ["/profile", { title: "Profile" }],
   ])("names %s", (pathname, expected) => {
     expect(pageTitle(groups, pathname)).toEqual(expected);
