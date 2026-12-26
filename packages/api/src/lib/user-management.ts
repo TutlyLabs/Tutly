@@ -187,15 +187,21 @@ export const TEMPORARY_PASSWORD_DAYS = 30;
 // No 0/O/1/l/I, so it reads back the same however it is passed on.
 const TEMPORARY_PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 
-/** A short password a person can read out, from a cryptographic source. */
-export function generateTemporaryPassword(length = 10): string {
-  let out = "";
-  for (let i = 0; i < length; i++) {
-    out += TEMPORARY_PASSWORD_ALPHABET[
-      randomInt(TEMPORARY_PASSWORD_ALPHABET.length)
-    ];
-  }
-  return out;
+/**
+ * A short password a person can read out, from a cryptographic source. Two
+ * groups of five with a dash (`k7mf2-xqr9t`); the dash is part of it, so what is
+ * printed is what is typed.
+ */
+export function generateTemporaryPassword(): string {
+  const group = () => {
+    let out = "";
+    for (let i = 0; i < 5; i++) {
+      out +=
+        TEMPORARY_PASSWORD_ALPHABET[randomInt(TEMPORARY_PASSWORD_ALPHABET.length)];
+    }
+    return out;
+  };
+  return `${group()}-${group()}`;
 }
 
 /**
