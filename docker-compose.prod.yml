@@ -72,10 +72,7 @@ services:
       - app_network
     environment:
       USE_DOCKER: "true"
-      WORK_DIR: /var/lib/tutly-runner
-      WORK_DIR_HOST: /var/lib/tutly-runner
     volumes:
-      - /var/lib/tutly-runner:/var/lib/tutly-runner
       - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3010/health"]

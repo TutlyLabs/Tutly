@@ -396,6 +396,21 @@ export const statisticsRouter = createTRPCRouter({
       return { count: where ? await ctx.db.user.count({ where }) : 0 };
     }),
 
+  /** Held until now, so a class that is planned does not count yet. */
+  countClasses: mentorProcedure
+    .input(z.object({ courseId: z.string() }))
+    .query(async ({ ctx, input: { courseId } }) => {
+      await requireCourseReadAccess(ctx, courseId);
+      const isPast = { lte: new Date() };
+      const count = await ctx.db.class.count({
+        where: {
+          courseId,
+          OR: [{ startTime: isPast }, { startTime: null, createdAt: isPast }],
+        },
+      });
+      return { count };
+    }),
+
   listMentees: mentorProcedure
     .input(paginationSchema.extend({ ...menteesInput.shape, ...searchInput }))
     .query(async ({ ctx, input }) => {

@@ -1,9 +1,10 @@
+import type { CodeResult, CodeRun } from "@tutly/utils/code-run";
 import { requestIdHeaders } from "@tutly/logger";
 
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 
-type CallbackBody = {
+interface TestReport {
   testRunId: string;
   status: "PASSED" | "FAILED" | "ERROR";
   results?: Array<{
@@ -22,7 +23,9 @@ type CallbackBody = {
   errorMessage?: string;
   logsArtifactId?: string;
   reportArtifactId?: string;
-};
+}
+
+type CallbackBody = TestReport | { testRunId: string; codeResult: CodeResult };
 
 const RETRY_DELAYS_MS = [1_000, 3_000, 9_000];
 
@@ -79,24 +82,31 @@ export async function postResults(body: CallbackBody): Promise<boolean> {
   }
 }
 
-export type RunFetchResult = {
-  claimed: boolean;
-  run?: {
+interface SentProject {
+  template?: string;
+  options?: Record<string, unknown>;
+  files?: Record<string, string | { code?: string }>;
+}
+
+export interface ClaimedRun {
+  id: string;
+  submissionId: string;
+  assignmentId: string;
+  projects?: { visible: SentProject; hidden: SentProject | null };
+  /** Of a coding exercise. Then nothing else is there. */
+  codeRun?: CodeRun;
+  submission: {
     id: string;
-    submissionId: string;
-    assignmentId: string;
-    submission: {
-      id: string;
-      data: unknown;
-      attachmentId: string;
-    };
-    assignment: {
-      id: string;
-      sandboxTemplate: string | null;
-      hiddenTestFiles: Record<string, string> | null;
-    };
+    data: Record<string, string | { code?: string }>;
+    attachmentId: string;
   };
-};
+  assignment: { id: string; sandboxTemplate: string | null };
+}
+
+export interface RunFetchResult {
+  claimed: boolean;
+  run?: ClaimedRun;
+}
 
 /** `peek` only reads an earlier run and changes nothing. */
 export async function claimRun(

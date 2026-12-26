@@ -1,26 +1,16 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import * as React from "react";
+import { useTheme } from "next-themes";
 
 import { Button } from "@tutly/ui/button";
 import { Switch } from "@tutly/ui/switch";
 import { cn } from "@tutly/utils";
 
 export function ModeToggle() {
-  const [isDark, setIsDark] = React.useState(() => {
-    if (typeof window !== "undefined") {
-      const theme = localStorage.getItem("theme");
-      if (theme) return theme === "dark";
-      return window.matchMedia("(prefers-color-scheme: dark)").matches;
-    }
-    return true;
-  });
-
-  React.useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-    localStorage.setItem("theme", isDark ? "dark" : "light");
-  }, [isDark]);
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const setIsDark = (dark: boolean) => setTheme(dark ? "dark" : "light");
 
   return (
     <>
@@ -30,7 +20,7 @@ export function ModeToggle() {
         size="icon"
         aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
         title={isDark ? "Light mode" : "Dark mode"}
-        onClick={() => setIsDark((v) => !v)}
+        onClick={() => setIsDark(!isDark)}
         className="hover:bg-accent relative h-9 w-9 cursor-pointer sm:hidden"
       >
         <Sun className="h-[18px] w-[18px] scale-100 rotate-0 transition-all duration-300 dark:scale-0 dark:-rotate-90" />

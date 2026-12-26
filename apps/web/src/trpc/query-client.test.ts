@@ -1,3 +1,4 @@
+import { dehydrate, onlineManager } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,6 +50,17 @@ describe("createQueryClient", () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
+  it("re-checks the session without a word when a new password is due", async () => {
+    vi.stubGlobal("window", {});
+    vi.mocked(toast.error).mockClear();
+    const onUnauthorized = vi.fn();
+    const error = trpcError("FORBIDDEN", 403, "PASSWORD_CHANGE_REQUIRED");
+    await failQuery(onUnauthorized, error);
+    vi.unstubAllGlobals();
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   describe("when calls are rate limited", () => {
     beforeEach(() => {
       vi.stubGlobal("window", {});
@@ -67,5 +79,19 @@ describe("createQueryClient", () => {
       expect(queryFn).toHaveBeenCalledTimes(1);
       expect(toast.report).toHaveBeenCalledExactlyOnceWith(error);
     });
+  });
+
+  it("keeps a change that waits for the connection out of the saved cache", () => {
+    onlineManager.setOnline(false);
+    const client = createQueryClient();
+    const cache = client.getMutationCache();
+    void cache
+      .build(client, { mutationFn: () => Promise.resolve() })
+      .execute(undefined);
+    const waiting = cache.getAll().filter(({ state }) => state.isPaused);
+    const saved = dehydrate(client).mutations;
+    onlineManager.setOnline(true);
+    expect(waiting).toHaveLength(1);
+    expect(saved).toEqual([]);
   });
 });
