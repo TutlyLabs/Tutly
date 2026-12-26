@@ -1,3 +1,4 @@
+import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 import type { Language } from "@tutly/utils/code-run";
 import { limitsFor } from "@tutly/utils/code-run";
@@ -5,6 +6,7 @@ import { limitsFor } from "@tutly/utils/code-run";
 import type { OpenedExercise } from "./access";
 import type { LoadedExercise } from "./store";
 import { starterOf } from "./build-run";
+import { readPractice } from "./practice";
 import { HAND_IN, handInSummarySchema, showTests } from "./results";
 
 /**
@@ -136,15 +138,23 @@ export function showHandIn(
   };
 }
 
-/** The other exercises of the class, and where to ask. */
+/**
+ * The other exercises of the class, or of the topic for practice, and where to
+ * ask.
+ */
 export async function readAround(
   db: Db,
   id: string,
-  user: { id: string; username: string },
+  user: Pick<SessionUser, "id" | "username" | "role">,
 ) {
-  const { class: cls, course } = await db.attachment.findUniqueOrThrow({
+  const {
+    class: cls,
+    course,
+    attachmentType,
+  } = await db.attachment.findUniqueOrThrow({
     where: { id },
     select: {
+      attachmentType: true,
       class: { select: { id: true, title: true, courseId: true } },
       course: { select: { id: true, title: true } },
     },
@@ -182,11 +192,32 @@ export async function readAround(
         })
       : null,
   ]);
-  return {
+  const place = {
     courseId,
     courseTitle: course?.title ?? null,
     class: cls && { id: cls.id, title: cls.title },
     chatId: group?.groupId ?? null,
+  };
+  if (attachmentType === "PRACTICE") {
+    const { exercises: all } = await readPractice(db, user);
+    const topicOf = ({ topics }: (typeof all)[number]) => topics[0] ?? null;
+    const own = all.find((one) => one.id === id);
+    const topic = own ? topicOf(own) : null;
+    return {
+      ...place,
+      isPractice: true,
+      topic,
+      exercises: all
+        .filter(
+          (one) => topicOf(one) === topic && one.course.id === own?.course.id,
+        )
+        .map(({ id, title, isSolved }) => ({ id, title, isSolved })),
+    };
+  }
+  return {
+    ...place,
+    isPractice: false,
+    topic: null,
     exercises: exercises.map(({ submissions, ...exercise }) => ({
       ...exercise,
       isSolved: submissions.some(({ points }) =>

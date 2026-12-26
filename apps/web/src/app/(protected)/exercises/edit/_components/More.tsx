@@ -19,6 +19,7 @@ import {
   type Form,
   languagesOf,
   ignoresOrder,
+  LEVELS,
   PROGRAM_LANGUAGES,
 } from "../_lib/form";
 import { Choice } from "./Choice";
@@ -209,12 +210,7 @@ export function More({
               id={id}
               label="Level"
               value={form.difficulty ?? "NONE"}
-              options={[
-                { value: "NONE", label: "Not said" },
-                { value: "EASY", label: "Easy" },
-                { value: "MEDIUM", label: "Medium" },
-                { value: "HARD", label: "Hard" },
-              ]}
+              options={LEVELS}
               onChange={(next) =>
                 onChange({ difficulty: next === "NONE" ? null : next })
               }

@@ -156,6 +156,8 @@ export const saveExerciseSchema = z.object({
   maxAttempts: z.number().int().min(1).max(100).nullable().default(null),
   exercise: exerciseSchema,
   tests: testsSchema,
+  /** No assignment: without marks, and only in the list to practise. */
+  isOnlyPractice: z.boolean().default(false),
 });
 export type SaveExercise = z.infer<typeof saveExerciseSchema>;
 

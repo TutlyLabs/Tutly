@@ -73,6 +73,18 @@ export function nearMiss(answer: string, expected: string): string | null {
 const rowText = (row: SqlValue[]) =>
   JSON.stringify(row.map((value) => (value === null ? value : `${value}`)));
 
+/** The cells of a row that differ. `null` when the whole row is another one. */
+export function cellsThatDiffer(
+  row: SqlValue[],
+  other: SqlValue[] | undefined,
+): Set<number> | null {
+  if (row.length !== other?.length) return null;
+  const cells = row.flatMap((value, index) =>
+    rowText([value]) === rowText([other[index]!]) ? [] : [index],
+  );
+  return cells.length > 0 && cells.length < row.length ? new Set(cells) : null;
+}
+
 /** What is different about a table, and which of its rows. */
 export function tableDifference(answer: SqlTable, expected: SqlTable) {
   const [own, theirs] = [answer.rows.map(rowText), expected.rows.map(rowText)];
