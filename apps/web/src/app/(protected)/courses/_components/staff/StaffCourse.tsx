@@ -27,6 +27,7 @@ import { Section } from "@tutly/ui/section";
 import { CourseSkeleton } from "../student/CourseSkeleton";
 import { CourseNumbers } from "./StaffCourses";
 import { StaffWeeks } from "./StaffWeeks";
+import { reportHref } from "../../../tutor/report/_components/hrefs";
 
 export type CoursePage = RouterOutputs["staffCourses"]["page"];
 
@@ -116,7 +117,9 @@ function CourseTabs({ course }: { course: CoursePage }) {
         Classes <span className="font-normal opacity-70">{classes}</span>
       </span>
       <Link
-        href={canManage ? `/courses/manage?id=${id}` : "/tutor/statistics"}
+        href={
+          canManage ? `/courses/manage?id=${id}` : reportHref(id, "students")
+        }
         className={`${tab} text-muted-foreground hover:text-foreground`}
       >
         {canManage ? "People" : "Your group"}
