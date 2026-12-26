@@ -412,7 +412,8 @@
     [data-slot="panel"],
     [data-slot="dialog-content"],
     [data-slot="alert-dialog-content"],
-    [data-slot="sheet-content"]
+    [data-slot="sheet-content"],
+    [data-slot="popover-content"]
   ) {
   --secondary: var(--track);
   --quiet-hover: color-mix(in srgb, var(--track) 92%, var(--foreground));
