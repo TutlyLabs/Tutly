@@ -356,7 +356,7 @@ export function AssignmentForm({
               see how many tests passed, but not which ones failed.
             </Hint>
           </div>
-          <div>
+          <div className="justify-self-start">
             <p className="mb-2 text-[0.90625rem] font-semibold">Attempts</p>
             <Stepper
               label="Attempts"

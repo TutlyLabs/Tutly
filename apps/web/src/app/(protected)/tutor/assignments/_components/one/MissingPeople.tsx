@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { keepPreviousData } from "@tanstack/react-query";
 
+import { studentHref } from "@/app/(protected)/tutor/report/_components/hrefs";
 import { MessageButton } from "@/components/learn/MessageButton";
 import { SearchBox } from "@/components/teach/SearchBox";
 import { dayName } from "@/lib/when";
@@ -23,9 +25,11 @@ const PAGE_ROWS = 25;
 /** Who has not handed in: the first few, or everybody with a search. */
 export function MissingPeople({
   workId,
+  courseId,
   count,
 }: {
   workId: string;
+  courseId: string;
   count: number;
 }) {
   const [all, setAll] = useState(false);
@@ -91,7 +95,14 @@ export function MissingPeople({
                 size={42}
               />
             }
-            title={person.name}
+            title={
+              <Link
+                href={studentHref(courseId, person.username)}
+                className="underline-offset-4 hover:underline"
+              >
+                {person.name}
+              </Link>
+            }
             facts={[
               person.username,
               startedAt ? `Worked on it ${dayName(startedAt)}` : "Not started",

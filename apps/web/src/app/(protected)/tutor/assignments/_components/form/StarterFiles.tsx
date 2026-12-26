@@ -166,7 +166,7 @@ export function StarterFiles({
             <SelectContent>
               {templates.map(({ template, name }) => (
                 <SelectItem key={template} value={template}>
-                  {name}
+                  {template === "static" ? "Web page" : name}
                 </SelectItem>
               ))}
             </SelectContent>

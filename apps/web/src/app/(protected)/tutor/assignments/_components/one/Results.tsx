@@ -66,6 +66,7 @@ export function Results({ work }: { work: StaffWorkPage }) {
         <MissingPeople
           key={work.id}
           workId={work.id}
+          courseId={work.course.id}
           count={students - handedIn}
         />
       </div>

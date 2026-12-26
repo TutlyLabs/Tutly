@@ -155,6 +155,7 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
       saving.current -= 1;
       void utils.marking.overview.invalidate();
       void utils.marking.list.invalidate();
+      void utils.staffWork.invalidate();
       void utils.menu.staff.invalidate();
     }
   };
@@ -229,6 +230,23 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
     hasNext: next !== undefined && next.id !== item.id,
     onChange: (value: Draft) => change(item.id, value),
     onSave: () => void saveAndGo(),
+    onDeleted: () => {
+      const other = items[at + 1] ?? items[at - 1];
+      if (other) choose(other.id);
+      change(item.id, undefined);
+      utils.marking.queue.setData(
+        key,
+        (now) =>
+          now && {
+            ...now,
+            items: now.items.filter(({ id }) => id !== item.id),
+          },
+      );
+      void utils.marking.overview.invalidate();
+      void utils.marking.list.invalidate();
+      void utils.staffWork.invalidate();
+      void utils.menu.staff.invalidate();
+    },
   };
   const place = useMemo(() => workWords(work).join(", "), [work]);
   return (

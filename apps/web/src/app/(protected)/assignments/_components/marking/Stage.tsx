@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import ContentPreview from "@/components/ContentPreview";
+import { useCan } from "@/lib/permissions/client";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
@@ -304,6 +305,7 @@ function NoPage({
     onSuccess: ({ signedUrl }) => void window.open(signedUrl, "_blank"),
     onError: (error) => toast.failed("get the files", error),
   });
+  const canRun = useCan("testRun", "rerun");
   const runAgain = api.testRuns.enqueueOfficial.useMutation({
     onSuccess: () => toast.done("The tests run again"),
     onError: (error) => toast.failed("start the tests", error),
@@ -330,7 +332,7 @@ function NoPage({
             Get the files
           </Button>
         )}
-        {work.mode === "WORKSPACE" && (
+        {work.mode === "WORKSPACE" && canRun && (
           <Button
             variant="secondary"
             disabled={runAgain.isPending}
