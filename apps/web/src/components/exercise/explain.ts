@@ -28,6 +28,14 @@ const C_LIKE: Rule[] = [
     ],
   ],
   [
+    /_M_range_check|out_of_range|basic_string::/,
+    () => [
+      "This place is past the end",
+      "The first one is 0, so the last one is one less than the size.",
+    ],
+  ],
+  [/what\(\):\s+sto\w+/, () => ["This text is not a number"]],
+  [
     /expected '?;'?/,
     () => ["A semicolon is missing", "Every statement ends with one."],
   ],
@@ -278,12 +286,15 @@ export function explain(
 export const ownFile = (kind: "PROGRAM" | "FUNCTION" | "SQL", l: Language) =>
   kind === "FUNCTION" ? LANGUAGES[l].functionFile : LANGUAGES[l].mainFile;
 
-const lastWords = (stderr: string) =>
-  stderr
+function lastWords(stderr: string) {
+  const lines = stderr
     .trim()
     .split("\n")
-    .filter((line) => !/^\s+at /.test(line))
-    .pop() ?? "";
+    .filter((line) => !/^\s+at /.test(line));
+  // Node can write what it knows about an error below its name.
+  const named = lines.filter((line) => /^\w*Error\b/.test(line)).pop();
+  return named ?? lines.pop() ?? "";
+}
 
 /** The lines to mark in the editor after a run. */
 export function marksOf(

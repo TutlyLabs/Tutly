@@ -290,7 +290,10 @@ function SignRow({
           // Keeps the focus, and with it the keyboard, in the editor.
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => onSign(sign === "Tab" ? tab : sign)}
-          className="bg-background dark:bg-raised grid h-9.5 min-w-7.5 flex-1 place-items-center rounded-[0.5625rem] px-1.5 font-mono text-[0.9375rem] font-medium"
+          className={cn(
+            "bg-background dark:bg-raised grid h-9.5 min-w-7.5 flex-1 place-items-center rounded-[0.5625rem] px-1.5 font-mono text-[0.9375rem] font-medium",
+            sign === "Tab" && "min-w-11",
+          )}
         >
           {sign}
         </button>
@@ -416,7 +419,8 @@ export function Workbench({
       if (!mayHandIn) return;
       setLast("handIn");
       setPhoneTab("result");
-      void code.flush();
+      // The server refuses two saves right after another, so this may wait.
+      void code.settle();
       void handIn
         .handIn(language, code.code)
         .then(

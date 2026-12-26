@@ -153,7 +153,11 @@ console.log(a + b);`,
     broken: ["let a = 1;\nconst b = ;", 2],
     crash: [
       "function last() {\n  return null.x;\n}\nlast();",
-      { exitCode: 1, place: { file: "main.js", line: 2 } },
+      {
+        exitCode: 1,
+        place: { file: "main.js", line: 2 },
+        stderr: expect.not.stringMatching(/node:|Node\.js/),
+      },
     ],
     endless: "while (true);",
     greedy: "const a = [];\nwhile (true) a.push(new Array(1e5).fill(1.5));",
@@ -223,8 +227,8 @@ describe.each(Object.entries(SAMPLES) as [Language, Sample][])(
         }));
         const { results } = await run(language, sample.endless, tests);
         expect(results.map(({ outcome }) => outcome)).toEqual([
-          ...["TOO_SLOW", "TOO_SLOW", "TOO_SLOW"],
-          ...["NOT_RUN", "NOT_RUN"],
+          "TOO_SLOW",
+          ...["NOT_RUN", "NOT_RUN", "NOT_RUN", "NOT_RUN"],
         ]);
       });
 
@@ -235,6 +239,25 @@ describe.each(Object.entries(SAMPLES) as [Language, Sample][])(
     });
   },
 );
+
+describe.skipIf(isOff("python"))("a solution that is only slow", () => {
+  it("still gets the points of the small tests", async () => {
+    const tests = ["1", "9", "2", "9", "9", "3"].map((stdin, i) => ({
+      id: String(i),
+      stdin,
+      expected: stdin,
+    }));
+    const { results } = await run(
+      "python",
+      "n = int(input())\nwhile n == 9: pass\nprint(n)",
+      tests,
+    );
+    expect(results.map(({ outcome }) => outcome)).toEqual([
+      ...["PASSED", "TOO_SLOW", "PASSED", "TOO_SLOW", "TOO_SLOW"],
+      "NOT_RUN",
+    ]);
+  });
+});
 
 describe("input and output by their names", () => {
   it.skipIf(isOff("python"))("work in Python", async () => {
@@ -356,10 +379,14 @@ describe.skipIf(isOff("c"))("the box around a program", () => {
   });
 
   it("survives a program that only starts others", async () => {
-    const results = await says("for (;;) fork();", ADD);
+    const results = await says(
+      'int a; scanf("%d", &a); if (a == 5) for (;;) fork(); puts("ok");',
+      [ADD[0]!, ADD[1]!, { ...ADD[0]!, id: "3" }],
+    );
     expect(results.map(({ outcome }) => outcome)).toEqual([
+      "RAN",
       "TOO_SLOW",
-      "TOO_SLOW",
+      "RAN",
     ]);
   });
 

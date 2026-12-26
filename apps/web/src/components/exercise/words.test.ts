@@ -181,6 +181,19 @@ describe("mistakes in our words", () => {
     expect(crashWords("cpp", { ...said, exitCode: 134 })).toBe("here.");
   });
 
+  it("finds the reason in what C++ and Node print", () => {
+    const crash = { id: "1", outcome: "CRASHED" as const };
+    const cpp = "terminate called\n  what():  vector::_M_range_check: __n";
+    expect(
+      crashWords("cpp", { ...crash, exitCode: 134, stderr: cpp }),
+    ).toContain("past the end");
+    const node =
+      "main.js:1\n\nError: ENOENT: no file\n    at main.js:1 {\n  errno: -2\n}\n";
+    expect(crashWords("javascript", { ...crash, stderr: node })).toBe(
+      "ENOENT: no file.",
+    );
+  });
+
   it("knows the semicolon that is missing one line above", () => {
     const message = "expected ',' or ';' before 'printf'";
     expect(explain("c", message)).toMatchObject({

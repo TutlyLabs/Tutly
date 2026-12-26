@@ -32,8 +32,12 @@ const SHOWN_ERROR = 8 * KB;
 /** Nobody may hold up the others for longer with all of their tests. */
 const MAX_TESTS_MS = 90_000;
 
-/** Our folders mean nothing to a student. */
-const withoutPaths = (text: string) => text.replaceAll("/work/", "");
+/** Our folders and the inside of Node mean nothing to a student. */
+const withoutOurs = (text: string) =>
+  text
+    .replaceAll("/work/", "")
+    .replace(/^\s+at .*\bnode:.*\n?/gm, "")
+    .replace(/^Node\.js v[\d.]+$/m, "");
 
 const cut = (text: string, most: number) => ({
   text: text.length > most ? text.slice(0, most) : text,
@@ -65,7 +69,7 @@ function failure(
   toolchain: Toolchain,
   { exitCode, signal, stderr }: ProgramResult,
 ) {
-  const said = withoutPaths(stderr).trim();
+  const said = withoutOurs(stderr).trim();
   // As a shell counts: 139 when the system ended it for using foreign memory.
   const code = signal ? 128 + signal : exitCode;
   return {
@@ -166,8 +170,9 @@ async function runTests(box: Box, run: CodeRun): Promise<TestResult[]> {
   const results: TestResult[] = [];
   const end = Date.now() + MAX_TESTS_MS;
   let slow = 0;
+  let isEndless = false;
   for (const test of run.tests) {
-    if (slow >= MAX_SLOW_TESTS || Date.now() > end) {
+    if (isEndless || slow >= MAX_SLOW_TESTS || Date.now() > end) {
       results.push({ id: test.id, outcome: "NOT_RUN" });
       continue;
     }
@@ -191,7 +196,13 @@ async function runTests(box: Box, run: CodeRun): Promise<TestResult[]> {
             toolchain,
             await start((test as ProgramTest).stdin),
           );
-    if (result.outcome === "TOO_SLOW") slow += 1;
+    if (result.outcome === "TOO_SLOW") {
+      slow += 1;
+      // Busy to the end in the very first test: a loop that never ends. It
+      // would hold up everybody else in each of the others, too.
+      isEndless ||=
+        results.length === 0 && (result.timeMs ?? 0) >= limits.cpuMs;
+    }
     results.push(result);
   }
   return results;
@@ -209,7 +220,7 @@ async function build(
     "",
     BUILD_LIMITS,
   );
-  const output = withoutPaths(`${stderr}${stdout}`).trim();
+  const output = withoutOurs(`${stderr}${stdout}`).trim();
   const said =
     reason === "time"
       ? "The compiler took too long."
