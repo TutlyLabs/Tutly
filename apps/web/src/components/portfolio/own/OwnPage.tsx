@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Eye, Pencil, Plus, Share2 } from "lucide-react";
 
@@ -142,6 +142,18 @@ function LinkPanel({
   );
 }
 
+/** From Home: to the coding profiles, or to where they are added. */
+function GoToCoding({ onAdd }: { onAdd: () => void }) {
+  const add = useRef(onAdd);
+  useEffect(() => {
+    if (window.location.hash !== "#coding") return;
+    const place = document.getElementById("coding");
+    if (place?.firstElementChild) place.scrollIntoView();
+    else add.current();
+  }, []);
+  return null;
+}
+
 export default function OwnPage() {
   useHeading("Profile");
   const { data: session } = useClientSession();
@@ -157,7 +169,7 @@ export default function OwnPage() {
     page.data !== undefined &&
     !("isPrivate" in page.data) &&
     page.data.work.length === 0;
-  const handIns = api.portfolio.handIns.useQuery(undefined, {
+  const handIns = api.portfolio.start.useQuery(undefined, {
     enabled: isStart,
   });
   const [view, setView] = useState<View>("OWN");
@@ -188,6 +200,7 @@ export default function OwnPage() {
 
   return (
     <div className="mx-auto max-w-293">
+      <GoToCoding onAdd={() => setOpen("links")} />
       {/* Before there is anything on the page, there is nothing to compare. */}
       {(!isStart || view !== "OWN") && (
         <TabRow

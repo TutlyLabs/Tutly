@@ -1,5 +1,7 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { moduleEnabled } from "@tutly/auth/modules";
 import { createLogger } from "@tutly/logger";
 
 import type { QueryResults } from "../lib/aiQueryDsl";
@@ -45,8 +47,19 @@ class GeminiResponseError extends Error {
   }
 }
 
+/** What is found goes to another company, so the college has to allow it. */
+const assistantProcedure = staffProcedure.use(({ ctx, next }) => {
+  if (!moduleEnabled(ctx.session.user.organization, "assistant")) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Your college has not switched on the assistant.",
+    });
+  }
+  return next();
+});
+
 export const aiQueryRouter = createTRPCRouter({
-  getAvailableModels: staffProcedure.query(async ({ ctx }) => {
+  getAvailableModels: assistantProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
 
     try {
@@ -102,7 +115,7 @@ export const aiQueryRouter = createTRPCRouter({
    * read-only, organization-scoped Prisma call by our own code. Model output is
    * never executed.
    */
-  executeAIQueryCombined: staffProcedure
+  executeAIQueryCombined: assistantProcedure
     .input(
       z.object({
         userQuery: z.string(),
@@ -222,7 +235,7 @@ QUERY OBJECT:
 - operation: "findMany" (list rows), "findFirst" (one row), "count" (how many), or "aggregate" (numeric summary). Reads only; there is no way to write data.
 - select: array of field names on the chosen model. Omit for a sensible default.
 - include: array of { relation, select, take } to pull in related rows one level deep.
-- When you name fields, always include "id" for a course or an attachment and "username" for a user, so that the answer can link to them. Never ask for "email" or "mobile" unless the question is about them.
+- When you name fields, always include "id" for a course or an attachment and "username" for a user, so that the answer can link to them.
 - countRelations: array of to-many relation names to return counts for (use this for "how many students in each course").
 - where: { combinator: "AND" | "OR", conditions: [...], relationConditions: [...] }.
   - conditions: { field, op, value } or { field, op, values } for "in"/"notIn". Operators: equals, not, in, notIn, lt, lte, gt, gte, contains, startsWith, endsWith, isNull, isNotNull. Every value is written as a string; the server converts it to the field's real type.

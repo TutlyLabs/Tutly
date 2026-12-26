@@ -9,12 +9,14 @@ import {
   CodeXml,
   Database,
   FlaskConical,
+  Globe,
   Languages,
   Music,
   Palette,
   Scale,
   School,
   Sigma,
+  Stethoscope,
 } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
@@ -39,7 +41,12 @@ describe("subjectOf", () => {
     ["Business English", Languages, undefined],
     ["Engineering Mathematics II", Sigma, undefined],
     ["Applied Physics", FlaskConical, undefined],
-    ["Social Science", BookOpen, undefined],
+    ["Social Science", Globe, undefined],
+    ["Modern Indian history", Globe, undefined],
+    ["Geography, class 9", Globe, undefined],
+    ["Fundamentals of Nursing", Stethoscope, undefined],
+    ["Anatomy for nurses", Stethoscope, undefined],
+    ["Community health", Stethoscope, undefined],
     ["Constitutional Law", Scale, undefined],
     ["Guitar for beginners", Music, undefined],
     ["Graphic Design", Palette, undefined],

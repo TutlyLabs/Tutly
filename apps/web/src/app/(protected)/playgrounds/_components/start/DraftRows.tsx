@@ -26,7 +26,7 @@ export type SavedDraft = RouterOutputs["drafts"]["list"][number];
 
 const LATEST = 3;
 
-function linesOf({ place, title, assignment, savedAt }: SavedDraft) {
+function linesOf({ place, title, assignment, savedAt, isShared }: SavedDraft) {
   const day = dayName(savedAt);
   const changed = `Changed ${day === "today" ? `today, ${timeOfDay(savedAt)}` : day}`;
   if (!("template" in place))
@@ -35,7 +35,10 @@ function linesOf({ place, title, assignment, savedAt }: SavedDraft) {
       facts: [assignment?.course, changed],
     };
   const kind = kindOf(place.template).name;
-  return { name: title ?? kind, facts: [title && kind, changed] };
+  return {
+    name: title ?? kind,
+    facts: [title && kind, changed, isShared && "Shared"],
+  };
 }
 
 /** The last three, so that nobody has to look for what they were doing. */

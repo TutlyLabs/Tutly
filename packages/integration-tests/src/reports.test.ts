@@ -9,7 +9,10 @@ import {
   createAssignment,
   createClass,
   createClassroom,
+  createCourse,
   createSubmission,
+  createUser,
+  enroll,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -203,7 +206,8 @@ describe("the table of students", () => {
         handedIn: 1,
         work: 2,
         average: null,
-        points: 0,
+        // Nothing is marked, which is not the same as no marks.
+        points: null,
       },
     ]);
     const search = room.student.username.toUpperCase();
@@ -212,6 +216,55 @@ describe("the table of students", () => {
     expect(
       (await instructor.students({ courseId, mentorUsername })).counts.ALL,
     ).toBe(1);
+  });
+});
+
+describe("the order of the table", () => {
+  it("goes by one number both ways, and who has none stays at the end", async () => {
+    await fill();
+    const newcomer = await createUser(room.organization);
+    await enroll(newcomer, room.course);
+    await db.user.update({
+      where: { id: newcomer.id },
+      data: { lastSeen: null },
+      select: { id: true },
+    });
+    const nameOf = new Map([
+      [room.student.id, "student"],
+      [room.classmate.id, "classmate"],
+      [newcomer.id, "newcomer"],
+    ]);
+    const order = async (
+      by: "ATTENDANCE" | "HANDED_IN" | "MARKS" | "LAST_HERE",
+      highestFirst: boolean,
+    ) => {
+      const sort = { by, highestFirst };
+      const { items } = await instructor.students({ courseId, sort });
+      const names = items.map(({ person }) => nameOf.get(person.id));
+      const file = await instructor.file({ courseId, sort });
+      expect(file.map(({ person }) => nameOf.get(person.id))).toEqual(names);
+      return names;
+    };
+    // The newcomer had no class yet.
+    const byAttendance = ["classmate", "student", "newcomer"];
+    expect(await order("ATTENDANCE", false)).toEqual(byAttendance);
+    expect(await order("ATTENDANCE", true)).toEqual([
+      "student",
+      "classmate",
+      "newcomer",
+    ]);
+    expect(await order("HANDED_IN", false)).toEqual([
+      "newcomer",
+      "classmate",
+      "student",
+    ]);
+    // Only the student has a mark.
+    expect((await order("MARKS", false))[0]).toBe("student");
+    expect((await order("MARKS", true))[0]).toBe("student");
+    // Never is the longest time.
+    const lastHere = await order("LAST_HERE", false);
+    expect(lastHere).toEqual(["newcomer", "classmate", "student"]);
+    expect(await order("LAST_HERE", true)).toEqual(lastHere.reverse());
   });
 });
 
@@ -292,5 +345,150 @@ describe("what to write to a mentor", () => {
     await expectDenied(
       instructor.mentor({ courseId, username: other.mentor.username }),
     );
+  });
+});
+
+describe("the sections of a course", () => {
+  const putIn = (section: string, user: TestUser) =>
+    db.enrolledUsers.updateMany({
+      where: { courseId, username: user.username },
+      data: { section },
+    });
+
+  it("have their own numbers, by name, and leave nobody out", async () => {
+    await fill();
+    expect((await instructor.course({ courseId })).sections).toEqual([]);
+    await putIn("B", room.student);
+    const all = await instructor.course({ courseId });
+    const own = { students: 1, attendance: 100, handedIn: 100, toMark: 1 };
+    const other = { students: 1, attendance: 50, handedIn: 50, toMark: 1 };
+    expect(all.sections).toEqual([
+      { name: "B", ...own },
+      { name: null, ...other },
+    ]);
+    await putIn("A", room.classmate);
+    const { sections } = await instructor.course({ courseId });
+    expect(sections.map(({ name }) => name)).toEqual(["A", "B"]);
+
+    const section = await instructor.course({ courseId, section: "B" });
+    expect(section).toMatchObject({ ...own, sections: [] });
+    expect(section.classes.map(({ present }) => present)).toEqual([
+      100,
+      100,
+      null,
+    ]);
+    expect(section.mentors).toHaveLength(1);
+    const { items } = await instructor.students({ courseId, section: "A" });
+    expect(items).toMatchObject([
+      { person: { id: room.classmate.id }, section: "A" },
+    ]);
+    expect(await instructor.file({ courseId, section: "B" })).toHaveLength(1);
+  });
+
+  it("never open the group of another mentor", async () => {
+    await putIn("A", room.classmate);
+    const { items } = await mentor.students({ courseId, section: "A" });
+    expect(items).toEqual([]);
+    expect(await mentor.course({ courseId, section: "A" })).toMatchObject({
+      students: 0,
+      toMark: 0,
+    });
+    const [course] = await (await as(room.mentor)).staffCourses.list();
+    expect(course?.sections).toEqual([]);
+  });
+});
+
+describe("a whole department", () => {
+  const nursing = "Nursing";
+  /** A second course of the same college, with the first student in it. */
+  async function second() {
+    const other = await createCourse(room.instructor);
+    await enroll(room.student, other);
+    await db.enrolledUsers.updateMany({
+      where: { courseId: other.id },
+      data: { startDate: daysAgo(60), section: "B" },
+    });
+    const cls = await createClass(other, { createdAt: daysAgo(9) });
+    await attend(cls, [], [room.student]);
+    await db.course.update({
+      where: { id: courseId },
+      data: { department: nursing, semester: 1 },
+    });
+    await db.course.update({
+      where: { id: other.id },
+      data: { department: nursing, semester: 3 },
+    });
+    return other;
+  }
+  const makeHead = async (courseIds: string[]) => {
+    await db.user.update({
+      where: { id: room.instructor.id },
+      data: { adminForCourses: { connect: courseIds.map((id) => ({ id })) } },
+      select: { id: true },
+    });
+    return (await as(room.instructor)).reports;
+  };
+
+  it("is for the admin of its courses, and for no other teacher", async () => {
+    const other = await second();
+    expect(await instructor.departments()).toEqual([]);
+    await expectDenied(instructor.department({ department: nursing }));
+    await expectDenied(mentor.departmentFile({ department: nursing }));
+    // One course is not a department.
+    expect(await (await makeHead([courseId])).departments()).toEqual([]);
+    expect(await (await makeHead([other.id])).departments()).toEqual([nursing]);
+    const stranger = (await as((await createClassroom()).instructor)).reports;
+    await expectDenied(stranger.department({ department: nursing }));
+  });
+
+  it("counts each student once, by semester", async () => {
+    await fill();
+    const other = await second();
+    const head = await makeHead([courseId, other.id]);
+    const report = await head.department({ department: nursing });
+    expect(report).toMatchObject({
+      students: 2,
+      // Three of four places in the first course, none of one in the second.
+      attendance: 60,
+      toMark: 2,
+      semesters: [
+        {
+          semester: 1,
+          students: 2,
+          courses: [{ id: courseId, students: 2, attendance: 75, toMark: 2 }],
+        },
+        {
+          semester: 3,
+          students: 1,
+          courses: [{ id: other.id, attendance: 0, handedIn: null }],
+        },
+      ],
+    });
+    const { items, counts } = await head.departmentStudents({
+      department: nursing,
+    });
+    expect(counts).toEqual({ ALL: 2, NOT_HERE: 1, LOW: 2 });
+    expect(
+      items.find(({ person }) => person.id === room.student.id),
+    ).toMatchObject({
+      courseId: other.id,
+      semester: 3,
+      section: "B",
+      attended: 2,
+      held: 3,
+    });
+  });
+
+  it("is written on the page of a course", async () => {
+    const { courses, staffCourses } = await as(room.instructor);
+    const input = { id: courseId, title: "Nursing 1", isPublished: true };
+    await courses.updateCourse({ ...input, department: nursing, semester: 1 });
+    // Today's page does not know about it, and leaves it alone.
+    await courses.updateCourse(input);
+    expect(await staffCourses.page({ courseId })).toMatchObject({
+      department: nursing,
+      semester: 1,
+      departments: [nursing],
+    });
   });
 });

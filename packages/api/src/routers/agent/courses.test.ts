@@ -42,6 +42,7 @@ function makeDb() {
     id: COURSE,
     title: "DSA",
     createdById: OWNER,
+    createdBy: { organizationId: ORG },
     courseAdmins: [{ id: "admin-1" }],
     _count: {
       classes: 3,
@@ -101,23 +102,26 @@ async function codeOf(fn: () => Promise<unknown>) {
 }
 
 describe("agent.courses.upsert create", () => {
-  it("lets an instructor create and auto-enrols them", async () => {
-    const db = makeDb();
-    const result = await caller(user("INSTRUCTOR"), db).courses.upsert({
-      title: "New",
-      dryRun: false,
-    });
+  it.each<Role>(["INSTRUCTOR", "ADMIN"])(
+    "lets %s create and auto-enrols them",
+    async (role) => {
+      const db = makeDb();
+      const result = await caller(user(role), db).courses.upsert({
+        title: "New",
+        dryRun: false,
+      });
 
-    expect(result.action).toBe("create");
-    expect(db.course.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        createdById: OWNER,
-        enrolledUsers: { create: { username: "OWNER" } },
-      }) as unknown,
-    });
-  });
+      expect(result.action).toBe("create");
+      expect(db.course.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          createdById: OWNER,
+          enrolledUsers: { create: { username: "OWNER" } },
+        }) as unknown,
+      });
+    },
+  );
 
-  it.each<Role>(["ADMIN", "SUPER_ADMIN", "MENTOR", "STUDENT"])(
+  it.each<Role>(["SUPER_ADMIN", "MENTOR", "STUDENT"])(
     "denies %s, matching the web create rule",
     async (role) => {
       const db = makeDb();
@@ -209,17 +213,34 @@ describe("agent.courses.delete", () => {
     expect(db.course.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("lets the creating instructor delete, scoped to them", async () => {
-    const db = makeDb();
-    const result = await caller(user("INSTRUCTOR"), db).courses.delete({
-      courseId: COURSE,
-    });
+  it.each<Role>(["INSTRUCTOR", "ADMIN"])(
+    "lets the creating %s delete, scoped to them",
+    async (role) => {
+      const db = makeDb();
+      const result = await caller(user(role), db).courses.delete({
+        courseId: COURSE,
+      });
 
-    expect(result.dryRun).toBe(false);
-    expect(db.course.deleteMany).toHaveBeenCalledWith({
-      where: { id: COURSE, createdById: OWNER },
-    });
-  });
+      expect(result.dryRun).toBe(false);
+      expect(db.course.deleteMany).toHaveBeenCalledWith({
+        where: { id: COURSE, createdById: OWNER },
+      });
+    },
+  );
+
+  it.each([true, false])(
+    "denies the admin of the college the course of a colleague (dryRun: %s)",
+    async (dryRun) => {
+      const db = makeDb();
+      const admin = user("ADMIN", { id: "head-1" });
+      expect(
+        await codeOf(() =>
+          caller(admin, db).courses.delete({ courseId: COURSE, dryRun }),
+        ),
+      ).toBe("NOT_FOUND");
+      expect(db.course.deleteMany).not.toHaveBeenCalled();
+    },
+  );
 
   it("denies a course admin who did not create the course", async () => {
     const db = makeDb();
@@ -231,7 +252,7 @@ describe("agent.courses.delete", () => {
     expect(db.course.deleteMany).not.toHaveBeenCalled();
   });
 
-  it.each<Role>(["ADMIN", "SUPER_ADMIN", "MENTOR", "STUDENT"])(
+  it.each<Role>(["SUPER_ADMIN", "MENTOR", "STUDENT"])(
     "denies %s even as the recorded creator",
     async (role) => {
       const db = makeDb();

@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import { db } from "@tutly/db";
 
 import type { TRPCContext } from "../trpc";
@@ -19,7 +20,9 @@ import {
   getCourseUsers,
   getCourseUserSummary,
 } from "../lib/course-users";
+import { ofTheCollege } from "../lib/seen-courses";
 import { courseIdSchema, paginationSchema } from "../schemas/common";
+import { departmentSchema } from "../schemas/reports";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -46,7 +49,7 @@ export async function getEnrolledCourseIds(username: string) {
 
 async function requireCourseUserManagement(ctx: TRPCContext, courseId: string) {
   const currentUser = requireUser(ctx);
-  if (currentUser.role !== "INSTRUCTOR") {
+  if (!runsCourses(currentUser.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can manage courses",
@@ -60,19 +63,19 @@ export const coursesRouter = createTRPCRouter({
   getAllCourses: protectedProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
 
-    const where =
-      currentUser.role === "INSTRUCTOR"
+    const where = runsCourses(currentUser.role)
+      ? {
+          OR: [
+            { createdById: currentUser.id },
+            ...ofTheCollege(currentUser),
+            { enrolledUsers: { some: { username: currentUser.username } } },
+          ],
+        }
+      : currentUser.role === "MENTOR"
         ? {
-            OR: [
-              { createdById: currentUser.id },
-              { enrolledUsers: { some: { username: currentUser.username } } },
-            ],
+            enrolledUsers: { some: { mentorUsername: currentUser.username } },
           }
-        : currentUser.role === "MENTOR"
-          ? {
-              enrolledUsers: { some: { mentorUsername: currentUser.username } },
-            }
-          : { enrolledUsers: { some: { user: { id: currentUser.id } } } };
+        : { enrolledUsers: { some: { user: { id: currentUser.id } } } };
 
     return ctx.db.course.findMany({
       where,
@@ -161,7 +164,7 @@ export const coursesRouter = createTRPCRouter({
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
 
-    if (currentUser.role === "INSTRUCTOR") {
+    if (runsCourses(currentUser.role)) {
       return courses;
     }
     return courses.filter((course) => course.isPublished);
@@ -249,6 +252,9 @@ export const coursesRouter = createTRPCRouter({
         title: z.string(),
         isPublished: z.boolean(),
         image: z.string().optional(),
+        /** Left out: as before. */
+        department: departmentSchema.nullish(),
+        semester: z.number().int().min(1).max(20).nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -269,6 +275,8 @@ export const coursesRouter = createTRPCRouter({
           title: input.title,
           isPublished: input.isPublished,
           image: input.image ?? null,
+          department: input.department,
+          semester: input.semester,
         },
       });
     }),
@@ -302,7 +310,7 @@ export const coursesRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
-      if (currentUser.role !== "INSTRUCTOR") {
+      if (!runsCourses(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Unauthorized to enroll student to course",
@@ -381,7 +389,7 @@ export const coursesRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
-      if (currentUser.role !== "INSTRUCTOR") {
+      if (!runsCourses(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Unauthorized to unenroll student from course",
@@ -422,7 +430,7 @@ export const coursesRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
-      if (currentUser.role !== "INSTRUCTOR") {
+      if (!runsCourses(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Unauthorized to update mentor",
@@ -529,7 +537,7 @@ export const coursesRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const currentUser = ctx.session.user;
 
-      if (currentUser.role !== "INSTRUCTOR") {
+      if (!runsCourses(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Only instructors can manage courses",
@@ -565,7 +573,7 @@ export const coursesRouter = createTRPCRouter({
   checkUserEnrolledCourses: protectedProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
 
-    if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+    if (!worksWithStudents(currentUser.role)) {
       throw new TRPCError({
         code: "FORBIDDEN",
         message: "Unauthorized access",

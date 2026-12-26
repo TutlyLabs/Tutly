@@ -14,12 +14,15 @@ import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Pagination } from "@tutly/ui/pagination";
 import { OutOf } from "@tutly/ui/panel";
+import { Parts } from "@tutly/ui/parts";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { TabRow } from "@tutly/ui/tab-row";
 import { cn } from "@tutly/utils";
 
 import { reportHref, studentHref } from "./hrefs";
 import { ReportSkeleton } from "./ReportSkeleton";
+import type { Sort, SortBy } from "./SortHead";
+import { nextSort, SortHead, SORTS } from "./SortHead";
 
 type Group = NonNullable<RouterInputs["reports"]["students"]["group"]>;
 type Student = RouterOutputs["reports"]["students"]["items"][number];
@@ -30,7 +33,18 @@ const GRID =
   "grid items-center gap-x-4 grid-cols-[minmax(0,1fr)_6.5rem_1rem] lg:grid-cols-[minmax(0,1fr)_9rem_9rem_5.5rem_4rem_7.5rem_1rem]";
 const WIDE = "max-lg:hidden";
 
-export function StudentsTable({ courseId }: { courseId: string }) {
+export function StudentsTable({
+  courseId,
+  section,
+  sort,
+  onSort,
+}: {
+  courseId: string;
+  section?: string;
+  /** Also decides the order of the file. */
+  sort: Sort | undefined;
+  onSort: (sort: Sort | undefined) => void;
+}) {
   const router = useRouter();
   const mentorUsername = useSearchParams().get("mentor") ?? undefined;
   const [group, setGroup] = useState<Group>("ALL");
@@ -38,10 +52,16 @@ export function StudentsTable({ courseId }: { courseId: string }) {
   const search = useDebounce(text.trim(), 300);
   const [showsAll, setShowsAll] = useState(false);
   const [page, setPage] = useState(1);
+  const [shown, setShown] = useState<SortBy>(sort?.by ?? "ATTENDANCE");
+  const sortBy = (by: SortBy) => {
+    onSort(nextSort(sort, by));
+    setShown(by);
+    setPage(1);
+  };
   const limit = showsAll ? ALL_ROWS : FIRST_ROWS;
   const { data, isError, isPlaceholderData, refetch } =
     api.reports.students.useQuery(
-      { courseId, group, mentorUsername, search, page, limit },
+      { courseId, section, group, mentorUsername, search, sort, page, limit },
       { placeholderData: keepPreviousData },
     );
   if (!data) {
@@ -94,7 +114,9 @@ export function StudentsTable({ courseId }: { courseId: string }) {
           variant="secondary"
           className="mb-3"
           aria-label={`Show all, not only the group of ${mentor}`}
-          onClick={() => router.replace(reportHref(courseId, "students"))}
+          onClick={() =>
+            router.replace(reportHref(courseId, "students", { section }))
+          }
         >
           Group of {mentor}
           <X />
@@ -121,11 +143,14 @@ export function StudentsTable({ courseId }: { courseId: string }) {
             <span role="columnheader" className={WIDE}>
               Mentor
             </span>
-            <span role="columnheader">Attendance</span>
-            {["Handed in", "Points", "Last here"].map((name) => (
-              <span key={name} role="columnheader" className={WIDE}>
-                {name}
-              </span>
+            {SORTS.map((by) => (
+              <SortHead
+                key={by}
+                by={by}
+                sort={sort}
+                isShown={by === shown}
+                onSort={sortBy}
+              />
             ))}
           </div>
           {items.map((student) => (
@@ -133,6 +158,8 @@ export function StudentsTable({ courseId }: { courseId: string }) {
               key={student.person.id}
               courseId={courseId}
               student={student}
+              showsSection={!section}
+              shown={shown}
             />
           ))}
         </div>
@@ -161,11 +188,19 @@ export function StudentsTable({ courseId }: { courseId: string }) {
 
 function StudentRow({
   courseId,
-  student: { person, mentor, attended, held, handedIn, work, points, lastHere },
+  student,
+  showsSection,
+  shown,
 }: {
   courseId: string;
   student: Student;
+  showsSection: boolean;
+  /** The one number there is room for on a phone. */
+  shown: SortBy;
 }) {
+  const { person, mentor, attended, held, handedIn, work, points, lastHere } =
+    student;
+  const only = (by: SortBy) => (by === shown ? undefined : WIDE);
   return (
     <Link
       role="row"
@@ -178,9 +213,10 @@ function StudentRow({
           <span className="text-item block truncate underline-offset-4 group-hover:underline">
             {person.name}
           </span>
-          <span className="text-muted-foreground text-small block truncate">
+          <Parts className="text-muted-foreground text-small">
             {person.username}
-          </span>
+            {showsSection && student.section && `Section ${student.section}`}
+          </Parts>
         </span>
       </span>
       <span
@@ -189,7 +225,7 @@ function StudentRow({
       >
         {mentor?.name}
       </span>
-      <span role="cell">
+      <span role="cell" className={only("ATTENDANCE")}>
         {held > 0 && (
           <ShareBar
             value={attended}
@@ -198,15 +234,15 @@ function StudentRow({
           />
         )}
       </span>
-      <span role="cell" className={cn("font-semibold", WIDE)}>
+      <span role="cell" className={cn("font-semibold", only("HANDED_IN"))}>
         {work > 0 && <OutOf value={handedIn} of={work} />}
       </span>
-      <b role="cell" className={cn("font-semibold", WIDE)}>
+      <b role="cell" className={cn("font-semibold", only("MARKS"))}>
         {points}
       </b>
       <span
         role="cell"
-        className={cn("text-muted-foreground text-small", WIDE)}
+        className={cn("text-muted-foreground text-small", only("LAST_HERE"))}
       >
         {lastHere ? capital(dayName(lastHere)) : "Never"}
       </span>

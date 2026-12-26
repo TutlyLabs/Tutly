@@ -120,6 +120,36 @@ describe("disabled account", () => {
   });
 });
 
+describe("another service", () => {
+  beforeAll(freshUser);
+
+  it("can be removed, and the other ones and the password stay", async () => {
+    // Both services may know this person by the same number.
+    await db.account.createMany({
+      data: ["google", "github"].map((providerId) => ({
+        userId: user.id,
+        providerId,
+        accountId: "12345",
+      })),
+    });
+    await browser.signIn(user.username, PASSWORD);
+    const connected = async () =>
+      (await browser.api.users.getUserSessions.query()).accounts;
+    const github = (await connected()).find(
+      ({ providerId }) => providerId === "github",
+    );
+
+    const answer = await browser.auth("/unlink-account", {
+      accountId: github?.id,
+    });
+    expect(answer.ok).toBe(true);
+    expect(
+      (await connected()).map(({ providerId }) => providerId).sort(),
+    ).toEqual(["credential", "google"]);
+    expect(await canSignIn(user.username, PASSWORD)).toBe(true);
+  });
+});
+
 describe("password change", () => {
   beforeAll(freshUser);
 
@@ -192,6 +222,25 @@ describe("password reset", () => {
     expect(await canSignIn(user.username, NEW_PASSWORD)).toBe(true);
 
     expect((await browser.auth("/reset-password", reset)).ok).toBe(false);
+  });
+
+  it("takes a roll number, and answers the same for one nobody has", async () => {
+    const student = await createUser(organization);
+    const ask = (email: string) =>
+      browser.auth("/request-password-reset", {
+        email,
+        redirectTo: "/reset-password",
+      });
+    const known = await ask(student.username.toLowerCase());
+    const mails = () =>
+      outbox.filter(({ to }) => to.includes(student.email!)).length;
+    await vi.waitFor(() => expect(mails()).toBe(1));
+
+    const sent = outbox.length;
+    const unknown = await ask("no such number");
+    expect(unknown.status).toBe(known.status);
+    expect(await unknown.json()).toEqual(await known.json());
+    expect(outbox).toHaveLength(sent);
   });
 
   it("sends nothing for an unknown address", async () => {

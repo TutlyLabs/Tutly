@@ -2,16 +2,19 @@ import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 
 import type { StaffCourse, StaffCoursePage } from "../../schemas/staff-courses";
+import { ofTheCollege } from "../seen-courses";
 import { taughtClasses } from "../taught-classes";
+import { bySection } from "./sections";
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 interface CourseRow extends StaffCourse {
   createdById: string | null;
 }
 
 /** Courses the viewer runs, teaches in or mentors in. */
-const coursesOf = async (db: Db, { id, username, role }: Viewer) => {
+const coursesOf = async (db: Db, viewer: Viewer) => {
+  const { id, username, role } = viewer;
   const isMentor = role === "MENTOR";
   const courses = await db.course.findMany({
     where: {
@@ -21,6 +24,7 @@ const coursesOf = async (db: Db, { id, username, role }: Viewer) => {
         { courseAdmins: { some: { id } } },
         { enrolledUsers: { some: { username } } },
         { enrolledUsers: { some: { mentorUsername: username } } },
+        ...ofTheCollege(viewer),
       ],
     },
     select: { id: true },
@@ -28,17 +32,19 @@ const coursesOf = async (db: Db, { id, username, role }: Viewer) => {
   return courses.map((course) => course.id);
 };
 
-const rowsOf = (
+async function rowsOf(
   db: Db,
   courseIds: string[],
   { username, role }: Viewer,
   now: Date,
-) => db.$queryRaw<CourseRow[]>`
+) {
+  const rows = await db.$queryRaw<CourseRow[]>`
   select c.id, c.title, c.image, c."createdById", c."isPublished" as "isOpen",
     coalesce(c."endDate" < ${now}, false) as "isOver",
     (select count(*) from "Class" k where k."courseId" = c.id)::int as classes,
     people.students, people.mentors,
-    case when ${role === "MENTOR"} then people.own end as "ownStudents"
+    case when ${role === "MENTOR"} then people.own end as "ownStudents",
+    people.sections
   from "Course" c
   cross join lateral (
     select
@@ -48,12 +54,21 @@ const rowsOf = (
         as mentors,
       (count(distinct e.username) filter (
         where u.role = 'STUDENT' and e."mentorUsername" = ${username}
-      ))::int as own
+      ))::int as own,
+      coalesce(array_agg(distinct e.section) filter (
+        where u.role = 'STUDENT' and e.section is not null
+          and (${role !== "MENTOR"} or e."mentorUsername" = ${username})
+      ), '{}') as sections
     from "EnrolledUsers" e join "User" u on u.username = e.username
     where e."courseId" = c.id
   ) people
   where c.id = any(${courseIds}::text[])
   order by c."createdAt" desc, c.id`;
+  return rows.map((row) => ({
+    ...row,
+    sections: row.sections.sort(bySection),
+  }));
+}
 
 export async function staffCourses(db: Db, viewer: Viewer, now = new Date()) {
   const ids = await coursesOf(db, viewer);
@@ -68,9 +83,10 @@ export async function staffCoursePage(
   canManage: boolean,
   now = new Date(),
 ): Promise<StaffCoursePage> {
-  const [[row], classList, assignments, mentorList, present] =
+  const [[row], place, classList, assignments, mentorList, present] =
     await Promise.all([
       rowsOf(db, [courseId], viewer, now),
+      placeOf(db, courseId),
       taughtClasses(db, [courseId]),
       db.attachment.count({
         where: {
@@ -83,6 +99,7 @@ export async function staffCoursePage(
     ]);
   return {
     ...row!,
+    ...place,
     canManage,
     canDelete: canManage && row!.createdById === viewer.id,
     assignments,
@@ -91,6 +108,34 @@ export async function staffCoursePage(
       ...item,
       present: item.hasAttendance ? (present?.get(item.id) ?? null) : null,
     })),
+  };
+}
+
+/** Where the course belongs in the college. */
+async function placeOf(db: Db, courseId: string) {
+  const { department, semester, createdBy } = await db.course.findUniqueOrThrow(
+    {
+      where: { id: courseId },
+      select: {
+        department: true,
+        semester: true,
+        createdBy: { select: { organizationId: true } },
+      },
+    },
+  );
+  const { organizationId } = createdBy;
+  const known = organizationId
+    ? await db.course.findMany({
+        where: { department: { not: null }, createdBy: { organizationId } },
+        select: { department: true },
+        distinct: ["department"],
+        orderBy: { department: "asc" },
+      })
+    : [];
+  return {
+    department,
+    semester,
+    departments: known.flatMap((course) => course.department ?? []),
   };
 }
 

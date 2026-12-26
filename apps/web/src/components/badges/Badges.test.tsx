@@ -61,7 +61,7 @@ describe("the page of badges", () => {
     expect(text()).toContain("2 of 5");
     expect(text()).toContain("16 of 25");
     expect(text()).toContain("9 more active days");
-    expect(text()).toContain("Next step40");
+    expect(text()).toContain("Next step40 assignments");
     await act(async () =>
       [...document.querySelectorAll("button")]
         .find((button) => button.textContent.includes("First assignment"))!

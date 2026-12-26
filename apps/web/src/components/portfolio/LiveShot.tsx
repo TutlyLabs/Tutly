@@ -11,7 +11,12 @@ import type { Project } from "./types";
 const WIDTH = 1200;
 const HEIGHT = 750;
 
-const ONCE = { staleTime: Infinity, retry: false } as const;
+/** Nobody asked for the picture, so nobody is told when it does not come. */
+const ONCE = {
+  staleTime: Infinity,
+  retry: false,
+  meta: { isSaidByPage: true },
+} as const;
 
 /**
  * A plain page as it looks right now, in place of a picture. It runs only near

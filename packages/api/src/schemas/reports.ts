@@ -18,10 +18,25 @@ export const REPORT_GROUPS = [
   "NOTHING_HANDED_IN",
 ] as const;
 
+export const STUDENT_SORTS = [
+  "ATTENDANCE",
+  "HANDED_IN",
+  "MARKS",
+  "LAST_HERE",
+] as const;
+
+/** Without it the names decide. */
+export const studentSortSchema = z.object({
+  by: z.enum(STUDENT_SORTS),
+  /** The other way round, the lowest is first. */
+  highestFirst: z.boolean(),
+});
+
 export const reportStudentsInput = paginationSchema.extend({
   courseId: courseIdSchema,
   group: z.enum(REPORT_GROUPS).default("ALL"),
   mentorUsername: usernameSchema.optional(),
+  sort: studentSortSchema.optional(),
   search: z.string().trim().max(100).default(""),
 });
 
@@ -52,6 +67,17 @@ export const courseReportSchema = z.object({
       average: mark,
     }),
   ),
+  /** By name. Empty for a course without them, and inside of one. */
+  sections: z.array(
+    z.object({
+      /** `null` for students without a section. */
+      name: z.string().nullable(),
+      students: count,
+      attendance: percent,
+      handedIn: percent,
+      toMark: count,
+    }),
+  ),
   /** By name. `null` for a mentor, who sees only the own group. */
   mentors: z
     .array(
@@ -69,12 +95,14 @@ export const courseReportSchema = z.object({
 export const reportStudentSchema = z.object({
   person: personSchema,
   mentor: personSchema.nullable(),
+  section: z.string().nullable(),
   attended: count,
   held: count,
   handedIn: count,
   work: count,
   average: mark,
-  points: count,
+  /** The sum of the marks, `null` while nothing is marked. */
+  points: count.nullable(),
   /** The last sign-in, class or hand-in. */
   lastHere: z.date().nullable(),
 });
@@ -109,6 +137,61 @@ export const oneStudentSchema = reportStudentSchema.extend({
   ),
 });
 
+/** As staff write it, the same for every course of it. */
+export const departmentSchema = z.string().trim().min(1).max(100);
+
+export const departmentReportSchema = z.object({
+  /** Each one once. */
+  students: count,
+  attendance: percent,
+  handedIn: percent,
+  toMark: count,
+  /** In their order, courses without a semester at the end. */
+  semesters: z.array(
+    z.object({
+      semester: count.nullable(),
+      students: count,
+      /** By name. */
+      courses: z.array(
+        refSchema.extend({
+          image: z.string().nullable(),
+          teacher: personSchema,
+          students: count,
+          attendance: percent,
+          handedIn: percent,
+          toMark: count,
+        }),
+      ),
+    }),
+  ),
+});
+
+export const DEPARTMENT_GROUPS = ["ALL", "NOT_HERE", "LOW"] as const;
+
+export const departmentStudentsInput = paginationSchema.extend({
+  department: departmentSchema,
+  group: z.enum(DEPARTMENT_GROUPS).default("ALL"),
+  search: z.string().trim().max(100).default(""),
+});
+
+export const departmentStudentSchema = z.object({
+  person: personSchema,
+  /** The course of the latest semester. */
+  courseId: z.string(),
+  semester: count.nullable(),
+  section: z.string().nullable(),
+  /** Over all courses. */
+  attended: count,
+  held: count,
+  lastHere: z.date().nullable(),
+});
+
+export const departmentStudentsSchema = z.object({
+  items: z.array(departmentStudentSchema),
+  total: count,
+  counts: z.record(z.enum(DEPARTMENT_GROUPS), count),
+});
+
 /** What to write to a mentor about the own group. */
 export const mentorGroupSchema = z.object({
   needs: mentorNeedsSchema.shape.items,
@@ -125,7 +208,12 @@ export const reportFileSchema = z.array(reportStudentSchema);
 
 export type CourseReport = z.infer<typeof courseReportSchema>;
 export type ReportStudent = z.infer<typeof reportStudentSchema>;
+export type StudentSort = z.infer<typeof studentSortSchema>;
 export type ReportStudents = z.infer<typeof reportStudentsSchema>;
 export type ReportStudentsInput = z.output<typeof reportStudentsInput>;
+export type Department = z.infer<typeof departmentReportSchema>;
+export type DepartmentStudent = z.infer<typeof departmentStudentSchema>;
+export type DepartmentStudents = z.infer<typeof departmentStudentsSchema>;
+export type DepartmentStudentsInput = z.output<typeof departmentStudentsInput>;
 export type MentorGroup = z.infer<typeof mentorGroupSchema>;
 export type OneStudent = z.infer<typeof oneStudentSchema>;

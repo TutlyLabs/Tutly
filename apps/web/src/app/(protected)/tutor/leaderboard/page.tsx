@@ -6,7 +6,8 @@ import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { StaffLeague } from "@/components/league/StaffLeague";
 import PageLoader from "@/components/loader/PageLoader";
-import { useFeatures } from "@/lib/use-feature";
+import type { SessionUser } from "@/lib/auth";
+import { useLeague } from "@/lib/use-feature";
 import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import Leaderboard from "./_components/leaderBoard";
@@ -18,11 +19,11 @@ export default function TutorLeaderboardPage() {
   return look === "new" ? <NewLook user={user} /> : <TodaysLook />;
 }
 
-/** Without a League, staff compare in Reports. */
-function NewLook({ user }: React.ComponentProps<typeof StaffLeague>) {
-  const { isPending, has } = useFeatures();
+/** Without a League, staff compare in Reports. Its switch stays here. */
+function NewLook({ user }: { user: SessionUser }) {
+  const { isPending, hasPage } = useLeague(user);
   if (isPending) return <PageLoader />;
-  return has("engagement.league") ? (
+  return hasPage ? (
     <StaffLeague user={user} />
   ) : (
     <Navigate to="/tutor/report" />

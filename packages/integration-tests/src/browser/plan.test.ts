@@ -27,7 +27,7 @@ afterAll(async () => {
 
 /** From the form of the page that is open. */
 async function enter(page: Page, { username }: TestUser) {
-  await page.getByLabel("Email or Username").fill(username);
+  await page.getByLabel("Roll number or email").fill(username);
   await page.locator("input[type=password]").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import dynamic from "next/dynamic";
 
 import { Navigate } from "@/components/auth/Navigate";
@@ -7,6 +8,7 @@ import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
+import { moduleEnabled } from "@tutly/auth/modules";
 
 const Assistant = dynamic(() =>
   import("./_components/Assistant").then((m) => m.Assistant),
@@ -19,7 +21,10 @@ export default function AIPage() {
   const aiQ = api.featureFlags.isEnabled.useQuery({ key: "ai_assistant" });
 
   if (!user || aiQ.isLoading) return isNew ? null : <PageLoader />;
-  if (user.role !== "INSTRUCTOR" || !aiQ.data) return <Navigate to="/404" />;
+  const isAllowed = moduleEnabled(user.organization, "assistant");
+  if (!runsCourses(user.role) || !aiQ.data || !isAllowed) {
+    return <Navigate to="/404" />;
+  }
   if (isNew) return <Assistant />;
 
   return (

@@ -90,6 +90,8 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
             throttleTime: 1000,
           }),
           maxAge: 1000 * 60 * 60 * 24 * 7,
+          // A new value drops what older versions saved on the device.
+          buster: "2",
         }}
         onSuccess={() => {
           void queryClient.resumePausedMutations();

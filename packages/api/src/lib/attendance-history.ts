@@ -5,6 +5,7 @@ export interface HistoryScope {
   courseId: string;
   /** Limits the students to those of one mentor. */
   mentorUsername?: string;
+  section?: string;
   search?: string;
   usernames?: string[];
   /** Classes held after this moment do not count. */
@@ -48,7 +49,7 @@ export interface History extends Omit<HistoryRow, "marks"> {
  */
 export async function attendanceHistory(
   db: Db,
-  { courseId, mentorUsername, search, usernames, until }: HistoryScope,
+  { courseId, mentorUsername, section, search, usernames, until }: HistoryScope,
 ): Promise<History[]> {
   const pattern = `%${search?.replace(/[\\%_]/g, "\\$&")}%`;
   const rows = await db.$queryRaw<HistoryRow[]>`
@@ -73,6 +74,7 @@ export async function attendanceHistory(
             ? Prisma.sql`and e."mentorUsername" = ${mentorUsername}`
             : Prisma.empty
         }
+        ${section ? Prisma.sql`and e.section = ${section}` : Prisma.empty}
         ${
           usernames
             ? Prisma.sql`and e.username = any(${usernames}::text[])`

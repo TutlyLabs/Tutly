@@ -63,6 +63,12 @@ const date: FieldDef = { type: "datetime" };
  * has no `organizationId`; its owner does. Models with no unambiguous path to
  * an organization are simply absent from this table.
  */
+/** Without what students make for themselves, which nobody else can see. */
+const ofTheCollege = (organizationId: string) => ({
+  createdBy: { organizationId },
+  isPersonal: false,
+});
+
 const MODELS: Record<AllowedModel, ModelDef> = {
   user: {
     description: "A person in the organization (student, mentor, instructor, admin).",
@@ -70,9 +76,7 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       id: str,
       name: str,
       username: str,
-      email: str,
       image: str,
-      mobile: str,
       role: { type: "enum", values: ROLE },
       organizationId: str,
       lastSeen: date,
@@ -117,7 +121,7 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       doubts: { model: "doubt", list: true },
     },
     defaultSelect: ["id", "title", "isPublished", "startDate"],
-    tenancy: (organizationId) => ({ createdBy: { organizationId } }),
+    tenancy: ofTheCollege,
   },
   enrolledUsers: {
     description:
@@ -162,7 +166,7 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       attachments: { model: "attachment", list: true },
     },
     defaultSelect: ["id", "title", "classType", "startTime", "courseId"],
-    tenancy: (organizationId) => ({ course: { createdBy: { organizationId } } }),
+    tenancy: (organizationId) => ({ course: ofTheCollege(organizationId) }),
   },
   attachment: {
     description: "An assignment or attached resource on a course or class.",
@@ -199,7 +203,7 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       submissions: { model: "submission", list: true },
     },
     defaultSelect: ["id", "title", "attachmentType", "dueDate", "courseId"],
-    tenancy: (organizationId) => ({ course: { createdBy: { organizationId } } }),
+    tenancy: (organizationId) => ({ course: ofTheCollege(organizationId) }),
   },
   submission: {
     description: "A student's submission for an assignment.",
@@ -310,6 +314,11 @@ export const ALLOWED_MODELS = Object.keys(MODELS) as [
 ];
 
 const modelDef = (model: AllowedModel): ModelDef => MODELS[model];
+
+/** Everything that can be asked for, so that a test can walk through it. */
+export const VOCABULARY: Readonly<
+  Record<AllowedModel, Pick<ModelDef, "fields" | "relations">>
+> = MODELS;
 
 // ─── DSL schema ───────────────────────────────────────────────────────────────
 
@@ -525,6 +534,7 @@ function compileWhereGroup(
   def: ModelDef,
   model: string,
   group: z.infer<typeof whereSchema>,
+  organizationId: string,
 ): Record<string, unknown> {
   const parts: Record<string, unknown>[] = group.conditions.map((c) =>
     compileFieldCondition(def, model, c),
@@ -542,7 +552,13 @@ function compileWhereGroup(
     const inner = rc.conditions.map((c) =>
       compileFieldCondition(relDef, relation.model, c),
     );
-    parts.push({ [rc.relation]: { [rc.mode]: { AND: inner } } });
+    // Rows of a list are scoped here too, or a filter could ask about others.
+    const scope = relDef.tenancy(organizationId);
+    const condition =
+      rc.mode === "every"
+        ? { OR: [{ NOT: scope }, { AND: inner }] }
+        : { AND: relation.list ? [scope, ...inner] : inner };
+    parts.push({ [rc.relation]: { [rc.mode]: condition } });
   }
 
   if (parts.length === 0) return {};
@@ -595,7 +611,9 @@ function compileSelect(
           `Relation "${name}" is single-valued and cannot be counted.`,
         );
       }
-      counts[name] = true;
+      counts[name] = {
+        where: modelDef(relation.model).tenancy(organizationId),
+      };
     }
     select._count = { select: counts };
   }
@@ -667,7 +685,7 @@ export function compileQuery(
   const def = modelDef(dsl.model);
   const tenancy = def.tenancy(organizationId);
   const userWhere = dsl.where
-    ? compileWhereGroup(def, dsl.model, dsl.where)
+    ? compileWhereGroup(def, dsl.model, dsl.where, organizationId)
     : {};
   const where =
     Object.keys(userWhere).length > 0

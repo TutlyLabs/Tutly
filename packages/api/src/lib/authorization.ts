@@ -1,5 +1,8 @@
 import { TRPCError } from "@trpc/server";
 
+import type { Prisma } from "@tutly/db/client";
+import { runsCourses } from "@tutly/auth/roles";
+
 import type { TRPCContext } from "../trpc";
 import { courseAccessSelect } from "./workspace-access";
 
@@ -26,7 +29,9 @@ export {
   requireSubmissionReviewAccess,
 } from "./workspace-access";
 
-type AuthedUser = NonNullable<NonNullable<TRPCContext["session"]>["user"]>;
+export type AuthedUser = NonNullable<
+  NonNullable<TRPCContext["session"]>["user"]
+>;
 
 const STAFF_ROLES = new Set(["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"]);
 
@@ -62,6 +67,19 @@ export function isMentorOrAbove(user: AuthedUser) {
 export function requireUser(ctx: TRPCContext): AuthedUser {
   const user = ctx.session?.user;
   if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+  return user;
+}
+
+/** For what only the person themselves decides, not staff viewing as them. */
+export function requireOwnSession(ctx: TRPCContext): AuthedUser {
+  const user = requireUser(ctx);
+  const session: object = ctx.session?.session ?? {};
+  if ("impersonatedBy" in session && session.impersonatedBy) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the person themselves can change this",
+    });
+  }
   return user;
 }
 
@@ -208,7 +226,7 @@ export async function requireCourseManageAccess(
 
 export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can create courses",
@@ -217,13 +235,13 @@ export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   return user;
 }
 
-/** Stricter than manage: only the instructor who created the course. */
+/** Stricter than manage: only whoever created the course. */
 export async function requireCourseDeleteAccess(
   ctx: TRPCContext,
   courseId: string,
 ) {
   const user = requireUser(ctx);
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can delete courses",
@@ -332,40 +350,48 @@ export async function requireVideoLinkAccess(
   }
 }
 
+/** Every course that `requireCourseReadAccess` lets the user read. */
+export function readableCourses(user: AuthedUser): Prisma.CourseWhereInput {
+  const { id, username, organizationId } = user;
+  const made = { createdById: id };
+  if (user.role === "SUPER_ADMIN") return { OR: [made, { isPersonal: false }] };
+  return {
+    OR: [
+      made,
+      {
+        isPersonal: false,
+        OR: [
+          { courseAdmins: { some: { id } } },
+          {
+            enrolledUsers: {
+              some: { OR: [{ username }, { mentorUsername: username }] },
+            },
+          },
+          ...(isStaff(user) && organizationId
+            ? [{ createdBy: { organizationId } }]
+            : []),
+        ],
+      },
+    ],
+  };
+}
+
 /** Anyone who can read a course that the video is used in. */
 export async function requireVideoViewAccess(
   ctx: TRPCContext,
   videoId: string,
 ) {
   const user = requireUser(ctx);
-  const { id, username, organizationId } = user;
-  const readable = {
-    OR: [
-      { createdById: id },
-      { courseAdmins: { some: { id } } },
-      {
-        enrolledUsers: {
-          some: { OR: [{ username }, { mentorUsername: username }] },
-        },
-      },
-      ...(isStaff(user) && organizationId
-        ? [{ createdBy: { organizationId } }]
-        : []),
-    ],
-  };
-  const personal = { isPersonal: true, createdById: id };
+  const course = readableCourses(user);
+  const personal = { isPersonal: true, createdById: user.id };
   const found = await ctx.db.video.findFirst({
     where: {
       id: videoId,
       class: {
-        some: {
-          OR: [
-            { course: personal },
-            user.role === "SUPER_ADMIN"
-              ? { OR: [{ courseId: null }, { course: { isPersonal: false } }] }
-              : { course: { isPersonal: false, ...readable } },
-          ],
-        },
+        some:
+          user.role === "SUPER_ADMIN"
+            ? { OR: [{ courseId: null }, { course }] }
+            : { course },
       },
     },
     select: {

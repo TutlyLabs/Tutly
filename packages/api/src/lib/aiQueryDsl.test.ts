@@ -9,8 +9,8 @@ import {
   describeAllowlist,
   geminiResponseSchema,
   MAX_TAKE,
-  QueryValidationError,
   queryDslSchema,
+  QueryValidationError,
   runCompiledQuery,
 } from "./aiQueryDsl";
 
@@ -21,12 +21,16 @@ const OPERATIONS: Operation[] = ["findMany", "findFirst", "count", "aggregate"];
  * Restated independently of the implementation: if a scope changes, this test
  * should fail and force a deliberate review of the tenancy path.
  */
+const COLLEGE_COURSE = {
+  createdBy: { organizationId: ORG },
+  isPersonal: false,
+};
 const EXPECTED_TENANCY: Record<AllowedModel, unknown> = {
   user: { organizationId: ORG },
-  course: { createdBy: { organizationId: ORG } },
+  course: COLLEGE_COURSE,
   enrolledUsers: { user: { organizationId: ORG } },
-  class: { course: { createdBy: { organizationId: ORG } } },
-  attachment: { course: { createdBy: { organizationId: ORG } } },
+  class: { course: COLLEGE_COURSE },
+  attachment: { course: COLLEGE_COURSE },
   submission: { enrolledUser: { user: { organizationId: ORG } } },
   point: { submissions: { enrolledUser: { user: { organizationId: ORG } } } },
   attendance: { user: { organizationId: ORG } },
@@ -40,7 +44,8 @@ function whereOf(args: Record<string, unknown>): { AND: unknown[] } {
 
 function parse(raw: unknown): QueryDsl {
   const result = queryDslSchema.safeParse(raw);
-  if (!result.success) throw new Error(`did not parse: ${result.error.message}`);
+  if (!result.success)
+    throw new Error(`did not parse: ${result.error.message}`);
   return result.data;
 }
 
@@ -373,10 +378,7 @@ describe("blast radius", () => {
 
   it("offers only read operations to the planner", () => {
     const schema = geminiResponseSchema();
-    const properties = schema.properties as Record<
-      string,
-      { enum?: string[] }
-    >;
+    const properties = schema.properties as Record<string, { enum?: string[] }>;
     expect(properties.operation?.enum).toEqual([
       "findMany",
       "findFirst",
@@ -438,7 +440,9 @@ describe("execution", () => {
       select: {
         id: true,
         title: true,
-        _count: { select: { enrolledUsers: true } },
+        _count: {
+          select: { enrolledUsers: { where: EXPECTED_TENANCY.enrolledUsers } },
+        },
       },
       orderBy: [{ startDate: "desc" }],
       take: 10,

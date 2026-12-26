@@ -2,12 +2,14 @@ import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 
 import type { Teaching } from "../../schemas/home";
+import { ofTheCollege } from "../seen-courses";
 import { taughtClasses } from "../taught-classes";
 
-type Viewer = Pick<SessionUser, "id" | "username">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 /** Courses the viewer runs or teaches in, without those that have ended. */
-export function runningCourses(db: Db, { id, username }: Viewer, now: Date) {
+export function runningCourses(db: Db, viewer: Viewer, now: Date) {
+  const { id, username } = viewer;
   return db.course.findMany({
     where: {
       AND: [
@@ -16,6 +18,7 @@ export function runningCourses(db: Db, { id, username }: Viewer, now: Date) {
             { createdById: id },
             { courseAdmins: { some: { id } } },
             { enrolledUsers: { some: { username } } },
+            ...ofTheCollege(viewer),
           ],
         },
         { OR: [{ endDate: null }, { endDate: { gte: now } }] },

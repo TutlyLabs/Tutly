@@ -1,3 +1,4 @@
+import type { NetworkMode } from "@tanstack/react-query";
 import {
   defaultShouldDehydrateQuery,
   MutationCache,
@@ -28,6 +29,10 @@ function reportError(error: unknown) {
   toast.report(error);
 }
 
+/** Everything else waits for the network by itself. */
+const wasNotSent = ({ networkMode }: { networkMode?: NetworkMode }) =>
+  networkMode === "always" && navigator.onLine === false;
+
 export interface CreateQueryClientOptions {
   /** Re-checks the session: after a 401, or when a new password is due. */
   onUnauthorized?: () => void;
@@ -49,6 +54,8 @@ export const createQueryClient = ({
         // A query that already has data on screen refetching in the background
         // should not interrupt the user.
         if (query.state.data !== undefined) return;
+        // A dead link, for example: the whole page says so already.
+        if (query.meta?.isSaidByPage) return;
         reportError(error);
       },
     }),
@@ -56,7 +63,11 @@ export const createQueryClient = ({
       onError: (error, _vars, _ctx, mutation) => {
         checkUnauthorized(error);
         if (mutation.options.onError) return;
-        reportError(error);
+        reportError(
+          wasNotSent(mutation.options)
+            ? "Not changed, you are offline."
+            : error,
+        );
       },
     }),
     defaultOptions: {
@@ -77,6 +88,8 @@ export const createQueryClient = ({
       },
       dehydrate: {
         serializeData: SuperJSON.serialize,
+        // The app saves this on the device, and a waiting change holds form input.
+        shouldDehydrateMutation: () => false,
         shouldDehydrateQuery: (query) =>
           defaultShouldDehydrateQuery(query) ||
           query.state.status === "pending",

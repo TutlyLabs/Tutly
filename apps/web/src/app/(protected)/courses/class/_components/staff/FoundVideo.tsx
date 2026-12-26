@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   ExternalLink,
   FileVideo,
@@ -14,7 +15,8 @@ import { DriveLogo } from "@/components/player/DriveLogo";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { Panel } from "@tutly/ui/panel";
-import type { FoundLink } from "@tutly/utils/video-link";
+import { cn, formatDurationSeconds } from "@tutly/utils";
+import { pictureOf, type FoundLink } from "@tutly/utils/video-link";
 
 const YouTubeLogo = () => (
   <svg viewBox="0 0 28 20" width="28" aria-hidden>
@@ -100,6 +102,61 @@ const PROBLEMS = {
   },
 };
 
+/** Why students cannot watch it, or `null`. */
+export const problemOf = (
+  link: FoundLink,
+  access: string | null | undefined,
+) =>
+  (link.kind === "DRIVE" || link.kind === "YOUTUBE") &&
+  (access === "PRIVATE" || access === "MISSING")
+    ? { ...PROBLEMS[access], text: PROBLEMS[access][link.kind] }
+    : null;
+
+/** The picture of the video, and until there is one the logo. */
+function Mark({
+  picture,
+  isBrand,
+  children,
+}: {
+  picture: string | null;
+  isBrand: boolean;
+  children: React.ReactNode;
+}) {
+  const [state, setState] = useState<"LOADING" | "SHOWN" | "NONE">("LOADING");
+  const isShown = picture !== null && state === "SHOWN";
+  return (
+    <>
+      {picture && state !== "NONE" && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={picture}
+          alt=""
+          // Google refuses pictures when it hears where they are shown.
+          referrerPolicy="no-referrer"
+          width={128}
+          height={72}
+          onLoad={() => setState("SHOWN")}
+          onError={() => setState("NONE")}
+          className={cn(
+            "h-18 w-32 shrink-0 rounded-lg object-cover max-sm:h-13.5 max-sm:w-24",
+            !isShown && "hidden",
+          )}
+        />
+      )}
+      {!isShown && (
+        <span
+          className={cn(
+            "rounded-box grid size-11 shrink-0 place-items-center [&_svg]:max-h-5.5",
+            isBrand ? "bg-white" : "bg-track",
+          )}
+        >
+          {children}
+        </span>
+      )}
+    </>
+  );
+}
+
 /** What a pasted link is, and whether students can open it. */
 export function FoundVideo({
   link,
@@ -113,36 +170,31 @@ export function FoundVideo({
   children?: React.ReactNode;
 }) {
   const { data, isFetching, refetch } = useLookedUp(link);
-  const isAsked = link.kind === "DRIVE" || link.kind === "YOUTUBE";
-  const access = data?.access;
-  const problem =
-    isAsked && (access === "PRIVATE" || access === "MISSING")
-      ? PROBLEMS[access]
-      : null;
+  const problem = problemOf(link, data?.access);
   const words = wordsFor(link, isLive);
   const name = link.kind === "DRIVE" ? data?.title : null;
+  const length = data?.lengthSec ? formatDurationSeconds(data.lengthSec) : null;
   return (
     <Panel
       role="status"
       className="mt-2.5 flex items-start gap-3.5 px-4.5 py-4 text-[0.90625rem]"
     >
-      <span
-        className={`rounded-box grid size-11 shrink-0 place-items-center [&_svg]:max-h-5.5 ${
-          words.isBrand && !problem ? "bg-white" : "bg-track"
-        }`}
+      <Mark
+        // Another link gets its own picture.
+        key={link.url}
+        picture={problem ? null : pictureOf(link)}
+        isBrand={!!words.isBrand && !problem}
       >
         {problem?.mark ?? words.mark}
-      </span>
+      </Mark>
       <div className="min-w-0 flex-1">
         <b className="block truncate text-[0.96875rem] leading-snug font-semibold">
           {problem?.title ?? name ?? words.title}
         </b>
         <p className="text-muted-foreground">
-          {problem || name ? words.title : words.facts}
+          {problem || name ? words.title : (length ?? words.facts)}
         </p>
-        <p className="mt-1.5">
-          {problem ? problem[link.kind as "DRIVE"] : words.text}
-        </p>
+        <p className="mt-1.5">{problem?.text ?? words.text}</p>
         {problem && (
           <Button
             type="button"

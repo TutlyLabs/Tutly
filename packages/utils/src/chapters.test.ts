@@ -6,6 +6,7 @@ import {
   chaptersAsText,
   isSeen,
   parseChapters,
+  parseTime,
   tidyChapters,
 } from "./chapters";
 
@@ -123,5 +124,18 @@ describe("chapters in the player", () => {
       ]),
     ).toBe(false);
     expect(isSeen(part, [])).toBe(false);
+  });
+
+  it("reads one time, and nothing around it", () => {
+    expect(["23:10", " 1:02:03 ", "0:00", "75:30"].map(parseTime)).toEqual([
+      1390, 3723, 0, 4530,
+    ]);
+    expect(["", "23", "23:1", "23:70", "6:00 pm"].map(parseTime)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });

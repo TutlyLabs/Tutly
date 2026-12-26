@@ -190,3 +190,69 @@ it("is all closed to mentors, students and other colleges", async () => {
     );
   }
 });
+
+describe("sections", () => {
+  const sectionOf = async ({ username }: TestUser) =>
+    (
+      await db.enrolledUsers.findFirstOrThrow({
+        where: { courseId, username },
+        select: { section: true },
+      })
+    ).section;
+
+  it("are filled from rows of a sheet, and say who is not here", async () => {
+    const { student, classmate } = room;
+    const outsider = await createUser(room.organization);
+    const result = await instructor.setSection({
+      courseId,
+      section: "Section A",
+      lines: [
+        `1\t${student.username.toUpperCase()}\tAnanya Rao`,
+        outsider.username,
+      ],
+    });
+    expect(result).toEqual({
+      section: "A",
+      changed: 1,
+      unknown: [outsider.username],
+    });
+    // The same section, written in another way.
+    await instructor.setSection({
+      courseId,
+      section: "a",
+      lines: [classmate.username],
+    });
+    expect(await sectionOf(classmate)).toBe("A");
+    for (const [typed, stored] of [
+      ["section b2", "B2"],
+      ["Morning", "Morning"],
+      ["a", "A"],
+    ] as const) {
+      const lines = [classmate.username];
+      await instructor.setSection({ courseId, section: typed, lines });
+      expect(await sectionOf(classmate)).toBe(stored);
+    }
+    const [course] = await instructor.list();
+    expect(course?.sections).toEqual(["A"]);
+
+    await instructor.setSection({
+      courseId,
+      section: null,
+      lines: [student.username],
+    });
+    expect(await sectionOf(student)).toBeNull();
+  });
+
+  it("are changed only by those who run the course, for its students", async () => {
+    const lines = [room.student.username];
+    const input = { courseId, section: "A", lines };
+    const other = await createClassroom();
+    for (const user of [room.mentor, room.student, other.instructor]) {
+      await expectDenied((await as(user)).staffCourses.setSection(input));
+    }
+    await expect(
+      instructor.setSection({ ...input, lines: [room.mentor.username] }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await sectionOf(room.mentor)).toBeNull();
+  });
+});

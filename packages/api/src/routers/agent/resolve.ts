@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ofTheCollege } from "../../lib/seen-courses";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 
 const LIMIT = 10;
@@ -33,6 +34,7 @@ export const agentResolveRouter = createTRPCRouter({
           OR: [
             { createdById: user.id },
             { courseAdmins: { some: { id: user.id } } },
+            ...ofTheCollege(user),
             {
               enrolledUsers: {
                 some: {
@@ -126,6 +128,7 @@ export const agentResolveRouter = createTRPCRouter({
         OR: [
           { createdById: user.id },
           { courseAdmins: { some: { id: user.id } } },
+          ...ofTheCollege(user),
         ],
       },
       select: { id: true, title: true },

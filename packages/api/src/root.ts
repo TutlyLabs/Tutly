@@ -7,9 +7,11 @@ import { bookmarksRouter } from "./routers/bookmarks";
 import { certificatesRouter } from "./routers/certificates";
 import { chatRouter } from "./routers/chat";
 import { collegeNoticesRouter } from "./routers/collegeNotices";
+import { messageReportsRouter } from "./routers/messageReports";
 import { classesRouter } from "./routers/classes";
 import { classPageRouter } from "./routers/classPage";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
+import { collegeRouter } from "./routers/college";
 import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
@@ -28,6 +30,7 @@ import { holidaysRouter } from "./routers/holidays";
 import { homeRouter } from "./routers/home";
 import { leagueRouter } from "./routers/league";
 import { markingRouter } from "./routers/marking";
+import { marksRouter } from "./routers/marks";
 import { menuRouter } from "./routers/menu";
 import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
@@ -43,6 +46,7 @@ import { reportRouter } from "./routers/report";
 import { reportsRouter } from "./routers/reports";
 import { reviewsRouter } from "./routers/reviews";
 import { sandboxRouter } from "./routers/sandbox";
+import { savedRouter } from "./routers/saved";
 import { scheduleRouter } from "./routers/schedule";
 import { searchRouter } from "./routers/search";
 import { serviceConnectionsRouter } from "./routers/serviceConnections";
@@ -66,6 +70,7 @@ export const appRouter = createTRPCRouter({
   aiQuery: aiQueryRouter,
   chat: chatRouter,
   collegeNotices: collegeNoticesRouter,
+  messageReports: messageReportsRouter,
   assignments: assignmentsRouter,
   attachments: attachmentsRouter,
   attendances: attendanceRouter,
@@ -74,9 +79,11 @@ export const appRouter = createTRPCRouter({
   classes: classesRouter,
   classPage: classPageRouter,
   codingPlatforms: codingPlatformsRouter,
+  college: collegeRouter,
   courses: coursesRouter,
   dashboard: dashboardRouter,
   marking: markingRouter,
+  marks: marksRouter,
   menu: menuRouter,
   studentCourse: studentCourseRouter,
   studentWork: studentWorkRouter,
@@ -109,6 +116,7 @@ export const appRouter = createTRPCRouter({
   reports: reportsRouter,
   reviews: reviewsRouter,
   sandbox: sandboxRouter,
+  saved: savedRouter,
   schedule: scheduleRouter,
   search: searchRouter,
   serviceConnections: serviceConnectionsRouter,

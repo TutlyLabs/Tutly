@@ -103,7 +103,7 @@ export type Answer =
   /** The test could not make an input that the procedure accepts. */
   | { kind: "BAD_INPUT"; message: string };
 
-const plain = (value: unknown): unknown =>
+export const plain = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value ?? null, (_key, part: unknown) =>
       typeof part === "bigint"

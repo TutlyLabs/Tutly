@@ -25,6 +25,16 @@ function Watch({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/**
+ * `RunProject` covers the project until it runs. The cover of the runner can
+ * miss the end and lie on it for good, so only errors may cover it. Most pages
+ * expect white below them, where the playground makes the runner dark.
+ */
+export const RUNNER_CLASSES = {
+  "sp-preview-container": "[&>div:not(.sp-error)]:hidden!",
+  "sp-preview-iframe": "bg-white!",
+};
+
 /** A project with packages. It is put together in the browser. */
 export default function ProjectFrame({
   project,
@@ -35,14 +45,14 @@ export default function ProjectFrame({
   onReady: () => void;
   withDialogs: boolean;
 }) {
-  const bundlerUrl = useBundlerUrl();
+  const bundlerUrl = useBundlerUrl({ isClosed: !withDialogs });
   const options = useMemo(
     () => ({
-      bundlerURL:
-        bundlerUrl && !withDialogs ? withoutWindows(bundlerUrl) : bundlerUrl,
+      bundlerURL: bundlerUrl,
       externalResources: project.externalResources,
+      classes: RUNNER_CLASSES,
     }),
-    [bundlerUrl, withDialogs, project.externalResources],
+    [bundlerUrl, project.externalResources],
   );
   // The address of the bundler is only known in the browser.
   const [isMounted, setMounted] = useState(false);
@@ -68,7 +78,3 @@ export default function ProjectFrame({
     </SandpackProvider>
   );
 }
-
-/** For visitors: no new windows, dialogs or downloads, see `relay.html`. */
-const withoutWindows = (url: string) =>
-  `${url}${url.includes("?") ? "&" : "?"}closed=1`;

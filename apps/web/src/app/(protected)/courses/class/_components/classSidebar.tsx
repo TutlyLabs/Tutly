@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useEffect, useState } from "react";
 import { FaFolder, FaFolderOpen } from "react-icons/fa6";
 import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
@@ -137,7 +138,7 @@ function ClassSidebar({
             </Link>
           </div>
         )}
-        {(currentUser?.role === "INSTRUCTOR" || isCourseAdmin) && (
+        {(runsCourses(currentUser?.role) || isCourseAdmin) && (
           <TooltipProvider>
             <div className="flex justify-around border-b py-2">
               <Tooltip>

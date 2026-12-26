@@ -6,6 +6,7 @@ import {
   requireCourseDeleteAccess,
   requireCourseManageAccess,
 } from "../../lib/authorization";
+import { ofTheCollege } from "../../lib/seen-courses";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import { dryRunSchema, requireGrant, titleSchema } from "./shared";
 
@@ -19,6 +20,7 @@ export const agentCoursesRouter = createTRPCRouter({
         OR: [
           { createdById: user.id },
           { courseAdmins: { some: { id: user.id } } },
+          ...ofTheCollege(user),
         ],
       },
       orderBy: { createdAt: "desc" },

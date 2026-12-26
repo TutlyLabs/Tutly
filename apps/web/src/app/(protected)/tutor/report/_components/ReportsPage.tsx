@@ -1,10 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
-import { groupCourses } from "@/lib/batches";
 import { useCan } from "@/lib/permissions/client";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -12,34 +12,56 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { TabRow } from "@tutly/ui/tab-row";
 import { toast } from "@tutly/ui/toast";
 
-import { saveCsv, savePdf } from "./download";
+import type { Chosen } from "./CourseChoice";
+import { CourseChoice } from "./CourseChoice";
+import { DepartmentOverview, DepartmentStudents } from "./Department";
+import { courseTable, departmentTable, saveCsv, savePdf } from "./download";
 import type { ReportTab } from "./hrefs";
-import { reportHref } from "./hrefs";
+import { departmentHref, reportHref } from "./hrefs";
 import { MessageToMentors } from "./MessageToMentors";
 import { Overview } from "./Overview";
 import { ReportSkeleton } from "./ReportSkeleton";
+import type { Sort } from "./SortHead";
 import { StudentsTable } from "./StudentsTable";
+
+const NONE: string[] = [];
 
 export function ReportsPage({
   chosen,
+  chosenSection,
+  chosenDepartment,
   tab,
 }: {
-  /** From the address. Without it the course with the most students. */
+  /**
+   * From the address. Without one a head begins with the department, everybody
+   * else with the course that has the most students.
+   */
   chosen: string | null;
+  chosenSection: string | null;
+  chosenDepartment: string | null;
   tab: ReportTab;
 }) {
   const router = useRouter();
+  const utils = api.useUtils();
+  const [sort, setSort] = useState<Sort>();
+  const open = (next: Chosen) =>
+    router.replace(
+      "department" in next
+        ? departmentHref(next.department, tab)
+        : reportHref(next.courseId, tab, { section: next.section }),
+    );
   const canManage = useCan("course", "update");
   const { data: courses, isError, refetch } = api.staffCourses.list.useQuery();
-  if (!courses) {
+  const heads = api.reports.departments.useQuery();
+  // Without an answer the courses still work.
+  const departments = heads.data ?? (heads.isError ? NONE : undefined);
+  if (!courses || !departments) {
     return isError ? (
       <LoadError onRetry={() => void refetch()} />
     ) : (
@@ -52,6 +74,52 @@ export function ReportsPage({
       (b.ownStudents ?? b.students) - (a.ownStudents ?? a.students),
   );
   const course = courses.find(({ id }) => id === chosen) ?? largest;
+  const department =
+    departments.find((name) => name === chosenDepartment) ??
+    (chosen ? undefined : departments[0]);
+  if (department) {
+    return (
+      <div className="mx-auto max-w-[73.5rem]">
+        <PhoneTitle>Reports</PhoneTitle>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <TabRow<ReportTab>
+            label="Parts of the report"
+            value={tab}
+            onChange={(next) =>
+              router.replace(departmentHref(department, next))
+            }
+            tabs={[
+              { name: "overview", label: "Overview" },
+              { name: "students", label: "Students" },
+            ]}
+          />
+          <div className="flex min-w-0 flex-wrap gap-2 max-md:w-full max-md:*:flex-1">
+            <CourseChoice
+              courses={courses}
+              departments={departments}
+              chosen={{ department }}
+              onChange={open}
+            />
+            <DownloadMenu
+              save={async (as) =>
+                (as === "csv" ? saveCsv : savePdf)(
+                  department,
+                  departmentTable(
+                    await utils.reports.departmentFile.fetch({ department }),
+                  ),
+                )
+              }
+            />
+          </div>
+        </div>
+        {tab === "overview" ? (
+          <DepartmentOverview key={department} department={department} />
+        ) : (
+          <DepartmentStudents key={department} department={department} />
+        )}
+      </div>
+    );
+  }
   if (!course) {
     return (
       <div className="mx-auto max-w-[73.5rem]">
@@ -62,6 +130,8 @@ export function ReportsPage({
       </div>
     );
   }
+  const section = course.sections.find((name) => name === chosenSection);
+  const key = `${course.id} ${section}`;
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <PhoneTitle>Reports</PhoneTitle>
@@ -69,20 +139,37 @@ export function ReportsPage({
         <TabRow<ReportTab>
           label="Parts of the report"
           value={tab}
-          onChange={(next) => router.replace(reportHref(course.id, next))}
+          onChange={(next) =>
+            router.replace(reportHref(course.id, next, { section }))
+          }
           tabs={[
             { name: "overview", label: "Overview" },
             { name: "students", label: canManage ? "Students" : "Your group" },
           ]}
         />
         <div className="flex min-w-0 flex-wrap gap-2 max-md:w-full max-md:*:flex-1">
-          <CourseMenu
+          <CourseChoice
             courses={courses}
-            courseId={course.id}
-            onChange={(id) => router.replace(reportHref(id, tab))}
+            departments={departments}
+            chosen={{ courseId: course.id, section }}
+            onChange={open}
           />
-          <DownloadMenu course={course} />
-          {canManage && tab === "overview" && (
+          <DownloadMenu
+            save={async (as) =>
+              (as === "csv" ? saveCsv : savePdf)(
+                section ? `${course.title}, section ${section}` : course.title,
+                courseTable(
+                  await utils.reports.file.fetch({
+                    courseId: course.id,
+                    section,
+                    sort: tab === "students" ? sort : undefined,
+                  }),
+                ),
+              )
+            }
+          />
+          {/* Their groups go across the sections. */}
+          {canManage && tab === "overview" && !section && (
             <MessageToMentors
               key={course.id}
               course={course}
@@ -92,61 +179,28 @@ export function ReportsPage({
         </div>
       </div>
       {tab === "overview" ? (
-        <Overview key={course.id} courseId={course.id} />
+        <Overview key={key} courseId={course.id} section={section} />
       ) : (
-        <StudentsTable key={course.id} courseId={course.id} />
+        <StudentsTable
+          key={key}
+          courseId={course.id}
+          section={section}
+          sort={sort}
+          onSort={setSort}
+        />
       )}
     </div>
   );
 }
 
-function CourseMenu({
-  courses,
-  courseId,
-  onChange,
-}: {
-  courses: { id: string; title: string }[];
-  courseId: string;
-  onChange: (courseId: string) => void;
-}) {
-  if (courses.length < 2) return null;
-  const groups = groupCourses(courses);
-  const all = groups.flatMap((group) => group.courses);
-  const label = all.find(({ id }) => id === courseId)?.label;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="sm" className="max-w-72 min-w-0">
-          <span className="truncate">{label}</span>
-          <ChevronDown aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="max-h-[min(26rem,70dvh)] max-w-[min(26rem,calc(100vw-2rem))] overflow-y-auto"
-      >
-        <DropdownMenuRadioGroup value={courseId} onValueChange={onChange}>
-          {all.map(({ id, title }) => (
-            <DropdownMenuRadioItem key={id} value={id}>
-              <span className="truncate">{title}</span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+type FileKind = "csv" | "pdf";
 
-function DownloadMenu({ course }: { course: { id: string; title: string } }) {
-  const utils = api.useUtils();
-  const save = async (write: typeof saveCsv | typeof savePdf) => {
+function DownloadMenu({ save }: { save: (as: FileKind) => Promise<void> }) {
+  const start = async (as: FileKind) => {
     try {
-      await write(
-        course.title,
-        await utils.reports.file.fetch({ courseId: course.id }),
-      );
+      await save(as);
     } catch (error) {
-      toast.failed("make the file", error, () => save(write));
+      toast.failed("make the file", error, () => start(as));
     }
   };
   return (
@@ -158,10 +212,10 @@ function DownloadMenu({ course }: { course: { id: string; title: string } }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => void save(saveCsv)}>
+        <DropdownMenuItem onSelect={() => void start("csv")}>
           For a spreadsheet (.csv)
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void save(savePdf)}>
+        <DropdownMenuItem onSelect={() => void start("pdf")}>
           To print (.pdf)
         </DropdownMenuItem>
       </DropdownMenuContent>

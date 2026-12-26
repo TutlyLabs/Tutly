@@ -1,11 +1,12 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Organization } from "@tutly/db";
 import { db } from "@tutly/db";
 
+import { expectDenied, expectError } from "./harness/expect";
+import { outbox } from "./harness/email";
 import { createOrganization, createUser, uid } from "./harness/factories";
 import { as, Browser } from "./harness/session";
-import { expectDenied, expectError } from "./harness/expect";
 
 let organization: Organization;
 let staff: Awaited<ReturnType<typeof createUser>>;
@@ -30,9 +31,9 @@ describe("temporary passwords", () => {
     expect(password).toMatch(/^[a-z0-9]{5}-[a-z0-9]{5}$/);
 
     // The one-time password opens the door.
-    expect((await new Browser().signIn(student.username, password)).status).toBe(
-      200,
-    );
+    expect(
+      (await new Browser().signIn(student.username, password)).status,
+    ).toBe(200);
 
     // ...but the session may do nothing but set a new password.
     const capped = await as(student);
@@ -79,6 +80,102 @@ describe("temporary passwords", () => {
     await api.users.setInitialPassword({ newPassword: "a-fresh-password-9" });
   });
 
+  it("ends when staff set a password for the person", async () => {
+    const viaReset = await createUser(organization, { role: "STUDENT" });
+    const viaImport = await createUser(organization, { role: "STUDENT" });
+    await issue([viaReset.id, viaImport.id]);
+    await db.user.updateMany({
+      where: { id: { in: [viaReset.id, viaImport.id] } },
+      data: { oneTimePasswordUntil: new Date(Date.now() - 1000) },
+    });
+
+    const api = await as(staff);
+    await api.users.instructor_resetPassword({
+      email: viaReset.email!,
+      newPassword: "set-by-staff-1",
+    });
+    await api.users.bulkUpsert([
+      {
+        name: viaImport.name,
+        username: viaImport.username,
+        email: viaImport.email!,
+        password: "set-by-staff-1",
+        role: "STUDENT",
+      },
+    ]);
+
+    for (const student of [viaReset, viaImport]) {
+      const browser = new Browser();
+      const { status } = await browser.signIn(
+        student.username,
+        "set-by-staff-1",
+      );
+      expect(status).toBe(200);
+      const profile = await browser.api.users.getUserProfile.query();
+      expect(profile?.id).toBe(student.id);
+    }
+  });
+
+  it("ends when the person resets it by email", async () => {
+    const student = await createUser(organization, { role: "STUDENT" });
+    await issue([student.id]);
+    const browser = new Browser();
+    await browser.auth("/request-password-reset", {
+      email: student.email,
+      redirectTo: "/reset-password",
+    });
+    const email = await vi.waitFor(() => {
+      const found = outbox.find(({ to }) => to.includes(student.email!));
+      expect(found).toBeDefined();
+      return found;
+    });
+    const token = /\/reset-password\/([^"?\s]+)/.exec(email?.body ?? "")?.[1];
+    const newPassword = "reset-by-email-1";
+    const { ok } = await browser.auth("/reset-password", {
+      token,
+      newPassword,
+    });
+    expect(ok).toBe(true);
+
+    await browser.signIn(student.username, newPassword);
+    const profile = await browser.api.users.getUserProfile.query();
+    expect(profile?.id).toBe(student.id);
+  });
+
+  it("is only replaced by the person, not by staff viewing as them", async () => {
+    const waiting = await createUser(organization, { role: "STUDENT" });
+    const social = await createUser(organization, { role: "STUDENT" });
+    const { issued } = await issue([waiting.id]);
+
+    const viewAs = async (userId: string) => {
+      const browser = new Browser();
+      await browser.signIn(staff.username, "staff-pass-123");
+      const { status } = await browser.auth("/admin/impersonate-user", {
+        userId,
+      });
+      expect(status).toBe(200);
+      return browser.api.users;
+    };
+    const newPassword = "chosen-by-staff-1";
+    const message = "Only the person themselves can change this";
+
+    await expect(
+      (await viewAs(waiting.id)).setInitialPassword.mutate({ newPassword }),
+    ).rejects.toThrow(message);
+    await expect(
+      (await viewAs(social.id)).changePassword.mutate({
+        password: newPassword,
+        confirmPassword: newPassword,
+      }),
+    ).rejects.toThrow(message);
+
+    const { status } = await new Browser().signIn(
+      waiting.username,
+      issued[0]!.oneTimePassword,
+    );
+    expect(status).toBe(200);
+  });
+
   it("gives everyone in a list their own, and never touches the ineligible", async () => {
     const a = await createUser(organization, { role: "STUDENT" });
     const b = await createUser(organization, { role: "STUDENT" });
@@ -92,7 +189,9 @@ describe("temporary passwords", () => {
       [a.username, b.username].sort(),
     );
     // Two distinct passwords, each signs its owner in.
-    expect(new Set(issued.map((person) => person.oneTimePassword)).size).toBe(2);
+    expect(new Set(issued.map((person) => person.oneTimePassword)).size).toBe(
+      2,
+    );
     for (const person of issued) {
       expect(
         (await new Browser().signIn(person.username, person.oneTimePassword))
@@ -111,7 +210,9 @@ describe("temporary passwords", () => {
   it("bulk import: a password column signs in, an empty one cannot until issued", async () => {
     const withId = uid();
     const withoutId = uid();
-    await (await as(staff)).users.bulkUpsert([
+    await (
+      await as(staff)
+    ).users.bulkUpsert([
       {
         name: "With Password",
         username: `with_${withId}`,

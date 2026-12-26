@@ -20,7 +20,12 @@ const EARLIER_NOTES = 20;
 export function textOf(document: unknown): string {
   if (typeof document !== "object" || document === null) return "";
   if (Array.isArray(document)) return document.map(textOf).join("\n");
-  const { text } = document as { text?: unknown };
+  const { text, attrs } = document as {
+    text?: unknown;
+    attrs?: { noteFile?: unknown };
+  };
+  // The name of an added file. Nobody typed it.
+  if (attrs?.noteFile) return "";
   const own = typeof text === "string" ? text : "";
   return [own, ...Object.values(document).map(textOf)]
     .filter(Boolean)

@@ -6,7 +6,7 @@ import type { NavGroup, NavLink } from "./navigation";
 const ACCOUNT: NavLink[] = [
   { title: "Notifications", url: "/notifications", icon: Bell },
   { title: "Edit profile", url: "/profile", icon: UserRound },
-  { title: "Password", url: "/change-password", icon: LockKeyhole },
+  { title: "Sign-in", url: "/sessions", icon: LockKeyhole },
 ];
 
 /** What else people call a page. */
@@ -18,9 +18,8 @@ const WORDS: Partial<Record<string, string>> = {
   "/playgrounds": "code editor practice",
   "/trackers": "habits goals progress syllabus sheet",
   "/leaderboard": "ranking points league",
-  "/coding-platforms/leaderboard": "leetcode codechef codeforces hackerrank",
   "/community": "chat messages questions doubts",
-  "/bookmarks": "saved",
+  "/saved": "notes bookmarks tags",
   "/drive": "drive storage uploads",
   "/tutor/assignments/submissions": "evaluation marking review hand-ins",
   "/tutor/attendance": "present absent zoom",
@@ -30,8 +29,9 @@ const WORDS: Partial<Record<string, string>> = {
   "/tutor/video-runs": "video runs uploads",
   "/tutor/api-keys": "tokens integrations",
   "/notifications": "bell alerts settings",
-  "/profile": "account settings photo portfolio",
-  "/change-password": "security sign in",
+  "/profile":
+    "account settings photo portfolio coding leetcode codechef codeforces hackerrank",
+  "/sessions": "password security devices signed in programs",
 };
 
 const startsWith = (words: string, asked: readonly string[]) =>

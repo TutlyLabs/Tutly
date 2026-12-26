@@ -102,24 +102,6 @@ function Suggestions({ handIns }: { handIns: HandIn[] }) {
   );
 }
 
-const SUGGESTIONS = 3;
-
-/** The best first: with proof, and among those the newest. */
-export const suggest = (handIns: HandIn[]) =>
-  handIns
-    .filter(({ waitsFor }) => !waitsFor)
-    .map((handIn, index) => ({
-      handIn,
-      rank:
-        index -
-        (handIn.testsPassed ? 100 : 0) -
-        (handIn.reviewedAt ? 100 : 0) -
-        (handIn.isPage ? 40 : 0),
-    }))
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, SUGGESTIONS)
-    .map(({ handIn }) => handIn);
-
 /** Before anything is chosen. Tutly starts with what it knows already. */
 export function StartView({
   page,
@@ -132,16 +114,15 @@ export function StartView({
   aside: React.ReactNode;
   onEdit: (editor: Editor) => void;
 }) {
-  const suggestions = suggest(handIns);
   return (
     <>
       <Head page={page} actions={<></>} />
       <div className="grid gap-x-10 gap-y-9 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
         <div className="min-w-0">
-          {suggestions.length > 0 ? (
+          {handIns.length > 0 ? (
             <Section
               title={
-                suggestions.length > 1
+                handIns.length > 1
                   ? "Which of these do you like most?"
                   : "Do you want to show this?"
               }
@@ -157,7 +138,7 @@ export function StartView({
               <p className="text-muted-foreground">
                 It becomes the start of your page. You can change it any time.
               </p>
-              <Suggestions handIns={suggestions} />
+              <Suggestions handIns={handIns} />
             </Section>
           ) : (
             <Section title="Work">

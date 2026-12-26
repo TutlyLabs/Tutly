@@ -1,12 +1,12 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Link2, Upload, Video } from "lucide-react";
 
-import { VideoUpload } from "@/components/VideoUpload";
 import { useRefresh } from "@/hooks/use-refresh";
 import { groupCourses } from "@/lib/batches";
+import { chapterWords } from "@/lib/chapter-words";
 import {
   canBeLive,
   nextNumber,
@@ -14,6 +14,12 @@ import {
   toVideoPart,
   whatIsMissing,
 } from "@/lib/class-draft";
+import { missedWords, toAllBatches } from "@/lib/to-all-batches";
+import { refusal, uploads, type VideoUpload } from "@/lib/video-upload/uploads";
+import { ALLOWED_MIMES } from "@/lib/video-upload/transfer";
+import { useCanUpload } from "@/lib/video-upload/use-can-upload";
+import { useStartUpload, useUpload } from "@/lib/video-upload/use-uploads";
+import { waitingWords } from "@/lib/video-upload/words";
 import { nextWeekTitle, toWeeks } from "@/lib/weeks";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -34,10 +40,11 @@ import { chaptersAsText, parseChapters } from "@tutly/utils/chapters";
 import { classTitle, folderTitle, numberInTitle } from "@tutly/utils/titles";
 import type { FoundLink } from "@tutly/utils/video-link";
 
+import type { ClassDetails } from "../class-details";
 import { FoundVideo, UploadedVideo, useLookedUp } from "./FoundVideo";
+import { RunningUpload } from "./RunningUpload";
 
 type CoursePage = RouterOutputs["staffCourses"]["page"];
-type ClassDetails = RouterOutputs["classes"]["getClassDetails"];
 
 const NEW_WEEK = "new";
 const NO_WEEK = "none";
@@ -48,21 +55,15 @@ const dayOf = (date: Date) =>
 const timeOf = (date: Date | null) =>
   date ? `${two(date.getHours())}:${two(date.getMinutes())}` : "";
 
-/** "5 chapters. One line has no time and is left out." */
-export function chapterWords(count: number, without: number) {
-  const found = `${count} ${count === 1 ? "chapter" : "chapters"}.`;
-  if (without === 0) return found;
-  return without === 1
-    ? `${found} One line has no time and is left out.`
-    : `${found} ${without} lines have no time and are left out.`;
-}
-
 const videoWords = (
   link: FoundLink | null,
-  hasUpload: boolean,
+  upload: VideoUpload | null,
+  isUploaded: boolean,
   isPrivate: boolean,
 ) => {
-  if (hasUpload) return "Upload";
+  if (upload && upload.state !== "DONE")
+    return waitingWords(upload, "UPLOADING");
+  if (upload || isUploaded) return "Upload";
   if (isPrivate) return "Not shared yet";
   switch (link?.kind) {
     case "YOUTUBE":
@@ -88,6 +89,7 @@ export function ClassForm({
 }) {
   const id = useId();
   const router = useRouter();
+  const canUpload = useCanUpload();
   const refresh = useRefresh();
   const { id: courseId, classList } = course;
   const weeks = useMemo(() => toWeeks(classList), [classList]);
@@ -117,15 +119,17 @@ export function ClassForm({
   const [uploadedId, setUploadedId] = useState<string | null>(
     isExistingUpload ? existing!.videoId : null,
   );
-  const [uploads, setUploads] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadId, setUploadId] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const upload = useUpload(uploadId);
+  const videoId = upload ? upload.videoId : uploadedId;
   const [plansLive, setPlansLive] = useState(wasLive);
   const [startsAt, setStartsAt] = useState(timeOf(existing?.startTime ?? null));
   const [endsAt, setEndsAt] = useState(timeOf(existing?.endTime ?? null));
   const [meetingId, setMeetingId] = useState(existing?.meetingId ?? "");
   const [passcode, setPasscode] = useState(existing?.meetingPasscode ?? "");
   const [chapterText, setChapterText] = useState(() =>
-    chaptersAsText(video?.chapters ?? []),
+    video?.chapters.length ? chaptersAsText(video.chapters) : null,
   );
   const [together, setTogether] = useState(true);
 
@@ -134,16 +138,22 @@ export function ClassForm({
   const isMeeting = link?.kind === "MEETING";
   const isLive = isMeeting || (plansLive && canBeLive(link));
   const { data: found } = useLookedUp(link);
-  const { chapters, without } = parseChapters(chapterText);
+  const watched = isLive && link?.kind !== "YOUTUBE" ? recording : link;
+  const { data: suggested } = useLookedUp(watched);
+  // Until somebody writes there, they come from the description.
+  const shownChapters =
+    chapterText ?? chaptersAsText(suggested?.chapters ?? []);
+  const { chapters, without } = parseChapters(shownChapters);
   const draft = {
-    ...{ link, recording, uploadedId, isLive, date, startsAt, endsAt },
+    ...{ link, recording, uploadedId: videoId, isLive, date, startsAt, endsAt },
     ...{ meetingId, passcode, chapters },
   };
-  const missing = isUploading
-    ? "Wait until the video is uploaded"
-    : text.trim() && !link
-      ? "This is not a link"
-      : whatIsMissing(draft);
+  const missing =
+    upload && !upload.videoId
+      ? "The upload has not started yet"
+      : text.trim() && !link
+        ? "This is not a link"
+        : whatIsMissing(draft);
 
   // Only YouTube has names that say something. Files in Drive rarely do.
   const suggestion =
@@ -165,21 +175,40 @@ export function ClassForm({
     setPlansLive(false);
   };
 
+  const startUpload = useStartUpload();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const choose = (file: File) => {
+    const reason = refusal(file);
+    setRefused(reason);
+    if (!reason) setUploadId(startUpload(file));
+  };
+  const takeAway = () => {
+    if (uploadId) uploads.cancel(uploadId);
+    setUploadId(null);
+  };
+  // Without a class nobody needs the video. A used one goes on.
+  useEffect(
+    () => () => {
+      if (uploadId) uploads.cancel(uploadId);
+    },
+    [uploadId],
+  );
+
   const { data: courses } = api.staffCourses.list.useQuery(undefined, {
     enabled: !existing,
   });
-  const others = existing
+  const batches = existing
     ? []
-    : (
-        groupCourses(courses ?? []).find((group) =>
-          group.courses.some((item) => item.id === courseId),
-        )?.courses ?? []
-      ).filter((item) => item.id !== courseId);
+    : (groupCourses(courses ?? []).find((group) =>
+        group.courses.some((item) => item.id === courseId),
+      )?.courses ?? []);
+  const others = batches.filter((item) => item.id !== courseId);
 
   const utils = api.useUtils();
   const create = api.classes.createClass.useMutation();
   const update = api.classes.updateClass.useMutation();
-  const isSaving = create.isPending || update.isPending;
+  // Several requests make one class, and a second tap would add it again.
+  const [isSaving, setIsSaving] = useState(false);
 
   /** The same week in another batch, or a new one with that name. */
   const weekIn = async (target: string) => {
@@ -195,7 +224,16 @@ export function ClassForm({
     return name ? { folderName: name } : {};
   };
 
+  const spoken =
+    numberInTitle(finalTitle) !== null
+      ? classTitle(finalTitle).toLowerCase()
+      : null;
+  const keepUpload = () => {
+    if (uploadId) uploads.use(uploadId, spoken ?? finalTitle);
+  };
+
   const save = async () => {
+    setIsSaving(true);
     const shared = {
       classTitle: finalTitle,
       // Noon, so that the day is the same on every clock nearby.
@@ -215,6 +253,7 @@ export function ClassForm({
           courseId,
           ...(await weekIn(courseId)),
         });
+        keepUpload();
         toast.saved("class");
         refresh();
         router.push(`/courses/class?id=${courseId}&classId=${existing.id}`);
@@ -225,26 +264,35 @@ export function ClassForm({
         courseId,
         ...(await weekIn(courseId)),
       });
-      const missed: string[] = [];
-      for (const { id: target, label } of together ? others : []) {
-        try {
-          await create.mutateAsync({
+      keepUpload();
+      const name = classTitle(finalTitle);
+      const addTo = async (chosen: typeof batches, before: typeof batches) => {
+        const { done, missed } = await toAllBatches(chosen, async ({ id }) =>
+          // The page is left by then, so it goes past the hook.
+          utils.client.classes.createClass.mutate({
             ...shared,
-            courseId: target,
-            ...(await weekIn(target)),
-          });
-        } catch {
-          missed.push(label);
+            courseId: id,
+            ...(await weekIn(id)),
+          }),
+        );
+        const all = [...before, ...done];
+        if (missed.length === 0) {
+          toast.done(`${name} added`);
+          return;
         }
-      }
-      if (missed.length > 0) {
-        toast.failed(`add it to ${missed.join(", ")}`);
-      } else {
-        toast.done(`${classTitle(finalTitle)} added`);
-      }
+        toast.failed("", missedWords(name, all, missed), async () => {
+          await addTo(missed, all);
+          refresh();
+        });
+      };
+      await addTo(
+        together ? others : [],
+        batches.filter((item) => item.id === courseId),
+      );
       refresh();
       router.push(`/courses/class?id=${courseId}&classId=${first.id}`);
     } catch (error) {
+      setIsSaving(false);
       toast.failed(existing ? "save the class" : "add the class", error);
     }
   };
@@ -254,9 +302,9 @@ export function ClassForm({
       ? weekTitle
       : (weeks.find((item) => item.id === week)?.title ?? "None");
   // A live class gets its chapters once there is something to watch.
-  const watched = isLive && link?.kind !== "YOUTUBE" ? recording : link;
   const canHaveChapters =
-    (uploadedId !== null ||
+    (upload !== null ||
+      uploadedId !== null ||
       watched?.kind === "YOUTUBE" ||
       watched?.kind === "DRIVE") &&
     (!isLive || existing !== undefined);
@@ -338,36 +386,15 @@ export function ClassForm({
 
         <div>
           <Label htmlFor={`${id}-link`}>Video or live class</Label>
-          {uploadedId && !uploads && !isLive ? (
+          {upload && !isLive ? (
+            <RunningUpload upload={upload} onRemove={takeAway} />
+          ) : uploadedId && !isLive ? (
             <UploadedVideo
               onReplace={() => {
                 setUploadedId(null);
                 setText("");
               }}
             />
-          ) : uploads && !isLive ? (
-            <div className="mt-2">
-              <VideoUpload
-                videoId={uploadedId}
-                onUploaded={setUploadedId}
-                onCleared={() => {
-                  setUploadedId(null);
-                  setUploads(false);
-                }}
-                onActiveChange={setIsUploading}
-              />
-              {!isUploading && !uploadedId && (
-                <Hint>
-                  <button
-                    type="button"
-                    onClick={() => setUploads(false)}
-                    className="hover:text-foreground cursor-pointer underline underline-offset-3"
-                  >
-                    Paste a link instead
-                  </button>
-                </Hint>
-              )}
-            </div>
           ) : (
             <>
               <div className="relative mt-2">
@@ -376,7 +403,7 @@ export function ClassForm({
                   value={text}
                   autoComplete="off"
                   inputMode="url"
-                  placeholder="Paste a link: YouTube, Drive, Zoom or Meet"
+                  placeholder="YouTube, Drive, Zoom or Meet"
                   onChange={(event) => paste(event.currentTarget.value)}
                   className="pr-10"
                 />
@@ -402,14 +429,29 @@ export function ClassForm({
               )}
               {!text && !plansLive && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setUploads(true)}
-                  >
-                    <Upload aria-hidden />
-                    Upload a video
-                  </Button>
+                  {canUpload && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => fileInput.current?.click()}
+                      >
+                        <Upload aria-hidden />
+                        Upload a video
+                      </Button>
+                      <input
+                        ref={fileInput}
+                        type="file"
+                        hidden
+                        accept={ALLOWED_MIMES.join(",")}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          event.currentTarget.value = "";
+                          if (file) choose(file);
+                        }}
+                      />
+                    </>
+                  )}
                   <Button
                     type="button"
                     variant="secondary"
@@ -419,6 +461,11 @@ export function ClassForm({
                     Plan a live class
                   </Button>
                 </div>
+              )}
+              {refused && !text && (
+                <p role="alert" className="text-danger text-small mt-2">
+                  {refused}
+                </p>
               )}
               {!text && plansLive && (
                 <Hint>
@@ -473,7 +520,7 @@ export function ClassForm({
         {existing && isLive && link?.kind !== "YOUTUBE" && (
           <div>
             <Label htmlFor={`${id}-later`}>Recording</Label>
-            {uploadedId ? (
+            {videoId ? (
               <UploadedVideo onReplace={() => setUploadedId(null)} />
             ) : (
               <>
@@ -503,14 +550,14 @@ export function ClassForm({
             <Label htmlFor={`${id}-chapters`}>Chapters</Label>
             <Textarea
               id={`${id}-chapters`}
-              value={chapterText}
+              value={shownChapters}
               rows={5}
               placeholder={"0:00 Introduction\n6:40 The first example"}
               onChange={(event) => setChapterText(event.currentTarget.value)}
               className="mt-2 max-h-80 min-h-32 leading-relaxed"
             />
             <Hint>
-              {chapterText.trim()
+              {shownChapters.trim()
                 ? chapterWords(chapters.length, without)
                 : "One per line, the time first. You can paste the whole description of a video."}
             </Hint>
@@ -536,6 +583,7 @@ export function ClassForm({
                     name: "Video",
                     value: videoWords(
                       link,
+                      upload,
                       uploadedId !== null,
                       found?.access === "PRIVATE",
                     ),
@@ -551,15 +599,13 @@ export function ClassForm({
             />
           )}
           <Button type="submit" disabled={isSaving} className="mt-3 w-full">
-            {existing
-              ? "Save"
-              : numberInTitle(finalTitle) !== null
-                ? `Add ${classTitle(finalTitle).toLowerCase()}`
-                : `Add class ${number}`}
+            {existing ? "Save" : `Add ${spoken ?? `class ${number}`}`}
           </Button>
           {!existing && (
             <p className="text-muted-foreground text-small mt-3 text-center">
-              Students see it at once, and the course chat says so.
+              {upload && !isLive && upload.state !== "DONE"
+                ? "Students see the class at once, and the video when it is ready."
+                : "Students see it at once, and the course chat says so."}
             </p>
           )}
         </Panel>

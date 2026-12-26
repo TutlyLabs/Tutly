@@ -11,9 +11,10 @@ import { EmptyPage } from "@tutly/ui/empty-page";
 import { LoadError } from "@tutly/ui/empty-state";
 import { toast } from "@tutly/ui/toast";
 
+import { type Draft, draftOf } from "./draft";
 import { markingHref, workWords } from "./HandInRow";
 import { MarkBar } from "./MarkBar";
-import { MarkPanel, type Draft } from "./MarkPanel";
+import { MarkPanel } from "./MarkPanel";
 import { nextToMark } from "./next-to-mark";
 import { Queue } from "./Queue";
 import { ScreenSkeleton } from "./ScreenSkeleton";
@@ -82,12 +83,6 @@ export default function MarkingScreen({
     </PageLayout>
   );
 }
-
-const draftOf = ({ own, words, mayShow }: QueueItem): Draft => ({
-  score: own,
-  words,
-  mayShow,
-});
 
 function Loaded({ data, first }: { data: Data; first: string | undefined }) {
   const { work, items, sentences } = data;

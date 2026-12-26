@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bookmark, ExternalLink, MessageCircle } from "lucide-react";
-import { toast } from "@tutly/ui/toast";
+import { ExternalLink, MessageCircle } from "lucide-react";
 
 import {
   allClassesWords,
@@ -25,7 +24,7 @@ import type { SessionUser } from "@/lib/auth";
 import { showsLiveBanner } from "@/lib/live-class";
 import { embeddedVideo, recordingPage } from "@/lib/video-link";
 import { dayName, fullDate, timeOfDay } from "@/lib/when";
-import { api, type RouterOutputs } from "@/trpc/react";
+import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Parts } from "@tutly/ui/parts";
@@ -36,11 +35,12 @@ import { Section, SectionAction } from "@tutly/ui/section";
 import { cn } from "@tutly/utils";
 import { classTitle, numberInTitle } from "@tutly/utils/titles";
 
+import type { ClassDetails } from "../class-details";
+import { useClassDetails } from "../use-class-details";
+import { runsHere, Stage } from "../Stage";
+import { BookmarkButton } from "../BookmarkButton";
 import { ClassPanel } from "./ClassPanel";
 import { ClassSkeleton } from "./ClassSkeleton";
-import { Stage } from "./Stage";
-
-export type ClassDetails = RouterOutputs["classes"]["getClassDetails"];
 
 const AROUND = 3;
 
@@ -56,7 +56,7 @@ export default function StudentClass({
   const [player] = useState(createPlayer);
   const [showsChapters, setShowsChapters] = useState(false);
   const [asks, setAsks] = useState(false);
-  const details = api.classes.getClassDetails.useQuery({ id: classId });
+  const details = useClassDetails(classId);
   const questions = useQuestions(classId);
   const outline = api.studentCourse.outline.useQuery({ courseId });
   useHeading(
@@ -92,9 +92,12 @@ export default function StudentClass({
     course.coming.find((item) => item.id === classId);
 
   const { can, chapters } = current.video;
+  const isRunning = live && runsHere(current);
   // What belongs to this class takes the wide column, the others move aside.
-  const showsQuestions = asks || (questions.data?.total ?? 0) > 0;
-  const isWide = chapters.length > 0 || showsQuestions;
+  const showsQuestions =
+    !isRunning && (asks || (questions.data?.total ?? 0) > 0);
+  const showsParts = !isRunning && chapters.length > 0;
+  const isWide = showsParts || showsQuestions;
   const others = (
     <Around outline={course} classId={classId} isBeside={isWide} />
   );
@@ -106,7 +109,8 @@ export default function StudentClass({
           details={current}
           courseId={course.course.id}
           username={user.username}
-          teacher={course.teacher}
+          teacherName={course.teacher.name}
+          isStudent
           page={page}
           live={live}
           hasRecording={hasRecording}
@@ -117,6 +121,7 @@ export default function StudentClass({
           user={user}
           details={current}
           outline={course}
+          isRunning={isRunning}
           className="order-3 max-md:mx-4 lg:order-none"
         />
         <Title
@@ -134,7 +139,7 @@ export default function StudentClass({
           <div className="min-w-0">
             {isWide ? (
               <>
-                <Chapters video={current.video} />
+                {showsParts && <Chapters video={current.video} />}
                 <Questions
                   classId={classId}
                   user={user}
@@ -147,24 +152,24 @@ export default function StudentClass({
             )}
           </div>
           <aside>
-            {isWide ? (
-              others
-            ) : (
-              <Panel title="Questions" className="mt-9">
-                <p className="text-muted-foreground text-[0.90625rem] leading-[1.45]">
-                  Nobody has asked yet. {course.teacher.name} and your
-                  classmates see your question.
-                </p>
-                <Button
-                  variant="secondary"
-                  className="mt-3.5 w-full"
-                  onClick={() => setAsks(true)}
-                >
-                  <MessageCircle />
-                  Ask a question
-                </Button>
-              </Panel>
-            )}
+            {isWide
+              ? others
+              : !isRunning && (
+                  <Panel title="Questions" className="mt-9">
+                    <p className="text-muted-foreground text-[0.90625rem] leading-[1.45]">
+                      Nobody has asked yet. {course.teacher.name} and your
+                      classmates see your question.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      className="mt-3.5 w-full"
+                      onClick={() => setAsks(true)}
+                    >
+                      <MessageCircle />
+                      Ask a question
+                    </Button>
+                  </Panel>
+                )}
           </aside>
         </div>
       </div>
@@ -235,7 +240,7 @@ function Title({
               : `${isLive ? "Live on" : "Recorded"} ${
                   /^\d/.test(dayName(date)) ? fullDate(date) : dayName(date)
                 }`}
-          {attended && (
+          {attended && !entry?.live && (
             <Link
               href={`/statistics/detail?id=${course.id}`}
               className="underline-offset-4 hover:underline"
@@ -290,46 +295,6 @@ function Title({
         <BookmarkButton user={user} classId={details.id} courseId={course.id} />
       </div>
     </header>
-  );
-}
-
-function BookmarkButton({
-  user,
-  classId,
-  courseId,
-}: {
-  user: SessionUser;
-  classId: string;
-  courseId: string;
-}) {
-  const utils = api.useUtils();
-  const key = { userId: user.id, objectId: classId };
-  const { data } = api.bookmarks.getBookmark.useQuery(key);
-  const toggle = api.bookmarks.toggleBookmark.useMutation({
-    onError: () => toast.failed("save the bookmark"),
-    onSettled: () => utils.bookmarks.invalidate(),
-  });
-  const marked = toggle.isPending ? !data : !!data;
-  return (
-    <button
-      type="button"
-      aria-pressed={marked}
-      aria-label="Bookmark"
-      disabled={toggle.isPending}
-      onClick={() =>
-        toggle.mutate({
-          objectId: classId,
-          category: "CLASS",
-          causedObjects: { classId, courseId },
-        })
-      }
-      className={ROUND}
-    >
-      <Bookmark
-        aria-hidden
-        className={cn("size-4.75", marked && "fill-current")}
-      />
-    </button>
   );
 }
 

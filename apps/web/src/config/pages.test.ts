@@ -16,7 +16,7 @@ describe("pages in the search", () => {
       ...menu,
       "/notifications",
       "/profile",
-      "/change-password",
+      "/sessions",
     ]);
   });
 
@@ -24,7 +24,7 @@ describe("pages in the search", () => {
     ["Assign", "/assignments"],
     ["homework", "/assignments"],
     ["edit prof", "/profile"],
-    ["leetcode", "/coding-platforms/leaderboard"],
+    ["leetcode", "/profile"],
     ["doubts", "/community"],
   ])("finds %s", (typed, url) => {
     expect(urls("STUDENT", typed)).toEqual([url]);

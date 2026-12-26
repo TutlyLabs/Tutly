@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 
-import { api } from "@/trpc/react";
+import { useRefresh } from "@/hooks/use-refresh";
+import type { RouterOutputs } from "@/trpc/react";
 import {
   Dialog,
   DialogContent,
@@ -17,26 +18,31 @@ const NewAttachmentPage = dynamic(
   () => import("../../../courses/class/_components/NewAssignments"),
 );
 
-/** Adds an assignment to one class, without leaving the page. */
+type Attachment =
+  RouterOutputs["classes"]["getClassDetails"]["attachments"][number];
+
+/** Adds a file to one class, without leaving the page, or changes one. */
 export function NewWorkDialog({
   item,
   classes,
-  place,
+  existing,
   onClose,
 }: {
   /** Closed without one. */
   item: TaughtClass | undefined;
   classes: TaughtClass[];
-  /** Its batch or course, for those who teach more than one. */
-  place: string | undefined;
+  /** The one to change. */
+  existing?: Attachment;
   onClose: () => void;
 }) {
-  const utils = api.useUtils();
+  const refresh = useRefresh();
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>New assignment{place && ` in ${place}`}</DialogTitle>
+          <DialogTitle>
+            {existing ? `Edit ${existing.title}` : "New file"}
+          </DialogTitle>
         </DialogHeader>
         {item && (
           <NewAttachmentPage
@@ -45,10 +51,13 @@ export function NewWorkDialog({
             classes={classes
               .filter(({ courseId }) => courseId === item.courseId)
               .map(({ id, title }) => ({ id, title: classTitle(title) }))}
+            isEditing={!!existing}
+            attachment={existing}
+            startsAs="OTHERS"
             onCancel={onClose}
             onComplete={() => {
               onClose();
-              void utils.home.teaching.invalidate();
+              refresh();
             }}
           />
         )}

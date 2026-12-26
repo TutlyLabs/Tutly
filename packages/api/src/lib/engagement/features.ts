@@ -4,6 +4,7 @@ import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
 import type { TRPCContext } from "../../trpc";
 import { requireUser } from "../authorization";
+import { ofTheCollege } from "../seen-courses";
 
 interface Flag {
   enabled: boolean;
@@ -71,7 +72,10 @@ export async function isFeatureOnInAny(
   );
 }
 
-/** What is on in each course the caller owns, runs, mentors in or studies. */
+/**
+ * What is on in each course the caller owns, runs, mentors in or studies. An
+ * admin has all courses of the college.
+ */
 export async function featuresOfMyCourses(
   ctx: TRPCContext,
   keys: readonly EngagementFeature[] = ENGAGEMENT_FEATURES,
@@ -80,9 +84,12 @@ export async function featuresOfMyCourses(
   const [courses, flags] = await Promise.all([
     ctx.db.course.findMany({
       where: {
+        // Nothing is earned in one's own courses.
+        isPersonal: false,
         OR: [
           { createdById: id },
           { courseAdmins: { some: { id } } },
+          ...ofTheCollege({ role, organizationId }),
           {
             enrolledUsers: {
               some: { OR: [{ username }, { mentorUsername: username }] },

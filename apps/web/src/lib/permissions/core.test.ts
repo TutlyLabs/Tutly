@@ -192,7 +192,8 @@ describe("the two isAdmin readings", () => {
     expect(canActAsInstructor(ctx({ role: "INSTRUCTOR", isAdmin: true }))).toBe(
       false,
     );
-    expect(canActAsInstructor(ctx({ role: "ADMIN" }))).toBe(false);
+    expect(canActAsInstructor(ctx({ role: "ADMIN" }))).toBe(true);
+    expect(canActAsInstructor(ctx({ role: "MENTOR" }))).toBe(false);
     expect(canActAsInstructor(ANONYMOUS_CONTEXT)).toBe(false);
   });
 

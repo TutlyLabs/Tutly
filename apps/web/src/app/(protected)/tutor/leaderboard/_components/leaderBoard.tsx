@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useEffect, useState, useCallback } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { FaCrown } from "react-icons/fa6";
@@ -114,7 +115,7 @@ const LeaderBoard = ({
           <ScrollBar orientation="horizontal" className="hidden" />
         </ScrollArea>
 
-        {currentUser.role === "INSTRUCTOR" && (
+        {runsCourses(currentUser.role) && (
           <Select
             value={activeMentor || ""}
             onValueChange={(value) => {

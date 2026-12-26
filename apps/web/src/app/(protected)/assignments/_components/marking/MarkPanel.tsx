@@ -10,6 +10,7 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Switch } from "@tutly/ui/switch";
 import { cn } from "@tutly/utils";
 
+import { type Draft, withWords } from "./draft";
 import { HandInMenu } from "./HandInMenu";
 import { MOST } from "./HandInRow";
 import type { QueueItem } from "./Stage";
@@ -21,13 +22,6 @@ const FIRST_SENTENCES = [
   "Breaks on a small screen",
   "Say why you did it this way",
 ];
-
-export interface Draft {
-  score: number | null;
-  words: string;
-  /** The student may show these words on their profile. */
-  mayShow: boolean;
-}
 
 /** "8 of 10". Older marks can be higher, with a limit nobody stored. */
 export const markWords = (score: number) =>
@@ -153,7 +147,7 @@ export function MarkPanel({
           maxLength={4000}
           rows={3}
           onChange={(event) =>
-            onChange({ ...draft, words: event.target.value })
+            onChange(withWords(item, draft, event.target.value))
           }
           className="bg-background dark:bg-raised max-md:bg-track dark:max-md:bg-track focus-visible:ring-ring mt-2.5 block field-sizing-content max-h-60 min-h-22 w-full resize-none rounded-xl px-3.5 py-2.75 text-base leading-normal outline-none focus-visible:ring-2 md:text-[0.90625rem]"
         />
@@ -164,10 +158,13 @@ export function MarkPanel({
                 key={sentence}
                 type="button"
                 onClick={() =>
-                  onChange({
-                    ...draft,
-                    words: [words.trim(), sentence].filter(Boolean).join(". "),
-                  })
+                  onChange(
+                    withWords(
+                      item,
+                      draft,
+                      [words.trim(), sentence].filter(Boolean).join(". "),
+                    ),
+                  )
                 }
                 className="bg-track max-w-full cursor-pointer truncate rounded-full px-2.75 py-1 text-[0.8125rem] leading-normal font-medium transition-colors duration-150 hover:bg-(--quiet-hover) max-md:py-1.75"
               >

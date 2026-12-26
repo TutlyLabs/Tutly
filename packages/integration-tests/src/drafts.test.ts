@@ -176,6 +176,47 @@ describe("playground drafts", () => {
     expect(await api.list()).toHaveLength(1);
   });
 
+  it("can be opened by link at the same college, until it is taken back", async () => {
+    const world = await createWorld();
+    const [owner, friend] = [
+      await world.addStudent(),
+      await world.addStudent(),
+    ];
+    const stranger = await (await createWorld()).addStudent();
+    const [mine, theirs] = [callAs(owner).drafts, callAs(friend).drafts];
+    const place = { template: "html-css-js", name: "a1" };
+    await expect(mine.share({ place })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+    await mine.save({ place, files: code("<h1>Shop</h1>"), basedOn: null });
+    later(30);
+    const { shareId } = await mine.share({ place });
+    expect(await mine.share({ place })).toEqual({ shareId });
+    expect((await mine.list())[0]).toMatchObject({ savedAt: START });
+
+    await mine.save({ place, files: code("<h1>Till</h1>"), basedOn: 1 });
+    expect(await theirs.shared({ shareId })).toEqual({
+      place,
+      title: "Till",
+      files: code("<h1>Till</h1>"),
+      savedAt: new Date(START.getTime() + 30_000),
+      by: { name: owner.name },
+      isOwn: false,
+    });
+    expect(await mine.shared({ shareId })).toMatchObject({ isOwn: true });
+    const gone = { code: "NOT_FOUND" };
+    await expect(
+      callAs(stranger).drafts.shared({ shareId }),
+    ).rejects.toMatchObject(gone);
+
+    // Nobody can take back the link of somebody else.
+    await theirs.unshare({ place });
+    expect(await theirs.shared({ shareId })).toMatchObject({ place });
+    await mine.unshare({ place });
+    await expect(theirs.shared({ shareId })).rejects.toMatchObject(gone);
+    expect((await mine.share({ place })).shareId).not.toBe(shareId);
+  });
+
   it("have limits on size and speed", async () => {
     const api = await drafts(room.student);
     const tooMany = Object.fromEntries(

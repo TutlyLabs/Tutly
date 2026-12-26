@@ -23,6 +23,7 @@ function matches(row: Row, where: Row = {}): boolean {
       if (op === "in") return (operand as unknown[]).includes(value);
       if (op === "lt") return (value as Date) < (operand as Date);
       if (op === "gt") return (value as Date) > (operand as Date);
+      if (op === "not") return (value ?? null) !== operand;
       if (op === "mode") return true;
       throw new Error(`Unsupported operator: ${op}`);
     });

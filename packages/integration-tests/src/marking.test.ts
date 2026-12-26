@@ -247,6 +247,8 @@ describe("words that the student may show", () => {
     await save("Clean code", true);
     expect(await mayShow()).toBe(true);
     expect(await agreedBy()).toBe(otherId);
+    await save("Clean code", true, instructor);
+    expect(await agreedBy()).toBe(otherId);
 
     await save("Clean code");
     expect(await mayShow()).toBe(true);

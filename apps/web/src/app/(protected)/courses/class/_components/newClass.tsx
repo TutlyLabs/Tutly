@@ -82,7 +82,7 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [classType, setClassType] = useState<"RECORDED" | "LIVE">("RECORDED");
   const [videoLink, setVideoLink] = useState("");
-  const [videoType, setVideoType] = useState<VideoSource>("HLS");
+  const [videoType, setVideoType] = useState<VideoSource>("DRIVE");
   const [uploadedVideoId, setUploadedVideoId] = useState<string | null>(null);
   const [uploadActive, setUploadActive] = useState(false);
   const [liveProvider, setLiveProvider] = useState<"ZOOM" | "GOOGLE_MEET">(
@@ -147,7 +147,7 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
   const resetForm = () => {
     setClassTitle("");
     setVideoLink("");
-    setVideoType("HLS");
+    setVideoType("DRIVE");
     setUploadedVideoId(null);
     setSelectedFolder("");
     setFolderName("");

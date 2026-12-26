@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { SessionUser } from "@tutly/auth/session";
 import type { Role } from "@tutly/db/browser";
+import { runsCourses } from "@tutly/auth/roles";
 import { Prisma } from "@tutly/db/client";
 
 import type { PlatformScores } from "../lib/coding-platforms";
@@ -37,7 +38,7 @@ function visibleProfiles(viewer: SessionUser) {
   const scope = viewer.organizationId
     ? Prisma.sql`u."organizationId" = ${viewer.organizationId}`
     : Prisma.sql`u.id = ${viewer.id}`;
-  if (viewer.role === "INSTRUCTOR" || viewer.role === "ADMIN") return scope;
+  if (runsCourses(viewer.role)) return scope;
 
   const related =
     viewer.role === "MENTOR"
@@ -119,8 +120,7 @@ export const codingPlatformsRouter = createTRPCRouter({
   // Non-privileged viewers also respect the target user's `isProfilePublic` flag.
   getOrgCodingProfiles: protectedProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
-    const isPrivileged =
-      currentUser.role === "INSTRUCTOR" || currentUser.role === "ADMIN";
+    const isPrivileged = runsCourses(currentUser.role);
 
     // Resolve the set of usernames this viewer is allowed to see.
     let allowedUsernames: Set<string> | null = null; // null = no restriction

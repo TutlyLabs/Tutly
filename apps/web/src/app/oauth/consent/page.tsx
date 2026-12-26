@@ -1,35 +1,42 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "@tutly/ui/toast";
+import { Bot, Check, X } from "lucide-react";
 
 import { Button } from "@tutly/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
+
 import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
+import { CollegeMark, WayIn } from "@/components/auth/WayIn";
 import PageLoader from "@/components/loader/PageLoader";
 import { authClient } from "@/server/auth/client";
 
-const SCOPE_LABELS: Record<string, string> = {
-  openid: "Confirm your identity",
-  profile: "View your name and profile picture",
-  email: "View your email address",
-  offline_access: "Stay connected when you are not using it",
+const SENTENCES: Record<string, string> = {
+  profile: "See your name and your picture",
+  email: "See your email address",
+  offline_access: "Stay connected while you are away",
 };
+
+/** The website the answer goes to. A program on this device has none. */
+function siteOf(redirect: string | null) {
+  if (!redirect || !URL.canParse(redirect)) return null;
+  const { protocol, hostname } = new URL(redirect);
+  const isHere = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+  return protocol === "https:" && !isHere ? hostname : null;
+}
 
 export default function OAuthConsentPage() {
   const { user, isPending } = useAuthSession();
   const [query, setQuery] = useState<URLSearchParams | null>(null);
   const [clientName, setClientName] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState<"allow" | "deny" | null>(null);
+  const [isBusy, setBusy] = useState(false);
+  const [isFailed, setFailed] = useState(false);
 
   useEffect(() => {
     setQuery(new URLSearchParams(window.location.search));
   }, []);
 
   const clientId = query?.get("client_id") ?? null;
-  const scopes = (query?.get("scope") ?? "").split(" ").filter(Boolean);
 
   useEffect(() => {
     if (!user || !clientId) return;
@@ -38,68 +45,85 @@ export default function OAuthConsentPage() {
       .then(({ data }) => setClientName(data?.client_name ?? null));
   }, [user, clientId]);
 
-  const respond = async (accept: boolean) => {
-    setSubmitting(accept ? "allow" : "deny");
-    const { error } = await authClient.oauth2.consent({ accept });
-    if (error) {
-      toast.failed("allow access", error);
-      setSubmitting(null);
-    }
+  const answer = async (accept: boolean) => {
+    setBusy(true);
+    setFailed(false);
+    const { error } = await authClient.oauth2
+      .consent({ accept })
+      .catch(() => ({ error: true }));
+    if (!error) return;
+    setFailed(true);
+    setBusy(false);
   };
 
   if (isPending || !query) return <PageLoader />;
   if (!user) return <Navigate to={`/sign-in?${query.toString()}`} />;
 
-  const appName = clientName ?? "An application";
+  const sentences = (query.get("scope") ?? "")
+    .split(" ")
+    .flatMap((scope) => SENTENCES[scope] ?? []);
+  const site = siteOf(query.get("redirect_uri"));
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="bg-card/95 w-full max-w-[420px] border shadow-xl">
-        <CardHeader className="space-y-2 text-center">
-          <CardTitle className="text-foreground text-xl font-semibold">
-            Authorize {appName}
-          </CardTitle>
-          <p className="text-muted-foreground text-sm">
-            {appName} wants to access your Tutly account
-            {user.email ? ` (${user.email})` : ""}.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {scopes.length > 0 && (
-            <ul className="text-foreground/90 list-disc space-y-1 pl-5 text-sm">
-              {scopes.map((scope) => (
-                <li key={scope}>{SCOPE_LABELS[scope] ?? scope}</li>
-              ))}
-            </ul>
+    <WayIn
+      sign={
+        <span className="flex">
+          <span className="bg-panel rounded-box grid size-14 place-items-center">
+            <Bot className="size-6" />
+          </span>
+          <CollegeMark className="ring-background -ml-2 ring-4" />
+        </span>
+      }
+      title={`${clientName ?? "Another program"} wants to use your Tutly`}
+      text={`You are signed in as ${user.name}.`}
+      foot={
+        <>
+          {site && (
+            <>
+              After this you go to <b className="text-foreground">{site}</b>.
+              Say no if you did not come from there.{" "}
+            </>
           )}
-          <p className="text-muted-foreground text-xs">
-            It can act on your behalf with the same permissions as your account.
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1"
-              disabled={submitting !== null}
-              onClick={() => respond(false)}
-            >
-              {submitting === "deny" && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              Deny
-            </Button>
-            <Button
-              className="flex-1"
-              disabled={submitting !== null}
-              onClick={() => respond(true)}
-            >
-              {submitting === "allow" && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              Allow
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+          You can take it back at any time under Sign-in.
+        </>
+      }
+    >
+      <ul className="bg-panel rounded-panel text-body mb-2 grid gap-2.75 px-5 py-4.5">
+        {[...sentences, "Do in Tutly what you can do yourself"].map(
+          (sentence) => (
+            <li key={sentence} className="flex gap-2.75">
+              <Check className="text-muted-foreground mt-0.5 size-4.5 shrink-0" />
+              {sentence}
+            </li>
+          ),
+        )}
+        <li className="flex gap-2.75">
+          <X className="text-muted-foreground mt-0.5 size-4.5 shrink-0" />
+          It never sees your password
+        </li>
+      </ul>
+      {isFailed && (
+        <p role="alert" className="text-danger text-[0.84375rem]">
+          That did not work. Go back to the other program and start again.
+        </p>
+      )}
+      <Button
+        size="lg"
+        className="w-full"
+        disabled={isBusy}
+        onClick={() => void answer(true)}
+      >
+        Allow
+      </Button>
+      <Button
+        variant="secondary"
+        size="lg"
+        className="-mt-1.5 w-full"
+        disabled={isBusy}
+        onClick={() => void answer(false)}
+      >
+        No
+      </Button>
+    </WayIn>
   );
 }

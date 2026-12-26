@@ -9,6 +9,7 @@ import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { MessageButton } from "@/components/learn/MessageButton";
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { useHeading } from "@/components/shell/heading";
+import { MentorChoice } from "@/components/teach/MentorChoice";
 import { studentHref } from "@/app/(protected)/tutor/report/_components/hrefs";
 import { useRefresh } from "@/hooks/use-refresh";
 import { firstName } from "@/lib/first-name";
@@ -32,13 +33,6 @@ import { Parts } from "@tutly/ui/parts";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@tutly/ui/select";
 import { Switch } from "@tutly/ui/switch";
 import { toast } from "@tutly/ui/toast";
 
@@ -156,7 +150,7 @@ function Loaded({ data }: { data: Person }) {
                   <CourseRow
                     key={course.id}
                     course={course}
-                    username={person.username}
+                    student={person}
                     isStudent={role === "STUDENT"}
                   />
                 ))}
@@ -175,13 +169,18 @@ function Loaded({ data }: { data: Person }) {
 
 function CourseRow({
   course: { id, title, since, mentor, attended, held, handedIn, work },
-  username,
+  student,
   isStudent,
 }: {
   course: Course;
-  username: string;
+  student: Person["person"];
   isStudent: boolean;
 }) {
+  const router = useRouter();
+  const mentors = api.staffCourses.mentors.useQuery(
+    { courseId: id },
+    { enabled: isStudent },
+  );
   return (
     <Row
       className="flex-wrap max-md:*:nth-2:basis-[calc(100%-3.5rem)] md:flex-nowrap"
@@ -189,7 +188,7 @@ function CourseRow({
       title={
         isStudent ? (
           <Link
-            href={studentHref(id, username)}
+            href={studentHref(id, student.username)}
             className="underline-offset-4 hover:underline"
           >
             {title}
@@ -208,69 +207,19 @@ function CourseRow({
           : `Since ${dayName(since)}`
       }
     >
-      {isStudent && (
-        <MentorChoice courseId={id} username={username} mentor={mentor} />
+      {isStudent && mentors.data && (
+        <MentorChoice
+          courseId={id}
+          student={student}
+          mentor={mentor}
+          mentors={mentors.data}
+          onAddMentor={() =>
+            router.push(`/courses/manage?id=${id}&show=mentors`)
+          }
+          className="max-w-56 max-md:ml-13"
+        />
       )}
     </Row>
-  );
-}
-
-const NOBODY = "nobody here";
-
-function MentorChoice({
-  courseId,
-  username,
-  mentor,
-}: {
-  courseId: string;
-  username: string;
-  mentor: Course["mentor"];
-}) {
-  const refresh = useRefresh();
-  const { data: mentors } = api.staffCourses.mentors.useQuery({ courseId });
-  const give = api.staffCourses.giveMentors.useMutation({
-    onSuccess: () => {
-      toast.saved("mentor");
-      refresh();
-    },
-    onError: (error) => toast.failed("change the mentor", error),
-  });
-  const chosen = give.isPending
-    ? give.variables.groups[0]?.mentorUsername
-    : mentor?.username;
-  if (!mentors) return null;
-  return (
-    <Select
-      value={chosen ?? NOBODY}
-      disabled={give.isPending}
-      onValueChange={(value) =>
-        give.mutate({
-          courseId,
-          groups: [
-            {
-              mentorUsername: value === NOBODY ? null : value,
-              usernames: [username],
-            },
-          ],
-        })
-      }
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label="Mentor in this course"
-        className="bg-soft dark:bg-soft w-auto max-w-56 rounded-full border-transparent px-3.5 font-semibold max-md:ml-13"
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent align="end">
-        <SelectItem value={NOBODY}>No mentor</SelectItem>
-        {mentors.map(({ person }) => (
-          <SelectItem key={person.id} value={person.username}>
-            {person.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 

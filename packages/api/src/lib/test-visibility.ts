@@ -1,4 +1,5 @@
 import type { SubmissionTestRun } from "@tutly/db";
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 
 import type { SandpackTemplate } from "./template-policy";
 import {
@@ -122,7 +123,7 @@ export function isCheckedForStudents(
 
 /** A mentor who takes a course sees their own work as a student does. */
 export const isStudentView = ({ role, isOwnerOfSubmission }: Viewer) =>
-  isOwnerOfSubmission && role !== "INSTRUCTOR";
+  isOwnerOfSubmission && !runsCourses(role);
 
 /** `template` is only needed for runs that are not checked yet. */
 export function projectTestRunForViewer(
@@ -132,7 +133,7 @@ export function projectTestRunForViewer(
   template: SandpackTemplate | null = null,
 ): ProjectableRun {
   if (!isStudentView(viewer)) {
-    if (viewer.role === "INSTRUCTOR" || viewer.role === "MENTOR") return run;
+    if (worksWithStudents(viewer.role)) return run;
     return {
       ...run,
       outputSummary: { results: [], hidden: true },

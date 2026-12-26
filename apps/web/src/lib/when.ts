@@ -94,3 +94,7 @@ export function dueWords(due: Date, now = new Date()): Due {
     urgent: true,
   };
 }
+
+/** "Due today", "Due Tuesday", "Was due yesterday" */
+export const dueDay = (due: Date, now = new Date()) =>
+  `${due < now ? "Was due" : "Due"} ${dayName(due, now)}`;

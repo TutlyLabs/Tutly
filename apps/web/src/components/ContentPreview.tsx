@@ -30,6 +30,8 @@ interface ContentPreviewProps {
   jsonContent?: any;
   className?: string;
   hideAnchors?: boolean;
+  /** Without room around the text. */
+  plain?: boolean;
   fontSize?: "text-xs" | "text-sm" | "text-base" | "text-lg" | "text-xl";
 }
 
@@ -38,6 +40,7 @@ const ContentPreview = ({
   jsonContent,
   className,
   hideAnchors = true,
+  plain,
   fontSize,
 }: ContentPreviewProps) => {
   if (jsonContent && typeof jsonContent === "object") {
@@ -47,6 +50,7 @@ const ContentPreview = ({
           initialValue={jsonContent}
           onChange={() => {}}
           readonly={true}
+          plain={plain}
           height="auto"
         />
       </div>

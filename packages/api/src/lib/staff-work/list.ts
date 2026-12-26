@@ -8,7 +8,7 @@ import { toMarkByCourse } from "../marking";
 import { staffCourses } from "../staff-courses/read";
 import { readTestNames } from "../test-names";
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 /** Enrolments `e` of students the viewer looks after. */
 export const studentsOf = ({ role, username }: Viewer) => Prisma.sql`
