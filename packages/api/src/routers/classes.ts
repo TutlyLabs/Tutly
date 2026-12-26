@@ -15,6 +15,7 @@ import {
   storedChapters,
 } from "../lib/classroom/chapters";
 import { forgetPositions } from "../lib/classroom/save-progress";
+import { abilitiesOf } from "../lib/classroom/video";
 import { deleteClassWithAttendance } from "../lib/deletions";
 import { parseIndiaTime } from "../lib/india-time";
 import { isMeetingLink } from "../lib/meeting-link";
@@ -508,7 +509,11 @@ export const classesRouter = createTRPCRouter({
       const { timeStamps, ...video } = classDetails.video;
       return {
         ...classDetails,
-        video: { ...video, chapters: readChapters(timeStamps) },
+        video: {
+          ...video,
+          chapters: readChapters(timeStamps),
+          can: abilitiesOf(video),
+        },
       };
     }),
 });

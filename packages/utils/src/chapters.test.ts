@@ -4,6 +4,7 @@ import {
   chapterAt,
   chapterParts,
   chaptersAsText,
+  isSeen,
   parseChapters,
   tidyChapters,
 } from "./chapters";
@@ -104,5 +105,23 @@ describe("chapters in the player", () => {
     expect(chapterParts(chapters, 50)).toHaveLength(2);
     expect(chapterParts([], 50)).toEqual([{ from: 0, until: 50, title: null }]);
     expect(chapterParts(chapters, 0)).toEqual([]);
+  });
+
+  it("ticks a chapter once nearly all of it was watched", () => {
+    const part = { from: 100, until: 200 };
+    expect(isSeen(part, [[0, 195]])).toBe(true);
+    expect(
+      isSeen(part, [
+        [90, 150],
+        [140, 192],
+      ]),
+    ).toBe(true);
+    expect(
+      isSeen(part, [
+        [100, 150],
+        [100, 150],
+      ]),
+    ).toBe(false);
+    expect(isSeen(part, [])).toBe(false);
   });
 });
