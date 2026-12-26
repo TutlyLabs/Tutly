@@ -1,6 +1,8 @@
-import { Briefcase } from "lucide-react";
+import Link from "next/link";
+import { Briefcase, ChevronRight } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
+import { certificatePath } from "@/lib/work-path";
 import { Row, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 import { cn } from "@tutly/utils";
@@ -119,9 +121,22 @@ export function Courses({ page }: { page: Page }) {
             <Row
               key={number}
               lead={<SubjectLogo course={courseTitle} size={42} />}
-              title={courseTitle}
+              title={
+                <Link
+                  href={certificatePath(number)}
+                  className="underline-offset-4 group-hover/link:underline after:absolute after:inset-0"
+                >
+                  {courseTitle}
+                </Link>
+              }
               facts={inMonth(finishedAt)}
-            />
+              className="group/link relative"
+            >
+              <ChevronRight
+                className="text-muted-foreground size-4.5"
+                aria-hidden
+              />
+            </Row>
           ))}
         </Rows>
       </Section>

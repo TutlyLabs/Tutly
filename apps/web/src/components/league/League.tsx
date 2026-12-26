@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { BadgesPanel } from "@/components/badges/BadgesPanel";
 import { api } from "@/trpc/react";
 import { useFeatures } from "@/lib/use-feature";
 import { Button } from "@tutly/ui/button";
@@ -82,6 +83,7 @@ export function League() {
           {points.data && !(isRanked && data.points > 0) && (
             <WaysPanel ways={points.data.ways} />
           )}
+          {has("engagement.badges") && <BadgesPanel />}
           {boardCourse && <MentorGroups courseId={boardCourse} />}
           {boardCourse && <CourseTop courseId={boardCourse} />}
           <Button variant="secondary" onClick={() => setDialog("name")}>

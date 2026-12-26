@@ -69,8 +69,10 @@ export const copySourcesSchema = z.array(
   refSchema.extend({ assignments: z.number().int() }),
 );
 
-/** The same number as on every other page: the place in the course by date. */
-const numberedClassSchema = refSchema.extend({ number: z.number().int() });
+/** The same number as on every other page. A class can have none. */
+const numberedClassSchema = refSchema.extend({
+  number: z.number().int().nullable(),
+});
 
 export const copyOptionsSchema = z.object({
   from: refSchema,

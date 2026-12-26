@@ -12,6 +12,7 @@ import { LoadError } from "@tutly/ui/empty-state";
 import { toast } from "@tutly/ui/toast";
 
 import { markingHref, workWords } from "./HandInRow";
+import { MarkBar } from "./MarkBar";
 import { MarkPanel, type Draft } from "./MarkPanel";
 import { nextToMark } from "./next-to-mark";
 import { Queue } from "./Queue";
@@ -42,7 +43,7 @@ export default function MarkingScreen({
       hideHeader
       hideSidebar
       hideCrisp
-      className="overflow-hidden !p-0 max-md:overflow-y-auto"
+      className="overflow-hidden !p-0"
     >
       {data ? (
         data.items.length > 0 ? (
@@ -137,7 +138,11 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
     change(before.id, undefined);
     saving.current += 1;
     try {
-      await save.mutateAsync({ submissionId: before.id, score, words });
+      await save.mutateAsync({
+        submissionId: before.id,
+        score: score === before.own ? undefined : score,
+        words,
+      });
       return true;
     } catch (error) {
       put(before);
@@ -216,9 +221,18 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const panel = {
+    item,
+    draft,
+    sentences,
+    canSave,
+    hasNext: next !== undefined && next.id !== item.id,
+    onChange: (value: Draft) => change(item.id, value),
+    onSave: () => void saveAndGo(),
+  };
   const place = useMemo(() => workWords(work).join(", "), [work]);
   return (
-    <div className="flex flex-col md:h-full">
+    <div className="flex h-full flex-col">
       <header className="flex h-15 shrink-0 items-center gap-2 pr-3 pl-1.5 md:h-17 md:gap-4 md:px-5">
         <Link
           href={HOME}
@@ -256,18 +270,17 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
           />
         </div>
       </header>
-      <div className="min-h-0 flex-1 max-md:pb-3 md:grid md:grid-cols-[minmax(0,1fr)_21.5rem] md:gap-4 md:px-5 md:pb-5 lg:grid-cols-[14.75rem_minmax(0,1fr)_21.5rem]">
+      <div className="min-h-0 flex-1 max-md:flex max-md:flex-col md:grid md:grid-cols-[minmax(0,1fr)_21.5rem] md:gap-4 md:px-5 md:pb-5 lg:grid-cols-[14.75rem_minmax(0,1fr)_21.5rem]">
         <Queue items={items} current={item.id} onChoose={choose} />
         <Stage work={work} item={item} />
-        <MarkPanel
+        <aside
           key={item.id}
-          item={item}
-          draft={draft}
-          sentences={sentences}
-          onChange={(value) => change(item.id, value)}
-          onSave={() => void saveAndGo()}
-          hasNext={next !== undefined && next.id !== item.id}
-        />
+          aria-label="Mark"
+          className="bg-panel rounded-panel flex min-h-0 flex-col overflow-y-auto px-5 py-4.5 max-md:hidden"
+        >
+          <MarkPanel {...panel} />
+        </aside>
+        <MarkBar {...panel} />
       </div>
     </div>
   );
