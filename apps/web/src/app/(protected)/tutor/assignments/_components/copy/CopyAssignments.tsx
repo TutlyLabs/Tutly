@@ -7,6 +7,7 @@ import { Check, ChevronDown } from "lucide-react";
 
 import { useHeading } from "@/components/shell/heading";
 import { Tick } from "@/components/teach/Tick";
+import { ALL_WORK, copyWorkHref } from "@/components/teach/work-links";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { groupCourses, type CourseGroup } from "@/lib/batches";
 import { plural } from "@/lib/plural";
@@ -37,7 +38,6 @@ import { cn } from "@tutly/utils";
 import { classTitle } from "@tutly/utils/titles";
 
 import { ListSkeleton, TableSkeleton } from "../list/ListSkeleton";
-import { HOME, copyHref } from "../list/StaffAssignments";
 import {
   copiesOf,
   isThere,
@@ -121,7 +121,7 @@ function WithSources({
   const source = sorted.find(({ id }) => id === from) ?? sorted[0];
   useHeading(
     source ? `Copy from ${nameOf(source)}` : "Copy",
-    `${HOME}?course=${into[0]}`,
+    `${ALL_WORK}?course=${into[0]}`,
   );
   const options = api.attachments.getCopyOptions.useQuery(
     { fromCourseId: source?.id ?? "", intoCourseIds: into },
@@ -142,7 +142,7 @@ function WithSources({
   const tabs = near.includes(source) ? near : [...near.slice(0, -1), source];
   const rest = sorted.filter((one) => !tabs.includes(one));
   const open = (id: string, target = into) =>
-    router.replace(copyHref(target.join(","), id), { scroll: false });
+    router.replace(copyWorkHref(target.join(","), id), { scroll: false });
 
   return (
     <div className="mx-auto max-w-[73.5rem]">
@@ -486,10 +486,10 @@ function Summary({
       const place = into.length > 1 ? label.toLowerCase() : label;
       toast.done(
         `${count === 1 ? "1 assignment is" : `${count} assignments are`} in ${place} now`,
-        { detail: "Students see them", undo },
+        { detail: count === 1 ? "Students see it" : "Students see them", undo },
       );
       reload();
-      router.push(`${HOME}?course=${into[0]!.id}`);
+      router.push(`${ALL_WORK}?course=${into[0]!.id}`);
     } catch (error) {
       toast.failed("copy the assignments", error);
     }

@@ -20,6 +20,8 @@ const STASH_PATHS = [
   "src/app/u",
   "src/app/t",
   "src/app/certificate",
+  // Only the server draws with them.
+  "public/fonts",
 ];
 
 const moves = [];

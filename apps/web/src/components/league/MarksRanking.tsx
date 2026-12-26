@@ -34,45 +34,6 @@ const toRanked = (entry: Entry, username: string): Ranked => ({
   isMe: entry.username === username,
 });
 
-/** The marks of a mentor's group, for its students. */
-export function GroupMarks({ username }: { username: string }) {
-  const filters = api.leaderboard.getFilters.useQuery();
-  const { course, picker } = useCourse(filters.data);
-  const [page, setPage] = useState(1);
-  const ranking = api.leaderboard.getGroupRanking.useQuery(
-    { courseId: course?.id ?? "", page, limit: PAGE },
-    { enabled: !!course, placeholderData: keepPreviousData },
-  );
-  if (filters.isError || ranking.isError)
-    return <LoadError onRetry={() => void filters.refetch()} />;
-  if (filters.data && !course) return <NoCourse />;
-  return (
-    <div className="max-w-[52rem]">
-      {picker}
-      <p className="text-muted-foreground mb-4">
-        All marks of the students who share your mentor, added up.
-      </p>
-      <Marks
-        data={ranking.data}
-        username={username}
-        page={page}
-        onPage={setPage}
-        empty={
-          ranking.data && !ranking.data.mentorUsername
-            ? {
-                title: "No group yet",
-                text: "You see one here as soon as you have a mentor.",
-              }
-            : {
-                title: "Nothing is marked yet",
-                text: "The first marks of your group show here.",
-              }
-        }
-      />
-    </div>
-  );
-}
-
 const EVERYONE = "all";
 
 /** The marks of a whole course or of one mentor's students, for staff. */

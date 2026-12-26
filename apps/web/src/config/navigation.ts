@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
   BookOpen,
   Bookmark,
   Building2,
@@ -11,8 +10,8 @@ import {
   CodeXml,
   Download,
   Film,
+  Folder,
   Globe,
-  HardDrive,
   House,
   KeyRound,
   ListChecks,
@@ -93,7 +92,8 @@ const NOTES = link("Notes", "/notes", NotebookPen, {
 const BOOKMARKS = link("Bookmarks", "/bookmarks", Bookmark, {
   all: [{ bookmark: ["list"] }],
 });
-const DRIVE = link("Drive", "/drive", HardDrive, { all: [{ file: ["list"] }] });
+// "Drive" beside a recording means the one of Google.
+const FILES = link("Files", "/drive", Folder, { all: [{ file: ["list"] }] });
 const DOWNLOADS: GatedLink = {
   ...link("Downloads", "/downloads", Download, { all: [{ file: ["list"] }] }),
   phoneOnly: true,
@@ -127,7 +127,7 @@ const LEARNER_NAV: GatedGroup[] = [
     title: "Practice",
     links: [
       PLAYGROUNDS,
-      link("Leaderboard", "/leaderboard", Trophy, {
+      link("League", "/leaderboard", Trophy, {
         all: [{ leaderboard: ["read"] }],
         none: STAFF,
       }),
@@ -138,7 +138,7 @@ const LEARNER_NAV: GatedGroup[] = [
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, BOOKMARKS, DRIVE, DOWNLOADS],
+    links: [COMMUNITY, NOTES, BOOKMARKS, FILES, DOWNLOADS],
   },
 ];
 
@@ -167,36 +167,47 @@ const STAFF_NAV: GatedGroup[] = [
       link("Reports", "/tutor/report", ChartColumn, {
         all: [{ report: ["read"] }],
       }),
-      link("Leaderboard", "/tutor/leaderboard", Trophy, {
+      link("League", "/tutor/leaderboard", Trophy, {
         all: [{ leaderboard: ["read"] }, { submission: ["list"] }],
-      }),
-      // Mentors can list videos, but this page exists to re-render them.
-      link("Video runs", "/tutor/video-runs", Film, {
-        all: [{ video: ["retry"] }],
       }),
     ],
   },
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, BOOKMARKS, PLAYGROUNDS, DRIVE, DOWNLOADS],
+    links: [COMMUNITY, NOTES, FILES, DOWNLOADS],
   },
   {
     id: "people",
     title: "People",
     folded: true,
     links: [
-      link("Users", "/tutor/manage-users", UsersRound, {
-        all: [{ user: ["list"] }],
-      }),
-      link("Activity", "/tutor/activity", Activity, {
-        all: [{ user: ["list"] }],
-      }),
-      link("API keys", "/tutor/api-keys", KeyRound, {
-        all: [{ apiKey: ["list"] }],
+      link("Everybody", "/tutor/manage-users", UsersRound, {
+        all: [{ user: ["create"] }],
       }),
     ],
   },
+  {
+    // What most staff open rarely or never.
+    id: "other",
+    title: "Other",
+    folded: true,
+    links: [
+      BOOKMARKS,
+      PLAYGROUNDS,
+      // Mentors can list videos, but this page exists to re-render them.
+      link("Uploaded videos", "/tutor/video-runs", Film, {
+        all: [{ video: ["retry"] }],
+      }),
+    ],
+  },
+];
+
+/** Stands in the menu of the account. */
+const ACCOUNT_LINKS: GatedLink[] = [
+  link("API keys", "/tutor/api-keys", KeyRound, {
+    all: [{ apiKey: ["list"] }],
+  }),
 ];
 
 const CONSOLE_NAV: GatedGroup[] = [
@@ -233,18 +244,29 @@ export interface NavFlags {
   course?: boolean;
   /** On for a student who is signed in themselves: a plan is private. */
   plan?: boolean;
-  /** Weekly leagues are on in a course of this person. */
+  /** On in a course of this person. Nothing else ranks people. */
   league?: boolean;
 }
 
-const RANKINGS = new Set(["/leaderboard", "/tutor/leaderboard"]);
+const LEAGUE = new Set(["/leaderboard", "/tutor/leaderboard"]);
+
+const contextOf = (role: Role): PermissionContext => ({
+  role,
+  isAdmin: false,
+  adminForCourseIds: [],
+});
+
+export function getAccountLinks(role: Role): NavLink[] {
+  const ctx = contextOf(role);
+  // The console has no pages of a college.
+  if (can(ctx, IS_CONSOLE)) return [];
+  return ACCOUNT_LINKS.filter((link) => can(ctx, link.permission)).map(
+    ({ permission: _permission, ...link }) => link,
+  );
+}
 
 export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
-  const ctx: PermissionContext = {
-    role,
-    isAdmin: false,
-    adminForCourseIds: [],
-  };
+  const ctx = contextOf(role);
   const source = can(ctx, IS_CONSOLE)
     ? CONSOLE_NAV
     : can(ctx, IS_STAFF)
@@ -259,16 +281,13 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
       .filter((link) => link !== ASSIGNMENTS || (flags.course ?? true))
       .filter((link) => link !== TRACKERS || (flags.plan ?? false))
       .filter((link) => !ABOUT_CODE.includes(link) || (flags.code ?? true))
-      .map(({ permission: _permission, ...link }) =>
-        flags.league && RANKINGS.has(link.url)
-          ? { ...link, title: "League" }
-          : link,
-      ),
+      .filter((link) => !LEAGUE.has(link.url) || flags.league)
+      .map(({ permission: _permission, ...link }) => link),
   }));
 
   const extras: NavLink[] = [
     ...(flags.assistant
-      ? [{ title: "AI assistant", url: "/ai", icon: Sparkles }]
+      ? [{ title: "Assistant", url: "/ai", icon: Sparkles }]
       : []),
     ...(flags.integrations
       ? [{ title: "Integrations", url: "/integrations", icon: Plug }]
@@ -281,6 +300,8 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
   return groups.filter((group) => group.links.length > 0);
 }
 
+const TABS = 4;
+/** The first ones that are in the menu. */
 const TAB_URLS = {
   learner: [
     "/dashboard",
@@ -288,6 +309,7 @@ const TAB_URLS = {
     "/assignments",
     "/trackers",
     "/leaderboard",
+    "/community",
   ],
   staff: [
     "/dashboard",
@@ -304,7 +326,7 @@ export function getTabs(groups: NavGroup[]): NavLink[] {
   const picked = TAB_URLS[staff ? "staff" : "learner"].flatMap(
     (url) => links.find((item) => item.url === url) ?? [],
   );
-  return picked.length > 0 ? picked : links.slice(0, 4);
+  return (picked.length > 0 ? picked : links).slice(0, TABS);
 }
 
 /** The most specific link wins, so a child page never lights up its parent. */
@@ -312,10 +334,14 @@ export function activeLink(
   groups: NavGroup[],
   pathname: string,
 ): NavLink | undefined {
-  return groups
-    .flatMap((group) => group.links)
+  const links = groups.flatMap((group) => group.links);
+  const [closest] = links
     .filter(({ url }) => pathname === url || pathname.startsWith(`${url}/`))
-    .sort((a, b) => b.url.length - a.url.length)[0];
+    .sort((a, b) => b.url.length - a.url.length);
+  // Staff open one assignment at the same address as students.
+  return closest || !pathname.startsWith("/assignments/")
+    ? closest
+    : links.find(({ url }) => url === "/tutor/assignments");
 }
 
 const OUTSIDE_THE_MENU: Record<string, string> = {
