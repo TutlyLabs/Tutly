@@ -76,7 +76,10 @@ export default function TodayPage() {
     toggle,
     showCourse: courses.size > 1,
     isBack: work?.isBack,
-    running: timer?.session,
+    running:
+      timer?.phase === "RUNS" || timer?.phase === "PAUSED"
+        ? timer.session
+        : undefined,
   };
   const isWaiting = !isOffline && (!isReady || (!work && !isFailed));
   // One's own rows are there at once, the rest follows.

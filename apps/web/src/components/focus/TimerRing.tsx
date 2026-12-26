@@ -39,7 +39,12 @@ export function TimerRing({
       >
         <circle
           {...circle}
-          className="stroke-[color-mix(in_srgb,var(--muted-foreground)_16%,var(--panel))]"
+          className={
+            // On a grey pill the usual track cannot be seen.
+            size < 50
+              ? "stroke-[color-mix(in_srgb,var(--muted-foreground)_28%,var(--soft))]"
+              : "stroke-(--track)"
+          }
         />
         {share > 0 && (
           <circle
