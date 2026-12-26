@@ -72,7 +72,11 @@ function table(rows: Row[], related: (row: Row) => Row) {
 }
 
 /** Just enough Prisma for better-auth's adapter to run without a database. */
-export function createMemoryDb(seed: { user: Row[]; account?: Row[] }) {
+export function createMemoryDb(seed: {
+  user: Row[];
+  account?: Row[];
+  organizationDomain?: Row[];
+}) {
   const rows: Record<string, Row[]> = {
     user: seed.user.map((user) => ({
       organization: null,
@@ -89,6 +93,7 @@ export function createMemoryDb(seed: { user: Row[]; account?: Row[] }) {
     account: [...(seed.account ?? [])],
     session: [],
     verification: [],
+    organizationDomain: [...(seed.organizationDomain ?? [])],
   };
   const withUser = (row: Row) => ({
     ...row,
@@ -106,6 +111,7 @@ export function createMemoryDb(seed: { user: Row[]; account?: Row[] }) {
       account: table(rows.account!, withUser),
       session: table(rows.session!, withUser),
       verification: table(rows.verification!, same),
+      organizationDomain: table(rows.organizationDomain!, same),
     } as unknown as Db,
   };
 }

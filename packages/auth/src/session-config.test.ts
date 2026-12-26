@@ -42,19 +42,19 @@ describe("trusted origins", () => {
     const headers = new Headers();
     if (origin) headers.set("origin", origin);
     const fn = buildAuth(() => ["https://learn.tutly.in"]).options
-      .trustedOrigins as (request?: Request) => string[];
+      .trustedOrigins as (request?: Request) => Promise<string[]>;
     return fn(new Request("http://localhost:3000", { headers }));
   };
 
-  it("keeps the app and native origins", () => {
-    const list = origins(null);
+  it("keeps the app and native origins", async () => {
+    const list = await origins(null);
     expect(list).toContain("https://learn.tutly.in");
     expect(list).toContain("tutly://");
     expect(list).toContain("capacitor://localhost");
   });
 
-  it("never trusts an origin from the request", () => {
+  it("never trusts an origin from the request", async () => {
     const evil = "https://evil.vercel.app";
-    expect(origins(evil)).not.toContain(evil);
+    expect(await origins(evil)).not.toContain(evil);
   });
 });

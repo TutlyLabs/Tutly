@@ -23,8 +23,9 @@ import {
   DISABLED_ADMIN_PATHS,
 } from "./admin-policy";
 import { CLIENT_IP_HEADER } from "./client-ip";
-import { hashPassword, verifyPassword } from "./password";
+import { collegeOrigin } from "./college-address";
 import { ownSessionOnly } from "./own-session";
+import { hashPassword, verifyPassword } from "./password";
 import { upgradePasswordHash } from "./password-upgrade";
 import { ac } from "./permissions";
 import { accountRateLimit, addressRateLimit } from "./rate-limit";
@@ -300,9 +301,13 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         );
       }),
     },
-    trustedOrigins: (request) => [
+    trustedOrigins: async (request) => [
       ...(opts.trustedOrigins?.(request) ?? []),
       ...NATIVE_TRUSTED_ORIGINS,
+      ...(await collegeOrigin(opts.db, request, {
+        baseURL: opts.baseURL,
+        isSecure: opts.useSecureCookies,
+      })),
     ],
   });
 }
