@@ -174,9 +174,15 @@ function Tests({
   const byId = new Map(
     run?.result.results.map((result) => [result.id, result]),
   );
-  const failed = examples.find(
-    ({ id }) => byId.has(id) && byId.get(id)?.outcome !== "PASSED",
-  );
+  const failed = examples.find(({ id }) => {
+    const outcome = byId.get(id)?.outcome;
+    return outcome && outcome !== "PASSED" && outcome !== "RAN";
+  });
+  /** `null` while it has not run, or when nothing was compared. */
+  const isPassed = (id: string) => {
+    const outcome = byId.get(id)?.outcome;
+    return outcome && outcome !== "RAN" ? outcome === "PASSED" : null;
+  };
   const [chosen, setChosen] = useState((failed ?? examples[0])?.id);
   const example = examples.find(({ id }) => id === chosen);
   if (!example) return null;
@@ -199,7 +205,7 @@ function Tests({
           tests={examples.map(({ id }, index) => ({
             id,
             label: isSmall ? String(index + 1) : `Test ${index + 1}`,
-            isPassed: byId.has(id) ? byId.get(id)?.outcome === "PASSED" : null,
+            isPassed: isPassed(id),
           }))}
         />
       )}
@@ -441,6 +447,7 @@ function OwnInput({
 
 export function ExerciseResult({
   exercise,
+  isInTest,
   run,
   handIn,
   isHandIn,
@@ -452,6 +459,8 @@ export function ExerciseResult({
   onNext,
 }: {
   exercise: OpenedExercise;
+  /** What is saved at the end counts there, nobody hands in. */
+  isInTest: boolean;
   run: Run;
   handIn: Pick<
     ReturnType<typeof useHandIn>,
@@ -593,7 +602,34 @@ export function ExerciseResult({
       </>
     );
 
+  const later = `${exercise.hiddenTests} more ${exercise.hiddenTests === 1 ? "test runs" : "tests run"}`;
   const total = exercise.examples.length;
+  if (done && exercise.results === "none") {
+    const at = done.result.results.findIndex(
+      ({ outcome }) => outcome !== "RAN",
+    );
+    const stopped = done.result.results[at];
+    return (
+      <>
+        <Head
+          title={
+            stopped
+              ? total === 1
+                ? `It ${OUTCOMES[stopped.outcome]}`
+                : `Test ${at + 1} ${OUTCOMES[stopped.outcome]}`
+              : "It ran"
+          }
+          aside={time}
+        >
+          {tabs}
+        </Head>
+        <p className="text-muted-foreground mb-3">
+          How many tests pass is shown after the test.
+        </p>
+        <Tests key={at} exercise={exercise} run={done} />
+      </>
+    );
+  }
   const passed =
     done?.result.results.filter(({ outcome }) => outcome === "PASSED").length ??
     0;
@@ -603,12 +639,17 @@ export function ExerciseResult({
         <Head title={passWords(passed, total)} aside={time}>
           {tabs}
         </Head>
-        <Good of={done.result} title="Ready to hand in">
+        <Good
+          of={done.result}
+          title={isInTest ? "These tests pass" : "Ready to hand in"}
+        >
           {exercise.hiddenTests > 0 &&
-            `${exercise.hiddenTests} more ${exercise.hiddenTests === 1 ? "test runs" : "tests run"} then. `}
-          {exercise.maxAttempts === null
-            ? "You can hand in as often as you like."
-            : attemptsLeft(exercise)}
+            `${later} ${isInTest ? "when the test ends" : "then"}. `}
+          {isInTest
+            ? "What stands in the editor at the end counts."
+            : exercise.maxAttempts === null
+              ? "You can hand in as often as you like."
+              : attemptsLeft(exercise)}
         </Good>
       </>
     );
@@ -628,7 +669,9 @@ export function ExerciseResult({
       </Head>
       {total === 0 ? (
         <Says title="Try it with your own input">
-          Handing in runs the {exercise.hiddenTests} hidden tests.
+          {isInTest
+            ? `The ${exercise.hiddenTests} hidden tests run when the test ends.`
+            : `Handing in runs the ${exercise.hiddenTests} hidden tests.`}
         </Says>
       ) : (
         <Tests
