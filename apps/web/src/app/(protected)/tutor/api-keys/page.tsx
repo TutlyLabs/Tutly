@@ -3,7 +3,7 @@
 import { hasPermission } from "@tutly/auth/access-control";
 import type { Role } from "@tutly/db/browser";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
-import NoDataFound from "@/components/NoDataFound";
+import { NotForYou } from "@/components/states/NotForYou";
 import PageLoader from "@/components/loader/PageLoader";
 
 import ApiKeys from "./_components/ApiKeys";
@@ -17,7 +17,7 @@ export default function ApiKeysPage() {
 
   if (isPending || !user) return <PageLoader />;
   if (!hasPermission(user.role as Role, { apiKey: ["create"] })) {
-    return <NoDataFound message="Not found" />;
+    return <NotForYou />;
   }
 
   return <ApiKeys />;

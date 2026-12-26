@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
 import { Navigate } from "@/components/auth/Navigate";
-import NoDataFound from "@/components/NoDataFound";
+import { NotForYou } from "@/components/states/NotForYou";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { useLook } from "@/lib/use-look";
@@ -29,6 +29,6 @@ export default function ManageCoursePage() {
   if (look === "new" && user.role !== "STUDENT") {
     return <PeoplePage courseId={id} />;
   }
-  if (!runsCourses(user.role)) return <NoDataFound message="Not found" />;
+  if (!runsCourses(user.role)) return <NotForYou />;
   return <CourseManageClient courseId={id} currentUser={user} />;
 }

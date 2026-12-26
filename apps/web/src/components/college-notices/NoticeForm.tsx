@@ -7,13 +7,13 @@ import { FileText, Paperclip, X } from "lucide-react";
 
 import { peopleWords } from "@/components/chat/chats";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { useFileUpload } from "@/components/useFileUpload";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 import { FileType } from "@tutly/db/browser";
 import { Button } from "@tutly/ui/button";
-import { LoadError } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
 import { Facts, Panel } from "@tutly/ui/panel";
@@ -55,7 +55,7 @@ export function NoticePage({ noticeId }: { noticeId: string | null }) {
         {noticeId ? "Change the notice" : "New notice"}
       </h1>
       {failed && !isReady ? (
-        <LoadError onRetry={() => void failed.refetch()} />
+        <PageError error={failed.error} onRetry={() => void failed.refetch()} />
       ) : isReady ? (
         <NoticeForm options={options.data} existing={existing.data} />
       ) : (

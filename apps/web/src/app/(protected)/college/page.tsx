@@ -6,7 +6,7 @@ import { hasPermission } from "@tutly/auth/access-control";
 import { TabRow } from "@tutly/ui/tab-row";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
-import NoDataFound from "@/components/NoDataFound";
+import { NotForYou } from "@/components/states/NotForYou";
 import { api } from "@/trpc/react";
 import { CollegeForm } from "./_components/CollegeForm";
 import { Features } from "./_components/Features";
@@ -34,7 +34,7 @@ export default function CollegeSettingsPage() {
   });
   const [tab, setTab] = useState<Tab>("college");
 
-  if (user && !isAllowed) return <NoDataFound message="Not found" />;
+  if (user && !isAllowed) return <NotForYou />;
   return (
     <div className="mx-auto max-w-[73.5rem]">
       <TabRow

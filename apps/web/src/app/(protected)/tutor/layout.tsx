@@ -2,7 +2,7 @@
 
 import { worksWithStudents } from "@tutly/auth/roles";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
-import NoDataFound from "@/components/NoDataFound";
+import { NotForYou } from "@/components/states/NotForYou";
 import PageLoader from "@/components/loader/PageLoader";
 
 export default function TutorLayout({
@@ -12,6 +12,6 @@ export default function TutorLayout({
 }) {
   const { user, isPending } = useAuthSession();
   if (isPending || !user) return <PageLoader />;
-  if (!worksWithStudents(user.role)) return <NoDataFound message="Not found" />;
+  if (!worksWithStudents(user.role)) return <NotForYou />;
   return <div>{children}</div>;
 }
