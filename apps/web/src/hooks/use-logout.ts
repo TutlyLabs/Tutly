@@ -8,6 +8,7 @@ import { authClient } from "@/server/auth/client";
 import { clearBearerToken } from "@/lib/bearer-token";
 import { setBiometricLockEnabled } from "@/lib/biometric";
 import { resetCrispSession } from "@/components/Crisp";
+import { leavePlan } from "@/lib/planner/PlannerProvider";
 import { pushToken } from "@/lib/push-token";
 import { api } from "@/trpc/react";
 
@@ -19,6 +20,7 @@ export function useLogout() {
   });
 
   return useCallback(async () => {
+    await leavePlan();
     const token = pushToken.get();
     if (token) {
       await unregister({ token }).catch(() => undefined);
