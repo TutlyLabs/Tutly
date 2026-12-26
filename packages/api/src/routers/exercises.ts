@@ -23,6 +23,7 @@ import {
   openResults,
   readSimilar,
 } from "../lib/exercises/how-it-went";
+import { readPractice } from "../lib/exercises/practice";
 import {
   countOutdated,
   readRecheck,
@@ -137,6 +138,11 @@ export const exercisesRouter = createTRPCRouter({
       attempts: attempts.map((run) => showAttempt(run, access.results)),
     };
   }),
+
+  /** Everything a teacher has put there to practise, by topic. */
+  practice: protectedProcedure.query(({ ctx }) =>
+    readPractice(ctx.db, ctx.session.user),
+  ),
 
   /** For the line above the exercise. A test has a line of its own. */
   around: protectedProcedure
@@ -364,7 +370,7 @@ export const exercisesRouter = createTRPCRouter({
           }),
         { timeout: 30_000 },
       );
-      if (!input.id)
+      if (!input.id && !input.isOnlyPractice)
         announce(ctx.db, {
           type: "ASSIGNMENT_CREATED",
           objectId: saved.id,

@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye } from "lucide-react";
+import { useId } from "react";
 
 import { groupCourses } from "@/lib/batches";
 import { DUE_CHOICES, indiaDay } from "@/lib/due-date";
@@ -12,7 +13,13 @@ import { Switch } from "@tutly/ui/switch";
 import { LANGUAGES } from "@tutly/utils/code-run";
 import { classTitle } from "@tutly/utils/titles";
 
-import { type Form, languagesOf, PROGRAM_LANGUAGES } from "../_lib/form";
+import {
+  type Form,
+  languagesOf,
+  LEVELS,
+  PROGRAM_LANGUAGES,
+  type Use,
+} from "../_lib/form";
 import { Choice } from "./Choice";
 
 const NO_CLASS = "none";
@@ -27,6 +34,44 @@ export function useOtherBatches(courseId: string) {
 }
 
 const HAND_INS = [1, 3, 5, 10];
+
+const USES: { value: Use; label: string }[] = [
+  { value: "ASSIGNMENT", label: "An assignment" },
+  { value: "BOTH", label: "Assignment and practice" },
+  { value: "PRACTICE", label: "Only practice" },
+];
+
+/** A topic that is there already, or a new one. */
+function TopicField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const { data } = api.exercises.practice.useQuery();
+  const known = [
+    ...new Set((data?.exercises ?? []).flatMap(({ topics }) => topics)),
+  ];
+  return (
+    <>
+      <input
+        aria-label="Topic"
+        list={id}
+        value={value}
+        placeholder="For example Lists"
+        onChange={({ target }) => onChange(target.value)}
+        className="placeholder:text-muted-foreground w-40 bg-transparent text-right font-semibold outline-none placeholder:font-normal focus-visible:underline max-md:text-base"
+      />
+      <datalist id={id}>
+        {known.map((topic) => (
+          <option key={topic} value={topic} />
+        ))}
+      </datalist>
+    </>
+  );
+}
 
 function dueChoices(dueDay: string) {
   const today = new Date();
@@ -53,6 +98,7 @@ export function SidePanel({
   form,
   onChange,
   isNew,
+  mayLeaveMarks,
   also,
   onAlso,
   missing,
@@ -63,6 +109,8 @@ export function SidePanel({
   form: Form;
   onChange: (changes: Partial<Form>) => void;
   isNew: boolean;
+  /** Not once somebody has handed it in for marks. */
+  mayLeaveMarks: boolean;
   /** Also into the other batches. */
   also: boolean;
   onAlso: (also: boolean) => void;
@@ -80,6 +128,7 @@ export function SidePanel({
   const others = useOtherBatches(form.courseId);
   const languages = languagesOf(form);
   const classes = page.data?.classList ?? [];
+  const isOnlyPractice = form.use === "PRACTICE";
   return (
     <Panel title="Where and how" className="lg:sticky lg:top-0">
       <Facts
@@ -101,6 +150,47 @@ export function SidePanel({
             ),
           },
           {
+            name: "Use it as",
+            value: (
+              <Choice
+                isPlain
+                label="Use it as"
+                value={form.use}
+                options={USES.filter(
+                  ({ value }) => value !== "PRACTICE" || mayLeaveMarks,
+                )}
+                onChange={(use) => onChange({ use })}
+              />
+            ),
+          },
+          ...(form.use === "ASSIGNMENT"
+            ? []
+            : [
+                {
+                  name: "Topic",
+                  value: (
+                    <TopicField
+                      value={form.topics}
+                      onChange={(topics) => onChange({ topics })}
+                    />
+                  ),
+                },
+                {
+                  name: "Level",
+                  value: (
+                    <Choice
+                      isPlain
+                      label="Level"
+                      value={form.difficulty ?? "NONE"}
+                      options={LEVELS}
+                      onChange={(next) =>
+                        onChange({ difficulty: next === "NONE" ? null : next })
+                      }
+                    />
+                  ),
+                },
+              ]),
+          !isOnlyPractice && {
             name: "Class",
             value: (
               <Choice
@@ -129,7 +219,7 @@ export function SidePanel({
                   ? `${languages.length} languages`
                   : languages.map((id) => LANGUAGES[id].name).join(", "),
           },
-          {
+          !isOnlyPractice && {
             name: "Hand in",
             value: (
               <Choice
@@ -151,7 +241,7 @@ export function SidePanel({
               />
             ),
           },
-          {
+          !isOnlyPractice && {
             name: "Due",
             value: (
               <Choice
@@ -163,7 +253,7 @@ export function SidePanel({
               />
             ),
           },
-        ]}
+        ].filter((item) => item !== false)}
       />
       {isNew && others.length > 0 && (
         <label className="mt-1 flex cursor-pointer items-center justify-between gap-3 py-1.5 text-[0.90625rem] font-semibold">
@@ -194,7 +284,12 @@ export function SidePanel({
         role="status"
         className="text-muted-foreground text-small mt-3 text-center"
       >
-        {missing ?? (isNew ? "Students see it at once." : "")}
+        {missing ??
+          (!isNew
+            ? ""
+            : isOnlyPractice
+              ? "Students find it under Practice."
+              : "Students see it at once.")}
       </p>
     </Panel>
   );

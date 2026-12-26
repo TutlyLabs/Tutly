@@ -35,6 +35,7 @@ export async function loadExercise(db: Reader, id: string) {
       maxSubmissions: true,
       courseId: true,
       classId: true,
+      attachmentType: true,
       workspaceConfig: { select: { exercise: true } },
       testCases: {
         select: { id: true, visibility: true, points: true, metadata: true },
@@ -42,7 +43,13 @@ export async function loadExercise(db: Reader, id: string) {
     },
   });
   if (!row) throw notFound();
-  const { workspaceConfig, testCases, maxSubmissions, ...about } = row;
+  const {
+    workspaceConfig,
+    testCases,
+    maxSubmissions,
+    attachmentType,
+    ...about
+  } = row;
   const exercise = exerciseSchema.safeParse(workspaceConfig?.exercise);
   if (!exercise.success) throw notFound();
 
@@ -65,6 +72,7 @@ export async function loadExercise(db: Reader, id: string) {
   return {
     ...about,
     maxAttempts: maxSubmissions,
+    isOnlyPractice: attachmentType === "PRACTICE",
     exercise: exercise.data,
     tests,
   };
@@ -114,20 +122,36 @@ async function saveTests(
 /** Whoever calls this has checked that the user may write to the course. */
 export async function saveExercise(
   tx: Transaction,
-  { id, tests, exercise, maxAttempts, detailsJson, ...about }: SaveExercise,
+  {
+    id,
+    tests,
+    exercise,
+    maxAttempts,
+    detailsJson,
+    isOnlyPractice,
+    ...about
+  }: SaveExercise,
 ) {
   const data = {
     ...about,
     detailsJson: (detailsJson ?? Prisma.DbNull) as Prisma.InputJsonValue,
     maxSubmissions: maxAttempts,
-    attachmentType: "ASSIGNMENT" as const,
+    attachmentType: isOnlyPractice
+      ? ("PRACTICE" as const)
+      : ("ASSIGNMENT" as const),
     submissionMode: "CODE" as const,
   };
-  const recheck = id ? await recheckAfter(tx, id, { exercise, tests }) : null;
+  const stored = {
+    ...exercise,
+    isPractice: exercise.isPractice || isOnlyPractice,
+  };
+  const recheck = id
+    ? await recheckAfter(tx, id, { exercise, tests, isOnlyPractice })
+    : null;
   const saved = id
     ? await tx.attachment.update({ where: { id }, data })
     : await tx.attachment.create({ data });
-  await writeConfig(tx, saved.id, exercise, recheck);
+  await writeConfig(tx, saved.id, stored, recheck);
   await saveTests(tx, saved.id, tests);
   return saved;
 }
@@ -136,7 +160,7 @@ export async function saveExercise(
 async function recheckAfter(
   tx: Transaction,
   id: string,
-  changed: Pick<SaveExercise, "exercise" | "tests">,
+  changed: Pick<SaveExercise, "exercise" | "tests" | "isOnlyPractice">,
 ): Promise<Recheck> {
   const [before, recheck, handIns] = await Promise.all([
     loadExercise(tx, id),
@@ -145,6 +169,12 @@ async function recheckAfter(
       where: { assignmentId: id, trigger: HAND_IN },
     }),
   ]);
+  if (handIns > 0 && changed.isOnlyPractice && !before.isOnlyPractice)
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message:
+        "Students have handed this in, so it stays an assignment. It can be there for practice as well.",
+    });
   return handIns > 0 && changesResults(before, changed)
     ? { testsChangedAt: new Date(), runAgainAt: null }
     : recheck;
@@ -175,17 +205,15 @@ export async function copyExercise(
   /** Where the copy belongs. */
   target: Partial<Prisma.AttachmentUncheckedCreateInput>,
 ): Promise<{ id: string }> {
-  const { tests, exercise, maxAttempts, ...about } = await loadExercise(
-    tx,
-    exerciseId,
-  );
+  const { tests, exercise, maxAttempts, isOnlyPractice, ...about } =
+    await loadExercise(tx, exerciseId);
   const copy = await tx.attachment.create({
     data: {
       ...about,
       id: undefined,
       detailsJson: about.detailsJson ?? Prisma.DbNull,
       maxSubmissions: maxAttempts,
-      attachmentType: "ASSIGNMENT",
+      attachmentType: isOnlyPractice ? "PRACTICE" : "ASSIGNMENT",
       submissionMode: "CODE",
       courseId: null,
       classId: null,
@@ -215,7 +243,7 @@ export async function listOwnExercises(
   const rows = await db.attachment.findMany({
     where: {
       submissionMode: "CODE",
-      attachmentType: "ASSIGNMENT",
+      attachmentType: { in: ["ASSIGNMENT", "PRACTICE"] },
       partOfId: null,
       course: {
         OR: [

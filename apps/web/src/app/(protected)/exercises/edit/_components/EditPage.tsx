@@ -27,6 +27,7 @@ import {
   fromStored,
   type Kind,
   newTest,
+  placeOf,
   PROGRAM_LANGUAGES,
   readInput,
   type TestRow,
@@ -66,7 +67,7 @@ export default function EditPage({
     { enabled: id !== null, refetchOnWindowFocus: false, staleTime: 0 },
   );
   const courses = api.staffCourses.list.useQuery();
-  useHeading(id ? "Edit exercise" : "New exercise", "/assignments");
+  useHeading(id ? "Edit exercise" : "New exercise", "/tutor/assignments");
   const failed = id ? stored : courses;
   if (failed.isError)
     return <LoadError onRetry={() => void failed.refetch()} />;
@@ -108,7 +109,11 @@ function Editor({
     const start = before ?? emptyForm(courseId, classId);
     // Where it goes was just chosen, the rest was begun earlier.
     return begun
-      ? { ...begun, ...(isNew && { courseId, ...(classId && { classId }) }) }
+      ? {
+          ...start,
+          ...begun,
+          ...(isNew && { courseId, ...(classId && { classId }) }),
+        }
       : start;
   });
   const [round, setRound] = useState(0);
@@ -428,6 +433,7 @@ function Editor({
           form={form}
           onChange={change}
           isNew={isNew}
+          mayLeaveMarks={!stored?.handedIn || stored.isOnlyPractice}
           also={also}
           onAlso={setAlso}
           missing={missing}
@@ -594,21 +600,25 @@ function useSave({
         });
         return;
       }
-      const { id: saved } = await store.mutateAsync({
-        ...(id && { id }),
+      const input = {
         courseId: form.courseId,
-        classId: form.classId,
         title: form.title,
         ...build(),
-        dueDate: form.dueDay ? new Date(form.dueDay) : null,
-        maxAttempts: form.maxAttempts,
+        ...placeOf(form),
         exercise: toExercise(form),
+      };
+      const { id: saved } = await store.mutateAsync({
+        ...(id && { id }),
+        ...input,
       });
       void utils.exercises.invalidate();
       void utils.assignments.invalidate();
       const names = others.map(({ label }) => label).join(", ");
       try {
-        if (others.length > 0) await copyTo(saved);
+        if (input.isOnlyPractice)
+          for (const batch of others)
+            await store.mutateAsync({ ...input, courseId: batch.id });
+        else if (others.length > 0) await copyTo(saved);
         toast.done(
           id
             ? "Exercise saved"
