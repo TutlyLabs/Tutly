@@ -211,10 +211,16 @@ export type Seat = z.infer<typeof seatSchema>;
 /** Written before the end and sent after it. */
 export const lateSchema = z.object({
   answers: z
-    .record(questionNumber, givenSchema.nullable())
+    .record(
+      questionNumber,
+      z.object({
+        given: givenSchema.nullable(),
+        /** By the clock of the page, which nobody can check. */
+        writtenAt: z.date(),
+      }),
+    )
     .refine((answers) => Object.keys(answers).length <= PAPER_LIMITS.items),
-  /** When the last of them was written, by the clock of the page. */
-  writtenAt: z.date(),
+  offlineSince: z.date().nullable(),
 });
 
 export const changesSchema = z.object({

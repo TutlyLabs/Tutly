@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 
 import type { lateSchema } from "../../schemas/papers";
 import type { TRPCContext } from "../../trpc";
-import type { Work } from "./sitting";
+import type { LateAnswer } from "./sitting";
 import { requireUser } from "../authorization";
 import { withLock } from "../idempotency";
 import { requireTestToManage } from "./access";
@@ -54,18 +54,19 @@ export async function sendLate(
     if (end.by === "student" || late?.isCounted !== undefined)
       return { answers: 0, handedIn: end };
 
-    const answers: Work["answers"] = { ...late?.answers };
-    for (const [number, given] of Object.entries(input.answers)) {
+    const notAfterNow = (at: Date) =>
+      new Date(Math.min(at.getTime(), now.getTime())).toISOString();
+    const answers: Record<string, LateAnswer> = { ...late?.answers };
+    for (const [number, { given, writtenAt }] of Object.entries(
+      input.answers,
+    )) {
       const before = known.work.answers[number] ?? null;
       const isKnown = Number(number) <= drawn.length;
       if (isKnown && JSON.stringify(before) !== JSON.stringify(given))
-        answers[number] = given;
+        answers[number] = { given, writtenAt: notAfterNow(writtenAt) };
     }
     const count = Object.keys(answers).length;
     if (count === 0) return { answers: 0, handedIn: end };
-    const writtenAt = new Date(
-      Math.min(input.writtenAt.getTime(), now.getTime()),
-    );
     await tx.$executeRaw`
       update submission s
       set sitting = ${withEntries(
@@ -73,7 +74,7 @@ export async function sendLate(
         {
           late: {
             at: now.toISOString(),
-            writtenAt: writtenAt.toISOString(),
+            offlineSince: input.offlineSince && notAfterNow(input.offlineSince),
             answers,
           },
         },
@@ -115,15 +116,29 @@ export async function decideLate(
           by: user.name,
         },
       );
+      const entries = Object.entries(late.answers);
+      const given = Object.fromEntries(
+        entries.map(([number, answer]) => [number, answer.given]),
+      );
+      const withBefore = isCounted
+        ? Object.fromEntries(
+            entries.map(([number, answer]) => [
+              number,
+              { ...answer, before: known.work.answers[number] ?? null },
+            ]),
+          )
+        : late.answers;
       await tx.$executeRaw`
         update submission s
-        set sitting = ${withEntries([line], { late: { ...late, isCounted } })}
+        set sitting = ${withEntries([line], {
+          late: { ...late, answers: withBefore, isCounted },
+        })}
         where s.id = ${known.id}`;
       if (isCounted)
         await tx.$executeRaw`
           update submission s
           set data = s.data || jsonb_build_object('answers',
-            (s.data->'answers') || ${sqlJson(late.answers)})
+            (s.data->'answers') || ${sqlJson(given)})
           where s.id = ${known.id}`;
       return known.id;
     },

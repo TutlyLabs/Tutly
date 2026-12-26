@@ -45,6 +45,14 @@ const close = (testId: string) =>
     select: { id: true },
   });
 
+const late = (answers: Record<string, number[]>, writtenAt = fromNow(-3)) =>
+  Object.fromEntries(
+    Object.entries(answers).map(([number, given]) => [
+      number,
+      { given, writtenAt },
+    ]),
+  );
+
 describe("answers that arrive after the end", () => {
   /** One question for half a mark, answered wrong before the internet failed. */
   const offlineOverTheEnd = async () => {
@@ -57,23 +65,24 @@ describe("answers that arrive after the end", () => {
       changes: { answers: { "1": [options.indexOf("wrong")] } },
     });
     await letTimeRunOut(sittingId);
-    const answers = { "1": [options.indexOf("right")] };
-    return { testId, sittingId, answers };
+    const right = [options.indexOf("right")];
+    return { testId, sittingId, right };
   };
 
   it("wait beside the test until a teacher decides", async () => {
-    const { testId, sittingId, answers } = await offlineOverTheEnd();
+    const { testId, sittingId, right } = await offlineOverTheEnd();
+    const written = fromNow(-3);
     const sent = await student.papers.sendLate({
       sittingId,
-      answers: { ...answers, "9": [0] },
-      writtenAt: fromNow(-3),
+      answers: late({ "1": right, "9": [0] }, written),
+      offlineSince: fromNow(-8),
     });
     expect(sent).toMatchObject({ answers: 1, handedIn: { by: "time" } });
     // The same again changes nothing.
     await student.papers.sendLate({
       sittingId,
-      answers,
-      writtenAt: fromNow(60),
+      answers: late({ "1": right }, written),
+      offlineSince: fromNow(-8),
     });
     const before = await stored(sittingId);
     expect(before.sitting.marks?.total).toBe(0);
@@ -90,6 +99,20 @@ describe("answers that arrive after the end", () => {
       teacher.papers.release({ testId, marks: true, answers: false }),
     ).rejects.toThrow("came late");
     const { username } = room.student;
+    const seen = await teacher.papers.studentTest({ testId, username });
+    expect(seen.test?.late).toMatchObject({
+      isCounted: null,
+      offlineSince: expect.any(Date) as Date,
+      answers: [
+        {
+          number: 1,
+          given: right,
+          writtenAt: written,
+          markBefore: 0,
+          markWith: 50,
+        },
+      ],
+    });
     const decide = (who: Api, isCounted: boolean) =>
       who.papers.decideLate({ testId, username, isCounted });
     await expectDenied(decide(mentor, true));
@@ -98,25 +121,31 @@ describe("answers that arrive after the end", () => {
     await decide(teacher, true);
     const { sitting, data } = await stored(sittingId);
     expect(sitting.marks?.total).toBe(50);
-    expect(data).toMatchObject({ answers });
+    expect(data).toMatchObject({ answers: { "1": right } });
+    // What it replaced can still be read.
+    const after = await teacher.papers.studentTest({ testId, username });
+    expect(after.test?.late).toMatchObject({
+      isCounted: true,
+      answers: [{ given: right, markBefore: 0, markWith: 50 }],
+    });
     expect(kindsOf(sitting).slice(-2)).toEqual(["lateAnswers", "countedLate"]);
     await expectError(decide(teacher, false), "CONFLICT");
     // Nothing more is taken once it is decided.
     expect(
       await student.papers.sendLate({
         sittingId,
-        answers: { "1": [] },
-        writtenAt: fromNow(-3),
+        answers: late({ "1": [] }),
+        offlineSince: null,
       }),
     ).toMatchObject({ answers: 0 });
   });
 
   it("can be left out", async () => {
-    const { testId, sittingId, answers } = await offlineOverTheEnd();
+    const { testId, sittingId, right } = await offlineOverTheEnd();
     await student.papers.sendLate({
       sittingId,
-      answers,
-      writtenAt: fromNow(-3),
+      answers: late({ "1": right }),
+      offlineSince: null,
     });
     await teacher.papers.decideLate({
       testId,
@@ -134,8 +163,8 @@ describe("answers that arrive after the end", () => {
     const send = (who = student) =>
       who.papers.sendLate({
         sittingId,
-        answers: { "1": [0] },
-        writtenAt: fromNow(-1),
+        answers: late({ "1": [0] }),
+        offlineSince: null,
       });
     await expectError(send(), "CONFLICT");
     await student.papers.handIn({

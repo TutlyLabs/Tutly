@@ -7,6 +7,7 @@ import type {
   Mark,
   QuestionContent,
 } from "@tutly/utils/papers";
+import { markAnswer } from "@tutly/utils/papers";
 
 import type { TRPCContext } from "../../trpc";
 import type { Test } from "./access";
@@ -123,6 +124,63 @@ export async function myResult(
   };
 }
 
+export interface LateAnswers {
+  at: Date;
+  offlineSince: Date | null;
+  /** `null` until a teacher has decided. */
+  isCounted: boolean | null;
+  answers: {
+    number: number;
+    before: Given | null;
+    given: Given | null;
+    writtenAt: Date;
+    /** In hundredths, without and with the late answer. */
+    markBefore: Mark;
+    markWith: Mark;
+  }[];
+}
+
+/** What came after the end, and what it would change. */
+async function lateAnswers(
+  db: Db,
+  { paper }: Test,
+  { sitting, work }: StoredSitting,
+): Promise<LateAnswers | null> {
+  const { late, drawn } = sitting;
+  if (!late) return null;
+  const questions = await loadForTest(
+    db,
+    paper,
+    drawn.flatMap((item) => item.question ?? []),
+  );
+  return {
+    at: new Date(late.at),
+    offlineSince: late.offlineSince ? new Date(late.offlineSince) : null,
+    isCounted: late.isCounted ?? null,
+    answers: Object.entries(late.answers).flatMap(([number, answer]) => {
+      const item = drawn[Number(number) - 1];
+      const question = item?.question && questions.get(item.question);
+      if (!item || !question) return [];
+      const before =
+        answer.before === undefined
+          ? (work.answers[number] ?? null)
+          : answer.before;
+      const mark = (given: Given | null) =>
+        markAnswer(question, item, given, paper.severalRight);
+      return [
+        {
+          number: Number(number),
+          before,
+          given: answer.given,
+          writtenAt: new Date(answer.writtenAt),
+          markBefore: mark(before),
+          markWith: mark(answer.given),
+        },
+      ];
+    }),
+  };
+}
+
 /** The test of one student, with everything, for staff. */
 export async function studentTest(
   ctx: TRPCContext,
@@ -150,15 +208,7 @@ export async function studentTest(
       startedAt: known.startedAt,
       endsAt: known.endsAt,
       handedIn: isDone ? handedIn(known) : null,
-      late: known.sitting.late
-        ? {
-            at: new Date(known.sitting.late.at),
-            writtenAt: new Date(known.sitting.late.writtenAt),
-            isCounted: known.sitting.late.isCounted ?? null,
-            /** By the number of the question. */
-            answers: known.sitting.late.answers,
-          }
-        : null,
+      late: await lateAnswers(ctx.db, test, known),
       record: known.sitting.log,
       total: known.sitting.marks?.total ?? null,
       max: known.sitting.marks?.max ?? null,
