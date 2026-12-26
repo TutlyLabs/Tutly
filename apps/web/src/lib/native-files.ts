@@ -51,6 +51,23 @@ export async function openExternalUrl(url: string): Promise<void> {
   await Browser.open({ url });
 }
 
+/**
+ * Opens what the server has to be asked for first. A browser lets only the tap
+ * itself open a window, so an empty one waits for the address.
+ */
+export async function openWhenKnown(ask: () => Promise<string>) {
+  const tab = isNative() ? null : window.open("", "_blank");
+  if (tab) tab.opener = null;
+  try {
+    const url = await ask();
+    if (tab) tab.location.replace(url);
+    else await openExternalUrl(url);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
 export async function shareUrl(opts: {
   url: string;
   title?: string;

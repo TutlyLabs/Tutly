@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -48,7 +49,7 @@ export default function ClassPage() {
     return <Page key={classId} user={user} courseId={id} classId={classId} />;
   }
 
-  const isCourseAdmin = user.role === "INSTRUCTOR";
+  const isCourseAdmin = runsCourses(user.role);
 
   return (
     <PageLayout forceClose className="!p-0">

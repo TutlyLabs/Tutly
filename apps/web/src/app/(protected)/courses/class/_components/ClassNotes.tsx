@@ -1,22 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Editor as TextEditor } from "@tiptap/react";
-import { FileType } from "@tutly/db/browser";
-import { Check, Clock, Plus, X } from "lucide-react";
+import { Check } from "lucide-react";
 
 import RichTextEditor from "@/components/editor/RichTextEditor";
-import { usePlayer, usePlayerState } from "@/components/player/context";
+import { usePlayer } from "@/components/player/context";
 import { clickedSecond } from "@/components/tiptap-node/video-time-node/video-time-node-extension";
 import type { SessionUser } from "@/lib/auth";
-import { createAutosave } from "@/lib/autosave";
+import { createNoteDraft } from "@/lib/note-draft";
+import { MAX_NOTE_FILE } from "@/lib/note-uploads";
+import { noteUploads, useSendToNote } from "@/lib/use-note-uploads";
 import { api } from "@/trpc/react";
-import { Button } from "@tutly/ui/button";
-import { Input } from "@tutly/ui/input";
 import { Skeleton } from "@tutly/ui/skeleton";
-import { formatDurationSeconds } from "@tutly/utils";
+import { toast } from "@tutly/ui/toast";
+import { formatBytes } from "@tutly/utils";
 
-interface Draft {
+import { NoteBar } from "./notes/NoteBar";
+
+interface SavedNote {
   text: unknown;
   tags: string[];
 }
@@ -85,49 +87,68 @@ function Editor({
   classId: string;
   courseId: string;
   knowsTime: boolean;
-  saved: Draft;
+  saved: SavedNote;
 }) {
   const player = usePlayer();
   const [editor, setEditor] = useState<TextEditor | null>(null);
-  const [initial] = useState(saved.text);
-  const [tags, setTags] = useState(saved.tags);
-  const [adding, setAdding] = useState(false);
-  const draft = useRef<Draft>(saved);
+  // Left while a file was on its way, it is newer than what the server has.
+  const [draft] = useState(
+    () => noteUploads.draftOf(classId) ?? createNoteDraft(saved.text),
+  );
+  const [initial] = useState(draft.text);
+  const [{ tags }] = useState(saved);
   const update = api.notes.updateNote.useMutation();
   const { mutateAsync } = update;
-  const [autosave] = useState(() =>
-    createAutosave(({ text, tags }: Draft) =>
-      mutateAsync({
-        objectId: classId,
-        category: "CLASS",
-        description: null,
-        descriptionJson: isEmpty(text) && tags.length === 0 ? null : text,
-        tags,
-        causedObjects: { classId, courseId },
-      }),
-    ),
+  const send = useSendToNote(classId, draft);
+
+  useEffect(
+    () =>
+      draft.saveWith((text) =>
+        mutateAsync({
+          objectId: classId,
+          category: "CLASS",
+          description: null,
+          descriptionJson: isEmpty(text) && tags.length === 0 ? null : text,
+          tags,
+          causedObjects: { classId, courseId },
+        }),
+      ),
+    [draft, mutateAsync, classId, courseId, tags],
   );
-  const change = (next: Partial<Draft>) => {
-    draft.current = { ...draft.current, ...next };
-    autosave.change(draft.current);
-  };
 
   // Leaving the page or the browser tab must not lose the last words.
   useEffect(() => {
+    const save = () => void draft.flush();
     const onHide = () => {
-      if (document.hidden) void autosave.flush();
+      if (document.hidden) save();
     };
     document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("online", save);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      void autosave.flush();
+      window.removeEventListener("online", save);
+      save();
     };
-  }, [autosave]);
+  }, [draft]);
 
-  const changeTags = (next: string[]) => {
-    setTags(next);
-    change({ tags: next });
-  };
+  useEffect(() => {
+    if (!editor) return;
+    // Until somebody taps into the text, things are added at its end.
+    editor.commands.setTextSelection(editor.state.doc.content.size);
+    return draft.open(editor);
+  }, [draft, editor]);
+
+  const addFiles = useCallback(
+    (files: File[]) => {
+      const fitting = files.filter(({ size }) => size <= MAX_NOTE_FILE);
+      if (fitting.length < files.length)
+        toast.check(
+          `A file in a note can have up to ${formatBytes(MAX_NOTE_FILE, 0)}.`,
+        );
+      fitting.forEach((file) => send(file));
+    },
+    [send],
+  );
 
   return (
     <div
@@ -140,108 +161,42 @@ function Editor({
       <RichTextEditor
         onEditor={setEditor}
         initialValue={initial as string}
-        onChange={(json) => change({ text: json ? JSON.parse(json) : null })}
+        onChange={(json) => draft.write(JSON.parse(json))}
         height="min-h-[180px]"
         compact
         className="flex-1"
         allowUpload
-        fileUploadOptions={{
-          fileType: FileType.NOTES,
-          associatingId: classId,
-          allowedExtensions: ["jpeg", "jpg", "png", "gif", "svg", "webp"],
-        }}
+        onFiles={addFiles}
       />
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {tags.map((tag) => (
-          <span
-            key={tag}
-            className="bg-track rounded-chip inline-flex h-7 items-center gap-1 pr-1 pl-2.25 text-[0.8125rem] font-[550]"
-          >
-            {tag}
-            <button
-              type="button"
-              aria-label={`Remove ${tag}`}
-              onClick={() => changeTags(tags.filter((t) => t !== tag))}
-              className="text-muted-foreground hover:text-foreground grid size-5 cursor-pointer place-items-center rounded-full"
-            >
-              <X className="size-3.5" aria-hidden />
-            </button>
-          </span>
-        ))}
-        {adding ? (
-          <Input
-            autoFocus
-            aria-label="New tag"
-            placeholder="Tag, then Enter"
-            className="h-8 w-36"
-            onBlur={() => setAdding(false)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setAdding(false);
-              if (event.key !== "Enter") return;
-              const tag = event.currentTarget.value.trim();
-              if (tag && !tags.includes(tag)) changeTags([...tags, tag]);
-              setAdding(false);
-            }}
-          />
-        ) : (
+      <p
+        role="status"
+        className="text-muted-foreground flex min-h-7 items-center gap-1 pb-1.5 text-[0.84375rem]"
+      >
+        {update.isPending && "Saving"}
+        {update.isSuccess && (
+          <>
+            <Check className="size-3.75" aria-hidden />
+            Saved
+          </>
+        )}
+        {update.isError && (
           <button
             type="button"
-            onClick={() => setAdding(true)}
-            className="text-muted-foreground hover:text-foreground inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-1.5 text-[0.8125rem] font-medium"
+            onClick={() => void draft.flush()}
+            className="text-danger cursor-pointer font-semibold"
           >
-            <Plus className="size-3.5" aria-hidden />
-            Tag
+            Not saved. Try again
           </button>
         )}
-        <span
-          role="status"
-          className="text-muted-foreground ml-auto inline-flex items-center gap-1 text-[0.84375rem]"
-        >
-          {update.isPending && "Saving"}
-          {update.isSuccess && (
-            <>
-              <Check className="size-3.75" aria-hidden />
-              Saved
-            </>
-          )}
-          {update.isError && (
-            <button
-              type="button"
-              onClick={() => void autosave.flush()}
-              className="text-danger cursor-pointer font-semibold"
-            >
-              Not saved. Try again
-            </button>
-          )}
-        </span>
-        {knowsTime && <AddTime editor={editor} />}
-      </div>
+      </p>
+      {editor && (
+        <NoteBar
+          editor={editor}
+          knowsTime={knowsTime}
+          onFiles={addFiles}
+          onVoice={({ file, seconds, peaks }) => send(file, { seconds, peaks })}
+        />
+      )}
     </div>
-  );
-}
-
-/** Puts the moment that plays now into the note, and goes on writing there. */
-function AddTime({ editor }: { editor: TextEditor | null }) {
-  const second = usePlayerState((state) => Math.floor(state.positionSec));
-  if (!editor || second === 0) return null;
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      className="tabular-nums"
-      onClick={() =>
-        editor
-          .chain()
-          .focus()
-          .insertContent([
-            { type: "videoTime", attrs: { second } },
-            { type: "text", text: " " },
-          ])
-          .run()
-      }
-    >
-      <Clock aria-hidden />
-      Add {formatDurationSeconds(second)}
-    </Button>
   );
 }

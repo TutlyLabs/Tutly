@@ -1,11 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { Prisma } from "@tutly/db/client";
 
 import type { TRPCContext } from "../trpc";
 import { requireUser } from "../lib/authorization";
 import { assignmentsOf, pointsCtes } from "../lib/points";
+import { ofTheCollege } from "../lib/seen-courses";
 import {
   courseIdSchema,
   paginationSchema,
@@ -35,9 +37,7 @@ async function getCourseScope(ctx: TRPCContext, courseId?: string) {
 
   const isMentor = currentUser.role === "MENTOR";
   const isPrivileged =
-    currentUser.role === "INSTRUCTOR" ||
-    currentUser.role === "ADMIN" ||
-    currentUser.role === "SUPER_ADMIN";
+    runsCourses(currentUser.role) || currentUser.role === "SUPER_ADMIN";
 
   if (!isPrivileged && !isMentor) {
     throw new TRPCError({
@@ -55,6 +55,7 @@ async function getCourseScope(ctx: TRPCContext, courseId?: string) {
         OR: [
           { createdById: currentUser.id },
           { courseAdmins: { some: { id: currentUser.id } } },
+          ...ofTheCollege(currentUser),
         ],
         ...(orgId ? { createdBy: { organizationId: orgId } } : {}),
       },

@@ -95,7 +95,8 @@ export default function StudentClass({
   // What belongs to this class takes the wide column, the others move aside.
   const showsQuestions =
     !isRunning && (asks || (questions.data?.total ?? 0) > 0);
-  const isWide = chapters.length > 0 || showsQuestions;
+  const showsParts = !isRunning && chapters.length > 0;
+  const isWide = showsParts || showsQuestions;
   const others = (
     <Around outline={course} classId={classId} isBeside={isWide} />
   );
@@ -137,7 +138,7 @@ export default function StudentClass({
           <div className="min-w-0">
             {isWide ? (
               <>
-                <Chapters video={current.video} />
+                {showsParts && <Chapters video={current.video} />}
                 <Questions
                   classId={classId}
                   user={user}
@@ -238,7 +239,7 @@ function Title({
               : `${isLive ? "Live on" : "Recorded"} ${
                   /^\d/.test(dayName(date)) ? fullDate(date) : dayName(date)
                 }`}
-          {attended && (
+          {attended && !entry?.live && (
             <Link
               href={`/statistics/detail?id=${course.id}`}
               className="underline-offset-4 hover:underline"

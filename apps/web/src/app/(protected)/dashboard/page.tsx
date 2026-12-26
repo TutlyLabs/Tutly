@@ -30,6 +30,7 @@ const NEW_HOMES: Partial<Record<SessionUser["role"], React.ComponentType>> = {
   STUDENT: StudentHome,
   MENTOR: MentorHome,
   INSTRUCTOR: InstructorHome,
+  ADMIN: InstructorHome,
 };
 
 export default function DashboardPage() {

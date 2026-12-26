@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
+import { useHasNoteUploads, useNoteUploadsGoOn } from "@/lib/use-note-uploads";
 import { api } from "@/trpc/react";
 
 import {
@@ -89,7 +90,9 @@ export function useStartUpload() {
 
 /** Belongs in the layout: a closed tab would stop the upload. */
 export function UploadGuard() {
-  const isRunning = useList().some(({ state }) => state === "RUNNING");
+  const hasVideo = useList().some(({ state }) => state === "RUNNING");
+  const isRunning = useHasNoteUploads() || hasVideo;
+  useNoteUploadsGoOn();
   useEffect(() => {
     if (!isRunning) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();

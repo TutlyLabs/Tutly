@@ -31,6 +31,7 @@ import {
 import { ImageUploadNode } from "@/components/tiptap-node/image-upload-node/image-upload-node-extension";
 import { HorizontalRule } from "@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension";
 import { ImageResize } from "@/components/tiptap-node/image-resize";
+import { NoteFileBlock } from "@/components/tiptap-node/note-file-node/note-file-node-extension";
 import { VideoTime } from "@/components/tiptap-node/video-time-node/video-time-node-extension";
 import "@/components/tiptap-node/blockquote-node/blockquote-node.scss";
 import "@/components/tiptap-node/code-block-node/code-block-node.scss";
@@ -42,6 +43,7 @@ import "@/components/tiptap-node/heading-node/heading-node.scss";
 import "@/components/tiptap-node/paragraph-node/paragraph-node.scss";
 
 // --- Tiptap UI ---
+import { MarkedTextMenu } from "@/components/editor/MarkedTextMenu";
 import { HeadingDropdownMenu } from "@/components/tiptap-ui/heading-dropdown-menu";
 import { ImageUploadButton } from "@/components/tiptap-ui/image-upload-button";
 import { ListDropdownMenu } from "@/components/tiptap-ui/list-dropdown-menu";
@@ -72,6 +74,7 @@ import { useWindowSize } from "@tutly/hooks";
 import { useCursorVisibility } from "@/hooks/use-cursor-visibility";
 
 // --- Lib ---
+import { fromSaved } from "@/lib/note-files";
 import {
   useImageUploadNodeManager,
   useTiptapFileUpload,
@@ -112,37 +115,16 @@ export interface RichTextEditorProps {
   allowUpload?: boolean;
   fileUploadOptions?: FileUploadOptions;
   readonly?: boolean;
-  /** For a narrow place: the usual buttons only, and as high as the place. */
+  /** For a narrow place: as high as that, and buttons only for marked text. */
   compact?: boolean;
   /** Only the text, without room around it. For reading. */
   plain?: boolean;
   className?: string;
   /** To insert something from outside. `null` when the editor is gone. */
   onEditor?: (editor: Editor | null) => void;
+  /** Takes everything that is pasted or dropped, of any kind. */
+  onFiles?: (files: File[]) => void;
 }
-
-const CompactToolbarContent = ({
-  onLinkClick,
-  isMobile,
-  allowUpload,
-}: {
-  onLinkClick: () => void;
-  isMobile: boolean;
-  allowUpload: boolean;
-}) => (
-  <ToolbarGroup>
-    <HeadingDropdownMenu levels={[1, 2, 3, 4]} portal={isMobile} />
-    <MarkButton type="bold" />
-    <MarkButton type="italic" />
-    <ListDropdownMenu
-      types={["bulletList", "orderedList", "taskList"]}
-      portal={isMobile}
-    />
-    <CodeBlockButton />
-    {isMobile ? <LinkButton onClick={onLinkClick} /> : <LinkPopover />}
-    {allowUpload && <ImageUploadButton />}
-  </ToolbarGroup>
-);
 
 const MainToolbarContent = ({
   onHighlighterClick,
@@ -260,6 +242,7 @@ export default function RichTextEditor({
   plain = false,
   className,
   onEditor,
+  onFiles,
 }: RichTextEditorProps) {
   const [isLegacyContent, setIsLegacyContent] = React.useState(false);
   const [isBannerDismissed, setIsBannerDismissed] = React.useState(false);
@@ -267,12 +250,7 @@ export default function RichTextEditor({
   const initialContent = React.useMemo(() => {
     if (!initialValue) return "";
 
-    if (typeof initialValue === "object" && initialValue !== null) {
-      if ("type" in initialValue && initialValue.type === "doc") {
-        return initialValue;
-      }
-      return initialValue;
-    }
+    if (typeof initialValue === "object") return fromSaved(initialValue);
 
     if (typeof initialValue === "string") {
       try {
@@ -391,6 +369,7 @@ export default function RichTextEditor({
       Subscript,
       Selection,
       VideoTime,
+      NoteFileBlock.configure({ canPaste: Boolean(onFiles) }),
       ...(allowUpload
         ? [
             ImageUploadNode.configure({
@@ -437,7 +416,36 @@ export default function RichTextEditor({
   }, [isMobile, mobileView]);
 
   React.useEffect(() => {
-    if (!editor) return;
+    if (!editor || !onFiles) return;
+    const take = (event: Event, files?: FileList) => {
+      if (!files?.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onFiles([...files]);
+    };
+    const paste = (event: ClipboardEvent) => {
+      const types = event.clipboardData?.types ?? [];
+      // Text from a document brings a picture of itself along.
+      const isText =
+        types.includes("text/html") && types.includes("text/plain");
+      if (!isText) take(event, event.clipboardData?.files);
+    };
+    const drop = (event: DragEvent) => {
+      // Something in the text that is only moved.
+      if (!editor.view.dragging) take(event, event.dataTransfer?.files);
+    };
+    const element = editor.view.dom;
+    // Before the editor, which would put the picture itself into the text.
+    element.addEventListener("paste", paste, { capture: true });
+    element.addEventListener("drop", drop, { capture: true });
+    return () => {
+      element.removeEventListener("paste", paste, { capture: true });
+      element.removeEventListener("drop", drop, { capture: true });
+    };
+  }, [editor, onFiles]);
+
+  React.useEffect(() => {
+    if (!editor || onFiles) return;
 
     const handlePaste = (event: ClipboardEvent) => {
       if (!allowUpload) return;
@@ -471,18 +479,19 @@ export default function RichTextEditor({
     return () => {
       editorElement.removeEventListener("paste", handlePaste);
     };
-  }, [editor, triggerImageUpload, allowUpload]);
+  }, [editor, triggerImageUpload, allowUpload, onFiles]);
 
   return (
     <div
       className={cn(
         "flex w-full flex-col overflow-hidden",
-        !readonly && "rounded-md border",
+        !readonly && !compact && "rounded-md border",
         className,
       )}
     >
       <EditorContext.Provider value={{ editor }}>
-        {!readonly && (
+        {compact && editor && <MarkedTextMenu editor={editor} />}
+        {!readonly && !compact && (
           <Toolbar
             ref={toolbarRef}
             style={{
@@ -493,13 +502,7 @@ export default function RichTextEditor({
                 : {}),
             }}
           >
-            {mobileView === "main" && compact ? (
-              <CompactToolbarContent
-                onLinkClick={() => setMobileView("link")}
-                isMobile={isMobile}
-                allowUpload={allowUpload}
-              />
-            ) : mobileView === "main" ? (
+            {mobileView === "main" ? (
               <MainToolbarContent
                 onHighlighterClick={() => setMobileView("highlighter")}
                 onLinkClick={() => setMobileView("link")}
@@ -567,7 +570,8 @@ export default function RichTextEditor({
               "p-1 outline-none",
               "overflow-y-auto",
               !readonly && "rounded-b-md border-t-0",
-              "bg-background text-foreground",
+              "text-foreground",
+              !compact && "bg-background",
               "focus:outline-none",
               "simple-editor-content",
               plain && "is-plain p-0",

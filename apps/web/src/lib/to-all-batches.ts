@@ -3,20 +3,24 @@ interface Batch {
   label: string;
 }
 
-const list = (labels: string[]) =>
+const list = (labels: string[], word: "and" | "or") =>
   labels.length < 2
     ? (labels[0] ?? "")
-    : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+    : `${labels.slice(0, -1).join(", ")} ${word} ${labels.at(-1)}`;
 
-const labelsOf = (batches: readonly Batch[]) =>
-  list(batches.map(({ label }) => label));
+const labelsOf = (batches: readonly Batch[], word: "and" | "or") =>
+  list(
+    batches.map(({ label }) => label),
+    word,
+  );
 
-/** "Class 53 is in Batch-1. Batch-2 did not work." */
+/** "Class 53 is in Batch-1, but not in Batch-2 yet." */
 export const missedWords = (
   name: string,
   done: readonly Batch[],
   missed: readonly Batch[],
-) => `${name} is in ${labelsOf(done)}. ${labelsOf(missed)} did not work.`;
+) =>
+  `${name} is in ${labelsOf(done, "and")}, but not in ${labelsOf(missed, "or")} yet.`;
 
 /** Tries every batch, also after one of them failed. */
 export async function toAllBatches<T extends Batch>(

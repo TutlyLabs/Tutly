@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { Prisma } from "@tutly/db/client";
+import { worksWithStudents } from "@tutly/auth/roles";
 
 import { isStaff } from "../lib/authorization";
 import { scheduleIn } from "../lib/schedule";
@@ -146,8 +147,7 @@ export const scheduleRouter = createTRPCRouter({
 
       return {
         events: [...assignmentEvents, ...classEvents, ...holidayEvents],
-        isAuthorized:
-          currentUser.role === "INSTRUCTOR" || currentUser.role === "MENTOR",
+        isAuthorized: worksWithStudents(currentUser.role),
         holidays,
       };
     }),

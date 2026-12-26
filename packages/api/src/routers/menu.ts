@@ -1,4 +1,5 @@
 import type { Prisma } from "@tutly/db/client";
+import { runsCourses } from "@tutly/auth/roles";
 import { dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 
 import { countWithoutAttendance } from "../lib/attendance-overview";
@@ -19,7 +20,7 @@ export const menuRouter = createTRPCRouter({
       const { user } = ctx.session;
       const [toMark, withoutAttendance] = await Promise.all([
         countToMark(ctx.db, user),
-        user.role === "INSTRUCTOR" ? countWithoutAttendance(ctx.db, user) : 0,
+        runsCourses(user.role) ? countWithoutAttendance(ctx.db, user) : 0,
       ]);
       return { toMark, withoutAttendance };
     },

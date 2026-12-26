@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { MessageCircle, Search, UserPlus, UserX, Users } from "lucide-react";
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -364,9 +365,7 @@ const UserTable = ({ courseId }: { courseId: string }) => {
                   </TableCell>
                   <TableCell>
                     <Badge
-                      variant={
-                        user.role === "INSTRUCTOR" ? "secondary" : "outline"
-                      }
+                      variant={runsCourses(user.role) ? "secondary" : "outline"}
                       className="text-[10px] font-medium tracking-wide uppercase"
                     >
                       {user.role}
@@ -404,7 +403,7 @@ const UserTable = ({ courseId }: { courseId: string }) => {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {user.role === "INSTRUCTOR" ? (
+                    {runsCourses(user.role) ? (
                       <span className="text-muted-foreground text-xs">—</span>
                     ) : !user.enrolled ? (
                       <Button

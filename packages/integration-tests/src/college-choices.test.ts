@@ -61,6 +61,11 @@ describe("what a college keeps to its admin", () => {
       isPublished: true,
     });
     await admin.collegeNotices.send(notice());
+    await admin.courses.createCourse({ title: "New", isPublished: false });
+    expect(
+      await admin.staffCourses.addPeople({ courseId, usernames: [username] }),
+    ).toMatchObject({ added: 1 });
+    await admin.courses.unenrollStudentFromCourse({ courseId, username });
 
     await setAll(true);
     const again = await as(room.instructor);

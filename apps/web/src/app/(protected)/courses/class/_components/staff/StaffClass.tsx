@@ -22,6 +22,8 @@ import { ROUND } from "@/components/shell/TopBar";
 import type { SessionUser } from "@/lib/auth";
 import { showsLiveBanner } from "@/lib/live-class";
 import { embeddedVideo, recordingPage } from "@/lib/video-link";
+import { useUploadOf } from "@/lib/video-upload/use-uploads";
+import { waitingWords } from "@/lib/video-upload/words";
 import { capital, dayName, fullDate, timeOfDay } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -371,6 +373,7 @@ function Numbers({
   results: Results | undefined;
 }) {
   const known = usePlayerState((state) => Math.round(state.lengthSec));
+  const upload = useUploadOf(video.id);
   const length = known || video.duration;
   const isComing = item.heldAt > new Date();
   const canManage = results?.canManage ?? false;
@@ -379,7 +382,7 @@ function Numbers({
   const recording = item.hasRecording
     ? `${SOURCES[video.videoType]}${length ? `, ${formatDurationSeconds(length)}` : ""}`
     : video.videoType === "HLS" && video.status !== "READY"
-      ? "Almost ready"
+      ? waitingWords(upload, video.status)
       : "Not there yet";
   const attendance = !results ? (
     "…"

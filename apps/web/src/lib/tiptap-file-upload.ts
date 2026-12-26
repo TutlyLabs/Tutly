@@ -3,6 +3,7 @@ import { toast } from "@tutly/ui/toast";
 import { useCallback } from "react";
 
 import { loadWithRetry } from "@/lib/load-with-retry";
+import { smallerPicture } from "@/lib/smaller-picture";
 import { api } from "@/trpc/react";
 import { getExtension } from "@/utils/file";
 
@@ -17,7 +18,6 @@ const ExtImage: string[] = [
   "jfif",
 ];
 
-export const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 export interface FileUploadOptions {
@@ -62,20 +62,7 @@ export const useTiptapFileUpload = (fileUploadOptions?: FileUploadOptions) => {
           throw new Error(`File type not allowed: ${extWithoutDot}`);
         }
 
-        // Image compression for large files
-        let fileToUpload = file;
-        if (file.size > MAX_IMAGE_SIZE) {
-          const compressionOptions = {
-            maxSizeMB: 2,
-            maxWidthOrHeight: 1920,
-            useWebWorker: true,
-            initialQuality: 0.8,
-          };
-          const { default: imageCompression } = await loadWithRetry(
-            () => import("browser-image-compression"),
-          );
-          fileToUpload = await imageCompression(file, compressionOptions);
-        }
+        const fileToUpload = await smallerPicture(file);
 
         // Create file record and get upload URL
         const result = await createFileMutation.mutateAsync({

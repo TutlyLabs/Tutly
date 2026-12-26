@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import type { InstructorRight } from "@tutly/auth/modules";
 import type { Prisma } from "@tutly/db/client";
 import { keepsRight } from "@tutly/auth/modules";
+import { runsCourses } from "@tutly/auth/roles";
 
 import type { TRPCContext } from "../trpc";
 
@@ -228,7 +229,7 @@ export function requireRight(ctx: TRPCContext, right: InstructorRight) {
 export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
   requireRight(ctx, "instructors_make_courses");
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can create courses",
@@ -237,13 +238,13 @@ export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   return user;
 }
 
-/** Stricter than manage: only the instructor who created the course. */
+/** Stricter than manage: only whoever created the course. */
 export async function requireCourseDeleteAccess(
   ctx: TRPCContext,
   courseId: string,
 ) {
   const user = requireUser(ctx);
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can delete courses",

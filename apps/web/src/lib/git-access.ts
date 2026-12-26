@@ -1,3 +1,4 @@
+import { runsCourses } from "@tutly/auth/roles";
 import type { Db } from "@tutly/db";
 
 interface Viewer {
@@ -11,8 +12,7 @@ interface RepoAccess {
   canWrite: boolean;
 }
 
-const isTeacher = (viewer: Viewer) =>
-  viewer.role === "INSTRUCTOR" || viewer.role === "ADMIN";
+const isTeacher = (viewer: Viewer) => runsCourses(viewer.role);
 
 async function isEnrolled(db: Db, viewer: Viewer, courseId: string) {
   const enrolment = await db.enrolledUsers.findFirst({

@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useState } from "react";
 
 import { api } from "@/trpc/react";
@@ -48,7 +49,7 @@ const Dashboard = ({ name, currentUser }: Props) => {
       return <StudentCards selectedCourse={selectedCourse} />;
     } else if (currentUser.role === "MENTOR") {
       return <MentorCards selectedCourse={selectedCourse} />;
-    } else if (currentUser.role === "INSTRUCTOR") {
+    } else if (runsCourses(currentUser.role)) {
       return <InstructorCards selectedCourse={selectedCourse} />;
     }
     return null;
@@ -57,7 +58,7 @@ const Dashboard = ({ name, currentUser }: Props) => {
   const hasOverlapCards =
     currentUser.role === "STUDENT" ||
     currentUser.role === "MENTOR" ||
-    currentUser.role === "INSTRUCTOR";
+    runsCourses(currentUser.role);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4">

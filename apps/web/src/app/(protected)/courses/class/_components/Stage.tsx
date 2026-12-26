@@ -189,7 +189,7 @@ function Preparing({
         text={
           hasFailed
             ? "The file is still here, so one click is enough."
-            : `${uploadWords(upload)}. Keep this tab open until then.`
+            : `${uploadWords(upload)}. Keep this tab open until it is uploaded.`
         }
       >
         {hasFailed ? (
