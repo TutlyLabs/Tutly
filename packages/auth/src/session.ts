@@ -3,6 +3,12 @@ import type { User as AuthUser, Session } from "better-auth";
 import type { Course, Organization, Role, User } from "@tutly/db/browser";
 
 /**
+ * "temporary" and "expired" both cap a session to replacing its own password;
+ * "ok" is an account with its own password.
+ */
+export type PasswordState = "ok" | "temporary" | "expired";
+
+/**
  * Shape produced by the `customSession` handler: the Prisma user enriched with
  * the relations every authorization decision needs, minus the secret columns.
  */
@@ -10,7 +16,18 @@ export type SessionUser = Omit<User, "oneTimePassword"> & {
   role: Role;
   organization: Organization | null;
   adminForCourses: Course[];
+  /** Absent is treated as "ok"; `enrichSession` sets it on every real session. */
+  passwordState?: PasswordState;
 };
+
+/**
+ * True while the credential is a temporary password: the one place every entry
+ * point (tRPC, route handlers, API keys, OAuth) reads to cap the session to
+ * setting a new password and signing out.
+ */
+export function mustReplacePassword(user: { passwordState?: PasswordState }) {
+  return user.passwordState === "temporary" || user.passwordState === "expired";
+}
 
 export type SessionWithUser = {
   user: SessionUser;
