@@ -55,7 +55,13 @@ export function useSavedCode(
   const [first] = useState(() => {
     const kept = readKept(id, saved?.version ?? null);
     const last = store.read(LANGUAGE);
-    const wanted = [kept?.language, saved?.language, last, languages[0]];
+    const wanted = [
+      kept?.language,
+      saved?.language,
+      last,
+      exercise.usualLanguage,
+      languages[0],
+    ];
     return {
       kept,
       codes: kept?.codes ?? saved?.codes ?? {},
@@ -96,6 +102,8 @@ export function useSavedCode(
 
   const change = useCallback(
     (snapshot: Snapshot) => {
+      // Known at once, also to what happens before the next render.
+      Object.assign(latest.current, snapshot);
       setCodes(snapshot.codes);
       setLanguage(snapshot.language);
       const kept: Kept = { ...snapshot, version: version.current };

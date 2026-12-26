@@ -22,6 +22,8 @@ export function toSolve({ exercise, tests, ...about }: LoadedExercise) {
     ...about,
     kind,
     languages,
+    /** Of the solution, for a student who has not chosen one yet. */
+    usualLanguage: exercise.solution?.language ?? null,
     signature,
     compare,
     topics,
