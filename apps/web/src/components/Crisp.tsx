@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { useLayout } from "@/providers/layout-provider";
 import { authClient } from "@/server/auth/client";
@@ -66,10 +66,8 @@ export function resetCrispSession() {
 
 export function openCrispChat() {
   if (typeof window === "undefined") return;
-  const isFirstUse = loadCrisp(() =>
-    toast.error("The chat could not be opened. Check your connection."),
-  );
-  if (isFirstUse) toast("Opening the chat…");
+  const isFirstUse = loadCrisp(() => toast.failed("open the chat"));
+  if (isFirstUse) toast.done("Opening the chat");
   const isMobile = isPhone();
   if (isMobile) {
     // Temporarily allow Crisp to render so the panel can show.

@@ -2,7 +2,7 @@
 
 import { Fingerprint } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Switch } from "@tutly/ui/switch";
 
@@ -41,15 +41,13 @@ export default function BiometricToggle() {
       if (next) {
         const ok = await authenticateBiometric("Enable biometric lock");
         if (!ok) {
-          toast.error("Biometric authentication failed");
+          toast.check("You were not recognised. Try again.");
           return;
         }
       }
       await setBiometricLockEnabled(next);
       setEnabled(next);
-      toast.success(
-        next ? "Biometric lock enabled" : "Biometric lock disabled",
-      );
+      toast.done(next ? "Biometric lock enabled" : "Biometric lock disabled");
     } finally {
       setBusy(false);
     }

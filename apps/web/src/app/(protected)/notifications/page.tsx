@@ -19,7 +19,7 @@ import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { cn } from "@tutly/utils";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { NotificationSettings } from "./_components/NotificationSettings";
 
 type NotificationEvent =
@@ -142,7 +142,7 @@ export default function NotificationsPage() {
   const markAll = api.notifications.markAllNotificationsAsRead.useMutation({
     onSuccess: () => {
       void utils.notifications.invalidate();
-      toast.success("All notifications marked as read");
+      toast.done("All marked as read");
     },
   });
 

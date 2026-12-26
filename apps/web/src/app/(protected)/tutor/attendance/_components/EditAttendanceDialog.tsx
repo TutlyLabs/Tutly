@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import {
@@ -44,20 +44,20 @@ export default function EditAttendanceDialog({
 
   const update = api.attendances.updateAttendanceRecord.useMutation({
     onSuccess: async () => {
-      toast.success("Attendance record updated");
+      toast.saved("attendance record");
       await refresh();
       onClose();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.failed("save it", error),
   });
 
   const remove = api.attendances.deleteAttendanceRecord.useMutation({
     onSuccess: async () => {
-      toast.success("Attendance record deleted");
+      toast.deleted("attendance record");
       await refresh();
       onClose();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.failed("delete it", error),
   });
 
   const trimmed = username.trim();

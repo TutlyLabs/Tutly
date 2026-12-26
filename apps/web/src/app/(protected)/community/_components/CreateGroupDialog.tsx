@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useDebounce } from "@tutly/hooks";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { Search, X } from "lucide-react";
 import { Button } from "@tutly/ui/button";
 import { Input } from "@tutly/ui/input";
@@ -51,12 +51,12 @@ export function CreateGroupDialog({
 
   const createGroup = api.chat.createGroup.useMutation({
     onSuccess: (group) => {
-      toast.success("Group created!");
+      toast.done("Group ready");
       void utils.chat.getMyGroups.invalidate();
       handleClose();
       onCreated?.(group.id);
     },
-    onError: () => toast.error("Failed to create group"),
+    onError: () => toast.failed("create the group"),
   });
 
   const handleClose = () => {
@@ -76,11 +76,11 @@ export function CreateGroupDialog({
 
   const handleCreate = () => {
     if (!name.trim()) {
-      toast.error("Group name is required");
+      toast.check("Give the group a name");
       return;
     }
     if (selectedUsers.length === 0) {
-      toast.error("Add at least one member");
+      toast.check("Add at least one member");
       return;
     }
     createGroup.mutate({

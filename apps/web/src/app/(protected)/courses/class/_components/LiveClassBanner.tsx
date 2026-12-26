@@ -9,7 +9,7 @@ import {
   Radio,
   Calendar,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { Button } from "@tutly/ui/button";
 
 import { getLiveStatus, type LiveStatus } from "@/lib/live-class";
@@ -79,7 +79,7 @@ export default function LiveClassBanner({
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
-    toast.success(`${label} copied`);
+    toast.copied(label);
   };
 
   const handleJoinMeeting = () => {

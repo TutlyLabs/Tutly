@@ -3,7 +3,7 @@
 import day from "@tutly/utils/dayjs";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Calendar } from "@tutly/ui/calendar";
@@ -28,11 +28,11 @@ export default function AddHolidayDialog() {
 
   const { mutate: addHoliday } = api.holidays.addHoliday.useMutation({
     onSuccess: () => {
-      toast.success("Holiday added successfully");
+      toast.done("Holiday added");
       refresh();
     },
     onError: (error) => {
-      toast.error(error.message || "Something went wrong");
+      toast.failed("add the holiday", error);
     },
   });
 
@@ -41,7 +41,7 @@ export default function AddHolidayDialog() {
     const formData = new FormData(event.currentTarget);
     const formValues = Object.fromEntries(formData.entries());
     if (!startDate || !endDate) {
-      toast.error("Please select both start and end dates");
+      toast.check("Choose the first and the last day");
       return;
     }
 

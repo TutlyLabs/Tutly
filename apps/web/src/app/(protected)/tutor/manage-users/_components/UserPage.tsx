@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { MdLockReset } from "react-icons/md";
 
 import DisplayTable, { type Column } from "@/components/table/DisplayTable";
@@ -180,44 +180,44 @@ const UserPage = ({
 
   const resetPasswordMutation = api.users.instructor_resetPassword.useMutation({
     onSuccess: () => {
-      toast.success("Password reset successfully");
+      toast.done("Password changed");
       setOpen(false);
       setNewPassword("");
       setConfirmPassword("");
       setSelectedUser(null);
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to reset password");
+      toast.failed("change the password", error);
     },
   });
 
   const createUserMutation = api.users.createUser.useMutation({
     onSuccess: () => {
-      toast.success("User created successfully");
+      toast.done("User added");
       return refreshUsers();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to create user");
+      toast.failed("create the user", error);
     },
   });
 
   const updateUserMutation = api.users.updateUser.useMutation({
     onSuccess: () => {
-      toast.success("User updated successfully");
+      toast.saved("user");
       return refreshUsers();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to update user");
+      toast.failed("save the user", error);
     },
   });
 
   const deleteUserMutation = api.users.deleteUser.useMutation({
     onSuccess: () => {
-      toast.success("User deleted successfully");
+      toast.deleted("user");
       return refreshUsers();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to delete user");
+      toast.failed("delete the user", error);
     },
   });
 
@@ -231,11 +231,11 @@ const UserPage = ({
         userId: userId,
       });
       if (result.data) {
-        toast.success(`Successfully impersonating user`);
+        toast.done("You see Tutly as this person now");
         window.location.href = "/dashboard";
       }
     } catch (error: any) {
-      toast.error(error.message || "Failed to impersonate user");
+      toast.failed("sign in as this person", error);
     }
   };
 
@@ -273,12 +273,12 @@ const UserPage = ({
 
   const handleResetPassword = async () => {
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match");
+      toast.check("The two passwords are not the same");
       return;
     }
 
     if (newPasswordScore < 4) {
-      toast.error("Password does not meet strength requirements");
+      toast.check("Choose a stronger password");
       return;
     }
 
@@ -343,14 +343,10 @@ const UserPage = ({
                       const result = await disableUserMutation.mutateAsync({
                         id: user.id,
                       });
-                      toast.success(result.message);
+                      toast.done(result.message);
                       await refreshUsers();
                     } catch (error) {
-                      toast.error(
-                        error instanceof Error
-                          ? error.message
-                          : "An error occurred while updating user status",
-                      );
+                      toast.failed("change the account", error);
                     }
                   },
                 },

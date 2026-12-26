@@ -40,6 +40,7 @@ import {
 } from "../lib/submission-rules";
 import {
   createSubmissionWithinLimit,
+  feedbackChange,
   queueTestRun,
 } from "../lib/submission-writes";
 import { submissionAccessInclude } from "../lib/workspace-access";
@@ -331,9 +332,7 @@ export const submissionRouter = createTRPCRouter({
           id: input.submissionId,
           status: "SUBMITTED",
         },
-        data: {
-          overallFeedback: input.feedback,
-        },
+        data: feedbackChange(submission, input.feedback),
       });
 
       return updatedSubmission;

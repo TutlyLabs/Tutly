@@ -6,7 +6,7 @@ import type { attachmentType, submissionMode } from "@tutly/db/browser";
 import { FileType } from "@tutly/db/browser";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
 
@@ -151,7 +151,7 @@ const NewAttachmentPage = ({
           courseId: courseIdValue,
         });
         assignmentId = updated.id;
-        toast.success("Assignment updated");
+        toast.saved("assignment");
       } else {
         const created = await createAttachment.mutateAsync({
           title: values.title,
@@ -168,7 +168,7 @@ const NewAttachmentPage = ({
           courseId: courseIdValue,
         });
         assignmentId = created.id;
-        toast.success("Assignment created");
+        toast.done("Assignment added");
       }
 
       if (values.submissionMode === "WORKSPACE" && assignmentId) {
@@ -261,11 +261,7 @@ const NewAttachmentPage = ({
         onComplete();
       }
     } catch (error) {
-      toast.error(
-        isEditing
-          ? "Failed to update assignment"
-          : "Failed to create assignment",
-      );
+      toast.failed("save the assignment");
     }
   };
   return (

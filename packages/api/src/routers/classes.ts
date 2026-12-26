@@ -9,12 +9,18 @@ import {
   requireFolderForCourse,
   requireVideoLinkAccess,
 } from "../lib/authorization";
+import {
+  changeChapters,
+  readChapters,
+  storedChapters,
+} from "../lib/classroom/chapters";
 import { forgetPositions } from "../lib/classroom/save-progress";
 import { deleteClassWithAttendance } from "../lib/deletions";
 import { parseIndiaTime } from "../lib/india-time";
 import { isMeetingLink } from "../lib/meeting-link";
 import { announce } from "../lib/notifications/announce";
 import { readTestNames, topicOfClass } from "../lib/test-names";
+import { chaptersSchema } from "../schemas/classroom";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 export const classesRouter = createTRPCRouter({
@@ -52,6 +58,7 @@ export const classesRouter = createTRPCRouter({
         meetingUrl: z.string().optional().nullable(),
         meetingId: z.string().optional().nullable(),
         meetingPasscode: z.string().optional().nullable(),
+        chapters: chaptersSchema.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -79,6 +86,7 @@ export const classesRouter = createTRPCRouter({
                   ? null
                   : (input.videoLink ?? null),
                 videoType: input.videoType,
+                timeStamps: storedChapters(input.chapters ?? []),
               },
             },
         course: {
@@ -120,6 +128,11 @@ export const classesRouter = createTRPCRouter({
         });
       } else {
         createdClass = await ctx.db.class.create({ data: classData });
+      }
+
+      if (input.videoId && input.chapters) {
+        const { chapters } = input;
+        await changeChapters(ctx.db, input.videoId, () => chapters);
       }
 
       // Post activity to course chat group (fire-and-forget)
@@ -173,6 +186,7 @@ export const classesRouter = createTRPCRouter({
         meetingUrl: z.string().optional().nullable(),
         meetingId: z.string().optional().nullable(),
         meetingPasscode: z.string().optional().nullable(),
+        chapters: chaptersSchema.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -230,6 +244,11 @@ export const classesRouter = createTRPCRouter({
         if (videoLink !== existingClass.video.videoLink) {
           await forgetPositions(ctx.db, existingClass.video.id);
         }
+      }
+      if (input.chapters) {
+        const { chapters } = input;
+        const videoId = input.videoId ?? existingClass.videoId;
+        await changeChapters(ctx.db, videoId, () => chapters);
       }
 
       // Handle folder logic
@@ -486,6 +505,10 @@ export const classesRouter = createTRPCRouter({
         throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
       }
 
-      return classDetails;
+      const { timeStamps, ...video } = classDetails.video;
+      return {
+        ...classDetails,
+        video: { ...video, chapters: readChapters(timeStamps) },
+      };
     }),
 });

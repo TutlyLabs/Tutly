@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { EllipsisVertical } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { PersonRow } from "@/components/teach/PersonRow";
 import { api, type RouterInputs, type RouterOutputs } from "@/trpc/react";
@@ -73,15 +73,11 @@ export function ClassPeople({
       { classId, username: student.username, attended },
       {
         onSuccess: () =>
-          toast.success(
+          toast.done(
             attended === null
               ? `${student.name} is as in the report again`
               : `${student.name} was ${attended ? "there" : "not there"}`,
-            attended === null
-              ? undefined
-              : {
-                  action: { label: "Undo", onClick: () => mark(student, null) },
-                },
+            attended === null ? undefined : { undo: () => mark(student, null) },
           ),
       },
     );

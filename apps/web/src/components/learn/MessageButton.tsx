@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -17,7 +17,7 @@ export function MessageButton({
   const router = useRouter();
   const open = api.chat.createOrGetDM.useMutation({
     onSuccess: ({ groupId }) => router.push(`/community?g=${groupId}`),
-    onError: () => toast.error("Could not open the chat. Try again."),
+    onError: () => toast.failed("open the chat"),
   });
   return (
     <Button

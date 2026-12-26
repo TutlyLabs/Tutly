@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { useDebounce } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
@@ -39,7 +39,7 @@ export function HandleField({
   const save = api.profile.setHandle.useMutation({
     onSuccess: ({ handle }) => {
       setText(handle);
-      toast.success(current ? "Your link is changed" : "Your link is ready");
+      toast.done(current ? "Your link is changed" : "Your link is ready");
       void utils.profile.invalidate();
       void utils.users.getPublicProfile.invalidate();
       void utils.users.getUserProfile.invalidate();

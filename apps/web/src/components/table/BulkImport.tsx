@@ -1,6 +1,6 @@
 import { ImportIcon, Info, Plus, Trash2 } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import {
@@ -312,7 +312,7 @@ export default function BulkImport({
         setGridData([{}]);
       }
     } catch (error) {
-      toast.error("Error importing data");
+      toast.failed("read the file");
     }
   };
 
