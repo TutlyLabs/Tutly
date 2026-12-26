@@ -3,7 +3,7 @@
 import { AlertCircle, User, Shield, LogOut } from "lucide-react";
 import { Button } from "@tutly/ui/button";
 import { authClient } from "@/server/auth/client";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import type { SessionUser } from "@/lib/auth";
 
 interface ImpersonationBannerProps {
@@ -18,14 +18,14 @@ export function ImpersonationBanner({
   const handleStopImpersonating = async () => {
     try {
       await authClient.admin.stopImpersonating();
-      toast.success("Successfully stopped impersonation");
+      toast.done("You are yourself again");
       if (onStopImpersonating) {
         onStopImpersonating();
       } else {
         window.location.reload();
       }
     } catch (error: any) {
-      toast.error(error.message || "Failed to stop impersonation");
+      toast.failed("go back to your account", error);
     }
   };
 

@@ -493,10 +493,23 @@ export const chatRouter = createTRPCRouter({
     .input(z.object({ groupId: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      return ctx.db.groupMember.update({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
-        data: { lastReadAt: new Date() },
-      });
+      const readAt = new Date();
+      const [member] = await ctx.db.$transaction([
+        ctx.db.groupMember.update({
+          where: { groupId_userId: { groupId: input.groupId, userId } },
+          data: { lastReadAt: readAt },
+        }),
+        ctx.db.notification.updateMany({
+          where: {
+            intendedForId: userId,
+            readAt: null,
+            eventType: { in: [...CHAT_NOTIFICATION_EVENTS] },
+            causedObjects: { path: ["groupId"], equals: input.groupId },
+          },
+          data: { readAt },
+        }),
+      ]);
+      return member;
     }),
 
   // Get group info. `compact` leaves the members to `getMembers`, except in a DM.

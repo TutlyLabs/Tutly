@@ -24,7 +24,7 @@ import {
 } from "@tutly/ui/dialog";
 import { cn } from "@tutly/utils";
 import { formatDistanceToNow } from "date-fns";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { api } from "@/trpc/react";
 import { CreateGroupDialog } from "./CreateGroupDialog";
 
@@ -482,7 +482,7 @@ function NewDMDialog({
       onClose();
       setQuery("");
     },
-    onError: () => toast.error("Could not open conversation"),
+    onError: () => toast.failed("open the chat"),
   });
 
   return (
@@ -575,7 +575,7 @@ function PeopleList({
       await utils.chat.getMyGroups.invalidate();
       onDM(data.groupId);
     },
-    onError: () => toast.error("Could not start conversation"),
+    onError: () => toast.failed("open the chat"),
   });
 
   if (isLoading) return <GroupListSkeleton />;

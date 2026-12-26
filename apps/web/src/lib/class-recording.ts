@@ -1,13 +1,9 @@
+import { embeddedVideo } from "./video-link";
+
 export type VideoSource = "HLS" | "DRIVE" | "YOUTUBE" | "ZOOM";
 
-const EMBEDS: Partial<Record<VideoSource, RegExp>> = {
-  YOUTUBE:
-    /(?:youtube\.com\/(?:[^/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-  DRIVE: /\/file\/d\/([^/]+)/,
-};
-
 export const canPlayLink = (source: VideoSource, link: string) =>
-  EMBEDS[source]?.test(link) ?? false;
+  embeddedVideo(link, source) !== null;
 
 interface StoredVideo {
   videoType: VideoSource;

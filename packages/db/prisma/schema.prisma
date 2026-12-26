@@ -172,6 +172,7 @@ model User {
   leagueMemberships LeagueMember[]
   playgroundDrafts  PlaygroundDraft[]
   questionsWritten  Question[]
+  certificates      Certificate[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -203,6 +204,8 @@ model Profile {
   // Who may see the page while User.isProfilePublic is on; off means only me.
   audience        ProfileAudience @default(COLLEGE)
   hiddenSections  String[]        @default([])
+  // Chosen projects in their order, see lib/profile/work.ts.
+  work            Json            @default("[]")
 
   // Headline & skills for public profile
   headline String?
@@ -533,6 +536,7 @@ model Class {
   course      Course?      @relation(fields: [courseId], references: [id])
   videoId     String
   Attendence  Attendance[]
+  doubts      Doubt[]
 
   folderId String?
   Folder   Folder? @relation(fields: [folderId], references: [id])
@@ -643,10 +647,17 @@ model Doubt {
   userId      String
   courseId    String?
   course      Course?    @relation(fields: [courseId], references: [id])
+  // The class it was asked in. The question stays when the class goes.
+  classId     String?
+  class       Class?     @relation(fields: [classId], references: [id], onDelete: SetNull)
+  // The second of the video it is about. Null for the whole class.
+  atSec       Int?
   response    Response[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([classId, createdAt])
 }
 
 model Response {
@@ -770,6 +781,8 @@ model Attachment {
   hiddenTestFiles Json?
   /// Names from the tests that students can see; never from hidden ones.
   testNames       Json?
+  // Staff said no to showing hand-ins of this assignment on a profile.
+  staysPrivate    Boolean        @default(false)
 
   gitTemplateRepo String?
   workspaceConfig AssignmentConfig?
@@ -817,7 +830,11 @@ model submission {
   portSessions PortSession[]
   review       SubmissionReview?
 
-  overallFeedback String?
+  overallFeedback    String?
+  // Who agreed that the student may show this feedback. A new text needs a new yes.
+  feedbackSharedById String?
+  // Languages and libraries the code uses; null until a job has read it.
+  skills             Json?
 
   /// Tests only: the drawn questions, the device, the record of what happened
   /// and the marks until they are released. Left out by default.
@@ -1719,4 +1736,30 @@ model Question {
   @@index([organizationId, createdAt])
   @@index([organizationId, fingerprint])
   @@index([createdById])
+}
+
+/// A finished course as it was written down once, so that anyone can check its
+/// number and the paper stays the same when the course or a name changes.
+model Certificate {
+  number String @id @db.VarChar(8)
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id])
+  // Not a relation: the certificate stays when the course is deleted.
+  courseId String
+
+  studentName String
+  courseTitle String
+  college     String?
+  instructor  String?
+  classes     Int
+  assignments Int
+  // Whether each of the assignments had a score by then.
+  allMarked   Boolean
+  finishedAt  DateTime
+
+  takenBackAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, courseId])
 }

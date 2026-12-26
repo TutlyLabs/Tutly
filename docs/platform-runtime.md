@@ -182,6 +182,21 @@ on conflict (key) do update set enabled = false, "updatedAt" = now();
 Built but off until someone turns them on: a missed class, and phone messages for
 direct messages and mentions.
 
+### Missed classes
+
+Uploading an attendance report, or correcting it, tells the students who were away
+as the attendance page counts it. Someone who left early was there.
+
+- Each student is told once per class. A later correction only reaches students
+  who turn out to have been away as well.
+- The class waits while a name in the report belongs to nobody, for up to twelve
+  hours, because it may be a student who was there. Placing the last name starts
+  it again.
+- Classes held more than seven days ago stay quiet, and so do the import of the
+  agent tools and the upload of older apps: they do not keep unknown names.
+- "Send recording" is separate. It is sent by hand, stays in the app, and does not
+  depend on the switches here.
+
 ### Phones
 
 Without credentials nothing is sent to phones and nothing is stored up. The app

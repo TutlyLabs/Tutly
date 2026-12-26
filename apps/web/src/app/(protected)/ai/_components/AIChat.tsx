@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Skeleton } from "@tutly/ui/skeleton";
 import { lazy } from "@/lib/lazy";
@@ -174,11 +174,11 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
           }
         } else {
           console.error("Failed to fetch models:", response.data?.error);
-          toast.error("Failed to load available models");
+          toast.failed("load the models");
         }
       } catch (error) {
         console.error("Error fetching models:", error);
-        toast.error("Failed to load available models");
+        toast.failed("load the models");
       } finally {
         setModelsLoading(false);
       }
@@ -284,7 +284,7 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
         };
 
         setMessages((prev) => [...prev, errorMessage]);
-        toast.error("Failed to process request");
+        toast.failed("save");
       }
     } catch (error) {
       console.error("Chat error:", error);
@@ -301,7 +301,7 @@ I'm your **smart AI assistant** for Tutly. I can help you explore your learning 
       };
 
       setMessages((prev) => [...prev, errorMessage]);
-      toast.error("Failed to process request");
+      toast.failed("save");
     } finally {
       setIsLoading(false);
       inputRef.current?.focus();

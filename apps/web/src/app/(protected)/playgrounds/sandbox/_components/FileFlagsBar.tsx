@@ -7,15 +7,17 @@ import { useMemo, type ReactNode } from "react";
 import { Switch } from "@tutly/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@tutly/ui/tooltip";
 
-import { TUTLY_CONFIG_PATH, parseTutlyConfig } from "./tutlyConfigFile";
+import {
+  HIDDEN_PATH_RE,
+  SOLUTION_PATH_RE,
+  TUTLY_CONFIG_PATH,
+  parseTutlyConfig,
+} from "./tutlyConfigFile";
 
 type Props = {
   filePath: string | null;
 };
 
-const HIDDEN_PATH_RE = /(^|\/)__hidden__(\/|$)/i;
-// Mirrors isSolutionPath in template-policy.ts — keep in sync.
-const SOLUTION_PATH_RE = /^\/solution(\/|\.|$)|\.solution\./i;
 const TEST_PATH_RE = /\.(test|spec)\.[tj]sx?$/i;
 
 export function FileFlagsBar({ filePath }: Props) {

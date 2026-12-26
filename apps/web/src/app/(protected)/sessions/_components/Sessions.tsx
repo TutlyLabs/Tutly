@@ -2,7 +2,7 @@
 
 import { HardDrive, Laptop, Monitor, Smartphone, Tablet } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
@@ -33,11 +33,11 @@ export default function Sessions({
   const refresh = useRefresh();
   const { mutate: deleteSession } = api.users.deleteSession.useMutation({
     onSuccess: () => {
-      toast.success("Session deleted successfully");
+      toast.done("Signed out there");
       refresh();
     },
     onError: (error) => {
-      toast.error(error.message || "Failed to delete session");
+      toast.failed("delete the session", error);
     },
   });
 

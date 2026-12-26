@@ -11,7 +11,7 @@ import {
   Save,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@tutly/ui/select";
+import { DraftStatus } from "@/app/(protected)/playgrounds/_components/drafts/DraftStatus";
 import SubmitAssignment from "@/app/(protected)/playgrounds/_components/SubmitAssignment";
 import { templates } from "@/app/(protected)/playgrounds/templetes";
 import { api } from "@/trpc/react";
@@ -63,7 +64,7 @@ function SandboxActions({
 
   const handleSaveTemplate = async () => {
     if (!assignmentId) {
-      toast.error("No assignment id");
+      toast.failed("find the assignment");
       return;
     }
 
@@ -82,7 +83,7 @@ function SandboxActions({
     if (tutlyRaw != null) {
       const parsed = parseTutlyConfig(tutlyRaw);
       if (!parsed.ok) {
-        toast.error(parsed.error);
+        toast.check(parsed.error);
         return;
       }
       configOverrides = parsed.config;
@@ -100,12 +101,10 @@ function SandboxActions({
         id: assignmentId,
         sandboxTemplate: templateToSave,
       });
-      toast.success("Template saved");
+      toast.saved("template");
       onConfigUpdate(templateToSave);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to save template",
-      );
+      toast.failed("save the template", error);
     }
   };
 
@@ -235,6 +234,7 @@ export function SandboxHeader({
           </>
         )}
 
+        <DraftStatus projectName={templateName} />
         {assignmentId && !isEditingTemplate && (
           <SubmitAssignment
             currentUser={currentUser}

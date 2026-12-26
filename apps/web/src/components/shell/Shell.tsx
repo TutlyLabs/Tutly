@@ -14,7 +14,6 @@ import {
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
 import { useLayout } from "@/providers/layout-provider";
-import { NotificationsProvider } from "@/providers/notifications-provider";
 import { api } from "@/trpc/react";
 
 import { HeadingProvider, useHeadingOverride } from "./heading";
@@ -34,11 +33,9 @@ export interface ShellProps extends Omit<NavFlags, "schedule"> {
 
 export function Shell(props: ShellProps) {
   return (
-    <NotificationsProvider>
-      <HeadingProvider>
-        <Frame {...props} />
-      </HeadingProvider>
-    </NotificationsProvider>
+    <HeadingProvider>
+      <Frame {...props} />
+    </HeadingProvider>
   );
 }
 
@@ -56,6 +53,10 @@ function Frame({
   const isStudent = user.role === "STUDENT";
   const { data: menu } = api.menu.student.useQuery(undefined, {
     enabled: isStudent,
+    staleTime: 60_000,
+  });
+  const { data: staffMenu } = api.menu.staff.useQuery(undefined, {
+    enabled: user.role === "INSTRUCTOR",
     staleTime: 60_000,
   });
   // Nothing is planned in most courses, so students see it only when it is.
@@ -84,6 +85,7 @@ function Frame({
   const counts = {
     "/community": unread?.count ?? 0,
     "/assignments": menu?.openWork ?? 0,
+    "/tutor/attendance": staffMenu?.withoutAttendance ?? 0,
   };
 
   useEffect(() => {

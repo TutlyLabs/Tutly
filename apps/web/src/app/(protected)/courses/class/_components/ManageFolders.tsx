@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { FaEdit, FaTrash } from "react-icons/fa";
 import { FaFolderTree } from "react-icons/fa6";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -66,7 +66,7 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
 
   const handleEditFolder = async (folderId: string) => {
     if (!editedName.trim()) {
-      toast.error("Folder name cannot be empty");
+      toast.check("Give the folder a name");
       return;
     }
 
@@ -75,11 +75,11 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
         id: folderId,
         title: editedName.trim(),
       });
-      toast.success("Folder updated successfully");
+      toast.saved("folder");
       setEditingFolder(null);
       await getFolders.refetch();
     } catch (error) {
-      toast.error("Failed to update folder");
+      toast.failed("save the folder");
     }
   };
 
@@ -90,15 +90,13 @@ const ManageFolders = ({ courseId }: { courseId: string }) => {
       await deleteFolder.mutateAsync({
         id: folderToDelete.id,
       });
-      toast.success("Folder deleted successfully");
+      toast.deleted("folder");
       setDeleteDialogOpen(false);
       setFolderToDelete(null);
       await getFolders.refetch();
       refresh();
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to delete folder",
-      );
+      toast.failed("delete the folder", error);
     }
   };
 

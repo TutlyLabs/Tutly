@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import {
@@ -104,12 +104,12 @@ export function AdvancedCrudDialog({
         await onDelete();
         onClose();
       } catch (error) {
-        toast.error("Failed to delete record");
+        toast.failed("delete it");
       }
       return;
     }
     if (!validateForm()) {
-      toast.error("Please fill in all required fields");
+      toast.check("Fill in the fields marked with a star");
       return;
     }
 
@@ -117,7 +117,7 @@ export function AdvancedCrudDialog({
       await onSubmit(formData);
       onClose();
     } catch (error) {
-      toast.error(`Failed to ${mode} record`);
+      toast.failed("save it");
     }
   };
 

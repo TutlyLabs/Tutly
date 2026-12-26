@@ -5,7 +5,7 @@ import type { Account } from "@tutly/db/browser";
 import { CheckCircle2, Loader2, SkipForward, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import * as z from "zod";
 import Link from "next/link";
 
@@ -128,17 +128,13 @@ export const SandboxIntegration = ({
                   apiKey: values.apiKey,
                 });
                 if (saveResult.ok) {
-                  toast.success(
-                    "API key is valid, has all required permissions, and is now saved!",
-                  );
+                  toast.saved("API key");
                   setEditMode(false);
                 } else {
-                  toast.error(
-                    "API key validated but failed to save in database.",
-                  );
+                  toast.failed("save the key");
                 }
               } catch (e) {
-                toast.error("API key validated but error saving in database.");
+                toast.failed("save the key");
               }
 
               // Cleanup the test sandbox
@@ -161,9 +157,7 @@ export const SandboxIntegration = ({
                   error: vmResult.error || "VM Manage failed",
                 },
               }));
-              toast.error(
-                vmResult.error || "VM Manage permission check failed.",
-              );
+              toast.failed("check the key", vmResult.error);
             }
           } else {
             setResults((prev) => ({
@@ -174,7 +168,7 @@ export const SandboxIntegration = ({
               },
               vmManage: { ok: "skipped" },
             }));
-            toast.error(editResult.error || "Edit permission check failed.");
+            toast.failed("check the key", editResult.error);
           }
         } else {
           setResults((prev) => ({
@@ -186,7 +180,7 @@ export const SandboxIntegration = ({
             edit: { ok: "skipped" },
             vmManage: { ok: "skipped" },
           }));
-          toast.error(readResult.error || "Read permission check failed.");
+          toast.failed("check the key", readResult.error);
         }
 
         // Cleanup the test sandbox
@@ -209,12 +203,10 @@ export const SandboxIntegration = ({
           edit: { ok: "skipped" },
           vmManage: { ok: "skipped" },
         }));
-        toast.error(createResult.error || "Sandbox creation failed.");
+        toast.failed("check the key", createResult.error);
       }
     } catch (err: any) {
-      toast.error(
-        err?.message || "An unexpected error occurred during validation.",
-      );
+      toast.failed("check the key", err);
     } finally {
       setChecking(false);
     }

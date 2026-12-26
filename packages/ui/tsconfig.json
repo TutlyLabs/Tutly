@@ -1,7 +1,7 @@
 {
   "extends": "@tutly/typescript-config/react-library.json",
   "compilerOptions": {
-    "lib": ["ES2020", "DOM"],
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
     "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "Bundler",

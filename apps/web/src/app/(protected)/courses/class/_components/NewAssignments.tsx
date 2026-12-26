@@ -6,7 +6,7 @@ import type { attachmentType, submissionMode } from "@tutly/db/browser";
 import { FileType } from "@tutly/db/browser";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
 
@@ -32,8 +32,6 @@ import {
 import { indiaDay } from "@/lib/due-date";
 import { api } from "@/trpc/react";
 import { DueDateChoices } from "./DueDateChoices";
-
-type AssignmentType = Exclude<attachmentType, "TEST">;
 
 const formSchema = z.object({
   title: z.string().min(1, {
@@ -65,18 +63,19 @@ export interface NewAttachmentPageProps {
   courseId?: string;
   classId?: string;
   isEditing?: boolean;
+  /** Only what the form shows, so that a new column never matters here. */
   attachment?: Pick<
     Attachment,
-    | "id"
-    | "title"
-    | "link"
     | "attachmentType"
-    | "submissionMode"
     | "classId"
     | "details"
     | "detailsJson"
     | "dueDate"
+    | "id"
+    | "link"
     | "maxSubmissions"
+    | "submissionMode"
+    | "title"
   >;
   onCancel?: () => void;
   onComplete?: () => void;
@@ -151,7 +150,7 @@ const NewAttachmentPage = ({
           title: values.title,
           classId: classIdValue,
           link: values.link,
-          attachmentType: values.attachmentType as AssignmentType,
+          attachmentType: values.attachmentType as attachmentType,
           submissionMode: values.submissionMode as submissionMode,
           details: undefined,
           detailsJson: values.detailsJson,
@@ -162,13 +161,13 @@ const NewAttachmentPage = ({
           courseId: courseIdValue,
         });
         assignmentId = updated.id;
-        toast.success("Assignment updated");
+        toast.saved("assignment");
       } else {
         const created = await createAttachment.mutateAsync({
           title: values.title,
           classId: classIdValue,
           link: values.link,
-          attachmentType: values.attachmentType as AssignmentType,
+          attachmentType: values.attachmentType as attachmentType,
           submissionMode: values.submissionMode as submissionMode,
           details: undefined,
           detailsJson: values.detailsJson,
@@ -179,7 +178,7 @@ const NewAttachmentPage = ({
           courseId: courseIdValue,
         });
         assignmentId = created.id;
-        toast.success("Assignment created");
+        toast.done("Assignment added");
       }
 
       if (values.submissionMode === "WORKSPACE" && assignmentId) {
@@ -272,11 +271,7 @@ const NewAttachmentPage = ({
         onComplete();
       }
     } catch (error) {
-      toast.error(
-        isEditing
-          ? "Failed to update assignment"
-          : "Failed to create assignment",
-      );
+      toast.failed("save the assignment");
     }
   };
   return (

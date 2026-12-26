@@ -20,6 +20,10 @@
       "types": "./src/jobs/enqueue.ts",
       "default": "./src/jobs/enqueue.ts"
     },
+    "./jobs/read-skills": {
+      "types": "./src/jobs/read-skills.ts",
+      "default": "./src/jobs/read-skills.ts"
+    },
     "./jobs/read-test-names": {
       "types": "./src/jobs/read-test-names.ts",
       "default": "./src/jobs/read-test-names.ts"

@@ -9,6 +9,9 @@ const logger = createLogger("api:test-run-scoring");
 
 export const DEFAULT_TEST_MAX_SCORE = 10;
 
+/** Marks points that the runner gave, not a person. */
+export const TEST_RUNNER_SOURCE = "runner-orchestrator";
+
 export const reportedTestVisibility = ["VISIBLE", "HIDDEN"] as const;
 
 export type ReportedTest = {
@@ -209,7 +212,7 @@ export async function recordTestRunOutcome(
       errorMessage: null,
       outputSummary: {
         results: score.normalized,
-        source: "runner-orchestrator",
+        source: TEST_RUNNER_SOURCE,
         ...forStudents,
       } as never,
       logsArtifactId: input.logsArtifactId ?? run.logsArtifactId,
@@ -231,7 +234,7 @@ export async function recordTestRunOutcome(
       category: "TESTS",
       score: score.score,
       maxScore: score.maxScore,
-      source: "runner-orchestrator",
+      source: TEST_RUNNER_SOURCE,
       testRunId: run.id,
       feedback:
         input.status === "PASSED" ? "All tests passed." : "Some tests failed.",
@@ -240,7 +243,7 @@ export async function recordTestRunOutcome(
     update: {
       score: score.score,
       maxScore: score.maxScore,
-      source: "runner-orchestrator",
+      source: TEST_RUNNER_SOURCE,
       testRunId: run.id,
       feedback:
         input.status === "PASSED" ? "All tests passed." : "Some tests failed.",

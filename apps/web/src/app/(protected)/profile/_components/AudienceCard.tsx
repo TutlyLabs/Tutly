@@ -2,7 +2,7 @@
 
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { Card } from "@tutly/ui/card";
@@ -27,6 +27,7 @@ const SECTIONS: { value: Section; label: string; adultsOnly?: boolean }[] = [
   { value: "about", label: "About me, hobbies and experience" },
   { value: "skills", label: "Skills" },
   { value: "projects", label: "Projects" },
+  { value: "certificates", label: "Certificates" },
   { value: "college", label: "College and courses" },
   { value: "links", label: "Social and coding links", adultsOnly: true },
   { value: "activity", label: "Activity calendar", adultsOnly: true },
@@ -83,7 +84,7 @@ function Choices({ settings }: { settings: Settings }) {
         undefined,
         (now) => now && { ...now, audience },
       );
-      toast.success("Saved");
+      toast.saved();
     },
     onSettled: refresh,
   });
@@ -259,7 +260,7 @@ function ProfileLink({
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
     } catch {
-      toast.error("The link could not be copied");
+      toast.failed("copy the link");
     }
   };
 

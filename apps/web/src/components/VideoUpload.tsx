@@ -11,7 +11,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 import { Button } from "@tutly/ui/button";
 import { cn, formatBytes, formatDurationSeconds } from "@tutly/utils";
@@ -302,7 +302,7 @@ export function VideoUpload({
   const uploadComplete = api.videos.uploadComplete.useMutation();
   // Cancelling is best-effort, but a refusal must not disappear silently.
   const abandon = api.videos.abandon.useMutation({
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.failed("cancel the upload", e),
   });
   const startMultipart = api.videos.startMultipartUpload.useMutation();
   const signMultipartParts = api.videos.signMultipartParts.useMutation();
@@ -431,7 +431,7 @@ export function VideoUpload({
         const msg = e instanceof Error ? e.message : "Upload failed";
         setError(msg);
         setPhase("error");
-        toast.error(msg);
+        toast.failed("upload the video", msg);
       }
     },
     [requestUpload, uploadComplete, onUploaded],

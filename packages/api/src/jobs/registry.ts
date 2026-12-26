@@ -5,6 +5,7 @@ import { countPastPoints } from "./count-past-points";
 import { engagementDaily } from "./engagement-daily";
 import { importUsers } from "./import-users";
 import { notifyChatMessage } from "./notify-chat-message";
+import { readSkills } from "./read-skills";
 import { readMissingTestNames } from "./read-test-names";
 import { refreshCodingScore } from "./refresh-coding-score";
 import { sendEmail } from "./send-email";
@@ -20,6 +21,7 @@ export const jobs = [
   importUsers,
   notifyChatMessage,
   readMissingTestNames,
+  readSkills,
   refreshCodingScore,
   sendEmail,
   sendPushes,

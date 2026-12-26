@@ -1,10 +1,9 @@
 "use client";
 
-import { isTRPCClientError } from "@trpc/client";
 import day from "dayjs";
 import * as React from "react";
 import { useState, useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { FaSearch } from "react-icons/fa";
 import { FaEye } from "react-icons/fa";
 import { FiEdit } from "react-icons/fi";
@@ -65,6 +64,7 @@ import { DeadlineLockedBanner } from "./DeadlineLockedBanner";
 import { MarkInput } from "./MarkInput";
 import { MissingStudents } from "./MissingStudents";
 import { ScoreFormulaHint } from "./ScoreFormulaHint";
+import { WorkspaceSubmissionSection } from "./WorkspaceSubmissionSection";
 
 interface GitFsConfig {
   assignmentId?: string;
@@ -140,32 +140,32 @@ export default function AssignmentPage({
 
   const addPointsMutation = api.points.addPoints.useMutation({
     onSuccess: () => {
-      toast.success("Scores saved successfully");
+      toast.saved("scores");
       refresh();
     },
     onError: () => {
-      toast.error("Failed to save scores");
+      toast.failed("save the scores");
     },
   });
 
   const addFeedbackMutation = api.submissions.addOverallFeedback.useMutation({
     onSuccess: () => {
-      toast.success("Feedback saved successfully");
+      toast.saved("feedback");
       refresh();
     },
     onError: () => {
-      toast.error("Failed to save feedback");
+      toast.failed("save the feedback");
     },
   });
 
   const deleteSubmissionMutation = api.submissions.deleteSubmission.useMutation(
     {
       onSuccess: () => {
-        toast.success("Submission deleted successfully");
+        toast.deleted("submission");
         refresh();
       },
       onError: () => {
-        toast.error("Failed to delete submission");
+        toast.failed("delete the submission");
       },
     },
   );
@@ -479,11 +479,11 @@ const StudentAssignmentSubmission = ({
   const submitExternalLinkMutation =
     api.submissions.submitExternalLink.useMutation({
       onSuccess: () => {
-        toast.success("Assignment submitted successfully");
+        toast.done("Handed in");
         refresh();
       },
       onError: (error) => {
-        toast.error(`Error: ${error.message}`);
+        toast.failed("hand it in", error);
       },
     });
 
@@ -491,8 +491,8 @@ const StudentAssignmentSubmission = ({
   // verify reachability.
   const validateCodeSandboxLink = (url: string): boolean => {
     if (isValidCodeSandboxUrl(url)) return true;
-    toast.error(
-      `Invalid CodeSandbox URL. Copy the project link, for example ${CODESANDBOX_URL_EXAMPLE}`,
+    toast.check(
+      `Copy the link of the project, for example ${CODESANDBOX_URL_EXAMPLE}`,
     );
     return false;
   };
@@ -501,7 +501,7 @@ const StudentAssignmentSubmission = ({
     e.preventDefault();
 
     if (assignment.maxSubmissions <= assignment.submissions.length) {
-      toast.error("Maximum submissions reached");
+      toast.check("You have used all attempts");
       return;
     }
 
@@ -698,75 +698,6 @@ const StudentAssignmentSubmission = ({
   );
 };
 
-const WorkspaceSubmissionSection = ({ assignment }: { assignment: any }) => {
-  const [isOpening, setIsOpening] = useState(false);
-  const startWorkspace = api.submissions.startWorkspace.useMutation();
-
-  const openWorkspace = async () => {
-    setIsOpening(true);
-    try {
-      const started = await startWorkspace.mutateAsync({
-        assignmentId: assignment.id,
-        provider: "LOCAL",
-      });
-      const query = new URLSearchParams({
-        assignmentId: assignment.id,
-      });
-      if (started.workspaceToken) {
-        query.set("workspaceToken", started.workspaceToken);
-      }
-
-      const response = await fetch(`/api/config?${query.toString()}`);
-      const data = await response.json();
-      if (!response.ok || !data.config) {
-        toast.error(data.error ?? "Failed to create VS Code config");
-        return;
-      }
-
-      window.open(
-        `/vscode?config=${encodeURIComponent(data.config)}`,
-        "_blank",
-      );
-    } catch (error) {
-      // tRPC failures already toast via the global mutation handler.
-      if (!isTRPCClientError(error)) toast.error("Failed to open workspace");
-    } finally {
-      setIsOpening(false);
-    }
-  };
-
-  return (
-    <div className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <div className="text-foreground text-sm font-semibold">
-          Workspace assignment
-        </div>
-        <div className="text-muted-foreground text-xs">
-          Local or SSH execution, visible tests, previews, autosave, and final
-          submission.
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            navigator.clipboard.writeText(
-              `npx tutly assignment ${assignment.id}`,
-            )
-          }
-        >
-          Copy CLI setup
-        </Button>
-        <Button type="button" onClick={openWorkspace} disabled={isOpening}>
-          <FiTerminal className="mr-2 h-4 w-4" />
-          {isOpening ? "Opening..." : "Open VS Code"}
-        </Button>
-      </div>
-    </div>
-  );
-};
-
 function FeedbackCell({ value }: { value?: string | null }) {
   const ref = React.useRef<HTMLDivElement | null>(null);
   const [isTruncated, setIsTruncated] = React.useState(false);
@@ -868,12 +799,12 @@ const AdminAssignmentTable = ({
   );
   const canRerun = currentUser?.role === "INSTRUCTOR";
   const rerunMutation = api.testRuns.enqueueOfficial.useMutation({
-    onSuccess: () => toast.success("Rerun queued"),
-    onError: (err) => toast.error(err.message ?? "Failed to queue rerun"),
+    onSuccess: () => toast.done("Tests start again soon"),
+    onError: (err) => toast.failed("start the tests", err),
   });
   const rerunAllMutation = api.testRuns.rerunAllForAssignment.useMutation({
-    onSuccess: (res) => toast.success(`Queued ${res.count} runs`),
-    onError: (err) => toast.error(err.message ?? "Failed to queue reruns"),
+    onSuccess: (res) => toast.done(`${res.count} test runs start soon`),
+    onError: (err) => toast.failed("start the tests", err),
   });
 
   const messages = [

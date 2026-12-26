@@ -3,7 +3,7 @@
 import { api } from "@/trpc/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 
 export default function NewOrganizationPage() {
   const router = useRouter();
@@ -20,11 +20,11 @@ export default function NewOrganizationPage() {
 
   const createOrg = api.superAdmin.createOrganization.useMutation({
     onSuccess: (data) => {
-      toast.success("Organization created successfully!");
+      toast.done("Organization added");
       router.push(`/super-admin/organizations/detail?id=${data.id}`);
     },
     onError: (error) => {
-      toast.error(error.message);
+      toast.failed("add the organization", error);
     },
   });
 

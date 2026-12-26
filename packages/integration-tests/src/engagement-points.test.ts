@@ -246,7 +246,7 @@ describe("points against a real database", () => {
       expect(await world.awards(student)).toHaveLength(6);
     });
 
-    it("never counts an open class by itself", async () => {
+    it("counts an open class for the day, but never pays for it alone", async () => {
       await payOpenClasses();
       const student = await world.addStudent();
       const cls = await world.addClass(ist("2026-11-02"));
@@ -255,12 +255,11 @@ describe("points against a real database", () => {
       expect(await secondsOf(student, WEDNESDAY)).toMatchObject({
         openSec: 3600,
       });
-      expect(await world.activeDays(student)).toEqual([]);
+      expect(await world.activeDays(student)).toEqual([`${WEDNESDAY} STUDY`]);
       expect(await world.awards(student)).toEqual([]);
       await write(student, cls.id, WEDNESDAY, 61, 20);
-      expect(await world.activeDays(student)).toEqual([]);
+      expect(await world.awards(student)).toEqual([]);
       await write(student, cls.id, WEDNESDAY, 65);
-      expect(await world.activeDays(student)).toEqual([`${WEDNESDAY} STUDY`]);
       expect(await world.awards(student)).toEqual([`${WEDNESDAY} STUDY 3`]);
     });
 
@@ -281,7 +280,7 @@ describe("points against a real database", () => {
         await open(student, cls.id, day, 31, 31);
       }
       expect(await world.awards(student)).toHaveLength(1);
-      // Tuesday had time but no notes of its own.
+      // Tuesday had only nine minutes.
       expect(await world.activeDays(student)).toHaveLength(4);
     });
 
@@ -357,7 +356,7 @@ describe("points against a real database", () => {
       expect(perClass._sum.openSec).toBe(600);
     });
 
-    it("stops for an open class once its video can be measured", async () => {
+    it("counts only the day once the video of a class can be measured", async () => {
       await payOpenClasses();
       const student = await world.addStudent();
       const cls = await world.addClass(ist(MONDAY));
@@ -369,9 +368,19 @@ describe("points against a real database", () => {
         where: { id: cls.videoId },
         data: { videoType: "HLS" },
       });
-      await open(student, cls.id, TUESDAY, 0, 2);
-      expect(await secondsOf(student, TUESDAY)).toBeNull();
+      const before = await db.videoProgress.findFirst({
+        where: { userId: student.id },
+        select: { openSec: true },
+      });
+      await open(student, cls.id, TUESDAY, 0, 10);
+      expect(await world.activeDays(student)).toContain(`${TUESDAY} STUDY`);
       expect(await world.awards(student)).toHaveLength(1);
+      expect(
+        await db.videoProgress.findFirst({
+          where: { userId: student.id },
+          select: { openSec: true },
+        }),
+      ).toEqual(before);
     });
 
     it("needs a place in the course", async () => {
@@ -449,6 +458,51 @@ describe("points against a real database", () => {
       expect(await world.activeDays(prompt)).toEqual([
         `${MONDAY} ASSIGNMENT_SUBMITTED`,
       ]);
+    });
+
+    it("pays the first five of a day, whatever order the acts arrive in", async () => {
+      const [busy, other] = [
+        await world.addStudent(),
+        await world.addStudent(),
+      ];
+      const handIn = async (student: Person, day: string, minute: number) => {
+        const work = await world.addWork();
+        const time = `10:${String(minute).padStart(2, "0")}`;
+        const { id } = await world.submit(student, work.id, ist(day, time));
+        return { id, workId: work.id };
+      };
+      const monday = [];
+      for (let minute = 0; minute < 7; minute++)
+        monday.push(await handIn(busy, MONDAY, minute));
+      await Promise.all(
+        monday.reverse().map(({ id }) => world.act(submitted(id), ist(MONDAY))),
+      );
+      expect(await world.awards(busy)).toEqual(
+        Array.from({ length: 5 }, () => `${MONDAY} ASSIGNMENT_SUBMITTED 10`),
+      );
+      const paid = await db.pointEvent.findMany({
+        where: { userId: busy.id },
+        select: { refId: true },
+      });
+      expect(new Set(paid.map((row) => row.refId))).toEqual(
+        new Set(monday.slice(2).map((one) => one.workId)),
+      );
+
+      // The next day, and other students, start from zero.
+      const next = await handIn(busy, TUESDAY, 0);
+      await world.act(submitted(next.id), ist(TUESDAY));
+      expect(await world.awards(busy)).toHaveLength(6);
+      const theirs = await handIn(other, MONDAY, 30);
+      await world.act(submitted(theirs.id), ist(MONDAY));
+      expect(await world.awards(other)).toHaveLength(1);
+
+      // Good marks count for every piece, because a person gave them.
+      const beyond = monday[0]!.id;
+      await world.mark(beyond, 8);
+      await world.act(marked(beyond), ist(TUESDAY));
+      expect(await world.awards(busy)).toContain(
+        `${WEDNESDAY} ASSIGNMENT_QUALITY 8`,
+      );
     });
 
     it("adds only the difference for better work", async () => {
@@ -642,6 +696,25 @@ describe("points against a real database", () => {
         "2026-10-09 10",
         "2026-11-10 10",
       ]);
+    });
+
+    it("waits for a real step after a class that was only open", async () => {
+      const student = await world.addStudent();
+      await submitOn(student, "2026-10-01");
+      const day = "2026-10-09";
+      clock(ist(day));
+      await db.studyDay.create({
+        data: { userId: student.id, day, openSec: 1200 },
+      });
+      const cls = await world.addClass(ist("2026-10-08"));
+      await world.act(
+        { type: "class.open", userId: student.id, classId: cls.id },
+        ist(day),
+      );
+      expect(await world.activeDays(student)).toContain(`${day} STUDY`);
+      expect(await bonuses(student)).toEqual([]);
+      await submitOn(student, "2026-10-10");
+      expect(await bonuses(student)).toEqual(["2026-10-10 10"]);
     });
 
     it("is not a break when the college was closed", async () => {

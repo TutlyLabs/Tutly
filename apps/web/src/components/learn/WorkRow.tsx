@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, CircleDashed, CircleDotDashed, Clock } from "lucide-react";
 
-import { dueWords } from "@/lib/when";
+import { dayName, dueWords } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { Parts } from "@tutly/ui/parts";
@@ -33,6 +33,10 @@ export interface WorkRowProps {
   status: WorkStatus;
   classNumber: number | null;
   course: { id: string; title: string };
+  /** Of the last run, once there was one. */
+  tests?: { passed: number; total: number } | null;
+  /** Stands where the due date would be, when there is none. */
+  addedAt?: Date;
   /** Names the course, for a student with more than one. */
   showCourse: boolean;
   /** Only the most urgent row of a list has the filled button. */
@@ -46,6 +50,8 @@ export function WorkRow({
   status,
   classNumber,
   course,
+  tests,
+  addedAt,
   showCourse,
   primary,
 }: WorkRowProps) {
@@ -70,7 +76,9 @@ export function WorkRow({
         <Parts className="text-muted-foreground text-small">
           {showCourse && course.title}
           {classNumber && `Class ${classNumber}`}
-          {statusWords(status)}
+          {todo && tests
+            ? `${tests.passed} of ${tests.total} tests pass`
+            : statusWords(status)}
         </Parts>
       </div>
       {due && dueDate && (
@@ -88,6 +96,11 @@ export function WorkRow({
           </b>{" "}
           {due.detail}
         </time>
+      )}
+      {todo && !dueDate && addedAt && (
+        <span className="text-muted-foreground text-small col-start-2 md:mr-1.5">
+          Added {dayName(addedAt)}
+        </span>
       )}
       <Button
         asChild

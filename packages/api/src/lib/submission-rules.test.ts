@@ -7,7 +7,11 @@ import type { Role } from "@tutly/db/browser";
 import type { SessionContext, TRPCContext } from "../trpc";
 import { appRouter } from "../root";
 import { createCallerFactory } from "../trpc";
-import { trustedTestResults, withoutTemplateFiles } from "./submission-rules";
+import {
+  isUntouched,
+  trustedTestResults,
+  withoutTemplateFiles,
+} from "./submission-rules";
 
 const storage = vi.hoisted(() => ({
   readSandpackTemplate: vi.fn(),
@@ -325,5 +329,19 @@ describe("templates", () => {
     expect(
       withoutTemplateFiles({ sandboxTemplate: null }).sandboxTemplate,
     ).toBeNull();
+  });
+});
+
+describe("starter code", () => {
+  const starter = { "/a.js": "let x = 1;\n", "/b.css": "p {}" };
+
+  it.each([
+    ["the same files", starter, true],
+    ["other spacing", { ...starter, "/a.js": "let  x = 1;" }, true],
+    ["what the editor adds", { ...starter, "/package.json": "{}" }, true],
+    ["a changed file", { ...starter, "/b.css": "p { margin: 0 }" }, false],
+    ["an own file", { ...starter, "/c.js": "" }, false],
+  ])("knows %s", (_, files, expected) => {
+    expect(isUntouched(files, starter)).toBe(expected);
   });
 });

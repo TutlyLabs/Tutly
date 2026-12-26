@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { Plus, Video, Phone, Radio } from "lucide-react";
 
 import { useRefresh } from "@/hooks/use-refresh";
@@ -169,25 +169,25 @@ const EditClassDialog = ({
 
   const handleUpdateClass = async () => {
     if (!classTitle.trim()) {
-      toast.error("Please fill all necessary fields");
+      toast.check("Fill in the empty fields");
       return;
     }
     if (classType === "LIVE") {
       if (!meetingUrl.trim()) {
-        toast.error("Please enter a meeting URL");
+        toast.check("Add the link to the meeting");
         return;
       }
       if (!startTime || !endTime) {
-        toast.error("Please set start and end times");
+        toast.check("Set when it starts and ends");
         return;
       }
       if (new Date(endTime) <= new Date(startTime)) {
-        toast.error("End time must be after start time");
+        toast.check("The end must be after the start");
         return;
       }
     }
     if (uploadActive) {
-      toast.error("Please finish uploading the video before saving");
+      toast.check("Wait until the video is uploaded");
       return;
     }
     const stored = storedRecording(classDetails.video, classDetails.meetingUrl);
@@ -195,13 +195,13 @@ const EditClassDialog = ({
       !!videoLink.trim() &&
       (videoLink.trim() !== stored.link || videoType !== stored.source);
     if (isLive && isNewLink && !canPlayLink(videoType, videoLink)) {
-      toast.error(
-        "Students cannot play this link. Use a Drive or YouTube link",
+      toast.check(
+        "Students cannot open this link. Use a Drive or YouTube link.",
       );
       return;
     }
     if (videoType === "HLS" && !hasUpload && !uploadedVideoId) {
-      toast.error("Please finish uploading the video before saving");
+      toast.check("Wait until the video is uploaded");
       return;
     }
 
@@ -235,11 +235,11 @@ const EditClassDialog = ({
         meetingPasscode: classType === "LIVE" ? meetingPasscode || null : null,
       });
 
-      toast.success("Class updated successfully");
+      toast.saved("class");
       onOpenChange(false);
       refresh();
     } catch {
-      toast.error("Failed to update class");
+      toast.failed("save the class");
     } finally {
       setTextValue("Update Class");
     }

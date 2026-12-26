@@ -55,6 +55,9 @@ export const PROCEDURE_LIMITS: Record<string, RateLimitRule> = {
 
   "fileupload.createFileAndGetUploadUrl": upload,
   "videos.requestUpload": upload,
+  "portfolio.add": upload,
+  "portfolio.update": upload,
+  "portfolio.setPicture": upload,
 
   "search.globalSearch": rule("search", 120, MINUTE),
 

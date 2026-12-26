@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { toast } from "sonner";
+import { toast } from "@tutly/ui/toast";
 import { Plus, Video, Phone, Radio } from "lucide-react";
 import { MdOndemandVideo } from "react-icons/md";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -162,39 +162,35 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
 
   const handleCreateClass = async () => {
     if (!classTitle.trim()) {
-      toast.error("Please enter a class title");
+      toast.check("Give the class a title");
       return;
     }
     if (classType === "LIVE") {
       if (!meetingUrl.trim()) {
-        toast.error("Please enter a meeting URL");
+        toast.check("Add the link to the meeting");
         return;
       }
       if (!startTime || !endTime) {
-        toast.error("Please set start and end times");
+        toast.check("Set when it starts and ends");
         return;
       }
       if (new Date(endTime) <= new Date(startTime)) {
-        toast.error("End time must be after start time");
+        toast.check("The end must be after the start");
         return;
       }
     }
     if (uploadActive) {
-      toast.error(
-        "Please finish uploading the video before creating the class",
-      );
+      toast.check("Wait until the video is uploaded");
       return;
     }
     if (isLive && videoLink.trim() && !canPlayLink(videoType, videoLink)) {
-      toast.error(
-        "Students cannot play this link. Use a Drive or YouTube link",
+      toast.check(
+        "Students cannot open this link. Use a Drive or YouTube link.",
       );
       return;
     }
     if (classType === "RECORDED" && videoType === "HLS" && !uploadedVideoId) {
-      toast.error(
-        "Please finish uploading the video before creating the class",
-      );
+      toast.check("Wait until the video is uploaded");
       return;
     }
 
@@ -223,13 +219,13 @@ const NewClassDialog = ({ courseId, trigger }: NewClassDialogProps) => {
       });
 
       if (result) {
-        toast.success("Class added successfully");
+        toast.done("Class added");
         resetForm();
         setIsOpen(false);
         router.push(`/courses/class?id=${courseId}&classId=${result.id}`);
       }
     } catch {
-      toast.error("Failed to add new class");
+      toast.failed("add the new class");
     } finally {
       setTextValue("Create Class");
       refresh();

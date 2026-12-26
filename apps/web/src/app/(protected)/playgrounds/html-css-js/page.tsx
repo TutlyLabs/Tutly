@@ -36,12 +36,17 @@ export default function HtmlCssJsPlaygroundPage() {
     | SandpackFiles
     | undefined;
 
+  const isStudent = user.role === "STUDENT";
+  const ownWork = isStudent ? { assignmentId } : null;
+  const draftPlace = assignmentId ? ownWork : { template: "html-css-js" };
+
   return (
     <Playground
       assignmentId={assignmentId}
       initialFiles={initialFiles}
       template="static"
       currentUser={user}
+      draftPlace={submissionId ? null : draftPlace}
     />
   );
 }

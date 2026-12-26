@@ -15,6 +15,7 @@ import {
   isLeaguePaused,
   joinLeague,
   leagueWeekOf,
+  openingOf,
   openTiersIn,
   tierOfStudent,
 } from "./league";
@@ -114,9 +115,10 @@ export async function currentLeague(db: Db, viewer: Viewer, now: Date) {
     await joinLeague(db, organizationId, now, [viewer.id]);
     member = await load();
   }
-  const [level, open] = await Promise.all([
+  const [level, open, opening] = await Promise.all([
     member?.tier ?? tierOfStudent(db, viewer.id, week),
     organizationId ? openTiersIn(db, organizationId, week) : 1,
+    organizationId ? openingOf(db, organizationId, week) : null,
   ]);
   const summary = {
     ...base,
@@ -125,6 +127,15 @@ export async function currentLeague(db: Db, viewer: Viewer, now: Date) {
     nextTier: nextTierOf(level, open),
   };
 
+  if (!opening?.opensOn) {
+    return {
+      ...summary,
+      status: "NOT_OPEN" as const,
+      goodWeeks: opening?.goodWeeks ?? 0,
+      neededWeeks: LEAGUE.opensAfterWeeks,
+      neededPlayers: LEAGUE.opensWithPlayers,
+    };
+  }
   if (!member || points <= 0) {
     const isPaused =
       organizationId !== null &&
@@ -221,9 +232,14 @@ const toResult = (row: FinishedWeek, sizes: Map<string, number>) => ({
   movedUpTo: row.movedUp ? tierOf(row.tier + 1) : null,
 });
 
+const isOpenIn = async (db: Db, viewer: Viewer, week: WeekKey) =>
+  viewer.organizationId !== null &&
+  (await openingOf(db, viewer.organizationId, week)).opensOn !== null;
+
 /** Last week's result, once that week is closed. */
 export async function lastResult(db: Db, viewer: Viewer, now: Date) {
   const weekKey = addDays(leagueWeekOf(now), -7);
+  if (!(await isOpenIn(db, viewer, weekKey))) return null;
   const member = await db.leagueMember.findFirst({
     where: { userId: viewer.id, weekKey, finalPoints: { not: null } },
     select: resultSelect,
@@ -281,11 +297,20 @@ export async function lastResult(db: Db, viewer: Viewer, now: Date) {
 
 export async function leagueHistory(
   db: Db,
-  userId: string,
+  { id: userId, organizationId }: Viewer,
   { cursor, limit }: { cursor?: string; limit: number },
+  now: Date,
 ) {
+  const opening = organizationId
+    ? await openingOf(db, organizationId, leagueWeekOf(now))
+    : null;
+  if (!opening?.opensOn) return { items: [], nextCursor: null };
   const rows = await db.leagueMember.findMany({
-    where: { userId, finalPoints: { not: null } },
+    where: {
+      userId,
+      weekKey: { gte: opening.opensOn },
+      finalPoints: { not: null },
+    },
     orderBy: { weekKey: "desc" },
     ...(cursor
       ? {

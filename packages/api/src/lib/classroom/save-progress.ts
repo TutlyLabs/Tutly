@@ -113,7 +113,8 @@ export function learnLength(
 }
 
 /**
- * A new link in the same class: what was watched belongs to the old video.
+ * A new link in the same class: what was watched and the chapters belong to the
+ * old video.
  * Plain SQL, because an ordinary update would count as a visit.
  */
 export async function forgetPositions(
@@ -122,7 +123,8 @@ export async function forgetPositions(
 ) {
   await db.$executeRaw`
     with renewed as (
-      update "Video" set duration = null where id = ${videoId}
+      update "Video" set duration = null, "timeStamps" = null
+      where id = ${videoId}
     )
     update "VideoProgress"
     set "positionSec" = 0, "durationSec" = null, "watchedRanges" = null
