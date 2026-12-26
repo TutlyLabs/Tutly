@@ -10,9 +10,13 @@ import {
 } from "@/components/player/ClassPlayer";
 import { getLiveStatus } from "@/lib/live-class";
 import { capital, dayName, timeOfDay } from "@/lib/when";
+import { uploads } from "@/lib/video-upload/uploads";
+import { useUploadOf } from "@/lib/video-upload/use-uploads";
+import { uploadShare, uploadWords } from "@/lib/video-upload/words";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { Panel } from "@tutly/ui/panel";
+import { Progress } from "@tutly/ui/progress";
 import { toast } from "@tutly/ui/toast";
 import { classTitle } from "@tutly/utils/titles";
 import { recogniseLink } from "@tutly/utils/video-link";
@@ -174,6 +178,49 @@ function Preparing({
     },
   );
   const status = data?.status ?? video.status;
+  const upload = useUploadOf(video.id);
+  if (upload && upload.state !== "DONE") {
+    const hasFailed = upload.state === "FAILED";
+    return (
+      <StagePanel
+        title={
+          hasFailed ? "The upload was interrupted" : "The video is uploading"
+        }
+        text={
+          hasFailed
+            ? "The file is still here, so one click is enough."
+            : `${uploadWords(upload)}. Keep this tab open until then.`
+        }
+      >
+        {hasFailed ? (
+          <Button
+            size="lg"
+            className="mt-5"
+            onClick={() => uploads.retry(upload.id)}
+          >
+            Try again
+          </Button>
+        ) : (
+          <Progress
+            value={uploadShare(upload)}
+            max={100}
+            label="Uploaded"
+            className="mt-5 w-64 max-w-full"
+          />
+        )}
+      </StagePanel>
+    );
+  }
+  if (status === "UPLOADING" && editHref) {
+    return (
+      <StagePanel
+        title="The video is on its way"
+        text="It is uploaded from another window. If that window was closed, add the video again."
+      >
+        <AddRecording href={editHref}>Add it again</AddRecording>
+      </StagePanel>
+    );
+  }
   if (status === "FAILED") {
     return (
       <StagePanel
