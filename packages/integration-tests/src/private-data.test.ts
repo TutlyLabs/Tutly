@@ -87,6 +87,37 @@ describe("sessions", () => {
   });
 });
 
+describe("connected accounts", () => {
+  it("are listed without what signs in there", async () => {
+    const secrets = {
+      accessToken: `access-${uid()}`,
+      refreshToken: `refresh-${uid()}`,
+      idToken: `id-${uid()}`,
+      password: `hash-${uid()}`,
+    };
+    const services = ["github", "google", "zoom", "gemini", "codesandbox"];
+    await db.account.createMany({
+      data: services.map((providerId) => ({
+        providerId,
+        accountId: uid(),
+        userId: room.classmate.id,
+        ...secrets,
+      })),
+    });
+
+    const accounts = await classmate.oauth.getAccounts();
+    expect(Object.values(accounts).map((one) => one?.providerId)).toEqual(
+      expect.arrayContaining(services),
+    );
+    const listed = JSON.stringify(accounts);
+    for (const secret of Object.values(secrets))
+      expect(listed).not.toContain(secret);
+    // Of a key that was typed in, enough stays to recognise it.
+    expect(accounts.gemini?.accessToken).toMatch(/^access-\*+.{3}$/);
+    expect(accounts.google?.accessToken).toBeNull();
+  });
+});
+
 describe("service connections", () => {
   it("never return their secret and belong to one person", async () => {
     const privateKey = `key-${uid()}`;

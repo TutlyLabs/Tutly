@@ -22,10 +22,14 @@ export const oauthRouter = createTRPCRouter({
     const byProvider = (id: string) => {
       const acc = accounts.find((a) => a.providerId === id);
       if (!acc) return undefined;
-      if (id === "codesandbox" || id === "gemini") {
-        return { ...acc, accessToken: maskToken(acc.accessToken) };
-      }
-      return acc;
+      const isTypedKey = id === "codesandbox" || id === "gemini";
+      return {
+        ...acc,
+        accessToken: isTypedKey ? maskToken(acc.accessToken) : null,
+        refreshToken: null,
+        idToken: null,
+        password: null,
+      };
     };
 
     return {
