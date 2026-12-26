@@ -1,10 +1,5 @@
 import type { DayKey } from "@tutly/utils/engagement";
-import {
-  addDays,
-  dayKeyOf,
-  daysBetween,
-  startOfDay,
-} from "@tutly/utils/engagement";
+import { addDays, dayKeyOf, daysBetween } from "@tutly/utils/engagement";
 import { nextDay } from "@tutly/utils/planner";
 
 import type { Todo, WorkItem } from "./types";
@@ -186,6 +181,6 @@ export function listOf(
 export const laterOf = (entries: readonly Entry[]): Entry[] =>
   inOrder(entries.filter(({ todo, doneAt }) => todo && !todo.day && !doneAt));
 
-/** Until when `todayOf` stays right without any change. */
-export const nextMidnight = (now: Date) =>
-  startOfDay(addDays(dayKeyOf(now), 1));
+/** A live class has its place, and what is done or not made yet stays. */
+export const isMovable = ({ work, doneAt, isAhead }: Entry) =>
+  !doneAt && !isAhead && work?.kind !== "LIVE";

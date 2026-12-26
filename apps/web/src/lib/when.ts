@@ -16,6 +16,11 @@ const year = format({ year: "numeric" });
 const month = format({ month: "long" });
 const dayOfMonth = format({ day: "numeric" });
 
+/** "Tuesday" */
+export const weekdayName = weekday;
+/** "15 December" */
+export const dayMonthWords = dayMonth;
+
 /** "Tuesday, 15 December" */
 export const fullDate = (date: Date) => `${weekday(date)}, ${dayMonth(date)}`;
 const clock = format({ hour: "numeric", minute: "2-digit", hour12: true });

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
-import { Menu, Search } from "lucide-react";
+import { Menu, Plus, Search } from "lucide-react";
 
+import { useAddTodo } from "@/components/plan/AddTodo";
 import type { NavGroup, NavLink } from "@/config/navigation";
 import { getTabs } from "@/config/navigation";
 import { haptics } from "@/lib/haptics";
@@ -32,7 +33,9 @@ export function TabBar({
   onSearch: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const tabs = getTabs(groups);
+  const addTodo = useAddTodo();
+  // The plus takes the place of the last tab, which moves to "More".
+  const tabs = addTodo ? getTabs(groups).slice(0, 3) : getTabs(groups);
   const inTabs = (link: NavLink) => tabs.some((tab) => tab.url === link.url);
   const rest = groups
     .map((group) => ({
@@ -53,9 +56,9 @@ export function TabBar({
         aria-label="Main"
         className="bg-background border-line fixed inset-x-0 bottom-0 z-40 flex border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:hidden"
       >
-        {tabs.map(({ title, url, icon: Icon }) => {
+        {tabs.map(({ title, url, icon: Icon }, index) => {
           const current = url === activeUrl;
-          return (
+          const tab = (
             <Link
               key={url}
               href={url}
@@ -73,6 +76,25 @@ export function TabBar({
                 {SHORT[url] ?? title}
               </span>
             </Link>
+          );
+          if (!addTodo || index !== 2) return tab;
+          return (
+            <Fragment key={url}>
+              <button
+                type="button"
+                aria-label="Add a todo"
+                onClick={() => {
+                  void haptics.light();
+                  addTodo();
+                }}
+                className={TAB}
+              >
+                <span className="bg-soft text-foreground grid size-11 place-items-center rounded-full">
+                  <Plus className="size-6" aria-hidden />
+                </span>
+              </button>
+              {tab}
+            </Fragment>
           );
         })}
         {rest.length > 0 && (
