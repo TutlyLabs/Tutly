@@ -65,7 +65,10 @@ function Running({ timer }: { timer: Timer }) {
         </Link>
         <TimerButton
           phase={phase}
-          className="bg-foreground text-background size-10.5 [&_svg]:size-4.25"
+          className={cn(
+            "size-10.5 [&_svg]:size-4.25",
+            asks ? "bg-track" : "bg-foreground text-background",
+          )}
         />
       </div>
       {asks && (

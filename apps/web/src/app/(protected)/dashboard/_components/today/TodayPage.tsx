@@ -76,6 +76,7 @@ export default function TodayPage() {
     toggle,
     showCourse: courses.size > 1,
     isBack: work?.isBack,
+    hasTimer: timer !== null,
     running:
       timer?.phase === "RUNS" || timer?.phase === "PAUSED"
         ? timer.session

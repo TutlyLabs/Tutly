@@ -1,5 +1,5 @@
 import type { Look } from "./looks";
-import { fitWords, lineHeightOf } from "./lines";
+import { fitWords } from "./lines";
 
 export type Form = "post" | "story";
 
@@ -27,6 +27,8 @@ export const HEIGHTS: Record<Form, number> = { post: 1350, story: 1920 };
 const EDGE = 64;
 const INSIDE = WIDTH - 2 * EDGE;
 const LETTERS = "MTWTFSS";
+/** Its letters hold together only without space between them. */
+const JOINED = /\p{Script=Arabic}/u;
 
 /**
  * Other apps cover the ends of a story, so no words stand there. `words` and
@@ -204,8 +206,14 @@ export function drawCard(pen: Pen, card: Card) {
   );
   pen.fillText(headingText, EDGE, line);
 
-  const large = { weight: 700, tight: -0.052 };
-  const { lines, size } = fitWords(
+  const isJoined = JOINED.test(card.words);
+  const large = { weight: 700, tight: isJoined ? 0 : -0.052 };
+  const {
+    lines,
+    size,
+    baselines,
+    height: wordsHeight,
+  } = fitWords(
     card.words,
     {
       width: INSIDE,
@@ -214,7 +222,12 @@ export function drawCard(pen: Pen, card: Card) {
     },
     (text) => {
       set(pen, words({ size: 100, ...large }));
-      return pen.measureText(text).width / 100;
+      const {
+        width,
+        actualBoundingBoxAscent: up,
+        actualBoundingBoxDescent: down,
+      } = pen.measureText(text);
+      return { width: width / 100, up: up / 100, down: down / 100 };
     },
   );
   set(pen, words({ size, ...large }));
@@ -222,14 +235,13 @@ export function drawCard(pen: Pen, card: Card) {
   pen.lineWidth = size * 0.012;
   pen.lineJoin = "round";
   pen.strokeStyle = look.ink;
-  line = place.top + 87;
-  const lineHeight = lineHeightOf(card.words);
-  for (const text of lines) {
-    const base = line + size * (lineHeight / 2 + 0.35);
+  const top = place.top + 87;
+  lines.forEach((text, index) => {
+    const base = top + size * baselines[index]!;
     pen.fillText(text, EDGE - size * 0.045, base);
     pen.strokeText(text, EDGE - size * 0.045, base);
-    line += size * lineHeight;
-  }
+  });
+  line = top + size * wordsHeight;
 
   if (card.small) {
     const small = words({ size: 36, weight: 600, tight: -0.025 });

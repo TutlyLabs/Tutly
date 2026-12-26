@@ -16,7 +16,6 @@ import { cn } from "@tutly/utils";
 import { dayKeyOf } from "@tutly/utils/engagement";
 import { readLine } from "@tutly/utils/planner";
 
-const SHOWN = 5;
 const HEADING = "text-base font-semibold tracking-[-0.015em]";
 
 function Lengths({
@@ -67,16 +66,14 @@ const OTHER = "other";
 
 /** What for, and how long. Only for a start without a todo. */
 export function Choose({
-  open,
+  choices,
   now,
   onStart,
 }: {
-  /** What is left for today, in its order. */
-  open: readonly Entry[];
+  choices: readonly Entry[];
   now: Date;
   onStart: () => void;
 }) {
-  const choices = open.slice(0, SHOWN);
   const [chosen, setChosen] = useState<string>();
   const [text, setText] = useState("");
   const { minutes, rest } = useFocusSettings();
@@ -111,7 +108,8 @@ export function Choose({
         </legend>
         <div className="md:-mx-3">
           {choices.map((choice) => {
-            const facts = factsOf(choice, now, { short: true });
+            const short = factsOf(choice, now, { short: true });
+            const facts = short.length > 0 ? short : factsOf(choice, now);
             return (
               <label
                 key={choice.id}

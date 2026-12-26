@@ -18,6 +18,7 @@ export function FocusButton({
   task,
   minutes,
   icon = "play",
+  label = "Focus",
   onStart,
   ...props
 }: {
@@ -25,6 +26,7 @@ export function FocusButton({
   /** How long the todo is meant to take. */
   minutes?: number | null;
   icon?: "play" | "timer";
+  label?: string;
   onStart?: () => void;
 } & Omit<React.ComponentProps<typeof Button>, "onClick" | "children">) {
   const { start } = useFocusActions();
@@ -39,7 +41,7 @@ export function FocusButton({
       }}
     >
       {icon === "play" ? <Play className="fill-current" /> : <Timer />}
-      {isOn ? "Running" : "Focus"}
+      {isOn ? "Running" : label}
     </Button>
   );
 }

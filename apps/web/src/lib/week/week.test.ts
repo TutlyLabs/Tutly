@@ -165,14 +165,16 @@ describe("the words", () => {
     expect(listWords([long])).toBe("Assignment 8.");
   });
 
+  /** Each half as wide as it is high. */
+  const letters = (text: string) => ({
+    width: text.length / 2,
+    up: 0.9,
+    down: 0.4,
+  });
+
   it("stand as large as they fit", () => {
-    // Every letter is half as wide as it is high.
     const fit = (text: string) =>
-      fitWords(
-        text,
-        { width: 952, height: 592, largest: 206 },
-        (part) => part.length / 2,
-      );
+      fitWords(text, { width: 952, height: 592, largest: 206 }, letters);
     expect(fit("Linked lists. Done.").lines).toEqual([
       "Linked",
       "lists.",
@@ -182,10 +184,31 @@ describe("the words", () => {
     expect(long.lines).toHaveLength(4);
     for (const line of long.lines)
       expect((line.length / 2) * long.size).toBeLessThanOrEqual(952);
-    expect(fit("Yes.")).toEqual({ lines: ["Yes."], size: 206 });
-    // Taller letters get more room between the lines.
-    expect(fit("मैंने पूरा अध्याय पढ़ लिया").size).toBeLessThan(
-      fit("I have read the chapter").size,
+    expect(fit("Yes.")).toMatchObject({ lines: ["Yes."], size: 206 });
+    for (const { size, height } of [long, fit("Yes.")])
+      expect(size * height).toBeLessThanOrEqual(592);
+  });
+
+  it.each(["मैंने पूरा अध्याय पढ़ लिया", "میں نے پورا باب پڑھ لیا"])(
+    "keep the signs of two lines apart: %s",
+    (text) => {
+      const { lines, size, baselines, height } = fitWords(
+        text,
+        { width: 952, height: 592, largest: 206 },
+        letters,
+      );
+      expect(lines.length).toBeGreaterThan(1);
+      expect(baselines[1]! - baselines[0]!).toBeCloseTo(1.36);
+      expect(size * height).toBeLessThanOrEqual(592);
+    },
+  );
+
+  it("place Latin letters as they are drawn", () => {
+    const { baselines } = fitWords(
+      "Linked lists. Done.",
+      { width: 952, height: 592, largest: 206 },
+      letters,
     );
+    expect(baselines[1]! - baselines[0]!).toBeCloseTo(0.93);
   });
 });

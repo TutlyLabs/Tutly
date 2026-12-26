@@ -52,6 +52,8 @@ export interface RowContext {
   showCourse?: boolean;
   /** After some time away: "Continue with class 47". */
   isBack?: boolean;
+  /** The timer is on the page, and its button is the filled one. */
+  hasTimer?: boolean;
   /** What the focus timer runs for. */
   running?: { forId: string; startedAt: Date };
 }
@@ -117,7 +119,7 @@ const TOOL =
 /** One row of a list. An empty ring is one's own, a grey circle the course's. */
 export function EntryRow({
   entry,
-  context: { now, toggle, showCourse, isBack, running },
+  context: { now, toggle, showCourse, isBack, hasTimer, running },
   isPrimary,
   isLeaving,
   drag,
@@ -327,7 +329,7 @@ export function EntryRow({
             work={work}
             title={title}
             now={now}
-            isPrimary={isPrimary && !running}
+            isPrimary={isPrimary && !hasTimer}
           />
         )}
         {tracked && !isDone && !entry.isAhead && (
