@@ -10,12 +10,13 @@ import { newWorkHref } from "@/components/teach/work-links";
 import { groupCourses, inTeachingOrder } from "@/lib/batches";
 import { hasName } from "@/lib/class-names";
 import { capital, dayName } from "@/lib/when";
+import { QUESTIONS_HREF } from "@/components/questions/words";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
-import { Section } from "@tutly/ui/section";
+import { Section, SectionAction } from "@tutly/ui/section";
 
 import { AddBar } from "./AddBar";
 import { RecentClasses } from "./RecentClasses";
@@ -144,7 +145,14 @@ function Questions({
   const { data } = api.home.questions.useQuery({ courseIds });
   if (!data?.length) return null;
   return (
-    <Section title="Questions">
+    <Section
+      title="Questions"
+      aside={
+        <SectionAction asChild>
+          <Link href={QUESTIONS_HREF}>Show all</Link>
+        </SectionAction>
+      }
+    >
       <Rows>
         {data.map(({ id, text, person, courseId, askedAt }) => (
           <Row

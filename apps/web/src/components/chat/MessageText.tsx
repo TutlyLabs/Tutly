@@ -38,6 +38,16 @@ function Piece({ kind, text }: Part) {
   );
 }
 
+/** Everything in one line, for a heading. */
+export const MessageLine = ({ content }: { content: string }) =>
+  readMessage(content).flatMap((block, index) =>
+    block.kind === "code"
+      ? block.text
+      : block.parts.map((part, at) => (
+          <Piece key={`${index} ${at}`} {...part} />
+        )),
+  );
+
 export function MessageText({ content }: { content: string }) {
   return readMessage(content).map((block, index) =>
     block.kind === "code" ? (
