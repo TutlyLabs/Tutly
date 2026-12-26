@@ -35,9 +35,12 @@ const startWorker: StartWorker = ({ source, input, timeoutMs, onSaid }) =>
       void worker.terminate();
       resolve(message);
     };
-    const timer = setTimeout(() => end({ kind: "timeout" }), timeoutMs);
-    worker.on("message", (message: WorkerMessage) => {
-      if (message.kind === "said") onSaid?.(message.value);
+    let timer = setTimeout(() => end({ kind: "timeout" }), timeoutMs + 5000);
+    worker.on("message", (message: WorkerMessage | { kind: "started" }) => {
+      if (message.kind === "started") {
+        clearTimeout(timer);
+        timer = setTimeout(() => end({ kind: "timeout" }), timeoutMs);
+      } else if (message.kind === "said") onSaid?.(message.value);
       else end(message);
     });
     worker.on("error", (error: Error) =>
