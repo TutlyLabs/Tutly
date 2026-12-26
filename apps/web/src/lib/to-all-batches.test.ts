@@ -20,13 +20,13 @@ describe("a class for several batches", () => {
     expect(add).toHaveBeenCalledTimes(2);
     expect({ done, missed }).toEqual({ done: [three], missed: [two] });
     expect(missedWords("Class 53", [one, ...done], missed)).toBe(
-      "Class 53 is in Batch-1 and Batch-3. Batch-2 did not work.",
+      "Class 53 is in Batch-1 and Batch-3, but not in Batch-2 yet.",
     );
   });
 
   it("names every batch that failed", () => {
     expect(missedWords("Class 53", [one], [two, three])).toBe(
-      "Class 53 is in Batch-1. Batch-2 and Batch-3 did not work.",
+      "Class 53 is in Batch-1, but not in Batch-2 or Batch-3 yet.",
     );
   });
 });

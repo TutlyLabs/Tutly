@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { currentToast } from "@tutly/ui/toast";
 
-import { createUploads, refusal, type UploadServer } from "./uploads";
-import { uploadShare, uploadWords } from "./words";
+import {
+  createUploads,
+  refusal,
+  type UploadServer,
+  type VideoUpload,
+} from "./uploads";
+import { uploadShare, uploadWords, waitingWords } from "./words";
 
 const MB = 1024 * 1024;
 const file = { name: "session-53.mp4", type: "video/mp4", size: 100 * MB };
@@ -101,5 +106,35 @@ describe("an upload", () => {
     expect(refusal(file)).toBeNull();
     expect(refusal({ type: "application/pdf", size: 1 })).toContain("MP4");
     expect(refusal({ ...file, size: 6 * 1024 * MB })).toContain("5 GB");
+  });
+});
+
+describe("the words of an upload", () => {
+  const upload = (change: Partial<VideoUpload>) =>
+    ({
+      size: 1.2 * 1024 ** 3,
+      loaded: 0,
+      bytesPerSec: 0,
+      state: "RUNNING",
+      ...change,
+    }) as VideoUpload;
+
+  it("names only the size until something has moved", () => {
+    expect(uploadWords(upload({}))).toBe("1.2 GB");
+    expect(uploadWords(upload({ loaded: 1024 ** 3 }))).toBe(
+      "1.00 GB of 1.20 GB",
+    );
+  });
+
+  it("says almost ready only after the upload", () => {
+    expect(waitingWords(upload({ loaded: 1024 ** 3 }), "UPLOADING")).toBe(
+      "Uploading, 83%",
+    );
+    expect(waitingWords(upload({ state: "FAILED" }), "UPLOADING")).toBe(
+      "The upload was interrupted",
+    );
+    expect(waitingWords(null, "UPLOADING")).toBe("Uploading");
+    expect(waitingWords(null, "PROCESSING")).toBe("Almost ready");
+    expect(waitingWords(null, "FAILED")).toBe("It did not work");
   });
 });

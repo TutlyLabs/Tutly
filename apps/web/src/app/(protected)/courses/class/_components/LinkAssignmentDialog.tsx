@@ -163,6 +163,7 @@ export default function LinkAssignmentDialog({
         <div className="relative">
           <Search className="text-muted-foreground/70 absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
           <Input
+            data-first-focus
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

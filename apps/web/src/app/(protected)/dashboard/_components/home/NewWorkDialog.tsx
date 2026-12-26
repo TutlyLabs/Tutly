@@ -21,19 +21,16 @@ const NewAttachmentPage = dynamic(
 type Attachment =
   RouterOutputs["classes"]["getClassDetails"]["attachments"][number];
 
-/** Adds an assignment to one class, without leaving the page, or changes one. */
+/** Adds a file to one class, without leaving the page, or changes one. */
 export function NewWorkDialog({
   item,
   classes,
-  place,
   existing,
   onClose,
 }: {
   /** Closed without one. */
   item: TaughtClass | undefined;
   classes: TaughtClass[];
-  /** Its batch or course, for those who teach more than one. */
-  place?: string;
   /** The one to change. */
   existing?: Attachment;
   onClose: () => void;
@@ -44,9 +41,7 @@ export function NewWorkDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>
-            {existing
-              ? `Edit ${existing.title}`
-              : `New assignment${place ? ` in ${place}` : ""}`}
+            {existing ? `Edit ${existing.title}` : "New file"}
           </DialogTitle>
         </DialogHeader>
         {item && (
@@ -58,6 +53,7 @@ export function NewWorkDialog({
               .map(({ id, title }) => ({ id, title: classTitle(title) }))}
             isEditing={!!existing}
             attachment={existing}
+            startsAs="OTHERS"
             onCancel={onClose}
             onComplete={() => {
               onClose();
