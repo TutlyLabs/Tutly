@@ -108,7 +108,10 @@ const ownClasses = async (
       video: {
         select: {
           ...CLASS_FIELDS.video.select,
-          progressEntries: { where: { userId }, select: { id: true } },
+          progressEntries: {
+            where: { userId },
+            select: { completedAt: true, openSec: true, updatedAt: true },
+          },
         },
       },
       Attendence: { where: { username }, select: { attended: true } },
@@ -119,6 +122,7 @@ const ownClasses = async (
     rows.map((row) => ({
       ...row,
       isOpened: row.video.progressEntries.length > 0,
+      progress: row.video.progressEntries[0] ?? null,
     })),
     now,
   );

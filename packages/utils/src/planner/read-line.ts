@@ -33,6 +33,8 @@ export interface ReadLine {
   day: DayKey | null;
   /** India time, "17:00". */
   time: string | null;
+  /** The last moment, "2026-12-28T10:00", or only the day. */
+  due: string | null;
   repeat: Repeat | null;
   /** How long it is meant to take. */
   minutes: number | null;
@@ -65,6 +67,9 @@ const rule = <T>(source: string, read: Rule<T>["read"]): Rule<T> => ({
   read,
 });
 
+/** "By monday" is when it has to be done, "monday" is when I do it. */
+const DEADLINE = /^(?:by|due|before|until|till?)\s/i;
+
 /** Stands where other words were understood. Never typed. */
 const TAKEN = "\uE000";
 
@@ -75,7 +80,8 @@ const monthOf = (day: DayKey): [year: number, month: number] => [
   Number(day.slice(5, 7)),
 ];
 
-const LEAD = "(?:(?<lead>on|by|due|before|until|till?|from|this|coming)\\s+)?";
+const LEAD =
+  "(?:(?<lead>on|by|due(?:\\s+(?:by|on))?|before|until|till?|from|this|coming)\\s+)?";
 
 // ─── Time ───────────────────────────────────────────────────────────────────
 
@@ -129,11 +135,11 @@ const TIMES: Rule<Time>[] = [
       return at(start, minutes > 0 ? { minutes } : {});
     },
   ),
-  rule(`(?:(?:at|by|before|@)\\s*)?${HOUR}\\s*${HALF}`, (g) =>
+  rule(`(?:(?:at|by|due|before|@)\\s*)?${HOUR}\\s*${HALF}`, (g) =>
     at(clock(Number(g.hour), Number(g.minute ?? 0), g.half)),
   ),
   rule(
-    "(?:(?:at|by|before|@)\\s*)?(?<hour>\\d{1,2}):(?<minute>[0-5]\\d)",
+    "(?:(?:at|by|due|before|@)\\s*)?(?<hour>\\d{1,2}):(?<minute>[0-5]\\d)",
     (g) => {
       const [hour, minute] = [Number(g.hour), Number(g.minute)];
       return g.hour?.startsWith("0") || hour > 12
@@ -146,7 +152,7 @@ const TIMES: Rule<Time>[] = [
     (g) =>
       at(guessClock(Number(g.hour), Number(g.minute ?? 0)), { isGuess: true }),
   ),
-  rule("(?:(?:at|by|before)\\s+)?(?<name>noon|midnight)", (g) =>
+  rule("(?:(?:at|by|due|before)\\s+)?(?<name>noon|midnight)", (g) =>
     at(g.name?.toLowerCase() === "noon" ? "12:00" : "23:59"),
   ),
   rule("tonight", () => at("20:00")),
@@ -373,7 +379,7 @@ interface Hit<T> {
 }
 
 /**
- * Reads "DBMS record friday 5pm". Of two days or times the last one counts, so
+ * Reads "DBMS record friday 5pm" and "Record by monday 10am". Of two days or times the last one counts, so
  * "Monday report by friday" keeps its name. `ignored` are found words that the
  * person has turned back into plain text.
  */
@@ -465,10 +471,18 @@ export function readLine(
     .replace(/\s+([,;:.!?])/g, "$1")
     .replace(/\s+/g, " ")
     .replace(/^[\s,;:-]+|[\s,;:-]+$/g, "");
+  const isDue =
+    !repeat &&
+    found.some(
+      ({ kind, text: words }) =>
+        (kind === "day" || kind === "time") && DEADLINE.test(words),
+    );
   return {
     title: left || text.trim(),
-    day,
-    time,
+    // It has a deadline, so today is a good day to begin.
+    ...(isDue
+      ? { day: today, time: null, due: time ? `${day}T${time}` : day }
+      : { day, time, due: null }),
     repeat,
     minutes: length ?? clockTime?.minutes ?? null,
     found: found.sort((a, b) => a.start - b.start),

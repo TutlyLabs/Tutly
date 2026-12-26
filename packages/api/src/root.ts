@@ -32,6 +32,7 @@ import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
 import { notificationSettingsRouter } from "./routers/notificationSettings";
 import { oauthRouter } from "./routers/oauth";
+import { plannerRouter } from "./routers/planner";
 import { pointsRouter } from "./routers/points";
 import { portfolioRouter } from "./routers/portfolio";
 import { profileRouter } from "./routers/profile";
@@ -92,6 +93,7 @@ export const appRouter = createTRPCRouter({
   notifications: notificationsRouter,
   notificationSettings: notificationSettingsRouter,
   oauth: oauthRouter,
+  planner: plannerRouter,
   points: pointsRouter,
   portfolio: portfolioRouter,
   profile: profileRouter,
