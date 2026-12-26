@@ -6,6 +6,7 @@ import {
 } from "@codesandbox/sandpack-react";
 import { useEffect, useMemo } from "react";
 
+import { AssignmentFirst } from "@/app/(protected)/playgrounds/_components/ide/AssignmentFirst";
 import IDEShell from "@/app/(protected)/playgrounds/_components/ide/IDEShell";
 import type { EditableScope } from "@/app/(protected)/playgrounds/_components/ide/ideOptions";
 import {
@@ -79,7 +80,7 @@ function SandboxEmbedInner({
   return (
     <>
       <AutoOpenInitial />
-      {assignment && <DefaultToAssignmentTab />}
+      {assignment && <AssignmentFirst />}
 
       <div className="bg-background relative h-full min-h-0 w-full overflow-hidden">
         <IDEShell
@@ -94,16 +95,6 @@ function SandboxEmbedInner({
       </div>
     </>
   );
-}
-
-function DefaultToAssignmentTab() {
-  const { setSidebarActive, state, setSidebarVisible } = useIDE();
-  useEffect(() => {
-    setSidebarActive("assignment");
-    if (!state.sidebar.visible) setSidebarVisible(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return null;
 }
 
 function AutoOpenInitial() {

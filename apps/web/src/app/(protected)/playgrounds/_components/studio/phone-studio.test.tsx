@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { forceParsing } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -69,6 +70,8 @@ describe("the editor for a phone", () => {
     await show("/index.html", page);
     await type("\n<p>");
     expect(text()).toBe(`${page}\n<p>`);
+    // Otherwise it colours in small steps, and a busy machine is not done yet.
+    act(() => void forceParsing(editor(), editor().state.doc.length, 10_000));
     const words = [...place.querySelectorAll(".cm-line span")];
     expect(words.map((word) => word.textContent)).toContain("let");
   });

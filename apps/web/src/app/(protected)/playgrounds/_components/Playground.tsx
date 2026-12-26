@@ -18,6 +18,7 @@ import { api } from "@/trpc/react";
 
 import { DraftProvider } from "./drafts/DraftProvider";
 import { DraftStatus } from "./drafts/DraftStatus";
+import { AssignmentFirst } from "./ide/AssignmentFirst";
 import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
 import { IDEProvider, useIDE } from "./ide/ideStore";
@@ -177,6 +178,7 @@ function NewStudio({
       };
   return (
     <StudioFrame>
+      {data && <AssignmentFirst />}
       <IDEShell
         template={template}
         assignment={data?.assignment}

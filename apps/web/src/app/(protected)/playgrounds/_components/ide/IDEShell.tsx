@@ -37,16 +37,23 @@ import { DesktopBar } from "../studio/DesktopBar";
 import type { Studio } from "../studio/StudioBar";
 import { useIsPhone } from "../studio/use-phone";
 
-/** Brings a large editor along, which nobody needs for practice. */
+const loadingText = (
+  <div role="status" aria-label="Loading" className="space-y-3 p-4">
+    <Skeleton className="h-6 w-1/2" />
+    <Skeleton className="h-24" />
+  </div>
+);
+/** Both bring a large editor along, which nobody needs for practice. */
+const AssignmentText = lazy(
+  () => import("../studio/AssignmentText"),
+  loadingText,
+);
 const AssignmentPreview = lazy(
   () =>
     import("../../sandbox/_components/AssignmentPreview").then(
       (loaded) => loaded.AssignmentPreview,
     ),
-  <div role="status" aria-label="Loading" className="space-y-3 p-4">
-    <Skeleton className="h-6 w-1/2" />
-    <Skeleton className="h-24" />
-  </div>,
+  loadingText,
 );
 
 const PhoneStudio = lazy(() => import("../studio/PhoneStudio"), <PageLoader />);
@@ -234,7 +241,10 @@ export default function IDEShell({
                     minSize={10}
                     maxSize={40}
                   >
-                    <SidebarBody assignment={assignment ?? null} />
+                    <SidebarBody
+                      assignment={assignment ?? null}
+                      isNew={studio !== undefined}
+                    />
                   </ResizablePanel>,
                   <ResizableHandle key="sidebar-handle" />,
                 ]}
@@ -357,13 +367,25 @@ export default function IDEShell({
   );
 }
 
-function SidebarBody({ assignment }: { assignment: any | null }) {
+function SidebarBody({
+  assignment,
+  isNew,
+}: {
+  assignment: any | null;
+  isNew: boolean;
+}) {
   const { state } = useIDE();
   return (
     <div className="bg-muted/10 flex h-full min-h-0 flex-col border-r">
-      {state.sidebar.active === "assignment" && assignment && (
-        <AssignmentPreview assignment={assignment} />
-      )}
+      {state.sidebar.active === "assignment" &&
+        assignment &&
+        (isNew ? (
+          <div className="h-full overflow-y-auto p-4">
+            <AssignmentText assignment={assignment} />
+          </div>
+        ) : (
+          <AssignmentPreview assignment={assignment} />
+        ))}
       {state.sidebar.active === "files" && <FileTree />}
       {state.sidebar.active === "search" && <SearchPanel />}
       {state.sidebar.active === "settings" && <SettingsPanel />}

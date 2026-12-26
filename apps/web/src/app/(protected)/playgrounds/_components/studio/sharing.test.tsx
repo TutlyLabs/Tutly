@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionUser } from "@/lib/auth";
 
+import { useIDE } from "../ide/ideStore";
 import PreviewPane from "../ide/PreviewPane";
 import Playground from "../Playground";
 import { type Studio, StudioBar } from "./StudioBar";
@@ -48,7 +49,10 @@ vi.mock("@/trpc/react", () => {
       },
       features: { mine: { useQuery: () => ({ data: features }) } },
       assignments: {
-        getAssignmentDetailsForSubmission: { useQuery: () => ({}) },
+        getAssignmentDetailsForSubmission: {
+          useQuery: (_: unknown, { enabled }: { enabled: boolean }) =>
+            enabled ? { data: { assignment: { title: "Shop" } } } : {},
+        },
       },
     },
   };
@@ -67,8 +71,10 @@ vi.mock("../SubmitAssignment", () => ({ default: () => null }));
 vi.mock("../ide/IDEShell", () => ({
   default: function Editor({ studio }: { studio: Studio }) {
     const { sandpack } = useSandpack();
+    const { active, visible } = useIDE().state.sidebar;
     return (
       <>
+        <nav>{visible && active}</nav>
         <StudioBar studio={studio}>{studio.action}</StudioBar>
         <PreviewPane template="static" isClosed={studio.isClosed} />
         <button
@@ -113,6 +119,7 @@ describe("a playground by link", () => {
   it("is made for practice, and taken back", async () => {
     const place = { template: "react", name: "a1" };
     await open(<Playground currentUser={user} draftPlace={place} />);
+    expect(document.querySelector("nav")!.textContent).toBe("files");
     await press("Share");
     expect(calls.made).toEqual([]);
     expect(mayDo()).toContain("allow-modals allow-popups");
@@ -128,12 +135,13 @@ describe("a playground by link", () => {
     ]);
   });
 
-  it("is never offered for an assignment", async () => {
+  it("is never offered for an assignment, which opens with its text", async () => {
     const place = { assignmentId: "a1" };
     await open(
       <Playground currentUser={user} assignmentId="a1" draftPlace={place} />,
     );
-    expect(document.querySelector("header")).not.toBeNull();
+    expect(document.querySelector("header")!.textContent).toContain("Shop");
+    expect(document.querySelector("nav")!.textContent).toBe("assignment");
     expect(button("Share")).toBeUndefined();
   });
 
