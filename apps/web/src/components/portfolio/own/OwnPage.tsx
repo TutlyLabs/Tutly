@@ -307,7 +307,7 @@ export default function OwnPage() {
       {Editing && <Editing page={own} onClose={close} />}
       {open === "share" && (
         <ShareDialog
-          name={own.name}
+          page={own}
           settings={settings.data}
           onChangeAudience={() => setOpen("audience")}
           onClose={close}

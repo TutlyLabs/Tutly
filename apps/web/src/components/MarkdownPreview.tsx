@@ -2,12 +2,20 @@ import Markdown from "@uiw/react-markdown-preview";
 
 import { cn } from "@tutly/utils";
 
-import { isAllowedMarkdownElement, safeMarkdownUrl } from "./markdown-safety";
+import {
+  isAllowedAnswerElement,
+  isAllowedMarkdownElement,
+  ownPathOnly,
+  safeMarkdownUrl,
+  withoutHtml,
+} from "./markdown-safety";
 
 interface MarkdownPreviewProps {
   content: string;
   className?: string;
   hideAnchors?: boolean;
+  /** Written by a language model, which repeats what others wrote. */
+  isAnswer?: boolean;
   fontSize?: "text-xs" | "text-sm" | "text-base" | "text-lg" | "text-xl";
 }
 
@@ -15,6 +23,7 @@ const MarkdownPreview = ({
   content,
   className,
   hideAnchors = true,
+  isAnswer = false,
   fontSize,
 }: MarkdownPreviewProps) => {
   const preprocessMarkdown = (markdown: string) => {
@@ -26,7 +35,9 @@ const MarkdownPreview = ({
     );
   };
 
-  const processedContent = preprocessMarkdown(content || "");
+  const processedContent = isAnswer
+    ? withoutHtml(content)
+    : preprocessMarkdown(content || "");
 
   const getFontSizeStyles = () => {
     if (!fontSize) return "";
@@ -94,8 +105,10 @@ const MarkdownPreview = ({
     >
       <Markdown
         source={processedContent}
-        allowElement={isAllowedMarkdownElement}
-        urlTransform={safeMarkdownUrl}
+        allowElement={
+          isAnswer ? isAllowedAnswerElement : isAllowedMarkdownElement
+        }
+        urlTransform={isAnswer ? ownPathOnly : safeMarkdownUrl}
         style={{
           backgroundColor: "transparent",
           color: "inherit",
