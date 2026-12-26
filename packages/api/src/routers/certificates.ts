@@ -1,64 +1,194 @@
 import { TRPCError } from "@trpc/server";
+import { z } from "zod";
 
-import { Prisma } from "@tutly/db/client";
+import type { TRPCContext } from "../trpc";
+import { isStaffOfOrganization } from "../lib/authorization";
+import {
+  certificateWaitsFor,
+  getProgress,
+  initialsOf,
+  issueCertificate,
+  parseNumber,
+  toPaper,
+} from "../lib/certificates";
+import { audienceOf, isUnder18 } from "../lib/profile/audience";
+import { createTRPCRouter, protectedProcedure, publicProcedure } from "../trpc";
 
-import { assignmentsOf, getWorkByCourse } from "../lib/points";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+type SessionUser = NonNullable<NonNullable<TRPCContext["session"]>["user"]>;
+
+function requireStudent(user: SessionUser) {
+  if (user.role !== "STUDENT")
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only students can access certificates",
+    });
+  return user;
+}
 
 export const certificatesRouter = createTRPCRouter({
   getStudentCertificateData: protectedProcedure.query(async ({ ctx }) => {
-    const currentUser = ctx.session.user;
-
-    if (currentUser.role !== "STUDENT") {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Only students can access certificates",
-      });
-    }
-
-    const enrolments = await ctx.db.enrolledUsers.findMany({
-      where: {
-        username: currentUser.username,
-        courseId: { not: null },
-        user: {
-          organizationId: currentUser.organizationId,
-        },
-      },
-      select: { course: { select: { id: true, title: true } } },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
-    const enrolledCourses = enrolments.flatMap(({ course }) => course ?? []);
-
-    const [totalsOf, assignments] = await Promise.all([
-      getWorkByCourse(ctx.db, Prisma.sql`e.username = ${currentUser.username}`),
-      ctx.db.attachment.findMany({
-        where: assignmentsOf(enrolledCourses.map((course) => course.id)),
-        select: { courseId: true, class: { select: { courseId: true } } },
-      }),
-    ]);
-
-    const courses = enrolledCourses.map((course) => {
-      const totals = totalsOf(course.id);
-      return {
-        courseId: course.id,
-        courseTitle: course.title,
-        assignmentsSubmitted: totals.assignments,
-        totalPoints: totals.points,
-        totalAssignments: assignments.filter(
-          (a) => a.courseId === course.id || a.class?.courseId === course.id,
-        ).length,
-      };
-    });
-
+    const user = requireStudent(ctx.session.user);
+    const progress = await getProgress(ctx.db, user);
     return {
-      courses,
+      courses: progress.map((course) => ({
+        courseId: course.courseId,
+        courseTitle: course.courseTitle,
+        assignmentsSubmitted: course.assignmentsSubmitted,
+        totalPoints: course.totalPoints,
+        totalAssignments: course.totalAssignments,
+      })),
       currentUser: {
-        name: currentUser.name,
-        username: currentUser.username,
-        organizationName: currentUser.organization?.name ?? null,
+        name: user.name,
+        username: user.username,
+        organizationName: user.organization?.name ?? null,
       },
     };
   }),
+
+  /** Every course with its certificate, or with what is still missing. */
+  mine: protectedProcedure.query(async ({ ctx }) => {
+    const user = requireStudent(ctx.session.user);
+    const [progress, certificates] = await Promise.all([
+      getProgress(ctx.db, user),
+      ctx.db.certificate.findMany({
+        where: { userId: user.id },
+        orderBy: { finishedAt: "desc" },
+      }),
+    ]);
+    const now = new Date();
+    return {
+      certificates: certificates.map((certificate) => ({
+        ...toPaper(certificate),
+        courseId: certificate.courseId,
+        takenBackAt: certificate.takenBackAt,
+      })),
+      open: progress
+        .filter(
+          ({ courseId }) =>
+            !certificates.some((each) => each.courseId === courseId),
+        )
+        .map((course) => ({
+          courseId: course.courseId,
+          courseTitle: course.courseTitle,
+          handedIn: course.assignmentsSubmitted,
+          assignments: course.totalAssignments,
+          endDate: course.endDate,
+          waitsFor: certificateWaitsFor(course, now),
+        })),
+    };
+  }),
+
+  /**
+   * Writes a finished course down. From then on, whoever has the number can
+   * check it, so this only happens when the student asks for it.
+   */
+  issue: protectedProcedure
+    .input(z.object({ courseId: z.string() }))
+    .mutation(async ({ ctx, input: { courseId } }) => {
+      const user = requireStudent(ctx.session.user);
+      const progress = (await getProgress(ctx.db, user)).find(
+        (course) => course.courseId === courseId,
+      );
+      if (!progress)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
+      const waits = certificateWaitsFor(progress, new Date());
+      if (waits)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            waits === "ASSIGNMENTS"
+              ? "Hand in all assignments of the course first"
+              : "You can get the certificate when the course has ended",
+        });
+      const student = {
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        college: user.organization?.name ?? null,
+      };
+      return toPaper(await issueCertificate(ctx.db, student, progress));
+    }),
+
+  /** For anyone who has a number, with or without an account. */
+  check: publicProcedure
+    .input(z.object({ number: z.string().max(40) }))
+    .query(async ({ ctx, input }) => {
+      const number = parseNumber(input.number);
+      const certificate =
+        number &&
+        (await ctx.db.certificate.findUnique({
+          where: { number },
+          include: {
+            user: {
+              select: {
+                organizationId: true,
+                disabledAt: true,
+                isProfilePublic: true,
+                organization: { select: { logo: true } },
+                profile: {
+                  select: {
+                    handle: true,
+                    audience: true,
+                    hiddenSections: true,
+                    dateOfBirth: true,
+                  },
+                },
+              },
+            },
+          },
+        }));
+      if (!certificate) return { status: "UNKNOWN" as const };
+
+      const { user } = certificate;
+      const now = new Date();
+      const paper = toPaper(certificate);
+      const isOpen = !user.disabledAt && audienceOf(user, now) === "ANYONE";
+      const viewer = ctx.session?.user;
+      return {
+        status: certificate.takenBackAt
+          ? ("TAKEN_BACK" as const)
+          : ("REAL" as const),
+        ...paper,
+        // Nobody under 18 is named in public.
+        studentName: isUnder18(user.profile?.dateOfBirth ?? null, now)
+          ? initialsOf(paper.studentName)
+          : paper.studentName,
+        collegeLogo: user.organization?.logo ?? null,
+        takenBackAt: certificate.takenBackAt,
+        /** The student's page, when it is open to anyone. */
+        handle: isOpen ? (user.profile?.handle ?? null) : null,
+        canTakeBack: Boolean(
+          viewer && isStaffOfOrganization(viewer, user.organizationId),
+        ),
+      };
+    }),
+
+  /** Staff of the college. It can be given back, the number stays the same. */
+  setTakenBack: protectedProcedure
+    .input(z.object({ number: z.string().max(40), isTakenBack: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const number = parseNumber(input.number);
+      const certificate =
+        number &&
+        (await ctx.db.certificate.findUnique({
+          where: { number },
+          select: { user: { select: { organizationId: true } } },
+        }));
+      if (
+        !certificate ||
+        !isStaffOfOrganization(
+          ctx.session.user,
+          certificate.user.organizationId,
+        )
+      )
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Certificate not found",
+        });
+      await ctx.db.certificate.update({
+        where: { number },
+        data: { takenBackAt: input.isTakenBack ? new Date() : null },
+      });
+      return { isTakenBack: input.isTakenBack };
+    }),
 });

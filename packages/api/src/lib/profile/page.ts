@@ -9,6 +9,7 @@ import {
   organizationUserFilter,
   requireUser,
 } from "../authorization";
+import { getCertificates } from "../certificates";
 import { getWorkTotals } from "../points";
 import { shownSections, visibleSections } from "./audience";
 import { normalizeHandle } from "./handle";
@@ -230,14 +231,18 @@ async function buildPage(
   const teaches = person.role === "INSTRUCTOR" || person.role === "MENTOR";
   const showsCollege = shows.has("college");
 
-  const [work, activityHeatmap, stats, teaching] = await Promise.all([
-    shows.has("projects")
-      ? getWork(ctx.db, person, { isSelf: viewer === "SELF", showsCollege })
-      : [],
-    getActivity(ctx, person, viewer, shows),
-    isClose && person.role === "STUDENT" ? getStudentStats(ctx, person) : null,
-    teaches && showsCollege ? getTeaching(ctx, person, isClose) : null,
-  ]);
+  const [certificates, work, activityHeatmap, stats, teaching] =
+    await Promise.all([
+      shows.has("certificates") ? getCertificates(ctx.db, person.id) : [],
+      shows.has("projects")
+        ? getWork(ctx.db, person, { isSelf: viewer === "SELF", showsCollege })
+        : [],
+      getActivity(ctx, person, viewer, shows),
+      isClose && person.role === "STUDENT"
+        ? getStudentStats(ctx, person)
+        : null,
+      teaches && showsCollege ? getTeaching(ctx, person, isClose) : null,
+    ]);
 
   return {
     id: viewer === "ANYONE" ? null : person.id,
@@ -255,6 +260,7 @@ async function buildPage(
         ? person.profile
         : profileDetails(person.profile, shows, viewer)),
     work,
+    certificates,
     taughtCourses: teaching?.courses.slice(0, 10) ?? [],
     stats,
     instructorStats: teaching?.stats ?? null,

@@ -27,6 +27,7 @@ const SECTIONS: { value: Section; label: string; adultsOnly?: boolean }[] = [
   { value: "about", label: "About me, hobbies and experience" },
   { value: "skills", label: "Skills" },
   { value: "projects", label: "Projects" },
+  { value: "certificates", label: "Certificates" },
   { value: "college", label: "College and courses" },
   { value: "links", label: "Social and coding links", adultsOnly: true },
   { value: "activity", label: "Activity calendar", adultsOnly: true },

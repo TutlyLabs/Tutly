@@ -167,6 +167,7 @@ model User {
   studyDays         StudyDay[]
   leagueMemberships LeagueMember[]
   playgroundDrafts  PlaygroundDraft[]
+  certificates      Certificate[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -1634,4 +1635,30 @@ model PlaygroundDraft {
   updatedAt DateTime @updatedAt
 
   @@id([userId, key])
+}
+
+/// A finished course as it was written down once, so that anyone can check its
+/// number and the paper stays the same when the course or a name changes.
+model Certificate {
+  number String @id @db.VarChar(8)
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id])
+  // Not a relation: the certificate stays when the course is deleted.
+  courseId String
+
+  studentName String
+  courseTitle String
+  college     String?
+  instructor  String?
+  classes     Int
+  assignments Int
+  // Whether each of the assignments had a score by then.
+  allMarked   Boolean
+  finishedAt  DateTime
+
+  takenBackAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, courseId])
 }
