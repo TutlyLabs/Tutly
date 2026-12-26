@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -16,7 +16,10 @@ vi.mock("next-themes", () => ({ useTheme: () => theme }));
 
 let ide: ReturnType<typeof useIDE>;
 const Look = () => {
-  ide = useIDE();
+  const now = useIDE();
+  useEffect(() => {
+    ide = now;
+  });
   return null;
 };
 
