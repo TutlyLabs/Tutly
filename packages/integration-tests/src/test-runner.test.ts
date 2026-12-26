@@ -7,6 +7,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
+import { compareResults } from "../../../apps/runner-orchestrator/src/compare-results";
 import { mapDriverOutcome } from "../../../apps/runner-orchestrator/src/result-mapper";
 import { createAssignment, createClassroom } from "./harness/factories";
 import { fakeService, SERVICE_SECRET, TEST_RUNNER } from "./harness/services";
@@ -130,6 +131,20 @@ describe("sandbox test runs", () => {
     expect((await post(claimRoute, { testRunId })).body).toEqual({
       claimed: false,
     });
+  });
+
+  it("can be looked at again without changing anything", async () => {
+    const { testRunId } = await submit();
+    await post(claimRoute, { testRunId });
+    await post(callbackRoute, { testRunId, status: "FAILED", results });
+    const before = await findRun(testRunId);
+
+    const { body } = await post(claimRoute, { testRunId, peek: true });
+    expect(body).toMatchObject({
+      claimed: false,
+      run: { id: testRunId, submission: { data: { "/App.js": "my answer" } } },
+    });
+    expect(await findRun(testRunId)).toEqual(before);
   });
 
   it("store the score and ask for a review when a test fails", async () => {
@@ -429,5 +444,46 @@ describe("the number of hidden tests", () => {
     };
     expect(await count(student)).toBe(1);
     expect(await count(instructor)).toBe(3);
+  });
+});
+
+describe("comparing a stored run with a new one", () => {
+  const stored = (status: string, ...passed: boolean[]) => ({
+    status,
+    outputSummary: {
+      results: passed.map((ok, n) => ({ title: `test ${n}`, passed: ok })),
+    },
+  });
+  const now = (status: "PASSED" | "FAILED", ...passed: boolean[]) => ({
+    kind: "completed" as const,
+    stderrTail: "",
+    report: {
+      status,
+      raw: null,
+      results: passed.map((ok, n) => ({
+        title: `test ${n}`,
+        file: "/App.test.js",
+        visibility: "VISIBLE" as const,
+        passed: ok,
+      })),
+    },
+  });
+
+  it("finds what is the same and what is not", () => {
+    expect(
+      compareResults(stored("FAILED", true, false), now("FAILED", true, false)),
+    ).toMatchObject({ isSame: true, before: "1 of 2", now: "1 of 2" });
+    expect(
+      compareResults(stored("FAILED", true, false), now("FAILED", false, true)),
+    ).toMatchObject({ isSame: false, nowPass: 1, nowFail: 1 });
+    expect(
+      compareResults(stored("PASSED", true), now("PASSED", true, true)),
+    ).toMatchObject({ isSame: false, added: 1, missing: 0 });
+    expect(
+      compareResults(stored("PASSED", true), {
+        kind: "timeout",
+        stderrTail: "",
+      }),
+    ).toMatchObject({ isSame: false, missing: 1, now: "timeout" });
   });
 });

@@ -1,29 +1,38 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { useClientSession } from "@/lib/auth/client";
+import { useReadyUserId } from "@/lib/auth/client";
 import { getPlatform, isNative } from "@/lib/native";
+import { phonePush } from "@/lib/phone-push";
 import { pushToken } from "@/lib/push-token";
 import { api } from "@/trpc/react";
 
 let lastSent: { userId: string; token: string } | null = null;
 
 export default function PushNotifications() {
-  const session = useClientSession();
+  const userId = useReadyUserId();
   const router = useRouter();
   const queryClient = useQueryClient();
   const registerMutation = api.deviceTokens.register.useMutation();
 
-  const userId = session.data?.user?.id;
+  const isOn = useSyncExternalStore(
+    phonePush.watch,
+    phonePush.isOn,
+    () => true,
+  );
 
   const handlersRef = useRef({ router, queryClient, registerMutation });
   handlersRef.current = { router, queryClient, registerMutation };
 
   useEffect(() => {
     if (!isNative() || !userId) return;
+    if (!isOn) {
+      lastSent = null;
+      return;
+    }
     const platform = getPlatform();
     if (platform !== "ios" && platform !== "android") return;
 
@@ -112,7 +121,7 @@ export default function PushNotifications() {
       cancelled = true;
       for (const s of subs) void s.remove();
     };
-  }, [userId]);
+  }, [userId, isOn]);
 
   return null;
 }

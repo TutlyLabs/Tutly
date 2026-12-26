@@ -37,7 +37,6 @@ export const markingOverviewSchema = z.object({
   marked: z.number().int(),
   /** Without a mark for so long that nobody has to do it any more. */
   older: z.number().int(),
-  olderThan: z.date(),
   /** Assignments with something to mark, the newest hand-in first. */
   piles: z.array(
     workRefSchema.extend({
@@ -61,7 +60,8 @@ export const handInSchema = z.object({
   work: workRefSchema,
   handedInAt: z.date(),
   tests: testsSchema.nullable(),
-  marks: totalSchema.nullable(),
+  /** The mark a person gave, without the points of the tests. */
+  own: z.number().int().nullable(),
   /** Marked by the tests alone. */
   isByTests: z.boolean(),
 });
@@ -94,6 +94,8 @@ export const markingQueueSchema = z.object({
       own: z.number().nullable(),
       byTests: totalSchema.nullable(),
       words: z.string(),
+      /** Whoever wrote the words agreed that the student may show them. */
+      mayShow: z.boolean(),
       link: z.string().nullable(),
       attempt: z.number().int(),
       attempts: z.number().int(),
@@ -108,6 +110,8 @@ export const saveMarkSchema = z.object({
   /** `null` takes the mark back, without a score it stays as it is. */
   score: z.number().int().min(0).max(MOST_POINTS).nullish(),
   words: z.string().trim().max(4000),
+  /** Left out, a yes from before stays only if the words stay the same. */
+  mayShow: z.boolean().optional(),
 });
 
 export type MarkingOverview = z.infer<typeof markingOverviewSchema>;
