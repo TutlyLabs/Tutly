@@ -3,9 +3,10 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
+import { ClassMark } from "@/components/learn/ClassMark";
 import { useHeading } from "@/components/shell/heading";
 import { groupCourses } from "@/lib/batches";
 import { hasName, namedTogether } from "@/lib/class-names";
@@ -23,7 +24,7 @@ import {
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { Panel } from "@tutly/ui/panel";
 import { Progress } from "@tutly/ui/progress";
-import { RowMark, Rows } from "@tutly/ui/row";
+import { Rows } from "@tutly/ui/row";
 import { Switch } from "@tutly/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 
@@ -229,7 +230,7 @@ function NameList({
               key={item.id}
               className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 py-2.25 md:grid-cols-[2.5rem_7.25rem_minmax(0,1fr)]"
             >
-              <RowMark>{item.number ?? <CalendarDays aria-hidden />}</RowMark>
+              <ClassMark number={item.number} />
               <span className="text-muted-foreground text-small">
                 {capital(day)}
               </span>

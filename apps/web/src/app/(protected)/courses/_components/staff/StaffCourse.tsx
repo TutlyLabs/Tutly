@@ -112,7 +112,7 @@ function CourseTabs({ course }: { course: CoursePage }) {
   const tab =
     "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium";
   return (
-    <nav aria-label="Parts of the course" className="mt-5 mb-3 flex gap-1">
+    <nav aria-label="Parts of the course" className="my-5 flex gap-1">
       <span
         aria-current="page"
         className={`${tab} bg-primary text-primary-foreground`}

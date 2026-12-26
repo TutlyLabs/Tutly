@@ -96,6 +96,7 @@ describe("the home of a student", () => {
       teacher: null,
       mentor: null,
       isNew: true,
+      hasCodingProfile: false,
       classCount: 0,
       watch: [],
       todo: [],
@@ -355,6 +356,7 @@ describe("lately", () => {
         at: ago(2 * DAY),
         work: { id: work.id, title: "Assignment 1" },
         tests: { passed: 4, total: 6 },
+        mark: { score: 9, maxScore: 10 },
       },
       expect.objectContaining({
         kind: "WROTE",
@@ -387,8 +389,8 @@ describe("lately", () => {
         source: "runner-orchestrator",
       },
     });
-    expect((await latelyOf(room.student)).map(({ kind }) => kind)).toEqual([
-      "HANDED_IN",
+    expect(await latelyOf(room.student)).toMatchObject([
+      { kind: "HANDED_IN", mark: null },
     ]);
   });
 

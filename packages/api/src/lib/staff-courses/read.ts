@@ -55,12 +55,9 @@ const rowsOf = (
   where c.id = any(${courseIds}::text[])
   order by c."createdAt" desc, c.id`;
 
-const courseOf = ({ createdById: _, ...course }: CourseRow): StaffCourse =>
-  course;
-
 export async function staffCourses(db: Db, viewer: Viewer, now = new Date()) {
   const ids = await coursesOf(db, viewer);
-  return (await rowsOf(db, ids, viewer, now)).map(courseOf);
+  return rowsOf(db, ids, viewer, now);
 }
 
 /** The viewer's access is checked before. */
@@ -85,12 +82,12 @@ export async function staffCoursePage(
       canManage ? null : presentOf(db, courseId, viewer.username),
     ]);
   return {
-    ...courseOf(row!),
+    ...row!,
     canManage,
     canDelete: canManage && row!.createdById === viewer.id,
     assignments,
     mentorList,
-    classList: classList.map(({ courseId: _, ...item }) => ({
+    classList: classList.map((item) => ({
       ...item,
       present: item.hasAttendance ? (present?.get(item.id) ?? null) : null,
     })),

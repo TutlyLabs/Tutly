@@ -58,13 +58,20 @@ function rowOf(item: Item, courseId: string): LatelyRowProps {
       };
     }
     case "HANDED_IN": {
-      const { work, tests } = item;
-      const text =
+      const { work, tests, mark } = item;
+      const passed =
         tests &&
         (tests.passed === tests.total
           ? "Every test passed"
           : `${tests.passed} of ${tests.total} tests passed`);
-      return { icon: ArrowUp, title: `You handed in ${work.title}`, text };
+      const next = mark
+        ? markWords(mark.score, mark.maxScore)
+        : "With your mentor";
+      return {
+        icon: ArrowUp,
+        title: `You handed in ${work.title}`,
+        text: [passed, next].filter(Boolean).join(", "),
+      };
     }
     case "CLASS": {
       const { id, title, number, hasRecording } = item.class;
@@ -72,7 +79,7 @@ function rowOf(item: Item, courseId: string): LatelyRowProps {
       return {
         icon: Play,
         title: classTitle(title),
-        text: isNamed && number ? `New class, ${number}` : "New class",
+        text: isNamed && number ? `Class ${number}` : null,
         action: hasRecording ? "Watch" : "Open",
         href: classHref(courseId, id),
       };

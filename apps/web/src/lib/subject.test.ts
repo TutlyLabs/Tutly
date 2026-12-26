@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
-import { logoImage, subjectOf } from "./subject";
+import { isAboutCode, logoImage, subjectOf } from "./subject";
 
 describe("subjectOf", () => {
   it.each([
@@ -36,4 +36,23 @@ it("prefers the mark that staff chose, and ignores other pictures", () => {
   expect(subjectOf(title, "https://example.test/a.png").logo).toBe(
     "javascript",
   );
+});
+
+it("knows which courses are about code", () => {
+  const titles = [
+    "HTML-CSS-JS (Batch-1)",
+    "Data Structures",
+    "Programming basics",
+    "Spoken English",
+    "Placement training: aptitude",
+    "Biology, class 12",
+  ];
+  expect(titles.map(isAboutCode)).toEqual([
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+  ]);
 });

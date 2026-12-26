@@ -119,8 +119,8 @@ function Form({ course }: { course: CoursePage }) {
             title={<label htmlFor={`${id}-open`}>Open for students</label>}
             facts={
               students > 0
-                ? `${plural(students, "student")} can see it`
-                : "Students can see it"
+                ? `${plural(students, "student")} can see classes and assignments`
+                : "Students can see classes and assignments"
             }
           >
             <Switch
@@ -136,7 +136,7 @@ function Form({ course }: { course: CoursePage }) {
               </RowMark>
             }
             title={<label htmlFor={`${id}-over`}>Finished</label>}
-            facts="Moves to Older, stays readable"
+            facts="It moves to Older, and everybody can still look at it"
           >
             <Switch
               id={`${id}-over`}

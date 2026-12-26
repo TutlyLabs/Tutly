@@ -220,7 +220,7 @@ function Target({
           Move to
         </label>
         <Select value={week} onValueChange={setWeek}>
-          <SelectTrigger id={id} className="bg-raised w-full border-0">
+          <SelectTrigger id={id} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -240,7 +240,6 @@ function Target({
             value={title}
             maxLength={100}
             onChange={(event) => setTitle(event.currentTarget.value)}
-            className="bg-raised border-0"
           />
         )}
         {others.length > 0 && (

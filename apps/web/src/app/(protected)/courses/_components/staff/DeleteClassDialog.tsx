@@ -15,7 +15,6 @@ import {
 } from "@tutly/ui/dialog";
 import { Facts } from "@tutly/ui/panel";
 import { Skeleton } from "@tutly/ui/skeleton";
-import { classTitle } from "@tutly/utils/titles";
 
 import type { StaffClass } from "./StaffWeeks";
 
@@ -56,7 +55,7 @@ function Question({
     },
     onError: () => toast.error("Could not delete the class. Try again."),
   });
-  const name = classTitle(item.title);
+  const short = item.number === null ? "this class" : `class ${item.number}`;
   const facts = data && [
     data.totalSubmissions > 0 && {
       name: "Work handed in",
@@ -83,10 +82,11 @@ function Question({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          Delete {hasName(item.title) ? `“${name}”` : name.toLowerCase()}?
-        </DialogTitle>
+        <DialogTitle>Delete {short}?</DialogTitle>
         <DialogDescription>
+          {hasName(item.title)
+            ? `${item.title}, ${dayName(item.heldAt)}. `
+            : `${capital(dayName(item.heldAt))}. `}
           {facts && known.length === 0
             ? "Nothing else goes with it. This cannot be taken back."
             : "This goes with it and cannot be taken back."}
@@ -102,7 +102,7 @@ function Question({
           disabled={!data || remove.isPending}
           onClick={() => remove.mutate({ classId: item.id })}
         >
-          Delete class
+          Delete {short}
         </Button>
         <Button variant="secondary" onClick={onClose}>
           Keep it

@@ -66,6 +66,18 @@ export const LOGO_CHOICES = [
 const chosenLogo = (image: string | null | undefined) =>
   LOGO_CHOICES.find(({ logo }) => logoImage(logo) === image)?.logo;
 
+/** Playgrounds and coding platforms only help in such a course. */
+export function isAboutCode(courseTitle: string) {
+  const { logo, icon } = subjectOf(courseTitle);
+  return (
+    Boolean(logo) ||
+    [Binary, CodeXml, Database].includes(icon) ||
+    /\b(cod(e|ing)|program(s|ming|mer)?|software|app development)\b/i.test(
+      courseTitle,
+    )
+  );
+}
+
 /** What a course is about: chosen by staff, or as far as its title says it. */
 export function subjectOf(courseTitle: string, image?: string | null): Subject {
   const [, named] = LOGOS.find(([words]) => words.test(courseTitle)) ?? [];

@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  CalendarDays,
   ChevronRight,
   EllipsisVertical,
   ExternalLink,
@@ -9,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref } from "@/components/learn/ClassRow";
 import { FoldedWeek } from "@/components/learn/FoldedWeek";
 import { ClassNeeds, NeedNames } from "@/components/teach/ClassNeeds";
@@ -22,13 +22,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
-import { Parts } from "@tutly/ui/parts";
 import { Progress } from "@tutly/ui/progress";
-import { RowMark, Rows } from "@tutly/ui/row";
+import { Rows } from "@tutly/ui/row";
 import { classTitle } from "@tutly/utils/titles";
 
 import { NewWorkDialog } from "../../../dashboard/_components/home/NewWorkDialog";
 import { DeleteClassDialog } from "./DeleteClassDialog";
+import { WeekTitle } from "./WeekTitle";
 import type { CoursePage } from "./StaffCourse";
 
 export type StaffClass = CoursePage["classList"][number];
@@ -72,9 +72,11 @@ export function StaffWeeks({ course }: { course: CoursePage }) {
       {weeks.slice(0, OPEN_WEEKS).map((week, index) => (
         <section key={week.id} className={index > 0 ? "mt-9" : undefined}>
           <div className={canManage ? `${GRID} mb-1` : "mb-1"}>
-            <h2 className="text-section col-span-full md:col-span-2">
-              {week.title}
-            </h2>
+            <WeekTitle
+              week={week}
+              canRename={canManage && week.id !== "none"}
+              className="col-span-full md:col-span-2"
+            />
             {canManage && index === 0 && <NeedNames />}
           </div>
           <Rows>{week.classes.map(row)}</Rows>
@@ -84,6 +86,11 @@ export function StaffWeeks({ course }: { course: CoursePage }) {
         <div className="divide-line border-line mt-6 divide-y border-y">
           {shown.map((week) => (
             <FoldedWeek key={week.id} week={week}>
+              {canManage && week.id !== "none" && (
+                <li className="py-1.5">
+                  <WeekTitle week={week} canRename folded />
+                </li>
+              )}
               {week.classes.map(row)}
             </FoldedWeek>
           ))}
@@ -135,7 +142,7 @@ function ManageRow({
   const isComing = item.heldAt > new Date();
   return (
     <li className={`${GRID} py-3.25`}>
-      <RowMark>{item.number ?? <CalendarDays aria-hidden />}</RowMark>
+      <ClassMark number={item.number} />
       <div className="min-w-0">
         <Link
           href={classHref(courseId, item.id)}
@@ -143,12 +150,9 @@ function ManageRow({
         >
           {name}
         </Link>
-        <Parts className="text-muted-foreground text-small">
-          {name !== `Class ${item.number}` &&
-            item.number &&
-            `Class ${item.number}`}
+        <span className="text-muted-foreground text-small block">
           {whenOf(item)}
-        </Parts>
+        </span>
       </div>
       {isComing ? (
         <span className="text-muted-foreground text-small text-center max-md:hidden md:col-span-3">
@@ -212,7 +216,7 @@ function GroupRow({
         href={classHref(courseId, item.id)}
         className="group flex items-center gap-3 rounded-lg py-3.25 md:gap-3.5"
       >
-        <RowMark>{item.number ?? <CalendarDays aria-hidden />}</RowMark>
+        <ClassMark number={item.number} />
         <span className="min-w-0 flex-1">
           <span className="text-item block truncate underline-offset-4 group-hover:underline">
             {name}

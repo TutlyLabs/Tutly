@@ -58,7 +58,7 @@ export function NewCourseDialog({
               autoFocus
               autoComplete="off"
               maxLength={120}
-              placeholder="Web development (Batch-1)"
+              placeholder="Biology (Batch-1)"
             />
           </div>
           <Button type="submit" disabled={create.isPending}>
