@@ -208,6 +208,6 @@ export const papersRouter = createTRPCRouter({
 
   /** With the last changes, so that nothing is lost between two calls. */
   handIn: protectedProcedure
-    .input(workSchema)
+    .input(workSchema.extend({ isTimeOver: z.boolean().default(false) }))
     .mutation(({ ctx, input }) => saveWork(ctx, { ...input, handIn: true })),
 });
