@@ -136,6 +136,12 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         verify: verifyPassword,
       },
       sendResetPassword: opts.sendResetPassword,
+      onPasswordReset: async ({ user }) => {
+        await opts.db.user.update({
+          where: { id: user.id },
+          data: { oneTimePasswordUntil: null },
+        });
+      },
     },
     emailVerification: {
       afterEmailVerification: opts.afterEmailVerification,
