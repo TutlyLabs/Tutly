@@ -46,8 +46,8 @@ export interface TestServer {
   save(input: { changes: Changes }): Promise<Saved>;
   handIn(input: { changes: Changes; isTimeOver: boolean }): Promise<Saved>;
   sendLate(input: {
-    answers: Record<string, Given | null>;
-    writtenAt: Date;
+    answers: Record<string, { given: Given | null; writtenAt: Date }>;
+    offlineSince: Date | null;
   }): Promise<{ answers: number; handedIn: HandedIn }>;
 }
 
@@ -56,8 +56,9 @@ export interface Unsent {
   sittingId: string;
   answers: Record<string, Given | null>;
   later: number[] | null;
-  /** When the last answer was written, by the clock of the server. */
-  writtenAt: number;
+  /** When each answer was written. Times follow the clock of the server. */
+  times: Record<string, number>;
+  offlineSince: number | null;
 }
 
 export interface Keeper {
@@ -115,7 +116,8 @@ export function createSession({
     sittingId: paper.sittingId,
     answers: {},
     later: null,
-    writtenAt: now(),
+    times: {},
+    offlineSince: null,
   };
   let events: TestEvent[] = [];
   let state: TestState = {
@@ -133,7 +135,6 @@ export function createSession({
   let endTimer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | null = null;
   let failures = 0;
-  let offlineSince: number | null = null;
   let wantsHandIn: { isTimeOver: boolean } | null = null;
   let isStopped = false;
 
@@ -187,15 +188,20 @@ export function createSession({
 
   async function finish(handedIn: HandedIn) {
     stop();
-    const { answers, writtenAt } = unsent;
+    const { answers, times, offlineSince } = unsent;
     const isTooLate =
       handedIn.by !== "student" && Object.keys(answers).length > 0;
     set({ phase: "done", handedIn, saving: isTooLate ? "saving" : "saved" });
     if (!isTooLate) return keeper.write(null);
     try {
       const late = await server.sendLate({
-        answers,
-        writtenAt: new Date(writtenAt),
+        answers: Object.fromEntries(
+          Object.entries(answers).map(([number, given]) => [
+            number,
+            { given, writtenAt: new Date(times[number] ?? now()) },
+          ]),
+        ),
+        offlineSince: offlineSince === null ? null : new Date(offlineSince),
       });
       keeper.write(null);
       set({ late: late.answers, handedIn: late.handedIn, saving: "saved" });
@@ -221,17 +227,14 @@ export function createSession({
         ? await server.handIn({ changes, isTimeOver: handIn.isTimeOver })
         : await server.save({ changes });
     } catch {
-      offlineSince ??= now();
+      unsent = { ...unsent, offlineSince: unsent.offlineSince ?? now() };
+      keep();
       set({ saving: "offline" });
       plan(RETRY_MS[Math.min(failures++, RETRY_MS.length - 1)]!);
       return;
     }
     failures = 0;
-    if (offlineSince !== null) {
-      const seconds = Math.round((now() - offlineSince) / 1000);
-      offlineSince = null;
-      if (seconds >= 5) events.push({ kind: "offline", seconds });
-    }
+    const { offlineSince } = unsent;
     if (answer.state === "ELSEWHERE") {
       stop();
       keep();
@@ -242,6 +245,11 @@ export function createSession({
       const isOwn = handIn && isJustNow(answer.handedIn, handIn.isTimeOver);
       if (isOwn) arrived(changes);
       return finish(answer.handedIn);
+    }
+    if (offlineSince !== null) {
+      const seconds = Math.round((now() - offlineSince) / 1000);
+      unsent = { ...unsent, offlineSince: null };
+      if (seconds >= 5) events.push({ kind: "offline", seconds });
     }
     arrived(changes);
     offset = answer.now.getTime() - clock();
@@ -284,14 +292,14 @@ export function createSession({
       unsent = {
         ...unsent,
         answers: { ...unsent.answers, [number]: given },
-        writtenAt: now(),
+        times: { ...unsent.times, [number]: now() },
       };
       keep();
       set({
         answers: { ...state.answers, [number]: given },
-        saving: offlineSince === null ? "saving" : "offline",
+        saving: unsent.offlineSince === null ? "saving" : "offline",
       });
-      if (offlineSince === null) plan(PAUSE_MS);
+      if (unsent.offlineSince === null) plan(PAUSE_MS);
     },
     markForLater(number: number, isMarked: boolean) {
       if (state.phase !== "writing") return;
@@ -300,13 +308,14 @@ export function createSession({
       unsent = { ...unsent, later };
       keep();
       set({ later });
-      if (offlineSince === null) plan(PAUSE_MS);
+      if (unsent.offlineSince === null) plan(PAUSE_MS);
     },
     /** Leaving the window is sent at once, the rest with the next save. */
     report(event: TestEvent) {
       if (state.phase !== "writing") return;
       events.push(event);
-      if (offlineSince === null) plan(event.kind === "left" ? 0 : PAUSE_MS);
+      if (unsent.offlineSince === null)
+        plan(event.kind === "left" ? 0 : PAUSE_MS);
     },
     handIn() {
       wantsHandIn ??= { isTimeOver: false };

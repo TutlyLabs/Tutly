@@ -14,7 +14,7 @@ function createWorld({ minutes = 30 } = {}) {
     endsAt: START + minutes * MINUTE,
     answers: {} as Record<string, unknown>,
     events: [] as string[],
-    late: null as { answers: object; writtenAt: Date } | null,
+    late: null as { answers: object; offlineSince: Date | null } | null,
     handedIn: null as HandedIn | null,
     tab: "a",
     calls: 0,
@@ -216,8 +216,9 @@ describe("without internet", () => {
     session.answer(1, [0]);
     await pass(1_000);
     world.isOnline = false;
+    const cutAt = Date.now();
     session.answer(2, "in time");
-    const written = Date.now();
+    const written = new Date();
     await pass(3 * MINUTE);
     // The time is over, also here.
     session.answer(3, "too late");
@@ -229,10 +230,12 @@ describe("without internet", () => {
       late: 1,
       handedIn: { by: "time", answered: 1 },
     });
-    expect(world.late).toEqual({
-      answers: { "2": "in time" },
-      writtenAt: new Date(written),
+    expect(world.late?.answers).toEqual({
+      "2": { given: "in time", writtenAt: written },
     });
+    const since = world.late!.offlineSince!.getTime();
+    // Noticed with the first save that failed.
+    expect(since - cutAt).toBeLessThan(2_000);
     expect(world.kept()).toBeNull();
   });
 });
