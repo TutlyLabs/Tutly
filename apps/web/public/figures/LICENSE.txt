@@ -27,7 +27,8 @@ figures in neutral/ were recoloured.
 --------------------------------------------------------------------------------
 
 The marks in logos/ come from Devicon (https://github.com/devicons/devicon).
-They stay trademarks of their owners and only name the subject of a course.
+They stay trademarks of their owners and only name the subject of a course or
+a skill.
 
     The MIT License (MIT)
 
