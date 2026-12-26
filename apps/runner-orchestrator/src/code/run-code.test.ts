@@ -236,6 +236,34 @@ describe.each(Object.entries(SAMPLES) as [Language, Sample][])(
   },
 );
 
+describe("input and output by their names", () => {
+  it.skipIf(isOff("python"))("work in Python", async () => {
+    const { results } = await run(
+      "python",
+      `a, b = map(int, open("/dev/stdin").read().split())
+open("/dev/stderr", "w").write("adding")
+open("/dev/stdout", "w").write(str(a + b))`,
+    );
+    expect(results).toMatchObject([
+      { outcome: "PASSED", stderr: "adding" },
+      { outcome: "PASSED" },
+    ]);
+  });
+
+  it.skipIf(isOff("node"))("work in JavaScript", async () => {
+    const { results } = await run(
+      "javascript",
+      `const fs = require("fs");
+const [a, b] = fs.readFileSync("/dev/stdin", "utf8").split(" ").map(Number);
+fs.writeFileSync("/dev/stdout", String(a + b));`,
+    );
+    expect(results).toMatchObject([
+      { outcome: "PASSED" },
+      { outcome: "PASSED" },
+    ]);
+  });
+});
+
 describe.skipIf(isOff("java"))("a function in Java", () => {
   it("names the line in the student's own file", async () => {
     const { results } = await run("java", {

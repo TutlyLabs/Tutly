@@ -245,6 +245,9 @@ static void run(void) {
   int in[2], out[2], err[2];
   if (pipe2(in, O_CLOEXEC) || pipe2(out, O_CLOEXEC) || pipe2(err, O_CLOEXEC))
     die("pipe");
+  /* The user can open them by name too, as in open("/dev/stdin"). */
+  if (fchmod(in[0], 0444) || fchmod(out[1], 0222) || fchmod(err[1], 0222))
+    die("pipe");
   long kills = out_of_memory_kills();
   long long began = now_ms(), most_kb = 0, seen_cpu = 0;
   pid_t child = fork();
