@@ -26,6 +26,9 @@ import { createDraftStore } from "@/lib/drafts/store";
 import { api } from "@/trpc/react";
 
 interface Draft {
+  place: DraftPlace;
+  /** In the link, when others may open it. */
+  shareId: string | null;
   state: DraftState;
   keeper: DraftKeeper;
   /** What the editor was given last. A new object makes it start from there. */
@@ -97,6 +100,7 @@ interface Start {
   tab: string;
   /** Loaded before it was opened, so it is worth another look. */
   mayBeOld: boolean;
+  shareId: string | null;
 }
 type Opened = { isOn: false } | ({ isOn: true } & Start);
 
@@ -128,7 +132,14 @@ function LoadDraft({ place, ...props }: Props & { place: DraftPlace }) {
         }).read();
         const server = answer === "unreachable" ? answer : answer.draft;
         const start = decideStart(server, local);
-        setOpened({ isOn: true, tab, start, mayBeOld: ahead !== null });
+        const shareId = answer === "unreachable" ? null : answer.draft?.shareId;
+        setOpened({
+          isOn: true,
+          tab,
+          start,
+          mayBeOld: ahead !== null,
+          shareId: shareId ?? null,
+        });
       });
     return () => {
       isCurrent = false;
@@ -139,8 +150,7 @@ function LoadDraft({ place, ...props }: Props & { place: DraftPlace }) {
 
   if (!opened) return <PageLoader />;
   if (!opened.isOn) return props.children(props.starter);
-  const { start, tab, mayBeOld } = opened;
-  return <KeepDraft {...props} {...{ place, start, tab, mayBeOld }} />;
+  return <KeepDraft {...props} {...opened} place={place} />;
 }
 
 function KeepDraft({
@@ -151,6 +161,7 @@ function KeepDraft({
   start,
   tab,
   mayBeOld,
+  shareId,
   children,
 }: Props & { place: DraftPlace } & Start) {
   const utils = api.useUtils();
@@ -217,13 +228,15 @@ function KeepDraft({
 
   const draft = useMemo(
     () => ({
+      place,
+      shareId,
       state,
       keeper,
       given,
       starter: draftOf(starter, canWrite),
       canWrite,
     }),
-    [state, keeper, given, starter, canWrite],
+    [place, shareId, state, keeper, given, starter, canWrite],
   );
   return (
     <DraftContext.Provider value={draft}>

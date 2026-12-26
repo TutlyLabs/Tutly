@@ -1,24 +1,31 @@
+import { randomBytes } from "node:crypto";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import type { TRPCContext } from "../trpc";
-import { requireAssignmentReadAccess, requireUser } from "../lib/authorization";
+import {
+  isSameOrganization,
+  requireAssignmentReadAccess,
+  requireUser,
+} from "../lib/authorization";
 import { ASSIGNMENT_DRAFT, draftFilesSchema, saveDraft } from "../lib/drafts";
 import { featuresOfMyCourses, isFeatureOn } from "../lib/engagement/features";
 import { assignmentIdSchema } from "../schemas/common";
 import { okSchema } from "../schemas/engagement";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 
+const practiceSchema = z.object({
+  template: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, "Unknown template"),
+  /** Tells several drafts of one template apart. */
+  name: z
+    .string()
+    .regex(/^[a-z0-9]{1,24}$/)
+    .optional(),
+});
 /** An assignment, or free practice in one of the playgrounds. */
 const placeSchema = z.union([
   z.object({ assignmentId: assignmentIdSchema }),
-  z.object({
-    template: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, "Unknown template"),
-    /** Tells several drafts of one template apart. */
-    name: z
-      .string()
-      .regex(/^[a-z0-9]{1,24}$/)
-      .optional(),
-  }),
+  practiceSchema,
 ]);
 type Place = z.infer<typeof placeSchema>;
 
@@ -54,6 +61,20 @@ async function lastHandedIn(ctx: TRPCContext, assignmentIds: string[]) {
   );
 }
 
+/** Sharing is no change to the code, so its time stays as it was. */
+async function setLink(ctx: TRPCContext, place: Place, shareId: string | null) {
+  const own = { userId: requireUser(ctx).id, key: keyOf(place) };
+  const draft = await ctx.db.playgroundDraft.findUnique({
+    where: { userId_key: own },
+    select: { shareId: true, updatedAt: true },
+  });
+  if (!draft || (shareId && draft.shareId)) return;
+  await ctx.db.playgroundDraft.updateMany({
+    where: { ...own, shareId: draft.shareId },
+    data: { shareId, updatedAt: draft.updatedAt },
+  });
+}
+
 const FEATURE = "engagement.playgroundDrafts";
 
 /** For an assignment its own course decides, for free practice any course. */
@@ -87,6 +108,7 @@ export const draftsRouter = createTRPCRouter({
             files: z.record(z.string(), z.string()),
             version: z.number().int(),
             savedAt: z.date(),
+            shareId: z.string().nullable(),
           })
           .nullable(),
       }),
@@ -96,7 +118,12 @@ export const draftsRouter = createTRPCRouter({
       const [stored, isOn] = await Promise.all([
         ctx.db.playgroundDraft.findUnique({
           where: { userId_key: { userId, key: keyOf(place) } },
-          select: { files: true, version: true, updatedAt: true },
+          select: {
+            files: true,
+            version: true,
+            updatedAt: true,
+            shareId: true,
+          },
         }),
         hasDrafts(ctx, place),
       ]);
@@ -104,6 +131,7 @@ export const draftsRouter = createTRPCRouter({
         files: stored.files as Record<string, string>,
         version: stored.version,
         savedAt: stored.updatedAt,
+        shareId: stored.shareId,
       };
       return { isOn, draft };
     }),
@@ -130,6 +158,7 @@ export const draftsRouter = createTRPCRouter({
             })
             .nullable(),
           savedAt: z.date(),
+          isShared: z.boolean(),
         }),
       ),
     )
@@ -138,7 +167,7 @@ export const draftsRouter = createTRPCRouter({
         where: { userId: ctx.session.user.id },
         orderBy: { updatedAt: "desc" },
         take: 50,
-        select: { key: true, title: true, updatedAt: true },
+        select: { key: true, title: true, updatedAt: true, shareId: true },
       });
       const drafts = rows.map((row) => ({ ...row, place: placeOf(row.key) }));
       const ids = drafts.flatMap(({ place }) =>
@@ -177,7 +206,7 @@ export const draftsRouter = createTRPCRouter({
           const finishedAt = handedIn.get(place.assignmentId);
           return !finishedAt || finishedAt < updatedAt;
         })
-        .map(({ key, place, title, updatedAt }) => ({
+        .map(({ key, place, title, updatedAt, shareId }) => ({
           key,
           place,
           title,
@@ -185,6 +214,7 @@ export const draftsRouter = createTRPCRouter({
           assignment:
             "assignmentId" in place ? assignmentOf(place.assignmentId) : null,
           savedAt: updatedAt,
+          isShared: shareId !== null,
         }));
     }),
 
@@ -220,6 +250,89 @@ export const draftsRouter = createTRPCRouter({
         files,
         basedOn,
       });
+    }),
+
+  /**
+   * A link to practice code, for everyone of the same college. Work for an
+   * assignment has none, because it would be a link to the solution.
+   */
+  share: protectedProcedure
+    .input(z.object({ place: practiceSchema }))
+    .output(z.object({ shareId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const shareId = randomBytes(9).toString("base64url");
+      await setLink(ctx, input.place, shareId);
+      const draft = await ctx.db.playgroundDraft.findUnique({
+        where: {
+          userId_key: {
+            userId: ctx.session.user.id,
+            key: keyOf(input.place),
+          },
+        },
+        select: { shareId: true },
+      });
+      if (!draft?.shareId)
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Change something first, then there is something to share.",
+        });
+      return { shareId: draft.shareId };
+    }),
+
+  /** The old link stops working; sharing again makes a new one. */
+  unshare: protectedProcedure
+    .input(z.object({ place: practiceSchema }))
+    .output(okSchema)
+    .mutation(async ({ ctx, input }) => {
+      await setLink(ctx, input.place, null);
+      return { ok: true as const };
+    }),
+
+  /** What stands behind such a link, as it is right now. */
+  shared: protectedProcedure
+    .input(z.object({ shareId: z.string().max(40) }))
+    .output(
+      z.object({
+        place: practiceSchema,
+        title: z.string().nullable(),
+        files: z.record(z.string(), z.string()),
+        savedAt: z.date(),
+        by: z.object({ name: z.string() }),
+        /** One's own link leads back to the draft. */
+        isOwn: z.boolean(),
+      }),
+    )
+    .query(async ({ ctx, input: { shareId } }) => {
+      const user = requireUser(ctx);
+      const draft = await ctx.db.playgroundDraft.findUnique({
+        where: { shareId },
+        select: {
+          key: true,
+          title: true,
+          files: true,
+          updatedAt: true,
+          user: { select: { id: true, name: true, organizationId: true } },
+        },
+      });
+      const isOwn = draft?.user.id === user.id;
+      const place = placeOf(draft?.key ?? "");
+      if (
+        !draft ||
+        "assignmentId" in place ||
+        !(isOwn || isSameOrganization(user, draft.user))
+      )
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "This link does not work any more.",
+        });
+      return {
+        place,
+        title: draft.title,
+        files: draft.files as Record<string, string>,
+        savedAt: draft.updatedAt,
+        by: { name: draft.user.name },
+        isOwn,
+      };
     }),
 
   discard: protectedProcedure
