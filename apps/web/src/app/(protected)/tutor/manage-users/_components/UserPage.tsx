@@ -219,7 +219,7 @@ const UserPage = ({
       }
     },
     onError: (error) => {
-      toast.error(error.message || "Could not make a one-time password");
+      toast.failed("make a one-time password", error);
     },
   });
 
@@ -552,7 +552,7 @@ const UserPage = ({
                 variant="outline"
                 onClick={() => {
                   void navigator.clipboard.writeText(otpReveal.password);
-                  toast.success("Copied");
+                  toast.copied();
                 }}
               >
                 Copy

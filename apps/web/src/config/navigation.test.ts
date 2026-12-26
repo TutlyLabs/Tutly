@@ -12,8 +12,13 @@ import {
 } from "./navigation";
 import { getDefaultSidebarItems } from "./sidebar";
 
-/** Their addresses lead to "Reports", for students to the course. */
-const MOVED = ["/tutor/glimpse", "/tutor/statistics", "/statistics"];
+/** Their addresses lead to "Reports", "Everybody", or for students the course. */
+const MOVED = [
+  "/tutor/glimpse",
+  "/tutor/statistics",
+  "/tutor/activity",
+  "/statistics",
+];
 
 /** Every page today's menu leads to. Notifications open from the bell. */
 const reachable = (role: Role) =>
@@ -21,7 +26,9 @@ const reachable = (role: Role) =>
     .flatMap((item) => item.items ?? [item])
     .map((item) => item.url)
     .filter((url) => url !== "/notifications")
-    .filter((url) => !MOVED.includes(url));
+    .filter((url) => !MOVED.includes(url))
+    // A mentor finds the own group in the reports.
+    .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR");
 
 const urls = (role: Role) =>
   getNavigation(role).flatMap((group) => group.links.map((link) => link.url));
