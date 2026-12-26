@@ -66,7 +66,10 @@ export function requireUser(ctx: TRPCContext): AuthedUser {
 export function requireStaff(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
   if (!isStaff(user)) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Staff access required" });
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Staff access required",
+    });
   }
   return user;
 }
@@ -144,7 +147,10 @@ type CourseForAccess = {
   courseAdmins: { id: string }[];
 };
 
-export function isCourseOwner(user: AuthedUser, course: { createdById: string }) {
+export function isCourseOwner(
+  user: AuthedUser,
+  course: { createdById: string },
+) {
   return course.createdById === user.id;
 }
 
@@ -161,6 +167,15 @@ export function canManageCourse(user: AuthedUser, course: CourseForAccess) {
     isStaffOfOrganization(user, course.createdBy?.organizationId)
   );
 }
+
+/** Not the teacher alone: the numbers are the same for a whole department. */
+export const canChangeOutcomeRules = (
+  user: AuthedUser,
+  course: CourseForAccess,
+) =>
+  isCourseAdmin(user, course) ||
+  (user.role !== "INSTRUCTOR" &&
+    isStaffOfOrganization(user, course.createdBy?.organizationId));
 
 async function loadCourse(ctx: TRPCContext, courseId: string) {
   const course = await ctx.db.course.findUnique({
@@ -243,7 +258,10 @@ export async function requireCourseReadAccess(
 }
 
 /** Same as above but keyed off a class, which is the id most routers hold. */
-export async function requireClassReadAccess(ctx: TRPCContext, classId: string) {
+export async function requireClassReadAccess(
+  ctx: TRPCContext,
+  classId: string,
+) {
   const cls = await ctx.db.class.findUnique({
     where: { id: classId },
     select: { id: true, courseId: true },
@@ -316,7 +334,9 @@ export async function requireVideoLinkAccess(
   if (
     !video ||
     (video.uploadedById !== user.id &&
-      !video.class.some((cls) => cls.course && canManageCourse(user, cls.course)))
+      !video.class.some(
+        (cls) => cls.course && canManageCourse(user, cls.course),
+      ))
   ) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
   }
@@ -501,7 +521,10 @@ export async function requireFileReadAccess(ctx: TRPCContext, fileId: string) {
   throw new TRPCError({ code: "NOT_FOUND", message: "File not found" });
 }
 
-export async function requireFileManageAccess(ctx: TRPCContext, fileId: string) {
+export async function requireFileManageAccess(
+  ctx: TRPCContext,
+  fileId: string,
+) {
   const user = requireUser(ctx);
   const file = await ctx.db.file.findUnique({
     where: { id: fileId },
