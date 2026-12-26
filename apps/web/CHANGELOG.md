@@ -1,5 +1,21 @@
 # web
 
+## 4.14.0
+
+### Minor Changes
+
+- [#330](https://github.com/TutlyLabs/Tutly/pull/330) [`7ff735d`](https://github.com/TutlyLabs/Tutly/commit/7ff735d15c17649773d1578fa7971598b987299d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Assignments can be copied into another course of the same college, many in one step and each into a class of its own. Text, starter code, tests and settings come along; hand-ins, marks and test runs do not. A copy can be taken back until a student has started. The pages for it follow.
+
+### Patch Changes
+
+- [#280](https://github.com/TutlyLabs/Tutly/pull/280) [`6303bbe`](https://github.com/TutlyLabs/Tutly/commit/6303bbe4bf767898cb6b126372da560cdb5318ea) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - New passwords are stored with Argon2id, and an account still on the older format is upgraded in place at its next successful sign-in. Everyone keeps their current password; nobody is signed out or asked to reset.
+
+- [#337](https://github.com/TutlyLabs/Tutly/pull/337) [`da548db`](https://github.com/TutlyLabs/Tutly/commit/da548db5c580fcf65938299fe2c933d932372d8b) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Prepare coding exercises: one description of a run for the app and the runner, and one way to compare an output. Nothing changes for anyone yet.
+
+- [#348](https://github.com/TutlyLabs/Tutly/pull/348) [`9ab550b`](https://github.com/TutlyLabs/Tutly/commit/9ab550bc68f8905bda2bdb7a9aa81db62f3fa757) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Assignments that belong to no class can be handed in from the playground, also by students without a mentor or an email address.
+
+- [#332](https://github.com/TutlyLabs/Tutly/pull/332) [`8e46cd6`](https://github.com/TutlyLabs/Tutly/commit/8e46cd63bdd440d5477f1a99fc55c78bdbd151ee) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Files that are hidden from students stay in the file list for staff who edit the assignment, with a small mark. They used to disappear from it after saving. Renaming, moving or copying such a file keeps it hidden.
+
 ## 4.13.1
 
 ### Patch Changes
