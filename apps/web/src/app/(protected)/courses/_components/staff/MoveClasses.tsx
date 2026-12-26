@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useHeading } from "@/components/shell/heading";
-import { Tick } from "@/components/teach/Tick";
+import { ChoiceRow } from "@/components/teach/ChoiceRow";
 import { useRefresh } from "@/hooks/use-refresh";
 import { groupCourses } from "@/lib/batches";
 import { nextWeekTitle, toWeeks } from "@/lib/weeks";
@@ -110,7 +110,7 @@ function Choose({
                     <ChoiceRow
                       key={item.id}
                       title={classTitle(item.title)}
-                      day={capital(dayName(item.heldAt))}
+                      detail={capital(dayName(item.heldAt))}
                       checked={chosen.has(item.id)}
                       onChange={(on) => set([item.id], on)}
                     />
@@ -131,30 +131,6 @@ function Choose({
       </div>
       <Target courseId={courseId} weeks={weeks} chosen={[...chosen]} />
     </div>
-  );
-}
-
-function ChoiceRow({
-  title,
-  day,
-  checked,
-  onChange,
-}: {
-  title: string;
-  day: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <li>
-      <label className="flex cursor-pointer items-center gap-3.5 rounded-lg py-3.25">
-        <Tick checked={checked} onChange={onChange} />
-        <span className="min-w-0">
-          <span className="text-item block truncate">{title}</span>
-          <span className="text-muted-foreground text-small block">{day}</span>
-        </span>
-      </label>
-    </li>
   );
 }
 
