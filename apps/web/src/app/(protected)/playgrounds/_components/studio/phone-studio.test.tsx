@@ -60,6 +60,16 @@ describe("the editor for a phone", () => {
     expect(written.map(([, code]) => code)).toEqual(["a", "ab", "abc"]);
   });
 
+  it("reads a page with styles and a script inside", async () => {
+    const page =
+      "<style>\np { color: red }\n</style>\n<script>\nlet a = 1;\n</script>";
+    await show("/index.html", page);
+    await type("\n<p>");
+    expect(text()).toBe(`${page}\n<p>`);
+    const words = [...place.querySelectorAll(".cm-line span")];
+    expect(words.map((word) => word.textContent)).toContain("let");
+  });
+
   it("goes back in one file after a look at another", async () => {
     await show("/a.css", "p {}");
     await type("\nh1 {}");
