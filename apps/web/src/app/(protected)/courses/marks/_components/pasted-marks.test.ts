@@ -45,7 +45,10 @@ it("asks about a number that is not in the course, and offers the likely one", (
 
 it("does not guess between two people with the same name", () => {
   expect(doubts("Nikhil P\t12\n26BSN001\t1")).toEqual([
-    ["Nikhil P is not in this course", "It is left out"],
+    [
+      "More than one student is called Nikhil P",
+      "With the roll number it is clear",
+    ],
   ]);
 });
 

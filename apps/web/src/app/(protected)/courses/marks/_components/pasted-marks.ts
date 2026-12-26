@@ -94,6 +94,15 @@ export function matchPasted(
       });
       continue;
     }
+    const twice = who.find((cell) => byName.get(plain(cell)) === null);
+    if (!found && twice) {
+      doubts.push({
+        kind: "wrong",
+        text: `More than one student is called ${twice}`,
+        detail: "With the roll number it is clear",
+      });
+      continue;
+    }
     if (!found) {
       const suggestion = students.find(
         ({ username }) =>
