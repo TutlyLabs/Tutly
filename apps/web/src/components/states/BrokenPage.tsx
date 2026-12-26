@@ -44,9 +44,12 @@ export function BrokenPage({
       action={
         <div className="flex gap-2">
           <Button onClick={onRetry}>Try again</Button>
-          <Button asChild variant="secondary">
-            {/* Loads everything anew, unlike a link inside the app. */}
-            <a href="/">Go home</a>
+          <Button
+            variant="secondary"
+            // Loads everything anew, unlike a link inside the app.
+            onClick={() => window.location.assign("/")}
+          >
+            Go home
           </Button>
         </div>
       }
