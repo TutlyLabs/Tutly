@@ -18,8 +18,8 @@ import {
   normalizeHandle,
   suggestHandles,
 } from "../lib/profile/handle";
-import { getProfilePreview } from "../lib/profile/page";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import { getPageToPassOn, getProfilePreview } from "../lib/profile/page";
+import { createTRPCRouter, protectedProcedure, publicProcedure } from "../trpc";
 
 type Reader = Pick<TRPCContext["db"], "user" | "profile">;
 
@@ -89,6 +89,11 @@ export const profileRouter = createTRPCRouter({
   }),
 
   preview: protectedProcedure.query(({ ctx }) => getProfilePreview(ctx)),
+
+  /** For the share picture and the resume; `null` for a closed page. */
+  toPassOn: publicProcedure
+    .input(z.object({ address: z.string().max(200) }))
+    .query(({ ctx, input }) => getPageToPassOn(ctx, input.address)),
 
   suggestHandles: protectedProcedure.query(async ({ ctx }) => {
     const { id, name, username } = ctx.session.user;

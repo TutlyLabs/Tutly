@@ -13,6 +13,7 @@ import { cn } from "@tutly/utils";
 
 import type { Page } from "./types";
 import { lineOf } from "./line";
+import { ResumeLink, resumeWaitsFor } from "./ResumeLink";
 import { ShareButton } from "./ShareButton";
 import { firstName, githubLink, textOf, webLink } from "./types";
 
@@ -47,6 +48,8 @@ export function Head({
 }) {
   const line = lineOf(page);
   const links = linksOf(page);
+  // Without a link of their own, others only see the page inside the college.
+  const address = page.handle ?? page.username;
   const study = [
     textOf(page.profile?.academicDetails, "branch"),
     textOf(page.profile?.academicDetails, "academicYear"),
@@ -115,12 +118,15 @@ export function Head({
         aria-label="This page"
         className="flex gap-2 max-md:col-span-full max-md:*:flex-1"
       >
-        {actions ?? (
-          <ShareButton
-            name={page.name}
-            address={page.handle ?? page.username ?? ""}
-          />
-        )}
+        {actions ??
+          (address && (
+            <>
+              <ShareButton name={page.name} address={address} />
+              {!resumeWaitsFor(page) && (
+                <ResumeLink name={page.name} address={address} />
+              )}
+            </>
+          ))}
       </nav>
     </header>
   );

@@ -133,6 +133,7 @@ describe("a page for anyone", () => {
       username: null,
       isSelf: false,
       canTakeDown: false,
+      isOpen: true,
       name: user.name,
       image: null,
       role: "STUDENT",
@@ -173,6 +174,7 @@ describe("a page for anyone", () => {
       taughtCourses: [],
       work: [],
       certificates: [],
+      badges: [],
       proof: {
         skills: [],
         unread: 0,

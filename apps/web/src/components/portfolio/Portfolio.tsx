@@ -1,6 +1,6 @@
 import type { Page } from "./types";
 import { CodingProfiles } from "./CodingProfiles";
-import { About, Courses, Experience, Skills } from "./Details";
+import { About, Badges, Courses, Experience, Skills } from "./Details";
 import { Head } from "./Head";
 import { Checked } from "./marks";
 import { Numbers } from "./Numbers";
@@ -56,6 +56,9 @@ export function Portfolio({ page, own }: { page: Page; own?: OwnActions }) {
             />
           </div>
           <div className="order-6">
+            <Badges page={page} />
+          </div>
+          <div className="order-7">
             <About page={page} action={own?.about} />
           </div>
         </aside>
