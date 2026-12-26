@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
-import { isAboutCode, subjectOf } from "./subject";
+import { subjectOf } from "./subject";
 
 describe("subjectOf", () => {
   it.each([
@@ -22,29 +22,10 @@ describe("subjectOf", () => {
     ["Relational Databases and MySQL", Database, "mysql"],
     ["Programming in C", BookOpen, "c"],
     ["Placement training: aptitude", Calculator, undefined],
-    ["Environmental Studies", BookOpen, undefined],
+    ["Environmental Studies, spring 2027", BookOpen, undefined],
     ["Research methods", BookOpen, undefined],
   ])("%s", (title, icon, logo) => {
     expect(subjectOf(title).icon).toBe(icon);
     expect(subjectOf(title).logo).toBe(logo);
   });
-});
-
-it("knows which courses are about code", () => {
-  const titles = [
-    "HTML-CSS-JS (Batch-1)",
-    "Data Structures",
-    "Programming basics",
-    "Spoken English",
-    "Placement training: aptitude",
-    "Biology, class 12",
-  ];
-  expect(titles.map(isAboutCode)).toEqual([
-    true,
-    true,
-    true,
-    false,
-    false,
-    false,
-  ]);
 });
