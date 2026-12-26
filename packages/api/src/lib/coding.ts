@@ -2,7 +2,7 @@ import type { Db } from "@tutly/db";
 import { isAboutCode } from "@tutly/utils/about-code";
 
 /** An assignment is `HTML_CSS_JS` unless somebody says otherwise. */
-const CODE_MODES = ["REACT", "SANDBOX", "WORKSPACE", "GIT"] as const;
+const CODE_MODES = ["REACT", "SANDBOX", "WORKSPACE", "GIT", "CODE"] as const;
 
 /**
  * Whether playgrounds and coding platforms are of use to a student: in a course
@@ -22,7 +22,7 @@ export async function usesCode(
     db.course.findMany({ where: course, select: { title: true } }),
     db.attachment.findFirst({
       where: {
-        attachmentType: "ASSIGNMENT",
+        attachmentType: { in: ["ASSIGNMENT", "PRACTICE"] },
         submissionMode: { in: [...CODE_MODES] },
         OR: [{ course }, { courseId: null, class: { course } }],
       },

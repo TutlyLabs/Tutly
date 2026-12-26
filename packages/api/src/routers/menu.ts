@@ -3,6 +3,7 @@ import { dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 
 import { countWithoutAttendance } from "../lib/attendance-overview";
 import { usesCode } from "../lib/coding";
+import { hasPractice } from "../lib/exercises/practice";
 import { countToMark } from "../lib/marking";
 import { openWorkOf } from "../lib/open-work";
 import { seenBy } from "../lib/seen-courses";
@@ -17,11 +18,12 @@ export const menuRouter = createTRPCRouter({
   staff: permissionProcedure("submission", "evaluate").query(
     async ({ ctx }) => {
       const { user } = ctx.session;
-      const [toMark, withoutAttendance] = await Promise.all([
+      const [toMark, withoutAttendance, practice] = await Promise.all([
         countToMark(ctx.db, user),
         user.role === "INSTRUCTOR" ? countWithoutAttendance(ctx.db, user) : 0,
+        hasPractice(ctx.db, user),
       ]);
-      return { toMark, withoutAttendance };
+      return { toMark, withoutAttendance, practice };
     },
   ),
 
@@ -48,35 +50,38 @@ export const menuRouter = createTRPCRouter({
       OR: [{ course }, { courseId: null, class: { course } }],
     };
 
-    const [codes, openWork, liveClass, dueDate, holiday] = await Promise.all([
-      usesCode(ctx.db, ctx.session.user),
-      ctx.db.attachment.count({ where: openWorkOf(username, new Date()) }),
-      ctx.db.class.findFirst({
-        where: { course, classType: "LIVE", endTime: coming },
-        select: { id: true },
-      }),
-      ctx.db.attachment.findFirst({
-        where: { ...assignment, dueDate: coming },
-        select: { id: true },
-      }),
-      ctx.db.holidays.findFirst({
-        where: {
-          // Stored as a moment on its last day, which counts until midnight.
-          endDate: { gte: startOfDay(dayKeyOf(new Date())) },
-          OR: [
-            { organizationId: null, courseId: null },
-            { course },
-            ...(organizationId ? [{ organizationId, courseId: null }] : []),
-          ],
-        },
-        select: { id: true },
-      }),
-    ]);
+    const [codes, practice, openWork, liveClass, dueDate, holiday] =
+      await Promise.all([
+        usesCode(ctx.db, ctx.session.user),
+        hasPractice(ctx.db, ctx.session.user),
+        ctx.db.attachment.count({ where: openWorkOf(username, new Date()) }),
+        ctx.db.class.findFirst({
+          where: { course, classType: "LIVE", endTime: coming },
+          select: { id: true },
+        }),
+        ctx.db.attachment.findFirst({
+          where: { ...assignment, dueDate: coming },
+          select: { id: true },
+        }),
+        ctx.db.holidays.findFirst({
+          where: {
+            // Stored as a moment on its last day, which counts until midnight.
+            endDate: { gte: startOfDay(dayKeyOf(new Date())) },
+            OR: [
+              { organizationId: null, courseId: null },
+              { course },
+              ...(organizationId ? [{ organizationId, courseId: null }] : []),
+            ],
+          },
+          select: { id: true },
+        }),
+      ]);
 
     return {
       openWork,
       planned: Boolean(liveClass ?? dueDate ?? holiday),
       usesCode: codes,
+      practice,
     };
   }),
 });

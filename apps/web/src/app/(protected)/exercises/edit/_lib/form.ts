@@ -25,6 +25,16 @@ export type Kind = "PROGRAM" | "FUNCTION" | "SQL";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 export const PROGRAM_LANGUAGES = LANGUAGE_IDS.filter((id) => id !== "sql");
 
+export const LEVELS: { value: Difficulty | "NONE"; label: string }[] = [
+  { value: "NONE", label: "Not said" },
+  { value: "EASY", label: "Easy" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "HARD", label: "Hard" },
+];
+
+/** Practice stands in a list of its own, without a date and without marks. */
+export type Use = "ASSIGNMENT" | "BOTH" | "PRACTICE";
+
 export interface TestRow {
   /** Only on this page. */
   key: string;
@@ -59,7 +69,7 @@ export interface Form {
   seconds: number;
   difficulty: Difficulty | null;
   topics: string;
-  isPractice: boolean;
+  use: Use;
   maxAttempts: number | null;
   /** "2026-12-31" in India, or empty. */
   dueDay: string;
@@ -99,7 +109,7 @@ export const emptyForm = (courseId: string, classId: string | null): Form => ({
   seconds: DEFAULT_SECONDS,
   difficulty: null,
   topics: "",
-  isPractice: false,
+  use: "ASSIGNMENT",
   maxAttempts: null,
   dueDay: "",
   courseId,
@@ -188,7 +198,18 @@ export function toExercise(form: Form): Exercise {
       .filter(Boolean)
       .slice(0, 8),
     difficulty: form.difficulty,
-    isPractice: form.isPractice,
+    isPractice: form.use !== "ASSIGNMENT",
+  };
+}
+
+/** Where it goes, and until when. Practice has neither class nor date. */
+export function placeOf({ use, classId, dueDay, maxAttempts }: Form) {
+  const isOnlyPractice = use === "PRACTICE";
+  return {
+    isOnlyPractice,
+    classId: isOnlyPractice ? null : classId,
+    dueDate: !isOnlyPractice && dueDay ? new Date(dueDay) : null,
+    maxAttempts: isOnlyPractice ? null : maxAttempts,
   };
 }
 
@@ -381,7 +402,11 @@ export function fromStored(stored: Stored): Form {
     seconds: exercise.seconds ?? DEFAULT_SECONDS,
     difficulty: exercise.difficulty,
     topics: exercise.topics.join(", "),
-    isPractice: exercise.isPractice,
+    use: stored.isOnlyPractice
+      ? "PRACTICE"
+      : exercise.isPractice
+        ? "BOTH"
+        : "ASSIGNMENT",
     maxAttempts: stored.maxAttempts,
     dueDay: stored.dueDate ? dayInIndia(stored.dueDate) : "",
     tests: tests.map(({ hint, ...test }) =>

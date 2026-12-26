@@ -13,6 +13,7 @@ export const DRAFT_LIMITS = {
   files: 100,
   pathLength: 200,
   bytes: 256 * 1024,
+  /** Of free practice. For assignments there are only as many as those. */
   perStudent: 200,
   /** Shorter than any useful autosave, long enough to stop a runaway tab. */
   minSecondsBetween: 2,
@@ -106,9 +107,14 @@ export async function saveDraft(
     });
     if (count === 0) return outdated((await load()) ?? stored);
   } else {
-    const drafts = await db.playgroundDraft.count({
-      where: { userId: user.id },
-    });
+    const drafts = assignment
+      ? 0
+      : await db.playgroundDraft.count({
+          where: {
+            userId: user.id,
+            NOT: { key: { startsWith: ASSIGNMENT_DRAFT } },
+          },
+        });
     if (drafts >= DRAFT_LIMITS.perStudent) {
       throw new TRPCError({
         code: "PRECONDITION_FAILED",

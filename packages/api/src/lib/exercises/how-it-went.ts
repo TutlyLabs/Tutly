@@ -168,6 +168,7 @@ export async function howItWent(
     classId: exercise.classId,
     classNumber: (exercise.classId && numbers.get(exercise.classId)) || null,
     dueDate: exercise.dueDate,
+    isOnlyPractice: exercise.isOnlyPractice,
     tests: exercise.tests.length,
     points: exercise.tests.reduce((sum, { points }) => sum + points, 0),
     canEdit,

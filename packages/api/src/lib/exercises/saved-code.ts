@@ -4,11 +4,13 @@ import { isLanguage, LANGUAGE_IDS } from "@tutly/utils/code-run";
 
 import type { DraftFiles } from "../drafts";
 import type { Transaction } from "../idempotency";
+import { ASSIGNMENT_DRAFT } from "../drafts";
 
 /** One draft holds the code of every language, and which one was open. */
 const OPEN = "language";
 
-export const draftKey = (exerciseId: string) => `assignment:${exerciseId}`;
+export const draftKey = (exerciseId: string) =>
+  `${ASSIGNMENT_DRAFT}${exerciseId}`;
 
 export interface SavedCode {
   language: Language | null;
