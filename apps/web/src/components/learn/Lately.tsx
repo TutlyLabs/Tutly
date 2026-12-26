@@ -44,7 +44,7 @@ export function LatelyDays({ items: all }: { items: LatelyItem[] }) {
 interface LatelyRowProps {
   icon: React.ComponentType;
   title: string;
-  text: string | null;
+  text: string | string[] | null;
   action?: string;
   href?: string;
 }
@@ -76,7 +76,7 @@ function rowOf(item: Item, courseId: string): LatelyRowProps {
       return {
         icon: ArrowUp,
         title: `You handed in ${work.title}`,
-        text: [passed, next].filter(Boolean).join(", "),
+        text: passed ? [passed, next] : next,
       };
     }
     case "CLASS": {
