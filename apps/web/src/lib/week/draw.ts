@@ -29,6 +29,8 @@ const INSIDE = WIDTH - 2 * EDGE;
 const LETTERS = "MTWTFSS";
 /** Its letters hold together only without space between them. */
 const JOINED = /\p{Script=Arabic}/u;
+/** The first letter decides on which side a text begins. */
+const FROM_RIGHT = /^\P{L}*\p{Script=Arabic}/u;
 
 /**
  * Other apps cover the ends of a story, so no words stand there. `words` and
@@ -236,11 +238,17 @@ export function drawCard(pen: Pen, card: Card) {
   pen.lineJoin = "round";
   pen.strokeStyle = look.ink;
   const top = place.top + 87;
+  const isFromRight = FROM_RIGHT.test(card.words);
+  const from = isFromRight ? WIDTH - EDGE : EDGE - size * 0.045;
+  pen.textAlign = isFromRight ? "right" : "left";
+  pen.direction = isFromRight ? "rtl" : "ltr";
   lines.forEach((text, index) => {
     const base = top + size * baselines[index]!;
-    pen.fillText(text, EDGE - size * 0.045, base);
-    pen.strokeText(text, EDGE - size * 0.045, base);
+    pen.fillText(text, from, base);
+    pen.strokeText(text, from, base);
   });
+  pen.textAlign = "left";
+  pen.direction = "ltr";
   line = top + size * wordsHeight;
 
   if (card.small) {

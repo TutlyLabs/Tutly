@@ -1,7 +1,13 @@
 "use client";
 
 import { useRef, useSyncExternalStore } from "react";
-import { Maximize, Pause, PictureInPicture2, Play } from "lucide-react";
+import {
+  Maximize,
+  Minimize,
+  Pause,
+  PictureInPicture2,
+  Play,
+} from "lucide-react";
 
 import { AnswerButtons, useSubject } from "@/components/focus/Answer";
 import { TimerRing } from "@/components/focus/TimerRing";
@@ -22,6 +28,17 @@ const never = () => () => undefined;
 const useCan = (check: () => boolean) =>
   useSyncExternalStore(never, check, () => false);
 
+const onFullscreen = (listener: () => void) => {
+  document.addEventListener("fullscreenchange", listener);
+  return () => document.removeEventListener("fullscreenchange", listener);
+};
+const useIsWhole = () =>
+  useSyncExternalStore(
+    onFullscreen,
+    () => document.fullscreenElement !== null,
+    () => false,
+  );
+
 const BUTTONS =
   "flex gap-2 max-md:w-full *:data-[slot=button]:h-11 max-md:*:data-[slot=button]:h-12 max-md:*:data-[slot=button]:flex-1 max-md:*:data-[slot=button]:px-2";
 
@@ -31,6 +48,7 @@ const TOOL =
 function Tools({ stage }: { stage: React.RefObject<HTMLElement | null> }) {
   const canFloat = useCan(canHaveSmallWindow);
   const canFill = useCan(() => document.fullscreenEnabled);
+  const isWhole = useIsWhole();
   return (
     <div className="absolute top-4 right-4 hidden gap-1 md:flex">
       {canFloat && (
@@ -46,15 +64,15 @@ function Tools({ stage }: { stage: React.RefObject<HTMLElement | null> }) {
       {canFill && (
         <button
           type="button"
-          aria-label="Whole screen"
+          aria-label={isWhole ? "Leave the whole screen" : "Whole screen"}
           onClick={() =>
-            void (document.fullscreenElement
+            void (isWhole
               ? document.exitFullscreen()
               : stage.current?.requestFullscreen())
           }
           className={TOOL}
         >
-          <Maximize />
+          {isWhole ? <Minimize /> : <Maximize />}
         </button>
       )}
     </div>
