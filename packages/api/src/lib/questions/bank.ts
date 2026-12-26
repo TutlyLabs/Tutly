@@ -137,7 +137,7 @@ export async function bankTopics(ctx: TRPCContext) {
   }));
 }
 
-interface UsedIn {
+export interface UsedIn {
   id: string;
   title: string;
   /** Somebody has written it already. */
