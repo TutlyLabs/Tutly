@@ -62,13 +62,14 @@ export default function Invited() {
   const { id, name, by, purpose, startsAt, people, isFull, isMember } = data;
   const isLater = startsAt !== null && startsAt > now;
   const isComing = isMember && data.coming === true;
+  const own: SeatAtTable = {
+    id: user?.id ?? "me",
+    label: "Your seat",
+    image: user?.image,
+    state: isComing ? "IN" : "PALE",
+  };
   const seats: SeatAtTable[] = [
-    {
-      id: user?.id ?? "me",
-      label: "Your seat",
-      image: user?.image,
-      state: isComing ? "IN" : "PALE",
-    },
+    ...(isFull ? [] : [own]),
     ...people
       .filter((one) => one.id !== user?.id && one.coming !== false)
       .map(

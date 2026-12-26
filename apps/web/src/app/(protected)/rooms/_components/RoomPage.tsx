@@ -194,6 +194,7 @@ function seatsOf(
   room: OpenRoom,
   meId: string,
   phase: RoomPhase,
+  isResting: boolean,
 ): SeatAtTable[] {
   const isRunning = phase === "RUNS";
   const isAhead = room.startsAt !== null && !isRunning;
@@ -212,7 +213,11 @@ function seatsOf(
       name,
       image,
       isYou,
-      state: !isIn ? "PALE" : seat === "BREAK" ? "BREAK" : "IN",
+      state: !isIn
+        ? "PALE"
+        : seat === "BREAK" || (isYou && isResting)
+          ? "BREAK"
+          : "IN",
       what: isIn ? (doing ?? waits) : coming ? "Is coming" : "Invited",
     };
   });
@@ -323,7 +328,7 @@ function Room({ room }: { room: OpenRoom }) {
           className="md:bg-panel rounded-panel flex flex-col md:min-h-160 md:p-4"
         >
           <Table
-            seats={seatsOf(room, meId, phase)}
+            seats={seatsOf(room, meId, phase, isResting)}
             onFree={() => setInviting(true)}
             menuOf={menuOf}
           >

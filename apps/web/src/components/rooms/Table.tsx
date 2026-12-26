@@ -27,6 +27,7 @@ const SIZES = {
   many: "[--rx:134px] [--ry:176px] [--top:184px] min-h-[31.25rem] md:[--rx:278px] md:[--ry:194px] md:[--top:256px] md:min-h-[36.25rem]",
   small:
     "[--rx:118px] [--ry:118px] [--top:152px] min-h-[23.75rem] w-full max-w-[26.25rem]",
+  smallMany: "[--rx:136px] [--ry:136px]",
 };
 
 /**
@@ -56,6 +57,7 @@ export function Table({
       className={cn(
         "relative w-full flex-1 [--cy:50%]",
         isSmall ? SIZES.small : isMany ? SIZES.many : SIZES.usual,
+        isSmall && isMany && SIZES.smallMany,
         !isSmall && seats.length === 3 && SIZES.three,
       )}
     >
@@ -76,7 +78,7 @@ export function Table({
               key={seat.id ?? "free"}
               seat={seat}
               isUp={y < -0.3}
-              isMany={isMany && !isSmall}
+              isMany={isMany}
               isWide={seats.length <= 3}
               isSmall={isSmall}
               onFree={onFree}
@@ -122,7 +124,7 @@ function Place({
       size={60}
       className={cn(
         "block transition-opacity duration-300",
-        isMany && "max-md:size-13!",
+        isMany && (isSmall ? "size-11!" : "max-md:size-13!"),
         state === "IN" &&
           "shadow-[0_0_0_3px_var(--around),0_0_0_5.5px_var(--foreground)]",
         state === "BREAK" && "shadow-[0_0_0_4px_var(--around)]",
@@ -167,13 +169,17 @@ function Place({
           "absolute left-0 -translate-x-1/2 text-center leading-[1.3]",
           isWide ? "w-36.5" : "w-28",
           "md:w-39",
-          isMany
+          isMany && isSmall
             ? isUp
-              ? "bottom-8.75 md:bottom-10.25"
-              : "top-8.75 md:top-10.25"
-            : isUp
-              ? "bottom-10.25"
-              : "top-10.25",
+              ? "bottom-7.5"
+              : "top-7.5"
+            : isMany
+              ? isUp
+                ? "bottom-8.75 md:bottom-10.25"
+                : "top-8.75 md:top-10.25"
+              : isUp
+                ? "bottom-10.25"
+                : "top-10.25",
         )}
       >
         <b className="block truncate text-[0.9375rem] font-semibold">{label}</b>
@@ -181,7 +187,7 @@ function Place({
           <span
             className={cn(
               "text-muted-foreground line-clamp-2 text-[0.8125rem] text-balance md:text-[0.84375rem]",
-              isMany && "max-md:hidden",
+              isMany && (isSmall ? "hidden" : "max-md:hidden"),
             )}
           >
             {what}
