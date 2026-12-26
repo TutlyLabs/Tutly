@@ -41,7 +41,7 @@ export function Stepper({
       >
         <Minus />
       </button>
-      <output className="min-w-16.5 text-center font-semibold tabular-nums">
+      <output className="min-w-16.5 flex-1 text-center font-semibold tabular-nums">
         {value}
         {unit && ` ${unit}`}
       </output>

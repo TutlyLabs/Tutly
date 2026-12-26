@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { entriesOf, laterOf, listOf, todayOf } from "./entries";
-import { NOW, todo, work } from "./test-kit";
+import { entry, NOW, todo, tracker, work } from "./test-kit";
+import { trackedOf } from "./trackers";
 
 const DAY = 24 * 60 * 60_000;
 const at = (time: string, day = "2026-12-26") =>
@@ -166,4 +167,50 @@ it("keeps todos without a day, and course work the student put there", () => {
     [cls],
   );
   expect(titles(laterOf(entries))).toEqual(["First", "Second", "Class 40"]);
+});
+
+describe("trackers in the list", () => {
+  const TODAY = "2026-12-26";
+  const guitar = tracker({ title: "Guitar", kind: "AMOUNT", perDay: 20 });
+  const sheet = tracker({ title: "A list without a number a day" });
+  const minutes = (day: string, amount: number) =>
+    entry({ trackerId: guitar.id, day, amount });
+  const entriesWith = (...entries: ReturnType<typeof entry>[]) =>
+    entriesOf(
+      [todo({ title: "Own" }), todo({ title: "Evening", time: "21:00" })],
+      [],
+      trackedOf([guitar, sheet], entries),
+      TODAY,
+    );
+  const names = (entries: ReturnType<typeof laterOf>) =>
+    entries.map(
+      ({ todo: own, tracked }) => own?.title ?? tracked?.tracker.title,
+    );
+
+  it("stand after the todos until the day has its number", () => {
+    const some = todayOf(entriesWith(minutes(TODAY, 15)), NOW);
+    expect(names(some.open)).toEqual(["Own", "Guitar", "Evening"]);
+    const all = todayOf(
+      entriesWith(minutes(TODAY, 15), minutes(TODAY, 5)),
+      NOW,
+    );
+    expect(names(all.open)).toEqual(["Own", "Evening"]);
+    expect(names(all.done)).toEqual(["Guitar"]);
+  });
+
+  it("are done on their days of the week, and come on the next ones", () => {
+    const entries = entriesWith(
+      minutes("2026-12-24", 20),
+      minutes("2026-12-25", 5),
+    );
+    expect(names(listOf(entries, "2026-12-24", NOW))).toEqual(["Guitar"]);
+    expect(names(listOf(entries, "2026-12-25", NOW))).toEqual([]);
+    expect(names(listOf(entries, "2026-12-27", NOW))).toEqual(["Guitar"]);
+  });
+
+  it("stay away once they are put aside", () => {
+    const ended = { ...guitar, finishedAt: NOW };
+    const entries = entriesOf([], [], trackedOf([ended], []), TODAY);
+    expect(entries).toEqual([]);
+  });
 });

@@ -87,7 +87,7 @@ export function SortableRows({
               isLeaving={leaving.has(id)}
               drag={drag}
               dropLine={lineAt(id)}
-              onOpen={work ? undefined : () => setOpenId(id)}
+              onOpen={todo && !work ? () => setOpenId(id) : undefined}
               onMove={() => setMovingId(id)}
               onNudge={(by) =>
                 putAt(id, sorted.findIndex((item) => item.id === id) + by)

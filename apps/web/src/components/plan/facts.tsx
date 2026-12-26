@@ -3,8 +3,12 @@ import { Repeat } from "lucide-react";
 
 import { classHref } from "@/components/learn/ClassRow";
 import type { Entry } from "@/lib/planner/entries";
+import type { Tracked } from "@/lib/planner/trackers";
+import { goalOf } from "@/lib/planner/trackers";
 import type { WorkItem } from "@/lib/planner/types";
 import { capital, dayName } from "@/lib/when";
+import { goalTitle } from "@/components/track/words";
+import { dayKeyOf } from "@tutly/utils/engagement";
 import { repeatLabel } from "@tutly/utils/planner";
 import { classTitle, numberInTitle } from "@tutly/utils/titles";
 
@@ -12,7 +16,8 @@ import { dueWords, minuteWords } from "./words";
 
 const JOIN_BEFORE_MS = 10 * 60_000;
 
-export const titleOf = ({ work, todo }: Entry): string => {
+export const titleOf = ({ work, todo, tracked }: Entry): string => {
+  if (tracked) return goalTitle(tracked.tracker);
   if (!work) return todo?.title ?? "";
   return work.kind === "ASSIGNMENT" ? work.title : classTitle(work.title);
 };
@@ -50,13 +55,41 @@ function workFacts(work: WorkItem, now: Date, showCourse: boolean) {
   ];
 }
 
+function trackerFacts(
+  { tracker, days }: Tracked,
+  { isAhead }: Entry,
+  now: Date,
+  short: boolean,
+) {
+  const { kind, title, unit } = tracker;
+  const goal = goalOf(tracker) ?? 1;
+  const amount = isAhead ? 0 : (days.get(dayKeyOf(now)) ?? 0);
+  const count = kind !== "DAILY" && !isAhead && `${amount} of ${goal}`;
+  if (short) return [count].filter(Boolean);
+  return [
+    count && (kind === "AMOUNT" ? `${count} ${unit}` : count),
+    kind === "LIST" ? title : kind === "DAILY" && "Every day",
+  ].filter(Boolean);
+}
+
+/** How much of the day is done, 0 to 1, for the ring. */
+export function shareOf({ tracked, steps }: Entry, now: Date): number {
+  if (tracked) {
+    const amount = tracked.days.get(dayKeyOf(now)) ?? 0;
+    return amount / (goalOf(tracked.tracker) ?? 1);
+  }
+  if (steps.length === 0) return 0;
+  return steps.filter(({ doneAt }) => doneAt).length / steps.length;
+}
+
 /** The quiet second line of a row. */
 export function factsOf(
   entry: Entry,
   now: Date,
   { showCourse = false, short = false } = {},
 ): React.ReactNode[] {
-  const { todo, work, steps, doneAt } = entry;
+  const { todo, work, tracked, steps, doneAt } = entry;
+  if (tracked) return trackerFacts(tracked, entry, now, short);
   if (work && doneAt) return short ? [] : ["Ticked by itself"];
   if (work) return workFacts(work, now, showCourse).filter(Boolean);
   if (!todo) return [];

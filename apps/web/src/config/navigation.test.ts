@@ -63,6 +63,25 @@ describe("getNavigation", () => {
     );
   });
 
+  it("has trackers only for a student with a plan of their own", () => {
+    const hasTrackers = (role: Role, plan: boolean) =>
+      getNavigation(role, { plan })
+        .flatMap((group) => group.links)
+        .some(({ url }) => url === "/trackers");
+    expect(hasTrackers("STUDENT", true)).toBe(true);
+    expect(hasTrackers("STUDENT", false)).toBe(false);
+    expect(hasTrackers("INSTRUCTOR", true)).toBe(false);
+  });
+
+  it("puts trackers in the place of assignments without a course", () => {
+    const tabs = (course: boolean) =>
+      getTabs(getNavigation("STUDENT", { course, plan: true }))
+        .slice(0, 3)
+        .map(({ url }) => url);
+    expect(tabs(true)).toEqual(["/dashboard", "/courses", "/assignments"]);
+    expect(tabs(false)).toEqual(["/dashboard", "/courses", "/trackers"]);
+  });
+
   it.each(["STUDENT", "INSTRUCTOR"] as const)(
     "has no ranking for %s where the League is off",
     (role) => {

@@ -1,21 +1,30 @@
 import type { DayKey } from "@tutly/utils/engagement";
-import { addDays, dayKeyOf, daysBetween } from "@tutly/utils/engagement";
+import {
+  addDays,
+  dayKeyOf,
+  daysBetween,
+  startOfDay,
+} from "@tutly/utils/engagement";
 import { nextDay } from "@tutly/utils/planner";
 
+import type { Tracked } from "./trackers";
 import type { Todo, WorkItem } from "./types";
+import { goalOf, isDoneOn, isEnded } from "./trackers";
 
-/** One row of a list: an own todo, or course work that ticks itself. */
+/** One row: an own todo, course work that ticks itself, or a number a day. */
 export interface Entry {
   id: string;
   /** For course work only its day and place, once the student chose them. */
   todo: Todo | null;
   work: WorkItem | null;
+  /** A tracker that has something to do each day. */
+  tracked: Tracked | null;
   steps: Todo[];
   /** India time, "17:00". */
   time: string | null;
   order: number;
   doneAt: Date | null;
-  /** A later day of a repeat. It is made when the one before is ticked. */
+  /** Another day of something that repeats, only to look at. */
   isAhead?: true;
 }
 
@@ -31,6 +40,31 @@ export const isCourseKey = (id: string) => /^(?:class|assignment):/.test(id);
 export const clockOf = (at: Date) =>
   new Date(at.getTime() + 330 * 60_000).toISOString().slice(11, 16);
 
+/** After the todos, which the student puts in an order. */
+const TRACKERS_FROM = 1_000_000;
+
+/** Trackers come each day until they end. */
+function dailyOf(tracked: readonly Tracked[], today: DayKey): Entry[] {
+  return tracked
+    .filter((item) => goalOf(item.tracker) !== null)
+    .filter((item) => !isEnded(item) || isDoneOn(item, today))
+    .map((item, index): Entry => {
+      const last = item.entries
+        .filter(({ day, amount }) => day === today && amount > 0)
+        .reduce((time, entry) => Math.max(time, entry.createdAt.getTime()), 0);
+      return {
+        id: `tracker:${item.tracker.id}`,
+        todo: null,
+        work: null,
+        tracked: item,
+        steps: [],
+        time: null,
+        order: TRACKERS_FROM + index,
+        doneAt: isDoneOn(item, today) ? new Date(last) : null,
+      };
+    });
+}
+
 const byOrder = (a: Todo, b: Todo) =>
   a.order - b.order ||
   a.createdAt.getTime() - b.createdAt.getTime() ||
@@ -39,6 +73,8 @@ const byOrder = (a: Todo, b: Todo) =>
 export function entriesOf(
   todos: readonly Todo[],
   work: readonly WorkItem[],
+  tracked: readonly Tracked[] = [],
+  today: DayKey = dayKeyOf(new Date()),
 ): Entry[] {
   const steps = new Map<string, Todo[]>();
   const plans = new Map<string, Todo>();
@@ -56,6 +92,7 @@ export function entriesOf(
         id: item.key,
         todo,
         work: item,
+        tracked: null,
         steps: [],
         time: item.kind === "LIVE" && item.heldAt ? clockOf(item.heldAt) : null,
         // Above the own ones, until the student moves it.
@@ -68,12 +105,14 @@ export function entriesOf(
         id: todo.id,
         todo,
         work: null,
+        tracked: null,
         steps: (steps.get(todo.id) ?? []).sort(byOrder),
         time: todo.time,
         order: todo.order,
         doneAt: todo.doneAt,
       }),
     ),
+    ...dailyOf(tracked, today),
   ];
 }
 
@@ -162,13 +201,21 @@ export function listOf(
     return [...done.reverse(), ...open, ...old];
   }
   if (day < today) {
-    return entries
-      .filter(({ doneAt }) => isOn(doneAt, day))
-      .sort(latestFirst)
-      .reverse();
+    const done = entries.flatMap((entry): Entry[] => {
+      const { tracked, doneAt } = entry;
+      if (!tracked) return isOn(doneAt, day) ? [entry] : [];
+      return isDoneOn(tracked, day)
+        ? [{ ...entry, doneAt: startOfDay(day), isAhead: true }]
+        : [];
+    });
+    return done.sort(latestFirst).reverse();
   }
   return inOrder(
     entries.flatMap((entry): Entry[] => {
+      if (entry.tracked)
+        return isEnded(entry.tracked)
+          ? []
+          : [{ ...entry, doneAt: null, isAhead: true }];
       if (entry.doneAt) return [];
       if (dayOf(entry, today) === day) return [entry];
       return repeatsOn(entry, day, today)
@@ -182,5 +229,5 @@ export const laterOf = (entries: readonly Entry[]): Entry[] =>
   inOrder(entries.filter(({ todo, doneAt }) => todo && !todo.day && !doneAt));
 
 /** A live class has its place, and what is done or not made yet stays. */
-export const isMovable = ({ work, doneAt, isAhead }: Entry) =>
-  !doneAt && !isAhead && work?.kind !== "LIVE";
+export const isMovable = ({ work, tracked, doneAt, isAhead }: Entry) =>
+  !doneAt && !isAhead && !tracked && work?.kind !== "LIVE";

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
-import { useNow } from "@/lib/planner/PlannerProvider";
+import { useNow } from "@/lib/planner/use-now";
 import { cn } from "@tutly/utils";
 import type { DayKey } from "@tutly/utils/engagement";
 import { dayKeyOf } from "@tutly/utils/engagement";

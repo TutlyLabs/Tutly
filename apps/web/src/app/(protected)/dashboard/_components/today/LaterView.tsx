@@ -1,11 +1,11 @@
 import { AddLine } from "@/components/plan/AddLine";
 import type { RowContext } from "@/components/plan/EntryRow";
+import { OfflineNote } from "@/components/plan/Notes";
 import type { Entry } from "@/lib/planner/entries";
 import { laterOf } from "@/lib/planner/entries";
 import { EmptyState } from "@tutly/ui/empty-state";
 import { Section } from "@tutly/ui/section";
 
-import { OfflineNote } from "./Notes";
 import { SortableRows } from "./SortableRows";
 
 /** Todos without a day. */

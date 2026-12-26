@@ -145,6 +145,10 @@ describe("todos on several devices", () => {
 
   it("survive two devices that send at the same moment", async () => {
     const devices = Array.from({ length: 6 }, () => deviceOf(room.student));
+    // A device can only change what it has heard of.
+    const [first] = devices;
+    await first!.sync(first!.change("shared", { title: "Shared" }));
+    later(MINUTE);
     await Promise.all(
       devices.map((device, index) =>
         device.sync(

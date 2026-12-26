@@ -1,4 +1,4 @@
-import type { Change, Todo, WorkItem } from "./types";
+import type { Change, Todo, Tracker, TrackerEntry, WorkItem } from "./types";
 
 /** Saturday 26 December 2026, 16:00 in India. */
 export const NOW = new Date("2026-12-26T16:00:00+05:30");
@@ -63,3 +63,32 @@ export function memoryStorage(): Storage {
       methods[key as keyof typeof methods] ?? target[key],
   }) as unknown as Storage;
 }
+
+export const tracker = (more: Partial<Tracker> = {}): Tracker => ({
+  id: `tracker-${++count}`,
+  title: "Tracker",
+  icon: "target",
+  kind: "LIST",
+  unit: "problems",
+  perDay: null,
+  until: null,
+  untilName: "",
+  items: [],
+  order: count,
+  finishedAt: null,
+  deletedAt: null,
+  createdAt: new Date("2026-10-01T10:00:00+05:30"),
+  ...more,
+});
+
+export const entry = (more: Partial<TrackerEntry> = {}): TrackerEntry => ({
+  id: `entry-${++count}`,
+  trackerId: "",
+  itemId: null,
+  day: "2026-12-26",
+  amount: 1,
+  note: "",
+  deletedAt: null,
+  createdAt: NOW,
+  ...more,
+});

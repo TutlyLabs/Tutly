@@ -23,7 +23,11 @@ import { RowMark } from "@tutly/ui/row";
 import { cn } from "@tutly/utils";
 
 import type { Drag } from "./use-drag";
-import { actionOf, factsOf, hrefOf, stepsDone, titleOf } from "./facts";
+import { singular, stepWords } from "@/components/track/words";
+import { trackerHref } from "@/lib/planner/hrefs";
+import { dayKeyOf } from "@tutly/utils/engagement";
+
+import { actionOf, factsOf, hrefOf, shareOf, titleOf } from "./facts";
 import { MovePopover } from "./MoveMenu";
 import { Tick } from "./Tick";
 import { dropEntry } from "./use-drag";
@@ -82,6 +86,19 @@ function WorkAction({
   );
 }
 
+/** After some time away: where one stopped, and no word about the time. */
+function onwardOf({ work, tracked }: Entry, title: string) {
+  if (work?.kind === "WATCH")
+    return { title: `Continue with ${title.replace(/^Class/, "class")}` };
+  if (tracked?.tracker.kind !== "LIST" || !tracked.next) return null;
+  const { tracker, next } = tracked;
+  const number = tracker.items.indexOf(next) + 1;
+  return {
+    title: `Continue with ${singular(tracker.unit) || "number"} ${number}`,
+    facts: [next.title, tracker.title],
+  };
+}
+
 const TOOL =
   "text-muted-foreground hover:bg-track hover:text-foreground data-[state=open]:bg-track data-[state=open]:text-foreground grid size-9.5 cursor-pointer place-items-center rounded-full transition-colors duration-150 [&_svg]:size-4.5";
 
@@ -115,17 +132,15 @@ export function EntryRow({
   /** Up or down by one, with the arrow keys on the handle. */
   onNudge?: (by: -1 | 1) => void;
 }) {
-  const { id, todo, work, steps, time, doneAt } = entry;
+  const { id, todo, work, tracked, time, doneAt } = entry;
   const isDone = doneAt !== null;
   const canTick = !work && !entry.isAhead;
   const canMove = isMovable(entry) && !isLeaving;
   const canDrag = canMove && drag !== undefined && (isWeek || time === null);
   const title = titleOf(entry);
-  const heading =
-    isBack && work?.kind === "WATCH" && !isDone
-      ? `Continue with ${title.replace(/^Class/, "class")}`
-      : title;
-  const facts = factsOf(entry, now, { showCourse });
+  const onward = isBack && !isDone ? onwardOf(entry, title) : null;
+  const heading = onward?.title ?? title;
+  const facts = onward?.facts ?? factsOf(entry, now, { showCourse });
   const when = isDone
     ? timeOfDay(doneAt)
     : time !== null
@@ -213,14 +228,14 @@ export function EntryRow({
         ) : (
           <Tick
             isOn={isDone || !!isLeaving}
-            share={steps.length > 0 ? stepsDone(entry) / steps.length : 0}
+            share={shareOf(entry, now)}
             label={title}
             onChange={() => canTick && toggle(entry)}
           />
         )}
-        {work ? (
+        {work || tracked ? (
           <Link
-            href={hrefOf(work)}
+            href={work ? hrefOf(work) : trackerHref(tracked!.tracker.id)}
             draggable={false}
             className="min-w-0 flex-1 rounded-lg [-webkit-touch-callout:none]"
           >
@@ -283,6 +298,16 @@ export function EntryRow({
             now={now}
             isPrimary={isPrimary}
           />
+        )}
+        {tracked && !isDone && !entry.isAhead && (
+          <Button
+            variant="secondary"
+            aria-label={`${stepWords(tracked, dayKeyOf(now))}: ${title}`}
+            onClick={() => toggle(entry)}
+            className="max-md:h-9 max-md:px-4"
+          >
+            {stepWords(tracked, dayKeyOf(now))}
+          </Button>
         )}
       </div>
     </li>

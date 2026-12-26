@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useNow } from "@/lib/planner/PlannerProvider";
+import { useNow } from "@/lib/planner/use-now";
 import type { Entry } from "@/lib/planner/entries";
 import { dayOf } from "@/lib/planner/entries";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";

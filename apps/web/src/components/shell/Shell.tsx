@@ -16,7 +16,7 @@ import {
   type NavFlags,
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
-import { PlannerProvider } from "@/lib/planner/PlannerProvider";
+import { PlannerProvider, useHasPlan } from "@/lib/planner/PlannerProvider";
 import { useFeatures } from "@/lib/use-feature";
 import { useLastKnown } from "@/lib/use-last-known";
 import { useLayout } from "@/providers/layout-provider";
@@ -81,6 +81,9 @@ function Frame({
   // Most students learn to code, so these links do not wait for the answer.
   const code = !isStudent || (menu?.usesCode ?? true);
 
+  const course = !isStudent || (menu?.hasCourse ?? true);
+  const plan = useHasPlan();
+
   const features = useFeatures();
   const league = useLastKnown(
     "menuHasLeague",
@@ -94,17 +97,19 @@ function Frame({
         assistant,
         schedule,
         code,
+        course,
+        plan,
         league,
       }),
-    [user.role, integrations, assistant, schedule, code, league],
+    [user.role, integrations, assistant, schedule, code, course, plan, league],
   );
   // Nothing is left out here, so that every page can be found.
   const everything = useMemo(
     () => [
-      ...getNavigation(user.role, { integrations, assistant, league }),
+      ...getNavigation(user.role, { integrations, assistant, plan, league }),
       { id: "account", links: getAccountLinks(user.role) },
     ],
-    [user.role, integrations, assistant, league],
+    [user.role, integrations, assistant, plan, league],
   );
   const onDesktop = useMemo(
     () =>

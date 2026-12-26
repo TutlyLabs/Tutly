@@ -4,6 +4,7 @@ import { AddLine } from "@/components/plan/AddLine";
 import type { RowContext } from "@/components/plan/EntryRow";
 import { EntryRow } from "@/components/plan/EntryRow";
 import { titleOf } from "@/components/plan/facts";
+import { OfflineNote } from "@/components/plan/Notes";
 import { usePlanActions } from "@/components/plan/use-plan-actions";
 import { dateWords } from "@/components/plan/words";
 import type { Entry } from "@/lib/planner/entries";
@@ -18,7 +19,6 @@ import { addDays, dayKeyOf } from "@tutly/utils/engagement";
 
 import { FirstSteps } from "./FirstSteps";
 import { HolidayRow } from "./HolidayRow";
-import { OfflineNote } from "./Notes";
 import { SortableRows } from "./SortableRows";
 
 const EVENING = "20:00";
@@ -56,7 +56,9 @@ export function TodayView({
     leaving.has(entry.id) ? { ...entry, doneAt: null } : entry,
   );
   const { open, old, done } = todayOf(entries, now);
-  const hasTodos = entries.some(({ todo, work: item }) => todo && !item);
+  const hasTodos = entries.some(
+    ({ todo, work: item, tracked }) => tracked ?? (todo && !item),
+  );
   const isFirstDay = work?.isNew === true && !hasTodos;
   const left = open.filter(isMovable).filter(({ id }) => !leaving.has(id));
   const isEvening = clockOf(now) >= EVENING;

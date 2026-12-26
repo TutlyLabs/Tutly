@@ -4,7 +4,9 @@ import { TRPCError } from "@trpc/server";
 import type { Db } from "@tutly/db";
 
 import type { SharedTracker, TrackerItem } from "../../schemas/planner";
+import { initialsOf } from "../certificates";
 import { isUniqueViolation } from "../idempotency";
+import { isUnder18 } from "../profile/audience";
 
 /** Without letters and digits that look alike. */
 const LETTERS = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -57,9 +59,19 @@ export async function stopSharing(db: Db, userId: string, id: string) {
   });
 }
 
-const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+/** Anybody can open a link: a first name, or initials below 18. */
+export const senderOf = (
+  {
+    name,
+    profile,
+  }: { name: string; profile: { dateOfBirth: Date | null } | null },
+  now = new Date(),
+) =>
+  isUnder18(profile?.dateOfBirth ?? null, now)
+    ? initialsOf(name)
+    : (name.trim().split(/\s+/)[0] ?? "");
 
-/** What a visitor sees: the list at zero and a first name, nothing else. */
+/** What a visitor sees: the list at zero and its sender, nothing else. */
 export async function sharedTracker(
   db: Db,
   key: string,
@@ -74,7 +86,13 @@ export async function sharedTracker(
       perDay: true,
       items: true,
       deletedAt: true,
-      user: { select: { name: true, disabledAt: true } },
+      user: {
+        select: {
+          name: true,
+          disabledAt: true,
+          profile: { select: { dateOfBirth: true } },
+        },
+      },
     },
   });
   if (!tracker || tracker.deletedAt || tracker.user.disabledAt)
@@ -87,6 +105,6 @@ export async function sharedTracker(
     unit,
     perDay,
     items: items as unknown as TrackerItem[],
-    sharedBy: firstNameOf(user.name),
+    sharedBy: senderOf(user),
   };
 }

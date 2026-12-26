@@ -10,8 +10,9 @@ export const OnlyYou = () => (
   </p>
 );
 
+/** Where the plan is shown. It takes the place of the bar for all pages. */
 export const OfflineNote = () => (
-  <p role="status" className={`${NOTE} mt-3`}>
+  <p role="status" data-offline-note className={`${NOTE} mt-3`}>
     <CloudOff aria-hidden />
     No connection. Everything you add and tick is kept here.
   </p>
