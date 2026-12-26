@@ -1,5 +1,5 @@
-import * as authRoute from "@/app/api/auth/[...all]/route";
 import { NextRequest } from "next/server";
+import * as authRoute from "@/app/api/auth/[...all]/route";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { OWN_SESSION_PATHS } from "@tutly/auth/own-session";
@@ -41,7 +41,11 @@ const isIn = (browser: Browser) =>
 
 describe("staff viewing as somebody", () => {
   it.each(OWN_SESSION_PATHS)("look around, but %s is refused", async (path) => {
-    const { status } = await viewing.auth(path, { accept: true });
+    // A browser is sent to this one, all others are asked by the page.
+    const isPage = path === "/oauth2/authorize";
+    const { status } = isPage
+      ? await viewing.auth(`${path}?client_id=any&response_type=code`)
+      : await viewing.auth(path, { accept: true });
     expect(status).toBe(403);
   });
 
