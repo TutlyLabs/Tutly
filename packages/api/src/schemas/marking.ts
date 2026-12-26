@@ -105,8 +105,8 @@ export const markingQueueSchema = z.object({
 
 export const saveMarkSchema = z.object({
   submissionId: idSchema,
-  /** `null` takes the mark back. */
-  score: z.number().int().min(0).max(MOST_POINTS).nullable(),
+  /** `null` takes the mark back, without a score it stays as it is. */
+  score: z.number().int().min(0).max(MOST_POINTS).nullish(),
   words: z.string().trim().max(4000),
 });
 
