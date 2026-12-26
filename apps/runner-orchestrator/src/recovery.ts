@@ -1,6 +1,5 @@
 import { db } from "./db.js";
 import { logger } from "./logger.js";
-import { enqueue, isTracked } from "./queue.js";
 
 const RETRY_MARKER = "retrying after interrupted run";
 const SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -36,7 +35,13 @@ export async function requeueOrFail(where: {
 
 // The database is the source of truth: anything QUEUED gets picked up, even if
 // the enqueue call from the web app was lost.
-export async function sweepQueued(): Promise<void> {
+export async function sweepQueued({
+  isTracked,
+  add,
+}: {
+  isTracked: (_testRunId: string) => boolean;
+  add: (_testRunId: string) => Promise<void>;
+}): Promise<void> {
   const rows = await db.submissionTestRun.findMany({
     where: {
       status: "QUEUED",
@@ -49,7 +54,7 @@ export async function sweepQueued(): Promise<void> {
   let added = 0;
   for (const row of rows) {
     if (!isTracked(row.id)) {
-      enqueue(row.id);
+      await add(row.id);
       added++;
     }
   }

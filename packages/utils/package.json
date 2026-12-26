@@ -28,6 +28,10 @@
       "types": "./src/about-code.ts",
       "default": "./src/about-code.ts"
     },
+    "./code-sql": {
+      "types": "./src/code-sql/index.ts",
+      "default": "./src/code-sql/index.ts"
+    },
     "./codesandbox": {
       "types": "./src/codesandbox.ts",
       "default": "./src/codesandbox.ts"

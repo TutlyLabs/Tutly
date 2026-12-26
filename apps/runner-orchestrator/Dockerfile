@@ -33,11 +33,8 @@ RUN apk add --no-cache ca-certificates docker-cli
 
 COPY --from=installer /app /app
 
-RUN mkdir -p /var/lib/tutly-runner
-
 EXPOSE 3010
 
-ENV WORK_DIR=/var/lib/tutly-runner
 ENV USE_DOCKER=true
 ENV BROWSER_IMAGE=ghcr.io/tutlylabs/tutly-browser-runner:latest
 

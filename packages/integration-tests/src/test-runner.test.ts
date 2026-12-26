@@ -8,7 +8,14 @@ import { db } from "@tutly/db";
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { compareResults } from "../../../apps/runner-orchestrator/src/compare-results";
-import { mapDriverOutcome } from "../../../apps/runner-orchestrator/src/result-mapper";
+import {
+  PACKAGES_FILE,
+  projectsOf,
+} from "../../../apps/runner-orchestrator/src/projects";
+import {
+  mapDriverOutcome,
+  mergeReports,
+} from "../../../apps/runner-orchestrator/src/result-mapper";
 import { createAssignment, createClassroom } from "./harness/factories";
 import { fakeService, SERVICE_SECRET, TEST_RUNNER } from "./harness/services";
 import { as } from "./harness/session";
@@ -125,8 +132,19 @@ describe("sandbox test runs", () => {
             "/__hidden__/extra.test.js": "hidden test",
           },
         },
+        projects: {
+          visible: { files: { "/App.js": "my answer" } },
+          hidden: { files: { "/__hidden__/extra.test.js": "hidden test" } },
+        },
       },
     });
+    const { projects } = (
+      claim.body as { run: { projects: Record<string, { files: object }> } }
+    ).run;
+    expect(Object.keys(projects.visible!.files)).not.toContain(
+      "/__hidden__/extra.test.js",
+    );
+    expect(Object.keys(projects.hidden!.files)).not.toContain("/App.test.js");
     expect(await findRun(testRunId)).toMatchObject({ status: "RUNNING" });
     expect((await post(claimRoute, { testRunId })).body).toEqual({
       claimed: false,
@@ -485,5 +503,106 @@ describe("comparing a stored run with a new one", () => {
         stderrTail: "",
       }),
     ).toMatchObject({ isSame: false, missing: 1, now: "timeout" });
+  });
+});
+
+describe("the report of a run with hidden tests", () => {
+  const visible = mapDriverOutcome(
+    {
+      ok: true,
+      testsByPath: { "/App.test.js": [{ name: "adds", status: "pass" }] },
+    },
+    "VISIBLE",
+  );
+  const project = {
+    files: {
+      "/App.js": { code: "it(works)" },
+      "/final.test.js": { code: 'it("one", f); test.skip("two", f);' },
+    },
+  };
+  const merged = (outcome: Parameters<typeof mapDriverOutcome>[0]) =>
+    mergeReports(visible, { outcome, project });
+  const passes = {
+    ok: true,
+    testsByPath: {
+      "/final.test.js": [{ name: "one", status: "pass" as const }],
+    },
+  };
+
+  it("has both, and calls every hidden test hidden", () => {
+    expect(merged(passes)).toMatchObject({
+      status: "PASSED",
+      results: [
+        { title: "/App.test.js > adds", visibility: "VISIBLE", passed: true },
+        { title: "/final.test.js > one", visibility: "HIDDEN", passed: true },
+      ],
+    });
+  });
+
+  it("counts hidden tests as failed when they could not be run", () => {
+    const { status, results } = merged({ ok: true, timedOut: true });
+    expect(status).toBe("FAILED");
+    expect(results.map(({ passed }) => passed)).toEqual([true, false, false]);
+    expect(results.slice(1)).toMatchObject([
+      { visibility: "HIDDEN", title: "Hidden test 1" },
+      { visibility: "HIDDEN", title: "Hidden test 2" },
+    ]);
+  });
+
+  it("does not count results of tools that did not work", () => {
+    const { status, results } = merged({ ...passes, isTampered: true });
+    expect(status).toBe("FAILED");
+    expect(results[1]).toMatchObject({ passed: false, visibility: "HIDDEN" });
+    expect(results[1]?.error).toMatch(/not counted/);
+  });
+});
+
+describe("the projects of a run", () => {
+  const run = (projects?: Parameters<typeof projectsOf>[0]["projects"]) => ({
+    id: "run",
+    submissionId: "submission",
+    assignmentId: "assignment",
+    projects,
+    submission: { id: "submission", attachmentId: "assignment", data: {} },
+    assignment: {
+      id: "assignment",
+      sandboxTemplate: Buffer.from(
+        JSON.stringify({ template: "react", files: { "/App.js": "all" } }),
+      ).toString("base64"),
+    },
+  });
+
+  it("load what only the hidden tests need while there is a network", () => {
+    const { visible, hidden } = projectsOf(
+      run({
+        visible: { files: { "App.js": 'import React from "react";' } },
+        hidden: {
+          files: {
+            "App.js": 'import React from "react";',
+            "/__hidden__/a.test.js": `
+              import React from 'react';
+              import "@testing-library/jest-dom/extend-expect";
+              import { render } from "@testing-library/react";
+              import App from "../App";
+              const user = require("user-event");`,
+          },
+        },
+      }),
+    );
+    expect(visible.files).toHaveProperty("/App.js");
+    expect(visible.files[PACKAGES_FILE]?.code.split("\n")).toEqual([
+      'import "@testing-library/jest-dom/extend-expect";',
+      'import "@testing-library/react";',
+      'import "user-event";',
+      'it("has them", () => {});',
+    ]);
+    expect(hidden?.files).not.toHaveProperty(PACKAGES_FILE);
+  });
+
+  it("are one when the web app does not split them yet", () => {
+    expect(projectsOf(run())).toEqual({
+      visible: { template: "react", files: { "/App.js": { code: "all" } } },
+      hidden: null,
+    });
   });
 });

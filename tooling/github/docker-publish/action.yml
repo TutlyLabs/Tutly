@@ -8,6 +8,10 @@ inputs:
   dockerfile:
     description: "Path to the Dockerfile, relative to the repo root."
     required: true
+  target:
+    description: "Stage of the Dockerfile to build. Empty for the last one."
+    required: false
+    default: ""
   tag-pattern:
     description: 'Git tag pattern to derive the image tag from, e.g. "web@(.*)".'
     required: true
@@ -57,6 +61,7 @@ runs:
       with:
         context: .
         file: ${{ inputs.dockerfile }}
+        target: ${{ inputs.target }}
         push: true
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}

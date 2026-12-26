@@ -2,7 +2,6 @@ import { flushTelemetry } from "./telemetry.js";
 
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
 import express from "express";
 
 import {
@@ -15,14 +14,21 @@ import { dashboardHtml, getDashboardState } from "./dashboard.js";
 import { db } from "./db.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
-import { drainQueue, enqueue, getQueueSnapshot, isDraining } from "./queue.js";
-import { requeueOrFail, sweepQueued } from "./recovery.js";
 import {
-  ensureRunnerImage,
-  exitForRestart,
-  killOrphanRunners,
-  workDirHealthy,
-} from "./workdir.js";
+  drainQueue,
+  enqueue,
+  getQueueSnapshot,
+  isDraining,
+  isTracked,
+} from "./queue.js";
+import { requeueOrFail, sweepQueued } from "./recovery.js";
+import { ensureRunnerImage, killOrphanRunners } from "./containers.js";
+import { isCodeHandIn, runHandIn } from "./code/hand-in.js";
+import { createLane } from "./code/lane.js";
+import { findLanguages } from "./code/languages.js";
+import { coolDown } from "./code/pool.js";
+import { codeRoutes } from "./code/routes.js";
+import { runCode } from "./code/run-code.js";
 import { createHealth, pingDatabase } from "@tutly/db/health";
 import { withCallerTrace } from "@tutly/telemetry/job";
 
@@ -61,41 +67,49 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ab, bb);
 }
 
-await rm(env.WORK_DIR, { recursive: true, force: true }).catch(() => undefined);
-await mkdir(env.WORK_DIR, { recursive: true }).catch(() => undefined);
-if (!(await workDirHealthy())) {
-  exitForRestart("work dir unusable at boot");
-}
-logger.info("work dir reset");
-
 if (env.USE_DOCKER) {
   await killOrphanRunners();
   await pullRunnerImage();
 }
 
-const workDirWatchdog = setInterval(() => {
-  void workDirHealthy().then((ok) => {
-    if (!ok) exitForRestart("work dir disappeared");
-  });
-}, 60 * 1000);
-
 const imageWatchdog = env.USE_DOCKER
   ? setInterval(() => void ensureRunnerImage(), 10 * 60 * 1000)
   : undefined;
 
+const lane = createLane({ handIn: runHandIn, run: runCode });
+
+async function addTestRun(testRunId: string) {
+  if (await isCodeHandIn(testRunId)) lane.addHandIn(testRunId);
+  else enqueue(testRunId);
+}
+const sweep = () =>
+  sweepQueued({
+    isTracked: (id) => isTracked(id) || lane.isTracked(id),
+    add: addTestRun,
+  });
+
+// Not awaited: tests in the browser do not have to wait for it.
+const lookForLanguages = () =>
+  findLanguages().catch((err: unknown) =>
+    logger.error({ err }, "could not look for languages"),
+  );
+const languageWatchdog = env.USE_DOCKER
+  ? setInterval(() => void lookForLanguages(), 10 * 60 * 1000)
+  : undefined;
+if (env.USE_DOCKER) void lookForLanguages();
+
 try {
   await requeueOrFail({});
-  await sweepQueued();
+  await sweep();
 } catch (err) {
   logger.error({ err }, "boot recovery failed");
 }
 
 const sweeper = setInterval(() => {
-  sweepQueued().catch((err: unknown) => logger.error({ err }, "sweep failed"));
+  sweep().catch((err: unknown) => logger.error({ err }, "sweep failed"));
 }, 30 * 1000);
 
 const app = express();
-app.use(express.json({ limit: "1mb" }));
 app.use((req, _res, next) => {
   const requestId = resolveRequestId(req.header(REQUEST_ID_HEADER));
   withCallerTrace(req.headers, () =>
@@ -117,12 +131,7 @@ function checkSecret(
 }
 
 const health = createHealth({
-  checks: {
-    database: () => pingDatabase(db),
-    workDir: async () => {
-      if (!(await workDirHealthy())) throw new Error("work dir unusable");
-    },
-  },
+  checks: { database: () => pingDatabase(db) },
   isDraining,
   onFailure: (check, err) =>
     logger.error({ check, err }, "readiness check failed"),
@@ -137,24 +146,30 @@ app.get("/health/ready", async (_req, res) => {
   res.status(ok ? 200 : 503).json({ status, checks });
 });
 
-app.get("/health", async (_req, res) => {
-  const ok = await workDirHealthy();
-  res
-    .status(ok ? 200 : 503)
-    .json({ ok, mode: env.RUNNER_MODE, ...getQueueSnapshot() });
+app.get("/health", (_req, res) => {
+  res.json({
+    ok: true,
+    mode: env.RUNNER_MODE,
+    ...getQueueSnapshot(),
+    ...lane.snapshot(),
+  });
 });
 
-app.post("/enqueue", checkSecret, (req, res) => {
+// Before the small limit for everything else: a run brings its tests along.
+app.use(codeRoutes(lane, checkSecret));
+app.use(express.json({ limit: "1mb" }));
+
+app.post("/enqueue", checkSecret, async (req, res) => {
   const body = req.body as { testRunId?: unknown } | undefined;
   if (!body || typeof body.testRunId !== "string") {
     res.status(400).json({ error: "testRunId required" });
     return;
   }
-  enqueue(body.testRunId);
+  await addTestRun(body.testRunId);
   res.json({ ok: true });
 });
 
-app.post("/enqueue-batch", checkSecret, (req, res) => {
+app.post("/enqueue-batch", checkSecret, async (req, res) => {
   const body = req.body as { testRunIds?: unknown } | undefined;
   if (!body || !Array.isArray(body.testRunIds)) {
     res.status(400).json({ error: "testRunIds array required" });
@@ -163,7 +178,7 @@ app.post("/enqueue-batch", checkSecret, (req, res) => {
   let queued = 0;
   for (const id of body.testRunIds) {
     if (typeof id === "string") {
-      enqueue(id);
+      await addTestRun(id);
       queued += 1;
     }
   }
@@ -171,7 +186,7 @@ app.post("/enqueue-batch", checkSecret, (req, res) => {
 });
 
 app.get("/internal/queue", checkSecret, (_req, res) => {
-  res.json(getQueueSnapshot());
+  res.json({ ...getQueueSnapshot(), ...lane.snapshot() });
 });
 
 // Internal dashboard — orchestrator must not be exposed to the public internet.
@@ -209,10 +224,11 @@ async function shutdown() {
   logger.info("shutting down…");
   clearInterval(reaperInterval);
   clearInterval(sweeper);
-  clearInterval(workDirWatchdog);
   clearInterval(imageWatchdog);
+  clearInterval(languageWatchdog);
   // If the container is killed first, boot recovery requeues what was running.
-  await drainQueue();
+  await Promise.all([drainQueue(), lane.stop()]);
+  await coolDown();
   await new Promise((resolve) => server.close(resolve));
   await db.$disconnect().catch(() => undefined);
   await flushTelemetry();

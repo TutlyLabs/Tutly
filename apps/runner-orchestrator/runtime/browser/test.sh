@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs the real bundler in Chrome, with code that tries to fake its results.
+# Runs the real bundler in Chrome, with code that tries to fake its results, and
+# checks that a container loses its network. Needs Chrome and Docker.
 set -e
 cd "$(dirname "$0")"
 
@@ -13,4 +14,5 @@ if [ -z "$BROWSER_RUNTIME_DIR" ]; then
     --log-level=warning --outfile="$BROWSER_RUNTIME_DIR/sandpack-client.bundle.mjs"
 fi
 
-vitest run --root . --testTimeout 90000 --maxConcurrency 3
+cd ../..
+vitest run --testTimeout 90000 --maxConcurrency 3

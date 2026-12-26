@@ -7,6 +7,7 @@ import { readSandpackTemplate, readSubmission } from "@tutly/storage";
 import { locatorFrom, locatorSelect } from "@tutly/api/lib/storage-locator";
 import {
   mergeForAudience,
+  projectsForRunner,
   type SandpackTemplate,
 } from "@tutly/api/lib/template-policy";
 import { withRequestContext } from "@/lib/request-context";
@@ -72,6 +73,9 @@ async function handlePost(req: NextRequest) {
     ? mergeForAudience(template as SandpackTemplate, submissionFiles, "runner")
     : null;
   const mergedFiles = mergedTemplate?.files ?? submissionFiles ?? {};
+  const projects = template
+    ? projectsForRunner(template as SandpackTemplate, submissionFiles)
+    : { visible: { files: mergedFiles }, hidden: null };
 
   return NextResponse.json({
     claimed: !isPeek,
@@ -79,6 +83,8 @@ async function handlePost(req: NextRequest) {
       id: run.id,
       submissionId: run.submissionId,
       assignmentId: run.assignmentId,
+      projects,
+      // Runners before the separate run of hidden tests read the rest.
       submission: {
         id: run.submission.id,
         attachmentId: run.submission.attachmentId,
