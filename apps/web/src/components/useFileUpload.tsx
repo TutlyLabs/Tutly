@@ -18,6 +18,8 @@ export type FileUploadOptions = {
   allowedExtensions?: string[];
   /** Everybody with the address can open it. A file in a note needs that. */
   isPublic?: boolean;
+  /** The caller says itself that it failed. */
+  isQuiet?: boolean;
 };
 
 export const isPublicFileTypes: FileType[] = [FileType.AVATAR];
@@ -37,7 +39,13 @@ const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 export const useFileUpload = (options: FileUploadOptions) => {
-  const { fileType, onUpload, allowedExtensions, isPublic = true } = options;
+  const {
+    fileType,
+    onUpload,
+    allowedExtensions,
+    isPublic = true,
+    isQuiet,
+  } = options;
   const [isUploading, setIsUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
@@ -120,7 +128,7 @@ export const useFileUpload = (options: FileUploadOptions) => {
       }
       return updatedFile;
     } catch (error) {
-      toast.failed("upload the file", error);
+      if (!isQuiet) toast.failed("upload the file", error);
       return null;
     } finally {
       setIsUploading(false);

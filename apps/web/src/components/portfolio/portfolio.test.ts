@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { drawable } from "./drawable";
 import { githubLink, lastMonth, period, webLink } from "./types";
 import { weeksOf } from "./Year";
 
@@ -41,6 +44,7 @@ it("puts every day of the year into its week", () => {
       { day: "2026-12-26", amount: 3 },
     ],
     activeDays: 2,
+    isStrong: false,
     longestRun: 1,
   });
   const days = weeks.flatMap((week) => week.days);
@@ -50,3 +54,53 @@ it("puts every day of the year into its week", () => {
   expect(weeks.at(-1)?.days[5]).toBe(3);
   expect(weeks.flatMap((week) => week.month ?? [])).toHaveLength(12);
 });
+
+describe("text on the share picture", () => {
+  it("is only what our own font can draw", () => {
+    expect(drawable("Zoë  O’Brien\n")).toBe("Zoë O’Brien");
+    expect(drawable("A shop for ₹340 🎉")).toBe("A shop for 340");
+    expect(drawable("आशा शर्मा")).toBeNull();
+    expect(drawable("తెలుగు app")).toBeNull();
+    expect(drawable("")).toBeNull();
+  });
+
+  it("never goes beyond the characters of the font", () => {
+    const all = Array.from({ length: 0x3000 }, (_, n) =>
+      String.fromCharCode(n),
+    ).filter((sign) => !/[\ud800-\udfff\s]/.test(sign));
+    const drawn = all.filter((sign) => drawable(sign) !== null);
+    const known = fontCharacters(
+      readFileSync(
+        path.resolve(
+          import.meta.dirname,
+          "../../../public/fonts/onest-500.ttf",
+        ),
+      ),
+    );
+    expect(
+      drawn.filter((sign) => !known.has(drawable(sign)!.charCodeAt(0))),
+    ).toEqual([]);
+    expect(drawn.length).toBeGreaterThan(180);
+  });
+});
+
+/** Reads the character table (cmap, format 4) of a font. */
+function fontCharacters(font: Buffer): Set<number> {
+  const tables = font.readUInt16BE(4);
+  const cmap = Array.from({ length: tables }, (_, n) => 12 + n * 16)
+    .filter((at) => font.toString("latin1", at, at + 4) === "cmap")
+    .map((at) => font.readUInt32BE(at + 8))[0]!;
+  const found = new Set<number>();
+  for (let n = 0; n < font.readUInt16BE(cmap + 2); n++) {
+    const table = cmap + font.readUInt32BE(cmap + 4 + n * 8 + 4);
+    if (font.readUInt16BE(table) !== 4) continue;
+    const segments = font.readUInt16BE(table + 6) / 2;
+    for (let s = 0; s < segments; s++) {
+      const end = font.readUInt16BE(table + 14 + s * 2);
+      const start = font.readUInt16BE(table + 16 + (segments + s) * 2);
+      for (let code = start; code <= end && code < 0xffff; code++)
+        found.add(code);
+    }
+  }
+  return found;
+}
