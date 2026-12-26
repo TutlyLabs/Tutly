@@ -135,6 +135,9 @@ describe("a page for anyone", () => {
       name: user.name,
       image: null,
       role: "STUDENT",
+      openTo: null,
+      place: null,
+      college: room.organization.name,
       createdAt: user.createdAt,
       enrolledUsers: [
         {

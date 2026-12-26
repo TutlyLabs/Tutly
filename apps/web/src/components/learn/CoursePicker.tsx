@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 
 import type { CourseGroup } from "@/lib/batches";
+import { plural } from "@/lib/plural";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,9 +19,6 @@ export interface CourseScope {
   detail: string;
   courseIds: string[];
 }
-
-const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
 
 /** Everything that can be looked at together: all courses, a course, a batch. */
 export function scopesOf(

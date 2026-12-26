@@ -1,6 +1,8 @@
 import type { Prisma } from "@tutly/db/client";
+import { dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 
 import { countWithoutAttendance } from "../lib/attendance-overview";
+import { usesCode } from "../lib/coding";
 import { countToMark } from "../lib/marking";
 import {
   createTRPCRouter,
@@ -39,7 +41,8 @@ export const menuRouter = createTRPCRouter({
       enrolledUsers: { some: { username, ...isRunning } },
     };
 
-    const [openWork, liveClass, dueDate, holiday] = await Promise.all([
+    const [codes, openWork, liveClass, dueDate, holiday] = await Promise.all([
+      usesCode(ctx.db, ctx.session.user),
       ctx.db.attachment.count({
         where: {
           attachmentType: "ASSIGNMENT",
@@ -62,7 +65,8 @@ export const menuRouter = createTRPCRouter({
       }),
       ctx.db.holidays.findFirst({
         where: {
-          endDate: coming,
+          // Stored as a moment on its last day, which counts until midnight.
+          endDate: { gte: startOfDay(dayKeyOf(new Date())) },
           OR: [
             { organizationId: null, courseId: null },
             { course },
@@ -73,6 +77,10 @@ export const menuRouter = createTRPCRouter({
       }),
     ]);
 
-    return { openWork, planned: Boolean(liveClass ?? dueDate ?? holiday) };
+    return {
+      openWork,
+      planned: Boolean(liveClass ?? dueDate ?? holiday),
+      usesCode: codes,
+    };
   }),
 });

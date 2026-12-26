@@ -30,6 +30,7 @@ const TODAY = "2026-12-16";
 const streakNow = () =>
   ({
     run: server.run,
+    runWeeks: 1,
     bestRun: 20,
     pace: server.pace,
     nextPace: server.nextPace,

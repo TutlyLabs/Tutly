@@ -84,6 +84,23 @@ describe("chapters of a class", () => {
     expect(await chaptersFor(room.student)).toEqual([]);
   });
 
+  it("stay, like every place in it, when only the link looks different", async () => {
+    await save({ chapters: [intro, stack] });
+    await db.videoProgress.create({
+      data: {
+        userId: room.student.id,
+        videoId: room.cls.videoId,
+        positionSec: 300,
+      },
+    });
+    await save({ videoLink: "https://youtu.be/dQw4w9WgXcQ?si=share" });
+    expect(await chaptersFor(room.student)).toEqual([intro, stack]);
+    const { videos } = await as(room.student);
+    expect(
+      await videos.getProgress({ videoId: room.cls.videoId }),
+    ).toMatchObject({ positionSec: 300, watched: [] });
+  });
+
   it("ignore what an older version may have stored", async () => {
     await db.video.update({
       where: { id: room.cls.videoId },
