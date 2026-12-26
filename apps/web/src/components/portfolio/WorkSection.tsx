@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CodeXml, Maximize, Play } from "lucide-react";
 
+import { runPath, workPath } from "@/lib/work-path";
 import { Button } from "@tutly/ui/button";
 import { Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
@@ -8,6 +9,7 @@ import { cn } from "@tutly/utils";
 
 import type { Page, Work } from "./types";
 import { Expandable } from "./Expandable";
+import { LiveShot } from "./LiveShot";
 import { MadeWith, Tile, WorkMarks, WorkTile } from "./marks";
 import { rowsOf, textOf, WAITS_ON_PHONE, webLink } from "./types";
 
@@ -17,11 +19,38 @@ const KIND_WORDS = {
   PICTURE: "Picture",
   PDF: "PDF",
   VIDEO: "Video",
+  TEXT: "Text",
 } as const;
 
-const outside = { target: "_blank", rel: "noopener noreferrer nofollow" };
+export const outside = {
+  target: "_blank",
+  rel: "noopener noreferrer nofollow",
+};
 
-/** Code runs on its own page, everything else opens where it is. */
+/** Code runs alone on a page, a text is read, all else opens where it is. */
+function OpenLink({
+  work,
+  address,
+  ...props
+}: { work: Work; address: string } & Omit<React.ComponentProps<"a">, "href">) {
+  if (work.kind === "TEXT")
+    return <Link href={workPath(address, work.id)} {...props} />;
+  return work.kind === "RUN" ? (
+    <Link href={runPath(address, work.id)} {...props} />
+  ) : (
+    <a href={work.link ?? undefined} {...outside} {...props} />
+  );
+}
+
+const VERBS = {
+  RUN: "Run it",
+  VIDEO: "Watch",
+  TEXT: "Read",
+  LINK: "Open",
+  PICTURE: "Open",
+  PDF: "Open",
+} as const;
+
 export function OpenWork({
   work,
   address,
@@ -33,34 +62,28 @@ export function OpenWork({
   quiet?: boolean;
   className?: string;
 }) {
-  const verb =
-    work.kind === "RUN" ? "Run it" : work.kind === "VIDEO" ? "Watch" : "Open";
+  const verb = VERBS[work.kind];
   const isPlay = work.kind === "RUN" || work.kind === "VIDEO";
-  const label = (
-    <>
-      {isPlay ? <Play className="fill-current" /> : <Maximize />}
-      {verb}
-      <span className="sr-only">: {work.title}</span>
-    </>
-  );
   return (
     <Button
       asChild
       variant={quiet ? "secondary" : "default"}
       className={className}
     >
-      {work.kind === "RUN" ? (
-        <Link href={`/u/${address}/run/${work.id}`}>{label}</Link>
-      ) : (
-        <a href={work.link ?? undefined} {...outside}>
-          {label}
-        </a>
-      )}
+      <OpenLink work={work} address={address}>
+        {isPlay ? (
+          <Play className="fill-current" />
+        ) : (
+          work.kind !== "TEXT" && <Maximize />
+        )}
+        {verb}
+        <span className="sr-only">: {work.title}</span>
+      </OpenLink>
     </Button>
   );
 }
 
-function Feedback({
+export function Feedback({
   feedback,
   className,
 }: {
@@ -83,34 +106,74 @@ function Feedback({
   );
 }
 
-function Shot({ work, className }: { work: Work; className?: string }) {
+/** The picture of the work, or the work itself when it starts at once. */
+export function Shot({
+  work,
+  address,
+  className,
+}: {
+  work: Work;
+  address: string;
+  className?: string;
+}) {
   return (
-    <span
+    // The title leads to the same page, so a reader hears it once.
+    <Link
+      href={workPath(address, work.id)}
+      tabIndex={-1}
+      aria-hidden
       className={cn(
         "bg-track relative block aspect-16/10 overflow-hidden after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_#00000012] dark:after:shadow-[inset_0_0_0_1px_#ffffff1a]",
         className,
       )}
     >
-      <img
-        src={work.picture ?? undefined}
-        alt={`${work.title}, how it looks`}
-        className="size-full object-cover object-top-left"
-        loading="lazy"
-      />
-    </span>
+      {work.picture ? (
+        <img
+          src={work.picture}
+          alt=""
+          className="size-full object-cover object-top-left"
+          loading="lazy"
+        />
+      ) : (
+        <LiveShot address={address} id={work.id} />
+      )}
+    </Link>
   );
 }
 
-function LargeWork({ work, address }: { work: Work; address: string }) {
+/** Comes after the buttons where they would not be in sight otherwise. */
+const LOW_SCREEN = "[@media(max-height:760px)]:md:order-1";
+
+function LargeWork({
+  work,
+  address,
+  isQuiet,
+}: {
+  work: Work;
+  address: string;
+  isQuiet?: boolean;
+}) {
   const kind = KIND_WORDS[work.kind];
   return (
     <article
       data-slot="panel"
       className="bg-panel rounded-panel grid overflow-hidden md:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)]"
     >
-      <Shot work={work} />
+      {/* Lower on a low screen, so that "Run it" is in sight at once. */}
+      <Shot
+        work={work}
+        address={address}
+        className="md:aspect-16/9 [@media(max-height:760px)]:md:aspect-2/1"
+      />
       <div className="flex flex-col justify-center p-4.5 pb-5 md:px-7 md:py-6.5">
-        <h3 className="text-title">{work.title}</h3>
+        <h3 className="text-title">
+          <Link
+            href={workPath(address, work.id)}
+            className="underline-offset-4 hover:underline"
+          >
+            {work.title}
+          </Link>
+        </h3>
         {work.sentence && (
           <p className="text-muted-foreground mt-1.5 text-[0.96875rem] text-pretty">
             {work.sentence}
@@ -120,11 +183,11 @@ function LargeWork({ work, address }: { work: Work; address: string }) {
         <MadeWith skills={work.skills} className="mt-3.5" />
         <Feedback
           feedback={work.feedback}
-          className="border-track mt-4.5 border-t pt-4.5"
+          className={cn("border-track mt-4.5 border-t pt-4.5", LOW_SCREEN)}
         />
-        <WorkMarks work={work} />
+        <WorkMarks work={work} className={LOW_SCREEN} />
         <p className="mt-5 flex gap-2 max-md:*:flex-1">
-          <OpenWork work={work} address={address} />
+          <OpenWork work={work} address={address} quiet={isQuiet} />
           <CodeLink work={work} />
         </p>
       </div>
@@ -132,7 +195,7 @@ function LargeWork({ work, address }: { work: Work; address: string }) {
   );
 }
 
-function CodeLink({ work }: { work: Work }) {
+export function CodeLink({ work }: { work: Work }) {
   if (!work.codeLink) return null;
   return (
     <Button asChild variant="secondary">
@@ -144,7 +207,8 @@ function CodeLink({ work }: { work: Work }) {
   );
 }
 
-function SmallWork({
+/** The whole card leads to the page of the work. */
+export function SmallWork({
   work,
   address,
   className,
@@ -155,17 +219,19 @@ function SmallWork({
 }) {
   const kind = KIND_WORDS[work.kind];
   return (
-    <li className={className}>
-      <Shot work={work} className="rounded-item" />
-      <div className="mt-3 flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-item">{work.title}</h3>
-          <p className="text-muted-foreground text-[0.90625rem] leading-[1.45] text-pretty">
-            {work.sentence || kind}
-          </p>
-        </div>
-        <OpenWork work={work} address={address} quiet />
-      </div>
+    <li className={cn("group/work relative", className)}>
+      <Shot work={work} address={address} className="rounded-item" />
+      <h3 className="text-item mt-3">
+        <Link
+          href={workPath(address, work.id)}
+          className="underline-offset-4 group-hover/work:underline after:absolute after:inset-0"
+        >
+          {work.title}
+        </Link>
+      </h3>
+      <p className="text-muted-foreground text-[0.90625rem] leading-[1.45] text-pretty">
+        {work.sentence || kind}
+      </p>
       <WorkMarks work={work} />
     </li>
   );
@@ -180,7 +246,7 @@ function PlainWork({
   action,
 }: {
   lead: React.ReactNode;
-  title: string;
+  title: React.ReactNode;
   text: string;
   children?: React.ReactNode;
   action: React.ReactNode;
@@ -202,12 +268,55 @@ function PlainWork({
   );
 }
 
+export function PlainRow({
+  work,
+  address,
+  lead,
+  isFirst,
+}: {
+  work: Work;
+  address: string;
+  lead: React.ReactNode;
+  /** The one filled button of the page. */
+  isFirst?: boolean;
+}) {
+  return (
+    <PlainWork
+      lead={lead}
+      title={
+        <Link
+          href={workPath(address, work.id)}
+          className="underline-offset-4 hover:underline"
+        >
+          {work.title}
+        </Link>
+      }
+      text={work.sentence}
+      action={<OpenWork work={work} address={address} quiet={!isFirst} />}
+    >
+      <Feedback feedback={work.feedback} className="mt-3 max-w-160" />
+      <WorkMarks work={work} />
+    </PlainWork>
+  );
+}
+
 const SMALL_ON_PHONE = 2;
 
-export function WorkSection({ page }: { page: Page }) {
+export const isPictured = (work: Work) => Boolean(work.picture) || work.isPage;
+
+export function WorkSection({
+  page,
+  action,
+  isOwn,
+}: {
+  page: Page;
+  action?: React.ReactNode;
+  /** On the own page the filled button is "Share". */
+  isOwn?: boolean;
+}) {
   const address = page.handle ?? page.username ?? "";
-  const pictured = page.work.filter((work) => work.picture);
-  const plain = page.work.filter((work) => !work.picture);
+  const pictured = page.work.filter(isPictured);
+  const plain = page.work.filter((work) => !isPictured(work));
   const [large, ...small] = pictured;
   // Projects typed into the old form, until their owner chooses work.
   const typed = rowsOf(page.profile?.metadata && projectsOf(page)).filter(
@@ -229,8 +338,8 @@ export function WorkSection({ page }: { page: Page }) {
   );
 
   return (
-    <Section title="Work">
-      {large && <LargeWork work={large} address={address} />}
+    <Section title="Work" aside={action}>
+      {large && <LargeWork work={large} address={address} isQuiet={isOwn} />}
       {small.length > SMALL_ON_PHONE ? (
         <Expandable total={pictured.length} className="md:hidden">
           {smallWorks}
@@ -240,22 +349,13 @@ export function WorkSection({ page }: { page: Page }) {
       )}
       <Rows className={cn(large && plain.length > 0 && "mt-4")}>
         {plain.map((work, index) => (
-          <PlainWork
+          <PlainRow
             key={work.id}
+            work={work}
+            address={address}
             lead={<WorkTile work={work} />}
-            title={work.title}
-            text={work.sentence}
-            action={
-              <OpenWork
-                work={work}
-                address={address}
-                quiet={Boolean(large) || index > 0}
-              />
-            }
-          >
-            <Feedback feedback={work.feedback} className="mt-3 max-w-160" />
-            <WorkMarks work={work} />
-          </PlainWork>
+            isFirst={!isOwn && !large && index === 0}
+          />
         ))}
         {typed.map((project, index) => (
           <TypedProject key={index} project={project} />

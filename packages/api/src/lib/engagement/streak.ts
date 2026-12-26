@@ -41,6 +41,7 @@ export interface Streak {
   /** Weeks of this run with an active day. A free week is not counted. */
   runWeeks: number;
   bestRun: number;
+  bestRunWeeks: number;
   week: {
     weekKey: WeekKey;
     target: number;
@@ -83,6 +84,7 @@ export function streakOf({
   let run = 0;
   let runWeeks = 0;
   let bestRun = 0;
+  let bestRunWeeks = 0;
   let target = targetOf(thisWeek, today);
   const first = activeDays[0];
   for (
@@ -96,6 +98,7 @@ export function streakOf({
     run += active.length;
     if (active.length > 0) runWeeks += 1;
     bestRun = Math.max(bestRun, run);
+    bestRunWeeks = Math.max(bestRunWeeks, runWeeks);
     const needed = targetOf(week, startedOn);
     if (week === thisWeek) target = needed;
     else if (active.length < needed) run = runWeeks = 0;
@@ -106,6 +109,7 @@ export function streakOf({
     run,
     runWeeks,
     bestRun,
+    bestRunWeeks,
     week: {
       weekKey: thisWeek,
       target,
@@ -198,7 +202,7 @@ type StreakDb = Pick<
 >;
 
 /** Oldest first. A week keeps the pace it was judged by. */
-async function pacesOf(
+export async function pacesOf(
   db: Pick<Tx, "profile">,
   userId: string,
 ): Promise<PaceChoice[]> {

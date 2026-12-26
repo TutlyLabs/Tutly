@@ -56,6 +56,10 @@
       "types": "./src/papers/index.ts",
       "default": "./src/papers/index.ts"
     },
+    "./same-work": {
+      "types": "./src/same-work.ts",
+      "default": "./src/same-work.ts"
+    },
     "./titles": {
       "types": "./src/titles.ts",
       "default": "./src/titles.ts"
@@ -67,6 +71,10 @@
     "./playground-starter": {
       "types": "./src/playground-starter.ts",
       "default": "./src/playground-starter.ts"
+    },
+    "./title-of-code": {
+      "types": "./src/title-of-code.ts",
+      "default": "./src/title-of-code.ts"
     }
   },
   "scripts": {

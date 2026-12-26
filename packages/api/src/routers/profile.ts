@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Prisma } from "@tutly/db/client";
+
 import type { HandleProblem } from "../lib/profile/handle";
 import type { TRPCContext } from "../trpc";
 import { withLock } from "../lib/idempotency";
@@ -48,6 +50,11 @@ async function takenHandles(db: Reader, handles: string[], userId: string) {
     ...users.map((user) => user.username.toLowerCase()),
   ]);
 }
+
+const asObject = (value: unknown): Prisma.JsonObject =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Prisma.JsonObject)
+    : {};
 
 function refuse(message: string): never {
   throw new TRPCError({ code: "BAD_REQUEST", message });
@@ -191,5 +198,45 @@ export const profileRouter = createTRPCRouter({
         update: { hiddenSections },
       });
       return { hiddenSections };
+    }),
+
+  /**
+   * The lines at the top of the page. They live in columns that also hold
+   * other things, which stay as they are.
+   */
+  setIntro: protectedProcedure
+    .input(
+      z.object({
+        headline: z.string().trim().max(120),
+        branch: z.string().trim().max(80),
+        academicYear: z.string().trim().max(40),
+        place: z.string().trim().max(60),
+        openTo: z.string().trim().max(60),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const { headline, branch, academicYear, place, openTo } = input;
+      await withLock(ctx.db, ["profile", userId], async (tx) => {
+        const profile = await tx.profile.findUnique({
+          where: { userId },
+          select: { academicDetails: true, metadata: true },
+        });
+        const data = {
+          headline: headline || null,
+          academicDetails: {
+            ...asObject(profile?.academicDetails),
+            branch,
+            academicYear,
+          },
+          metadata: { ...asObject(profile?.metadata), place, openTo },
+        };
+        await tx.profile.upsert({
+          where: { userId },
+          create: { userId, ...data },
+          update: data,
+          select: { id: true },
+        });
+      });
     }),
 });

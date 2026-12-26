@@ -17,7 +17,7 @@ export const ScreenSkeleton = () => (
           <Skeleton key={index} className="h-9 rounded-xl" />
         ))}
       </div>
-      <Skeleton className="rounded-panel max-md:h-[62dvh]" />
+      <Skeleton className="rounded-panel max-md:h-full" />
       <Skeleton className="rounded-panel max-md:hidden" />
     </div>
   </div>

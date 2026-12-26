@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { cache } from "react";
-import { api } from "@/trpc/server";
 import { Portfolio } from "@/components/portfolio/Portfolio";
 import { PrivateProfile } from "@/components/portfolio/PrivateProfile";
 import { PublicFrame } from "@/components/portfolio/PublicFrame";
 import { PublicProfile } from "@/components/portfolio/PublicProfile";
+import { NOT_LISTED, profileMeta } from "@/components/portfolio/share-meta";
 
-const getPage = cache(async (username: string) => {
-  const page = await api.users.getPublicProfile({ username }).catch(() => null);
-  return page && !("isPrivate" in page) ? page : null;
-});
+import { getPage } from "./get-page";
 
 export async function generateMetadata({
   params,
@@ -20,41 +16,13 @@ export async function generateMetadata({
   const { username } = await params;
   const page = await getPage(username);
 
-  // Search engines are kept off profile pages until a student opts in to being
-  // found; `robots` is the single place that choice will flip.
-  const robots = { index: false, follow: false } as const;
-
-  if (!page) {
-    return {
-      title: "Profile · Tutly",
-      description: "This profile is private.",
-      robots,
-    };
-  }
-
-  const role = `${page.role.charAt(0)}${page.role.slice(1).toLowerCase()} at Tutly`;
-  const headline = page.profile?.headline;
-  const description = headline ? `${headline} · ${role}` : role;
-
-  return {
-    title: `${page.name} · Tutly`,
-    description,
-    robots,
-    openGraph: {
-      title: `${page.name} · Tutly`,
-      description,
-      images: [
-        { url: page.image ?? "/logo-with-bg.png", width: 400, height: 400 },
-      ],
-      type: "profile",
-    },
-    twitter: {
-      card: "summary",
-      title: `${page.name} · Tutly`,
-      description,
-      images: [page.image ?? "/logo-with-bg.png"],
-    },
-  };
+  return page
+    ? profileMeta(page, username)
+    : {
+        title: "Profile · Tutly",
+        description: "This profile is private.",
+        robots: NOT_LISTED,
+      };
 }
 
 export default async function PublicProfilePage({
