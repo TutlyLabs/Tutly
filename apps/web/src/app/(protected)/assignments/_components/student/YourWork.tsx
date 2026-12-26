@@ -12,6 +12,7 @@ import { cn } from "@tutly/utils";
 
 import type { Attempt, Work } from "./StudentAssignment";
 import { filesOf, type CodeFile } from "../code";
+import { CodeBlock } from "@/components/CodeBlock";
 import { CodeText } from "../CodeText";
 
 function openAt(
@@ -115,15 +116,17 @@ function Code({ files, href }: { files: CodeFile[]; href: string }) {
           Open
         </Link>
       </div>
-      <pre
-        tabIndex={0}
-        aria-label={file.name}
-        className="max-h-120 overflow-auto px-3.5 py-3.5 font-mono text-[0.71875rem] leading-[1.7] md:px-4.5 md:py-4 md:text-[0.8125rem]"
-      >
-        <code>
-          <CodeText file={file} />
-        </code>
-      </pre>
+      <CodeBlock key={file.path} isDark>
+        <pre
+          tabIndex={0}
+          aria-label={file.name}
+          className="max-h-120 overflow-auto px-3.5 py-3.5 font-mono text-[0.71875rem] leading-[1.7] md:px-4.5 md:py-4 md:text-[0.8125rem] pointer-coarse:pr-12"
+        >
+          <code>
+            <CodeText file={file} />
+          </code>
+        </pre>
+      </CodeBlock>
     </div>
   );
 }

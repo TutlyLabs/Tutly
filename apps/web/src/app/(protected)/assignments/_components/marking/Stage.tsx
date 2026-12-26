@@ -22,6 +22,7 @@ import { TabRow } from "@tutly/ui/tab-row";
 import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
+import { CodeBlock } from "@/components/CodeBlock";
 import { CodeText } from "../CodeText";
 import { filesOf, type CodeFile } from "../code";
 import { projectFrom } from "./project";
@@ -274,29 +275,34 @@ function Code({ files }: { files: CodeFile[] }) {
           </li>
         ))}
       </ul>
-      <div
+      <CodeBlock
         // The code of the next file starts at its top.
         key={file.path}
-        tabIndex={0}
-        role="region"
-        aria-label={file.name}
-        className="flex min-h-0 flex-1 overflow-auto py-4 font-mono text-[0.71875rem] leading-[1.75] md:h-full md:text-[0.8125rem]"
+        isDark
+        className="flex min-h-0 flex-1 md:h-full"
       >
-        <pre
-          aria-hidden
-          className="w-9 shrink-0 text-right text-[#a3a3a3]/60 select-none md:w-10.5"
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={file.name}
+          className="flex min-w-0 flex-1 overflow-auto py-4 font-mono text-[0.71875rem] leading-[1.75] md:text-[0.8125rem]"
         >
-          {file.code
-            .split("\n")
-            .map((_, index) => index + 1)
-            .join("\n")}
-        </pre>
-        <pre className="px-4">
-          <code>
-            <CodeText file={file} />
-          </code>
-        </pre>
-      </div>
+          <pre
+            aria-hidden
+            className="w-9 shrink-0 text-right text-[#a3a3a3]/60 select-none md:w-10.5"
+          >
+            {file.code
+              .split("\n")
+              .map((_, index) => index + 1)
+              .join("\n")}
+          </pre>
+          <pre className="px-4 pointer-coarse:pr-12">
+            <code>
+              <CodeText file={file} />
+            </code>
+          </pre>
+        </div>
+      </CodeBlock>
     </div>
   );
 }

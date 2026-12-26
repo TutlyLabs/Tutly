@@ -1,6 +1,5 @@
 "use client";
 
-import { useContext } from "react";
 import { useTheme } from "next-themes";
 
 import { cn } from "@tutly/utils";
@@ -11,20 +10,11 @@ import {
   setEditorPrefs,
   useEditorPrefs,
 } from "./editorPrefs";
-import { PlainContext } from "./ideOptions";
 import { useIDE } from "./ideStore";
 
 export default function SettingsPanel() {
   const { theme, setTheme, resolvedTheme } = useTheme();
-  const {
-    state,
-    toggleSidebar,
-    toggleBottom,
-    togglePreview,
-    setBottomPosition,
-  } = useIDE();
-  const isPlain = useContext(PlainContext);
-  const isBelowCode = state.bottomPanel.position === "editor";
+  const { state, toggleSidebar, toggleBottom, togglePreview } = useIDE();
   const prefs = useEditorPrefs();
   const active = theme ?? resolvedTheme ?? "system";
 
@@ -57,26 +47,17 @@ export default function SettingsPanel() {
         </Section>
         <Section title="Layout">
           <Toggle
-            label={isPlain ? "Show what is beside the code" : "Show sidebar"}
+            label="Show sidebar"
             value={state.sidebar.visible}
             onChange={toggleSidebar}
           />
           <Toggle
-            label={isPlain ? "Open the console" : "Show bottom panel"}
+            label="Show bottom panel"
             value={!state.bottomPanel.collapsed}
             onChange={toggleBottom}
           />
-          {isPlain && (
-            <Toggle
-              label="Console below the code"
-              value={isBelowCode}
-              onChange={() =>
-                setBottomPosition(isBelowCode ? "preview" : "editor")
-              }
-            />
-          )}
           <Toggle
-            label={isPlain ? "Show the result" : "Show preview"}
+            label="Show preview"
             value={state.preview.visible}
             onChange={togglePreview}
           />
@@ -205,17 +186,15 @@ export default function SettingsPanel() {
               setEditorPrefs({ indentGuides: !prefs.indentGuides })
             }
           />
-          {!isPlain && (
-            <Toggle
-              label="Bracket pair colorization"
-              value={prefs.bracketPairColorization}
-              onChange={() =>
-                setEditorPrefs({
-                  bracketPairColorization: !prefs.bracketPairColorization,
-                })
-              }
-            />
-          )}
+          <Toggle
+            label="Bracket pair colorization"
+            value={prefs.bracketPairColorization}
+            onChange={() =>
+              setEditorPrefs({
+                bracketPairColorization: !prefs.bracketPairColorization,
+              })
+            }
+          />
           <Row label="Render whitespace">
             <select
               value={prefs.renderWhitespace}
@@ -364,7 +343,7 @@ function Section({
 }) {
   return (
     <div className="space-y-2">
-      <div className="look:text-small look:tracking-normal look:normal-case text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
+      <div className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
         {title}
       </div>
       <div className="space-y-1.5">{children}</div>

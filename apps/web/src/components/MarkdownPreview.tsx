@@ -1,7 +1,11 @@
 import Markdown from "@uiw/react-markdown-preview";
 
+import type { ComponentProps } from "react";
+
+import { useLook } from "@/lib/use-look";
 import { cn } from "@tutly/utils";
 
+import { CodeBlock } from "./CodeBlock";
 import {
   isAllowedAnswerElement,
   isAllowedMarkdownElement,
@@ -9,6 +13,14 @@ import {
   safeMarkdownUrl,
   withoutHtml,
 } from "./markdown-safety";
+
+const components = {
+  pre: ({ node: _, ...props }: ComponentProps<"pre"> & { node?: unknown }) => (
+    <CodeBlock className="last:[&>pre]:mb-0! pointer-coarse:[&>pre]:pr-12">
+      <pre {...props} />
+    </CodeBlock>
+  ),
+};
 
 interface MarkdownPreviewProps {
   content: string;
@@ -26,6 +38,7 @@ const MarkdownPreview = ({
   isAnswer = false,
   fontSize,
 }: MarkdownPreviewProps) => {
+  const isNew = useLook() === "new";
   const preprocessMarkdown = (markdown: string) => {
     return markdown.replace(
       /!\[(.*?)\]\((.*?)\s+\{(\d+)x(\d+)\}\)/g,
@@ -105,6 +118,8 @@ const MarkdownPreview = ({
     >
       <Markdown
         source={processedContent}
+        disableCopy={isNew}
+        components={components}
         allowElement={
           isAnswer ? isAllowedAnswerElement : isAllowedMarkdownElement
         }

@@ -36,6 +36,7 @@ import StatusBar from "./StatusBar";
 import { useLocalSync } from "./useLocalSync";
 import { DraftSync } from "../drafts/DraftSync";
 import { DesktopBar } from "../studio/DesktopBar";
+import { EditorSettings } from "../studio/EditorSettings";
 import { SideBar } from "../studio/SideBar";
 import type { Studio } from "../studio/StudioBar";
 import { useIsPhone } from "../studio/use-phone";
@@ -111,7 +112,9 @@ export default function IDEShell({
   );
 
   const isStatic = template === "static";
-  const bottomPos = state.bottomPanel.position;
+  // Without the result, the console has its place below the code.
+  const bottomPos =
+    studio && !state.preview.visible ? "editor" : state.bottomPanel.position;
   const bottomCollapsed = state.bottomPanel.collapsed;
 
   const handleStaticLog = useCallback(
@@ -401,7 +404,8 @@ function SidebarBody({
         ))}
       {state.sidebar.active === "files" && <FileTree />}
       {state.sidebar.active === "search" && <SearchPanel />}
-      {state.sidebar.active === "settings" && <SettingsPanel />}
+      {state.sidebar.active === "settings" &&
+        (isNew ? <EditorSettings /> : <SettingsPanel />)}
     </div>
   );
 }
