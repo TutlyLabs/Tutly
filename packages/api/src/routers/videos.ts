@@ -21,6 +21,7 @@ import {
   requireCourseManageAccess,
   requireVideoViewAccess,
 } from "../lib/authorization";
+import { parseRanges } from "../lib/classroom/ranges";
 import { learnLength, saveProgress } from "../lib/classroom/save-progress";
 import { recordAct } from "../lib/engagement/record-act";
 import { createOutboundFetch } from "../lib/outbound";
@@ -512,7 +513,11 @@ export const videosRouter = createTRPCRouter({
           );
         } catch (e) {
           logger.warn(
-            { err: e, videoId: input.videoId, rawObjectKey: video.rawObjectKey },
+            {
+              err: e,
+              videoId: input.videoId,
+              rawObjectKey: video.rawObjectKey,
+            },
             "failed to delete raw video object",
           );
         }
@@ -535,7 +540,10 @@ export const videosRouter = createTRPCRouter({
         /** Real playing time since the previous report. */
         playedSec: secondSchema.optional(),
         /** The parts of the video that were played, from and until. */
-        seen: z.array(z.tuple([secondSchema, secondSchema])).max(50).optional(),
+        seen: z
+          .array(z.tuple([secondSchema, secondSchema]))
+          .max(50)
+          .optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -565,9 +573,12 @@ export const videosRouter = createTRPCRouter({
           durationSec: true,
           completedAt: true,
           updatedAt: true,
+          watchedRanges: true,
         },
       });
-      return row;
+      if (!row) return null;
+      const { watchedRanges, ...place } = row;
+      return { ...place, watched: parseRanges(watchedRanges) };
     }),
 
   startMultipartUpload: protectedProcedure

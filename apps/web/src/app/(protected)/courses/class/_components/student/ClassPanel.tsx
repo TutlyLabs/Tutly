@@ -93,6 +93,7 @@ export function ClassPanel({
               user={user}
               classId={details.id}
               courseId={outline.course.id}
+              knowsTime={details.video.can.resume}
             />
           )}
         </TabsContent>

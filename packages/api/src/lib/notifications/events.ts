@@ -1,5 +1,6 @@
 import type { Transaction } from "../idempotency";
 import type { GroupedEvent } from "./settings";
+import { loadMissedClasses } from "./missed-classes";
 
 export interface Item {
   id: string;
@@ -122,25 +123,7 @@ export const EVENTS: Record<GroupedEvent, EventDefinition> = {
   },
 
   ATTENDANCE_MISSED: {
-    async load(tx, ids, courseId) {
-      const classes = await tx.class.findMany({
-        where: { id: { in: [...ids] }, courseId },
-        select: {
-          id: true,
-          title: true,
-          Attendence: {
-            where: { attended: false },
-            select: { user: { select: { id: true } } },
-          },
-        },
-      });
-      return classes.map((cls) => ({
-        id: cls.id,
-        title: cls.title,
-        recipients: cls.Attendence.map(({ user }) => user.id),
-        ready: true,
-      }));
-    },
+    load: loadMissedClasses,
     describe(items, course) {
       const one = only(items);
       return {

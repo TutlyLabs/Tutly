@@ -51,6 +51,12 @@ export function dayParts(date: Date, now = new Date()) {
   };
 }
 
+/** "on 13 December", "on Tuesday", but "yesterday". */
+export function onDay(date: Date, now = new Date()) {
+  const day = dayName(date, now);
+  return /^(today|tomorrow|yesterday)$/.test(day) ? day : `on ${day}`;
+}
+
 /** "6:00 pm" */
 export const timeOfDay = (date: Date) => clock(date).toLowerCase();
 

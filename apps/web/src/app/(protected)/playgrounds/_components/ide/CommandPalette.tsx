@@ -36,7 +36,7 @@ type Mode = "files" | "commands";
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("files");
-  const { files } = useFiles();
+  const { files, listed: filePaths } = useFiles();
   const { setTheme, resolvedTheme } = useTheme();
   const {
     state,
@@ -79,8 +79,6 @@ export default function CommandPalette() {
       window.removeEventListener("tutly:open-palette", onOpenEvent);
     };
   }, [toggleSidebar, toggleBottom]);
-
-  const filePaths = Object.keys(files).filter((p) => !files[p]?.hidden);
 
   const run = (fn: () => void) => () => {
     fn();

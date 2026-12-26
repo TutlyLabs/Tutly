@@ -19,6 +19,7 @@ import {
   isCodeSandboxHost,
   isValidCodeSandboxUrl,
 } from "@tutly/utils/codesandbox";
+import { HTML_STARTER } from "@tutly/utils/playground-starter";
 
 import type { SandpackTemplate } from "../lib/template-policy";
 import {
@@ -27,6 +28,8 @@ import {
   requireSubmissionReadAccess,
   requireSubmissionReviewAccess,
 } from "../lib/authorization";
+import { isFeatureOn } from "../lib/engagement/features";
+import { recordAct } from "../lib/engagement/record-act";
 import {
   idempotencyKeySchema,
   idempotentId,
@@ -35,6 +38,7 @@ import {
 import { enqueueTestRun } from "../lib/runner-client";
 import { locatorFrom, locatorSelect } from "../lib/storage-locator";
 import {
+  isUntouched,
   requireArtifactReadAccess,
   requireArtifactUploadAccess,
 } from "../lib/submission-rules";
@@ -43,18 +47,12 @@ import {
   feedbackChange,
   queueTestRun,
 } from "../lib/submission-writes";
-import { submissionAccessInclude } from "../lib/workspace-access";
-import {
-  assignmentIdSchema,
-  courseIdSchema,
-  sandpackFilesSchema,
-  usernameSchema,
-} from "../schemas/common";
 import {
   filterSubmissionInput,
   isTemplateOnly,
   mergeForAudience,
 } from "../lib/template-policy";
+import { submissionAccessInclude } from "../lib/workspace-access";
 import {
   buildWorkspaceObjectKey,
   getArtifactDownloadUrl,
@@ -62,7 +60,7 @@ import {
   workspaceArtifactBucket,
 } from "../lib/workspace-artifacts";
 import { defaultWorkspaceConfig } from "../lib/workspace-config";
-import { recordAct } from "../lib/engagement/record-act";
+import { assignmentIdSchema, sandpackFilesSchema } from "../schemas/common";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -164,20 +162,11 @@ export const submissionRouter = createTRPCRouter({
   createSubmission: protectedProcedure
     .input(
       z.object({
-        assignmentDetails: z.object({
-          id: assignmentIdSchema,
-          maxSubmissions: z.number(),
-          class: z.object({
-            courseId: courseIdSchema,
-          }),
-        }),
+        // Only the id counts. Course, mentor and limit are read on the server.
+        assignmentDetails: z.looseObject({ id: assignmentIdSchema }),
+        mentorDetails: z.unknown().optional(),
         idempotencyKey: idempotencyKeySchema,
         files: sandpackFilesSchema,
-        mentorDetails: z.object({
-          mentor: z.object({
-            username: usernameSchema,
-          }),
-        }),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -255,6 +244,25 @@ export const submissionRouter = createTRPCRouter({
             template as unknown as SandpackTemplate,
           )
         : submittedRaw;
+
+      const starter = template
+        ? sandpackFilesToFilesMap(template.files)
+        : assignment.submissionMode === "HTML_CSS_JS"
+          ? HTML_STARTER
+          : null;
+      if (
+        starter &&
+        isUntouched(submittedFiles, starter) &&
+        (await isFeatureOn(ctx.db, "engagement.points", {
+          ...user,
+          courseId: enrolledUser.courseId,
+        }))
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This is still the starter code. Add your own work first.",
+        });
+      }
 
       if (!locator) {
         throw new TRPCError({

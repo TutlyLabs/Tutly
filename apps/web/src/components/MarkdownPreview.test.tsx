@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   STATIC_PREVIEW_SANDBOX,
-  withStorageShim,
+  withStandins,
 } from "@/app/(protected)/playgrounds/_components/ide/staticPreview";
 
 import { safeMarkdownUrl } from "./markdown-safety";
@@ -67,15 +67,15 @@ describe("static preview", () => {
     );
   });
 
-  it("adds storage before the page's own scripts", () => {
+  it("adds the stand-ins before the page's own scripts", () => {
     const page = "<!DOCTYPE html><html><head lang='en'><script>1</script>";
-    const html = withStorageShim(page);
+    const html = withStandins(page);
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
-    expect(html.indexOf("createStorage")).toBeLessThan(
+    expect(html.indexOf("standins.js")).toBeLessThan(
       html.indexOf("<script>1</script>"),
     );
-    expect(withStorageShim("<!doctype html><p>x</p>")).toMatch(
-      /^<!doctype html><script>/,
+    expect(withStandins("<!doctype html><p>x</p>")).toMatch(
+      /^<!doctype html><script src=/,
     );
   });
 });

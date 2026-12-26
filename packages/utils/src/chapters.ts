@@ -116,3 +116,23 @@ export function chapterParts(
     title,
   }));
 }
+
+/** Nobody watches every second of a chapter. */
+const SEEN_SHARE = 0.9;
+
+/** Whether nearly all of a part was watched. `seen` may overlap. */
+export function isSeen(
+  { from, until }: Pick<ChapterPart, "from" | "until">,
+  seen: readonly (readonly [number, number])[],
+) {
+  let total = 0;
+  let reached = from;
+  for (const [start, end] of [...seen].sort((a, b) => a[0] - b[0])) {
+    const begin = Math.max(start, reached);
+    const stop = Math.min(end, until);
+    if (stop <= begin) continue;
+    total += stop - begin;
+    reached = stop;
+  }
+  return total >= (until - from) * SEEN_SHARE;
+}

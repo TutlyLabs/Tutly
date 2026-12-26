@@ -20,6 +20,10 @@
       "types": "./src/cn.ts",
       "default": "./src/cn.ts"
     },
+    "./code-run": {
+      "types": "./src/code-run/index.ts",
+      "default": "./src/code-run/index.ts"
+    },
     "./codesandbox": {
       "types": "./src/codesandbox.ts",
       "default": "./src/codesandbox.ts"
@@ -43,6 +47,10 @@
     "./video-link": {
       "types": "./src/video-link.ts",
       "default": "./src/video-link.ts"
+    },
+    "./playground-starter": {
+      "types": "./src/playground-starter.ts",
+      "default": "./src/playground-starter.ts"
     }
   },
   "scripts": {
