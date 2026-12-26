@@ -5,7 +5,10 @@ import type { Prisma, Role } from "@tutly/db/browser";
 import { hashPassword, verifyPassword } from "@tutly/auth/password";
 import { createLogger } from "@tutly/logger";
 
-import { requireCourseReadAccess } from "../lib/authorization";
+import {
+  requireCourseReadAccess,
+  requireOwnSession,
+} from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
 import {
   assertCanManageAccount,
@@ -735,7 +738,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const currentUser = ctx.session.user;
+      const currentUser = requireOwnSession(ctx);
 
       const session = await ctx.db.session.findFirst({
         where: {
