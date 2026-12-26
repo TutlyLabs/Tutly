@@ -9,7 +9,7 @@ import { useHeading } from "@/components/shell/heading";
 import { PageError } from "@/components/states/PageError";
 import { useRefresh } from "@/hooks/use-refresh";
 import { plural } from "@/lib/plural";
-import { LOGO_CHOICES, logoImage, subjectOf } from "@/lib/subject";
+import { marksFor, subjectOf } from "@/lib/subject";
 import { api } from "@/trpc/react";
 import {
   AlertDialog,
@@ -180,11 +180,11 @@ function Logos({
   image: string | null;
   onChange: (image: string | null) => void;
 }) {
-  const marks: { name: string; value: string | null }[] = LOGO_CHOICES.map(
-    ({ logo, name }) => ({ name, value: logoImage(logo) }),
+  const marks: { name: string; value: string | null }[] = marksFor(title).map(
+    (mark) => ({ name: mark.name, value: mark.image }),
   );
-  const { logo } = subjectOf(title);
-  const fromName = marks.find(({ value }) => logo && value === logoImage(logo));
+  const named = subjectOf(title).image;
+  const fromName = marks.find(({ value }) => value === named);
   // What the name says stands in front only when it is none of the marks.
   const choices = fromName
     ? marks

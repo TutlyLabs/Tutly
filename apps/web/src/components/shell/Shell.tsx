@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useNewBadges } from "@/components/badges/use-new-badges";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
+import { CourseMarksProvider } from "@/components/learn/course-marks";
 import {
   activeLink,
   getNavigation,
@@ -36,7 +37,9 @@ export interface ShellProps
 export function Shell(props: ShellProps) {
   return (
     <HeadingProvider>
-      <Frame {...props} />
+      <CourseMarksProvider>
+        <Frame {...props} />
+      </CourseMarksProvider>
     </HeadingProvider>
   );
 }
