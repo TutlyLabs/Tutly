@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useOptionalPlayer } from "@/components/player/context";
+import { useSecond } from "@/components/player/context";
 import { TimeButton } from "@/components/player/TimeButton";
 import type { SessionUser } from "@/lib/auth";
 import { capital, dayName } from "@/lib/when";
@@ -29,17 +29,63 @@ type Answer = Question["answers"][number];
 
 const PAGE = 10;
 const MAX_SHOWN = 100;
-const ROLES: Partial<Record<string, string>> = {
+export const ROLES: Partial<Record<string, string>> = {
   INSTRUCTOR: "Instructor",
   ADMIN: "Instructor",
   MENTOR: "Mentor",
 };
 
-export const useQuestions = (classId: string, limit = PAGE) =>
+/** While a class runs, new questions show up by themselves. */
+const LIVE_MS = 8_000;
+
+export const useQuestions = (classId: string, limit = PAGE, isLive = false) =>
   api.doubts.ofClass.useQuery(
     { classId, page: 1, limit },
-    { placeholderData: (before) => before },
+    {
+      placeholderData: (before) => before,
+      refetchInterval: isLive && LIVE_MS,
+    },
   );
+
+/** The text, and the moment somebody began to write it. */
+export function useAsk(classId: string, knowsTime: boolean) {
+  const utils = api.useUtils();
+  const now = useSecond(knowsTime);
+  const [text, setText] = useState("");
+  const [begunAt, setBegunAt] = useState(0);
+  const [hasTime, setHasTime] = useState(true);
+  const ask = api.doubts.ask.useMutation({
+    onSuccess: async () => {
+      setText("");
+      setHasTime(true);
+      await utils.doubts.ofClass.invalidate({ classId });
+    },
+    onError: () => toast.failed("send your question"),
+  });
+  const atSec = (hasTime && (text ? begunAt : now)) || null;
+  return {
+    text,
+    atSec,
+    isSending: ask.isPending,
+    withoutTime: () => setHasTime(false),
+    change: (next: string) => {
+      if (!text) setBegunAt(now);
+      setText(next);
+    },
+    send: () => {
+      if (!text.trim() || ask.isPending) return;
+      ask.mutate({ classId, text, atSec: atSec ?? undefined });
+    },
+  };
+}
+
+/** Enter sends, with Shift it begins a new line. */
+export const sendOnEnter =
+  (send: () => void) => (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" || event.shiftKey) return;
+    event.preventDefault();
+    send();
+  };
 
 /** The answer to show first: from those who teach, or else the first one. */
 export const bestAnswer = (answers: readonly Answer[]) =>
@@ -52,6 +98,7 @@ export function Questions({
   canJump,
   isStaff = false,
   canManage = false,
+  isLive,
   className,
 }: {
   classId: string;
@@ -63,10 +110,11 @@ export function Questions({
   isStaff?: boolean;
   /** Runs the course, and can delete everything. */
   canManage?: boolean;
+  isLive?: boolean;
   className?: string;
 }) {
   const [limit, setLimit] = useState(PAGE);
-  const { data } = useQuestions(classId, limit);
+  const { data } = useQuestions(classId, limit, isLive);
   const rest = data ? data.total - data.items.length : 0;
   return (
     <Section title="Questions" className={className}>
@@ -108,28 +156,10 @@ function Ask({
   user: SessionUser;
   knowsTime: boolean;
 }) {
-  const utils = api.useUtils();
-  const player = useOptionalPlayer();
-  const [text, setText] = useState("");
-  // The moment somebody starts to write, not the one when they are done.
-  const [atSec, setAtSec] = useState<number | null>(null);
-  const ask = api.doubts.ask.useMutation({
-    onSuccess: async () => {
-      setText("");
-      setAtSec(null);
-      await utils.doubts.ofClass.invalidate({ classId });
-    },
-    onError: () => toast.failed("send your question"),
-  });
-  const send = () => {
-    if (!text.trim() || ask.isPending) return;
-    ask.mutate({ classId, text, atSec: atSec ?? undefined });
-  };
-  const noteTime = () => {
-    if (!knowsTime || !player || text) return;
-    const second = Math.floor(player.getState().positionSec);
-    setAtSec(second > 0 ? second : null);
-  };
+  const { text, atSec, isSending, withoutTime, change, send } = useAsk(
+    classId,
+    knowsTime,
+  );
   return (
     <form
       onSubmit={(event) => {
@@ -146,20 +176,15 @@ function Ask({
           maxLength={4000}
           aria-label="Ask about this class"
           placeholder="Ask about this class"
-          onFocus={noteTime}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey) return;
-            event.preventDefault();
-            send();
-          }}
+          onChange={(event) => change(event.target.value)}
+          onKeyDown={sendOnEnter(send)}
           className={cn(FIELD, "rounded-[1.375rem] py-2.5")}
         />
         {atSec !== null && (
           <button
             type="button"
             aria-label={`About ${formatDurationSeconds(atSec)}. Remove the time`}
-            onClick={() => setAtSec(null)}
+            onClick={withoutTime}
             className="bg-background cursor-pointer rounded-full px-2.75 py-1 text-[0.84375rem] font-semibold tabular-nums"
           >
             At {formatDurationSeconds(atSec)}
@@ -169,7 +194,7 @@ function Ask({
           <Button
             type="submit"
             size="sm"
-            disabled={ask.isPending}
+            disabled={isSending}
             className="ml-1.5"
           >
             Ask

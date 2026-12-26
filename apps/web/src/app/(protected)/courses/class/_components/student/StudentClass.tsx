@@ -35,7 +35,7 @@ import { cn } from "@tutly/utils";
 import { classTitle, numberInTitle } from "@tutly/utils/titles";
 
 import type { ClassDetails } from "../class-details";
-import { Stage } from "../Stage";
+import { runsHere, Stage } from "../Stage";
 import { BookmarkButton } from "../BookmarkButton";
 import { ClassPanel } from "./ClassPanel";
 import { ClassSkeleton } from "./ClassSkeleton";
@@ -90,8 +90,10 @@ export default function StudentClass({
     course.coming.find((item) => item.id === classId);
 
   const { can, chapters } = current.video;
+  const isRunning = live && runsHere(current);
   // What belongs to this class takes the wide column, the others move aside.
-  const showsQuestions = asks || (questions.data?.total ?? 0) > 0;
+  const showsQuestions =
+    !isRunning && (asks || (questions.data?.total ?? 0) > 0);
   const isWide = chapters.length > 0 || showsQuestions;
   const others = (
     <Around outline={course} classId={classId} isBeside={isWide} />
@@ -116,6 +118,7 @@ export default function StudentClass({
           user={user}
           details={current}
           outline={course}
+          isRunning={isRunning}
           className="order-3 max-md:mx-4 lg:order-none"
         />
         <Title
@@ -146,24 +149,24 @@ export default function StudentClass({
             )}
           </div>
           <aside>
-            {isWide ? (
-              others
-            ) : (
-              <Panel title="Questions" className="mt-9">
-                <p className="text-muted-foreground text-[0.90625rem] leading-[1.45]">
-                  Nobody has asked yet. {course.teacher.name} and your
-                  classmates see your question.
-                </p>
-                <Button
-                  variant="secondary"
-                  className="mt-3.5 w-full"
-                  onClick={() => setAsks(true)}
-                >
-                  <MessageCircle />
-                  Ask a question
-                </Button>
-              </Panel>
-            )}
+            {isWide
+              ? others
+              : !isRunning && (
+                  <Panel title="Questions" className="mt-9">
+                    <p className="text-muted-foreground text-[0.90625rem] leading-[1.45]">
+                      Nobody has asked yet. {course.teacher.name} and your
+                      classmates see your question.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      className="mt-3.5 w-full"
+                      onClick={() => setAsks(true)}
+                    >
+                      <MessageCircle />
+                      Ask a question
+                    </Button>
+                  </Panel>
+                )}
           </aside>
         </div>
       </div>

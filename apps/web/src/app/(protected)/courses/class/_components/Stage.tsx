@@ -25,6 +25,17 @@ const LIVE = (
   </span>
 );
 
+/** A stream on YouTube plays here, and its recording is the same video. */
+const isOnYouTube = ({ video }: ClassDetails) =>
+  video.videoType !== "HLS" &&
+  recogniseLink(video.videoLink)?.kind === "YOUTUBE";
+
+/** A live class that plays on this page now. */
+export const runsHere = (details: ClassDetails) =>
+  details.classType === "LIVE" &&
+  isOnYouTube(details) &&
+  getLiveStatus(details.startTime, details.endTime) === "live";
+
 export function Stage({
   details,
   courseId,
@@ -52,12 +63,11 @@ export function Stage({
   end: EndOfClass;
   onChapters: () => void;
 }) {
-  const { video, startTime, endTime } = details;
+  const { video, startTime } = details;
   const isUpload = video.videoType === "HLS";
   const link = recogniseLink(video.videoLink);
-  // A stream on YouTube plays here, and its recording is the same video.
-  const isStream = live && !isUpload && link?.kind === "YOUTUBE";
-  const isRunning = isStream && getLiveStatus(startTime, endTime) === "live";
+  const isStream = live && isOnYouTube(details);
+  const isRunning = live && runsHere(details);
 
   if ((live && !isRunning) || !hasRecording) {
     return (
@@ -283,11 +293,18 @@ function StagePanel({
   children?: React.ReactNode;
 }) {
   return (
-    <Panel className="flex flex-col items-center justify-center py-9 text-center max-md:mx-4 lg:min-h-126">
-      {label}
-      <h2 className="text-title mb-1.5 text-balance">{title}</h2>
-      <p className="text-muted-foreground max-w-85">{text}</p>
-      {children}
+    <Panel className="grid p-0! max-md:mx-4">
+      {/* As high as a video with its bar, so that the page below stays put. */}
+      <span
+        aria-hidden
+        className="mb-18.25 hidden aspect-video [grid-area:1/1] lg:block"
+      />
+      <div className="flex flex-col items-center justify-center px-5 py-9 text-center [grid-area:1/1]">
+        {label}
+        <h2 className="text-title mb-1.5 text-balance">{title}</h2>
+        <p className="text-muted-foreground max-w-85">{text}</p>
+        {children}
+      </div>
     </Panel>
   );
 }

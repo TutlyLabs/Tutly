@@ -9,6 +9,7 @@ import {
   markWords,
   type Outline,
 } from "@/components/learn/ClassRow";
+import { LiveQuestions } from "@/components/learn/LiveQuestions";
 import type { SessionUser } from "@/lib/auth";
 import { dueDay, dueWords } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
@@ -27,36 +28,59 @@ export function ClassPanel({
   user,
   details,
   outline,
+  isRunning,
   className,
 }: {
   user: SessionUser;
   details: ClassDetails;
   outline: Outline;
+  /** Everybody has a question then, and nobody hands something in. */
+  isRunning: boolean;
   className?: string;
 }) {
-  const { course, classes, coming } = outline;
+  const { course, classes, coming, teacher } = outline;
+  const work = {
+    id: "work",
+    label: "Work",
+    content: <Work details={details} outline={outline} />,
+  };
+  const notes = {
+    id: "notes",
+    label: "Notes",
+    keeps: true,
+    content: (
+      <ClassNotes
+        user={user}
+        classId={details.id}
+        courseId={course.id}
+        knowsTime={details.video.can.resume}
+      />
+    ),
+  };
+  if (isRunning) {
+    const questions = {
+      id: "questions",
+      label: "Questions",
+      keeps: true,
+      content: (
+        <LiveQuestions classId={details.id} teacherName={teacher.name} />
+      ),
+    };
+    return (
+      <PanelTabs
+        // Its own tabs, so that "Work" is first again afterwards.
+        key="running"
+        className={className}
+        tabs={[questions, notes, work]}
+      />
+    );
+  }
   return (
     <PanelTabs
       className={className}
       tabs={[
-        {
-          id: "work",
-          label: "Work",
-          content: <Work details={details} outline={outline} />,
-        },
-        {
-          id: "notes",
-          label: "Notes",
-          keeps: true,
-          content: (
-            <ClassNotes
-              user={user}
-              classId={details.id}
-              courseId={course.id}
-              knowsTime={details.video.can.resume}
-            />
-          ),
-        },
+        work,
+        notes,
         {
           id: "classes",
           label: "Classes",

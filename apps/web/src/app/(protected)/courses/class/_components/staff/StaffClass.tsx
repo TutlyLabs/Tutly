@@ -46,7 +46,7 @@ import { BookmarkButton, useBookmark } from "../BookmarkButton";
 import type { ClassDetails } from "../class-details";
 import { ClassList } from "../ClassList";
 import { PanelTabs, type PanelTab } from "../PanelTabs";
-import { Stage } from "../Stage";
+import { runsHere, Stage } from "../Stage";
 import { ClassSkeleton } from "../student/ClassSkeleton";
 import { ChapterEditor } from "./ChapterEditor";
 import { problemOf, useLookedUp } from "./FoundVideo";
@@ -185,6 +185,7 @@ export default function StaffClass({
               canJump={video.can.jumpToChapter}
               isStaff
               canManage={canManage}
+              isLive={runsHere(details.data)}
             />
           </div>
           <aside>

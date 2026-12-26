@@ -571,7 +571,7 @@ export default function RichTextEditor({
               "focus:outline-none",
               "simple-editor-content",
               plain && "is-plain p-0",
-              compact && "flex-1",
+              compact && "is-compact flex-1",
               height,
             )}
           />

@@ -114,3 +114,7 @@
   padding: 0;
   background-color: transparent;
 }
+
+.simple-editor-content:is(.is-plain, .is-compact) .tiptap.ProseMirror p {
+  font-size: inherit;
+}
