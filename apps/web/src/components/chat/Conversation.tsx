@@ -6,6 +6,7 @@ import { ArrowDown, EllipsisVertical, Pin, Search } from "lucide-react";
 
 import { classHref } from "@/components/learn/ClassRow";
 import { More } from "@/components/More";
+import { ReportDialog } from "@/components/message-reports/ReportDialog";
 import type { SessionUser } from "@/lib/auth";
 import { useVisibleArea } from "@/hooks/use-visible-area";
 import { profilePath, profileTarget } from "@/lib/profile-path";
@@ -54,6 +55,7 @@ export function Conversation({
   const [showInfo, setShowInfo] = useState(false);
   const [isSearching, setSearching] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [reported, setReported] = useState<Message | null>(null);
   const composer = useRef<ComposerHandle>(null);
   const pane = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -172,6 +174,10 @@ export function Conversation({
                       // The menu gives the focus back first.
                       setTimeout(() => composer.current?.focus(), 50);
                     }}
+                    // The menu gives the focus back first.
+                    onReport={(message) =>
+                      setTimeout(() => setReported(message), 50)
+                    }
                     onJump={jumpTo}
                     onChanged={all.refresh}
                   />
@@ -219,6 +225,7 @@ export function Conversation({
           Drop it here to send it
         </p>
       )}
+      <ReportDialog message={reported} onClose={() => setReported(null)} />
       <ChatInfo
         chat={chat}
         myId={user.id}
@@ -384,6 +391,7 @@ function EntryView({
   user: SessionUser;
   marked: string | null;
   onReply: (message: Message) => void;
+  onReport: (message: Message) => void;
   onJump: (messageId: string) => void;
   onChanged: () => Promise<void>;
 }) {
