@@ -57,9 +57,9 @@ export default function StaffCourse({ courseId }: { courseId: string }) {
       {classList.length === 0 ? (
         <NothingYet course={data} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
           <StaffWeeks course={data} />
-          <aside className="flex flex-col gap-4 max-lg:mt-7">
+          <aside className="flex flex-col gap-4 max-xl:mt-7">
             {canManage ? (
               <ManagePanels course={data} />
             ) : (
