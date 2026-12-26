@@ -12,7 +12,7 @@ const post = self.postMessage.bind(self);
 const realTimeout = self.setTimeout.bind(self);
 const realClear = self.clearTimeout.bind(self);
 
-let limit = 0, size = 0, waiting = "", errors = "", isOver = false, sentAt = 0;
+let limit = 0, size = 0, waiting = "", errors = "", isOver = false, sentAt = -Infinity;
 const write = (text) => {
   if (isOver) return;
   waiting += text;
@@ -193,6 +193,7 @@ self.addEventListener("unhandledrejection", (event) => { event.preventDefault();
 
 self.onmessage = ({ data }) => {
   self.onmessage = null;
+  post({ kind: "started" });
   ({ stdin, files, limit } = data);
   nodeProcess.stdin = makeStdin();
   const known = {

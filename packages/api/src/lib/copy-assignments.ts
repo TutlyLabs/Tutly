@@ -412,9 +412,9 @@ export async function copyAssignments(
       assignmentId: { in: copies.map(({ sourceId }) => sourceId) },
     };
     const [configs, testCases, artifacts] = await Promise.all([
+      // With the exercise, which holds the solution and is left out elsewhere.
       tx.assignmentConfig.findMany({
         where: ofSources,
-        // Left out by default, because it holds the solution.
         omit: { exercise: false },
       }),
       tx.assignmentTestCase.findMany({ where: ofSources }),
