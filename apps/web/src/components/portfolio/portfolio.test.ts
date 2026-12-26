@@ -41,6 +41,7 @@ it("puts every day of the year into its week", () => {
       { day: "2026-12-26", amount: 3 },
     ],
     activeDays: 2,
+    isStrong: false,
     longestRun: 1,
   });
   const days = weeks.flatMap((week) => week.days);

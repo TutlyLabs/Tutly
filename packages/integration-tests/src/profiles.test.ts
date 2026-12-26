@@ -176,7 +176,6 @@ describe("a page for anyone", () => {
         skills: [],
         unread: 0,
         reviewed: null,
-        activeDays: null,
         year: null,
       },
       stats: null,
