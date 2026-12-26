@@ -619,13 +619,10 @@ export function ExerciseResult({
                 : `Test ${at + 1} ${OUTCOMES[stopped.outcome]}`
               : "It ran"
           }
-          aside={time}
+          aside="How many tests pass is shown after the test."
         >
           {tabs}
         </Head>
-        <p className="text-muted-foreground mb-3">
-          How many tests pass is shown after the test.
-        </p>
         <Tests key={at} exercise={exercise} run={done} />
       </>
     );

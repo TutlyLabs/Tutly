@@ -46,6 +46,9 @@ vi.mock("@/lib/code-runner", () => ({
         id,
         outcome: expected === undefined ? "RAN" : "PASSED",
         stdout: "what it printed",
+        ...(run.language === "sql" && {
+          table: { columns: ["name"], rows: [["Asha"]] },
+        }),
       })),
     };
   },
@@ -186,6 +189,19 @@ describe("inside a test", () => {
     expect(result).toContain("what it printed");
     expect(result).not.toContain("Expected");
     expect(result).not.toMatch(/tests? pass(es)?$|of 1 test/);
+  });
+
+  it("shows only the own rows of a query", async () => {
+    await show(
+      { results: "none", kind: "SQL", languages: ["sql"], saved: null },
+      { endsAt: inAnHour(), languages: ["sql"] },
+    );
+    await press("Run");
+    const result = place.querySelector("[aria-label=Result]")!.textContent;
+    expect(result).toContain("It ran");
+    expect(result).toContain("Your rows");
+    expect(result).not.toContain("Own input");
+    expect(result).not.toContain("Expected");
   });
 
   it("tells when everything typed has arrived", async () => {
