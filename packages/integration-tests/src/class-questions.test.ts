@@ -63,6 +63,26 @@ describe("questions about a class", () => {
     });
   });
 
+  it("can be corrected by who wrote them, and by nobody else", async () => {
+    const { id } = await student.doubts.ask({ classId, text: "Wyh?" });
+    await student.doubts.change({ kind: "question", id, text: "Why?" });
+    const reply = await mentor.doubts.answer({
+      questionId: id,
+      text: "Bcause",
+    });
+    const answer = { kind: "answer", id: reply.id, text: "Because" } as const;
+    await mentor.doubts.change(answer);
+    expect(await questions(student)).toMatchObject([
+      { text: "Why?", answers: [{ text: "Because" }] },
+    ]);
+    const teacher = await as(room.instructor);
+    await expectDenied(teacher.doubts.change(answer));
+    await expectDenied(student.doubts.change(answer));
+    await expectDenied(
+      teacher.doubts.change({ kind: "question", id, text: "No" }),
+    );
+  });
+
   it("tell whoever asked about an answer, but not about their own", async () => {
     const { id: questionId } = await student.doubts.ask({
       classId,

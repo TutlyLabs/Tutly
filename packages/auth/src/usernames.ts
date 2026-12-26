@@ -77,3 +77,36 @@ export function usernameCase(
     },
   };
 }
+
+const NOBODY = "nobody@tutly.invalid";
+
+/**
+ * Lets "Forgot it?" take a roll number, where the route wants an email address.
+ * A number without an address gets the same answer as any other.
+ */
+export function resetByUsername(
+  db: Db,
+): { id: "reset-by-username" } & Pick<BetterAuthPlugin, "hooks"> {
+  return {
+    id: "reset-by-username",
+    hooks: {
+      before: [
+        {
+          matcher: ({ path }) => path === "/request-password-reset",
+          handler: createAuthMiddleware(async (ctx) => {
+            const body = ctx.body as { email?: unknown } | undefined;
+            const typed = body?.email;
+            if (typeof typed !== "string" || typed.includes("@")) return;
+            const user = await db.user.findUnique({
+              where: { username: await resolveUsername(db, typed) },
+              select: { email: true },
+            });
+            return {
+              context: { body: { ...body, email: user?.email ?? NOBODY } },
+            };
+          }),
+        },
+      ],
+    },
+  };
+}

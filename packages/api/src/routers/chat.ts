@@ -1,10 +1,6 @@
-import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import {
-  createTRPCRouter,
-  permissionProcedure,
-  protectedProcedure,
-} from "../trpc";
+import { z } from "zod";
+
 import type { TRPCContext } from "../trpc";
 import { enqueueAndForget } from "../jobs/enqueue";
 import { notifyChatMessage } from "../jobs/notify-chat-message";
@@ -24,7 +20,13 @@ import {
   idempotentId,
   isUniqueViolation,
 } from "../lib/idempotency";
+import { countOpenReports, deletedByCollege } from "../lib/message-reports";
 import { cursorSchema, idSchema, toCursorPage } from "../schemas/common";
+import {
+  createTRPCRouter,
+  permissionProcedure,
+  protectedProcedure,
+} from "../trpc";
 
 const MESSAGE_PAGE_SIZE = 40;
 const MAX_NEW_MESSAGES = 200;
@@ -67,18 +69,32 @@ interface StoredMessage {
   deletedAt: Date | null;
 }
 
-/** Everybody sees that a message was deleted, and nobody what it said. */
-const hideDeleted = <
-  T extends StoredMessage & { replyTo: StoredMessage | null },
->(
-  message: T,
-): T => ({
-  ...message,
-  ...(message.deletedAt && { content: "", metadata: null }),
-  ...(message.replyTo?.deletedAt && {
-    replyTo: { ...message.replyTo, content: "Deleted message", metadata: null },
-  }),
-});
+/**
+ * Everybody sees that a message was deleted, and nobody what it said. Only the
+ * writer reads that it was the college.
+ */
+const hideDeleted =
+  (viewerId: string) =>
+  <
+    T extends StoredMessage & {
+      senderId: string;
+      replyTo: StoredMessage | null;
+    },
+  >(
+    message: T,
+  ): T & { byCollege: boolean } => ({
+    ...message,
+    byCollege:
+      message.senderId === viewerId && deletedByCollege(message.metadata),
+    ...(message.deletedAt && { content: "", metadata: null }),
+    ...(message.replyTo?.deletedAt && {
+      replyTo: {
+        ...message.replyTo,
+        content: "Deleted message",
+        metadata: null,
+      },
+    }),
+  });
 
 const SENDER = {
   id: true,
@@ -111,9 +127,10 @@ export const chatRouter = createTRPCRouter({
   /** The chats, the latest first, and mentors nobody has written to yet. */
   list: permissionProcedure("chat", "list").query(async ({ ctx }) => {
     const { user } = ctx.session;
-    const [chats, notices] = await Promise.all([
+    const [chats, notices, openReports] = await Promise.all([
       chatsOf(ctx.db, user),
       noticesInList(ctx.db, user),
+      countOpenReports(ctx.db, user),
     ]);
     const written = new Set(
       chats.flatMap(({ kind, person }) =>
@@ -124,7 +141,7 @@ export const chatRouter = createTRPCRouter({
       user.role === "STUDENT"
         ? await mentorsToWrite(ctx.db, user, written)
         : [];
-    return { chats, mentors, notices };
+    return { chats, mentors, notices, openReports };
   }),
 
   /** Messages of one chat with these words, the latest first. */
@@ -206,7 +223,9 @@ export const chatRouter = createTRPCRouter({
           select: {
             groupId: true,
             userId: true,
-            user: { select: { id: true, name: true, username: true, image: true } },
+            user: {
+              select: { id: true, name: true, username: true, image: true },
+            },
           },
         }),
       ]);
@@ -216,7 +235,9 @@ export const chatRouter = createTRPCRouter({
           id: { in: activity.flatMap((a) => a.lastMessageId ?? []) },
         },
         include: {
-          sender: { select: { id: true, name: true, username: true, image: true } },
+          sender: {
+            select: { id: true, name: true, username: true, image: true },
+          },
         },
       });
 
@@ -234,7 +255,9 @@ export const chatRouter = createTRPCRouter({
       return memberships.map((m) => ({
         ...m.group,
         members: membersByGroup.get(m.groupId) ?? [],
-        messages: lastMessages.filter((message) => message.groupId === m.groupId),
+        messages: lastMessages.filter(
+          (message) => message.groupId === m.groupId,
+        ),
         memberRole: m.role,
         lastReadAt: m.lastReadAt,
         memberCount: activityByGroup.get(m.groupId)?.memberCount ?? 0,
@@ -274,7 +297,13 @@ export const chatRouter = createTRPCRouter({
           userId: true,
           role: true,
           user: {
-            select: { id: true, name: true, username: true, image: true, role: true },
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              image: true,
+              role: true,
+            },
           },
         },
         orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
@@ -323,7 +352,10 @@ export const chatRouter = createTRPCRouter({
         nextCursor = messages.pop()!.id;
       }
 
-      return { messages: messages.reverse().map(hideDeleted), nextCursor };
+      return {
+        messages: messages.reverse().map(hideDeleted(userId)),
+        nextCursor,
+      };
     }),
 
   // Poll for new messages since a timestamp
@@ -350,7 +382,9 @@ export const chatRouter = createTRPCRouter({
         take: MAX_NEW_MESSAGES,
         include: {
           sender: { select: SENDER },
-          reactions: { include: { user: { select: { id: true, name: true } } } },
+          reactions: {
+            include: { user: { select: { id: true, name: true } } },
+          },
           replyTo: {
             include: {
               sender: { select: SENDER },
@@ -358,7 +392,7 @@ export const chatRouter = createTRPCRouter({
           },
         },
       });
-      return messages.reverse().map(hideDeleted);
+      return messages.reverse().map(hideDeleted(userId));
     }),
 
   // Send a message
@@ -435,7 +469,7 @@ export const chatRouter = createTRPCRouter({
         });
       } catch (error) {
         if (!id || !isUniqueViolation(error)) throw error;
-        return hideDeleted(
+        return hideDeleted(userId)(
           await ctx.db.message.findUniqueOrThrow({ where: { id }, include }),
         );
       }
@@ -452,7 +486,7 @@ export const chatRouter = createTRPCRouter({
         { key: message.id },
       );
 
-      return hideDeleted(message);
+      return hideDeleted(userId)(message);
     }),
 
   // Delete own message (soft)
@@ -460,7 +494,9 @@ export const chatRouter = createTRPCRouter({
     .input(z.object({ messageId: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const msg = await ctx.db.message.findUnique({ where: { id: input.messageId } });
+      const msg = await ctx.db.message.findUnique({
+        where: { id: input.messageId },
+      });
       if (!msg) throw new TRPCError({ code: "NOT_FOUND" });
 
       const member = await ctx.db.groupMember.findUnique({
@@ -487,7 +523,9 @@ export const chatRouter = createTRPCRouter({
                 causedById: msg.senderId,
                 customLink: `/community?g=${msg.groupId}`,
                 createdAt: { gte: msg.createdAt, lte: legacyWindowEnd },
-                message: { endsWith: notificationPreview(msg.type, msg.content) },
+                message: {
+                  endsWith: notificationPreview(msg.type, msg.content),
+                },
               },
             ],
           },
@@ -536,7 +574,11 @@ export const chatRouter = createTRPCRouter({
         where: { groupId: input.groupId, isPinned: true, deletedAt: null },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: MAX_PINNED_MESSAGES,
-        include: { sender: { select: { id: true, name: true, username: true, image: true } } },
+        include: {
+          sender: {
+            select: { id: true, name: true, username: true, image: true },
+          },
+        },
       });
     }),
 
@@ -573,7 +615,13 @@ export const chatRouter = createTRPCRouter({
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
       const existing = await ctx.db.messageReaction.findUnique({
-        where: { messageId_userId_emoji: { messageId: input.messageId, userId, emoji: input.emoji } },
+        where: {
+          messageId_userId_emoji: {
+            messageId: input.messageId,
+            userId,
+            emoji: input.emoji,
+          },
+        },
       });
       if (existing) {
         await ctx.db.messageReaction.delete({ where: { id: existing.id } });
@@ -611,7 +659,9 @@ export const chatRouter = createTRPCRouter({
 
   // Get group info. `compact` leaves the members to `getMembers`, except in a DM.
   getGroupInfo: protectedProcedure
-    .input(z.object({ groupId: z.string(), compact: z.boolean().default(false) }))
+    .input(
+      z.object({ groupId: z.string(), compact: z.boolean().default(false) }),
+    )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
@@ -624,7 +674,9 @@ export const chatRouter = createTRPCRouter({
           where: { id: input.groupId },
           include: {
             course: { select: { id: true, title: true, image: true } },
-            createdBy: { select: { id: true, name: true, username: true, image: true } },
+            createdBy: {
+              select: { id: true, name: true, username: true, image: true },
+            },
           },
         }),
         ctx.db.groupMember.findMany({
@@ -633,12 +685,22 @@ export const chatRouter = createTRPCRouter({
             ...(input.compact ? { group: { type: "DIRECT" } } : {}),
           },
           include: {
-            user: { select: { id: true, name: true, username: true, image: true, role: true } },
+            user: {
+              select: {
+                id: true,
+                name: true,
+                username: true,
+                image: true,
+                role: true,
+              },
+            },
           },
         }),
         ctx.db.groupMember.count({ where: { groupId: input.groupId } }),
       ]);
-      return group && { ...group, members, memberCount, memberRole: member.role };
+      return (
+        group && { ...group, members, memberCount, memberRole: member.role }
+      );
     }),
 
   // Create a custom group
@@ -653,7 +715,9 @@ export const chatRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const allMemberIds = Array.from(new Set([userId, ...input.memberUserIds]));
+      const allMemberIds = Array.from(
+        new Set([userId, ...input.memberUserIds]),
+      );
 
       await requireUsersInOrganization(ctx, input.memberUserIds);
 
@@ -696,12 +760,16 @@ export const chatRouter = createTRPCRouter({
       const member = await ctx.db.groupMember.findUnique({
         where: inChat(input.groupId, userId),
       });
-      if (!member || member.role !== "ADMIN") throw new TRPCError({ code: "FORBIDDEN" });
+      if (!member || member.role !== "ADMIN")
+        throw new TRPCError({ code: "FORBIDDEN" });
 
       await requireUsersInOrganization(ctx, input.userIds);
 
       await ctx.db.groupMember.createMany({
-        data: input.userIds.map((uid) => ({ groupId: input.groupId, userId: uid })),
+        data: input.userIds.map((uid) => ({
+          groupId: input.groupId,
+          userId: uid,
+        })),
         skipDuplicates: true,
       });
 
@@ -749,7 +817,8 @@ export const chatRouter = createTRPCRouter({
     .input(z.object({ targetUserId: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      if (userId === input.targetUserId) throw new TRPCError({ code: "BAD_REQUEST" });
+      if (userId === input.targetUserId)
+        throw new TRPCError({ code: "BAD_REQUEST" });
 
       // Before the existing-DM lookup, so a DM created across tenants before
       // this check existed cannot still be reopened.
@@ -762,7 +831,11 @@ export const chatRouter = createTRPCRouter({
           AND: [
             { members: { some: { userId } } },
             { members: { some: { userId: input.targetUserId } } },
-            { members: { every: { userId: { in: [userId, input.targetUserId] } } } },
+            {
+              members: {
+                every: { userId: { in: [userId, input.targetUserId] } },
+              },
+            },
           ],
         },
       });
@@ -788,7 +861,9 @@ export const chatRouter = createTRPCRouter({
 
   // Search org users to add to group
   searchUsers: protectedProcedure
-    .input(z.object({ query: z.string(), excludeGroupId: z.string().optional() }))
+    .input(
+      z.object({ query: z.string(), excludeGroupId: z.string().optional() }),
+    )
     .query(async ({ ctx, input }) => {
       const user = ctx.session.user;
       const hasQuery = input.query && input.query.length >= 2;
@@ -805,7 +880,13 @@ export const chatRouter = createTRPCRouter({
             ],
           }),
         },
-        select: { id: true, name: true, username: true, image: true, role: true },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          image: true,
+          role: true,
+        },
         orderBy: { name: "asc" },
         take: hasQuery ? 15 : 50,
       });
@@ -827,28 +908,37 @@ export const chatRouter = createTRPCRouter({
 
   // Update group name/description (admin only, CUSTOM groups only)
   updateGroup: protectedProcedure
-    .input(z.object({
-      groupId: z.string(),
-      name: z.string().min(1).max(100).optional(),
-      description: z.string().max(300).optional(),
-    }))
+    .input(
+      z.object({
+        groupId: z.string(),
+        name: z.string().min(1).max(100).optional(),
+        description: z.string().max(300).optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
         where: inChat(input.groupId, userId),
       });
-      if (!member || member.role !== "ADMIN") throw new TRPCError({ code: "FORBIDDEN" });
+      if (!member || member.role !== "ADMIN")
+        throw new TRPCError({ code: "FORBIDDEN" });
       const group = await ctx.db.chatGroup.findUnique({
         where: { id: input.groupId },
         select: { type: true },
       });
-      if (!group || group.type !== "CUSTOM") throw new TRPCError({ code: "FORBIDDEN", message: "Can only edit custom groups" });
+      if (!group || group.type !== "CUSTOM")
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Can only edit custom groups",
+        });
 
       return ctx.db.chatGroup.update({
         where: { id: input.groupId },
         data: {
           ...(input.name !== undefined && { name: input.name }),
-          ...(input.description !== undefined && { description: input.description }),
+          ...(input.description !== undefined && {
+            description: input.description,
+          }),
         },
       });
     }),
@@ -886,8 +976,16 @@ export const chatRouter = createTRPCRouter({
         select: { type: true },
       });
       if (!group) throw new TRPCError({ code: "NOT_FOUND" });
-      if (group.type === "COURSE") throw new TRPCError({ code: "FORBIDDEN", message: "Cannot leave course groups" });
-      if (group.type === "DIRECT") throw new TRPCError({ code: "FORBIDDEN", message: "Cannot leave DM conversations" });
+      if (group.type === "COURSE")
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Cannot leave course groups",
+        });
+      if (group.type === "DIRECT")
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Cannot leave DM conversations",
+        });
 
       await ctx.db.groupMember.delete({
         where: inChat(input.groupId, userId),
@@ -900,19 +998,30 @@ export const chatRouter = createTRPCRouter({
     .input(z.object({ groupId: z.string(), targetUserId: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      if (userId === input.targetUserId) throw new TRPCError({ code: "BAD_REQUEST", message: "Use leaveGroup to leave" });
+      if (userId === input.targetUserId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Use leaveGroup to leave",
+        });
 
       const [group, requester] = await Promise.all([
-        ctx.db.chatGroup.findUnique({ where: { id: input.groupId }, select: { type: true } }),
+        ctx.db.chatGroup.findUnique({
+          where: { id: input.groupId },
+          select: { type: true },
+        }),
         ctx.db.groupMember.findUnique({ where: inChat(input.groupId, userId) }),
       ]);
 
       if (!group) throw new TRPCError({ code: "NOT_FOUND" });
       if (group.type !== "CUSTOM") throw new TRPCError({ code: "FORBIDDEN" });
-      if (!requester || requester.role !== "ADMIN") throw new TRPCError({ code: "FORBIDDEN" });
+      if (!requester || requester.role !== "ADMIN")
+        throw new TRPCError({ code: "FORBIDDEN" });
 
       const [targetUser] = await Promise.all([
-        ctx.db.user.findUnique({ where: { id: input.targetUserId }, select: { name: true } }),
+        ctx.db.user.findUnique({
+          where: { id: input.targetUserId },
+          select: { name: true },
+        }),
         ctx.db.groupMember.delete({
           where: inChat(input.groupId, input.targetUserId),
         }),
@@ -931,5 +1040,4 @@ export const chatRouter = createTRPCRouter({
       }
       return { removed: true };
     }),
-
 });
