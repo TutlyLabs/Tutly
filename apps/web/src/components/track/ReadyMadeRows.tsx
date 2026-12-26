@@ -8,7 +8,7 @@ import { Row, RowMark, Rows } from "@tutly/ui/row";
 import type { ReadyMade } from "@tutly/utils/planner";
 import { READY_MADE } from "@tutly/utils/planner";
 
-import { iconOf } from "./icons";
+import { trackerIcon } from "./icons";
 import { countWords } from "./words";
 
 const NUMBERS = { minutes: "minutes a day" } as Record<string, string>;
@@ -40,30 +40,23 @@ export function ReadyMadeRows({ most }: { most?: number }) {
     <div className="max-lg:[&>ul+ul]:border-line grid gap-x-10 lg:grid-cols-2 max-lg:[&>ul+ul]:border-t">
       {[list.slice(0, half), list.slice(half)].map((column, index) => (
         <Rows key={index}>
-          {column.map((made) => {
-            const Icon = iconOf(made.icon);
-            return (
-              <Row
-                key={made.key}
-                lead={
-                  <RowMark>
-                    <Icon aria-hidden />
-                  </RowMark>
-                }
-                title={made.title}
-                facts={factsOf(made)}
+          {column.map((made) => (
+            <Row
+              key={made.key}
+              lead={<RowMark>{trackerIcon(made.icon)}</RowMark>}
+              title={made.title}
+              facts={factsOf(made)}
+            >
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`Use ${made.title}`}
+                onClick={() => use(made)}
               >
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={`Use ${made.title}`}
-                  onClick={() => use(made)}
-                >
-                  Use this
-                </Button>
-              </Row>
-            );
-          })}
+                Use this
+              </Button>
+            </Row>
+          ))}
         </Rows>
       ))}
     </div>

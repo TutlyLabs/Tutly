@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
@@ -43,7 +44,9 @@ const ICONS: Record<string, LucideIcon> = {
   target: Target,
 };
 
-export const iconOf = (name: string): LucideIcon => ICONS[name] ?? Target;
+/** The stored name of an icon as a picture. */
+export const trackerIcon = (name: string, className?: string) =>
+  createElement(ICONS[name] ?? Target, { className, "aria-hidden": true });
 
 /** The first word that fits decides. */
 const WORDS: [RegExp, string][] = [

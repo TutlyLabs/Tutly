@@ -148,7 +148,7 @@ describe("a tracker of a student", () => {
       await page.getByRole("button", { name: "A list to finish" }).click();
       await page.getByLabel("Name").fill(list.title);
       await page.getByLabel("The list").fill(SYLLABUS);
-      await page.getByRole("button", { name: "Start" }).click();
+      await page.getByRole("button", { name: "Start", exact: true }).click();
 
       await page.getByRole("checkbox", { name: "Process states" }).click();
       await page
@@ -159,7 +159,7 @@ describe("a tracker of a student", () => {
         .poll(() => trackersOf(room.student), { timeout: 20_000 })
         .toEqual([{ ...list, perDay: 1, ticks: 1 }]);
 
-      await page.getByRole("button", { name: "Share" }).click();
+      await page.getByRole("button", { name: "Share", exact: true }).click();
       const address = page.getByRole("dialog").getByText("/t/operating-");
       link = (await address.innerText()).replace(/^.*?\//, "/");
       expect(link).toMatch(/^\/t\/operating-systems-\w{7}$/);

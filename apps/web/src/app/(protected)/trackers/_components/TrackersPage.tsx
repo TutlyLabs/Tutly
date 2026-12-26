@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Lock, Plus } from "lucide-react";
 
 import { OfflineNote } from "@/components/plan/Notes";
-import { iconOf } from "@/components/track/icons";
+import { trackerIcon } from "@/components/track/icons";
 import { KindCards } from "@/components/track/KindCards";
 import { ReadyMadeRows } from "@/components/track/ReadyMadeRows";
 import { SevenDays } from "@/components/track/Squares";
@@ -135,7 +135,6 @@ function TrackerRow({
   const { id, title, icon, kind, items } = tracker;
   const isList = kind === "LIST";
   const hasEnded = isEnded(tracked);
-  const Icon = iconOf(icon);
   const activeDays = Array.from({ length: LAST_DAYS }, (_, index) =>
     addDays(today, -index),
   ).filter((day) => tracked.days.has(day)).length;
@@ -143,11 +142,7 @@ function TrackerRow({
   return (
     <Row
       className="max-md:grid max-md:grid-cols-[2.5rem_minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1"
-      lead={
-        <RowMark>
-          <Icon aria-hidden />
-        </RowMark>
-      }
+      lead={<RowMark>{trackerIcon(icon)}</RowMark>}
       title={
         <Link
           href={trackerHref(id)}
