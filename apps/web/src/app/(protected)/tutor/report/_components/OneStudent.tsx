@@ -106,12 +106,14 @@ function Work({ student: { assignments, person } }: { student: Student }) {
                 handedInAt ? (
                   <Link
                     href={`/assignments/evaluate?${new URLSearchParams({ id: item.id, username: person.username }).toString()}`}
-                    className="underline-offset-4 hover:underline"
+                    className="line-clamp-2 whitespace-normal underline-offset-4 hover:underline"
                   >
                     {item.title}
                   </Link>
                 ) : (
-                  item.title
+                  <span className="line-clamp-2 whitespace-normal">
+                    {item.title}
+                  </span>
                 )
               }
               facts={[
@@ -140,6 +142,9 @@ function Work({ student: { assignments, person } }: { student: Student }) {
     </Section>
   );
 }
+
+const recordingWords = (opened: boolean) =>
+  opened ? "Opened the recording" : "Recording not opened";
 
 function Missed({
   courseId,
@@ -173,18 +178,21 @@ function Missed({
               >
                 <ClassMark number={number} />
                 <span className="min-w-0 flex-1">
-                  <span className="text-item block truncate underline-offset-4 group-hover:underline">
+                  <span className="text-item line-clamp-2 underline-offset-4 group-hover:underline">
                     {classTitle(title)}
                   </span>
-                  <span className="text-muted-foreground text-small block">
+                  <Parts className="text-muted-foreground text-small">
                     {capital(dayName(heldAt))}
-                  </span>
+                    {openedRecording !== null && (
+                      <span className="md:hidden">
+                        {recordingWords(openedRecording)}
+                      </span>
+                    )}
+                  </Parts>
                 </span>
                 {openedRecording !== null && (
-                  <span className="text-muted-foreground text-small text-right">
-                    {openedRecording
-                      ? "Opened the recording"
-                      : "Recording not opened"}
+                  <span className="text-muted-foreground text-small text-right max-md:hidden">
+                    {recordingWords(openedRecording)}
                   </span>
                 )}
                 <ChevronRight

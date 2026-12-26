@@ -72,7 +72,7 @@ export function ReportsPage({
             { name: "students", label: canManage ? "Students" : "Your group" },
           ]}
         />
-        <div className="flex min-w-0 gap-2 max-md:w-full max-md:*:flex-1">
+        <div className="flex min-w-0 flex-wrap gap-2 max-md:w-full max-md:*:flex-1">
           <CourseMenu
             courses={courses}
             courseId={course.id}
@@ -80,7 +80,7 @@ export function ReportsPage({
           />
           <DownloadMenu course={course} />
           {canManage && tab === "overview" && (
-            <Button asChild size="sm" className="max-md:hidden">
+            <Button asChild size="sm" className="max-md:basis-full">
               <Link href="/tutor/glimpse">
                 <Send />
                 Message to mentors

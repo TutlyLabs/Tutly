@@ -97,8 +97,8 @@ function Attendance({ classes }: { classes: Report["classes"] }) {
     `${nameOf(item)}, ${dayName(item.heldAt)}: ${
       item.present === null ? "no report" : `${item.present}% there`
     }`;
-  // Every fifth number fits, also on a phone.
-  const step = Math.max(1, Math.ceil(classes.length / 10));
+  // About ten numbers fit, also on a phone.
+  const step = [1, 2, 5, 10, 20].find((n) => classes.length / n <= 11) ?? 50;
   const shown = pointed === undefined ? undefined : classes[pointed];
   return (
     <Section
@@ -114,7 +114,7 @@ function Attendance({ classes }: { classes: Report["classes"] }) {
         )
       }
     >
-      <div aria-hidden className="flex gap-2.5">
+      <div aria-hidden className="mt-4 flex gap-2.5">
         <div className="text-muted-foreground text-micro relative h-44 w-8 shrink-0">
           {[100, 50, 0].map((value) => (
             <span
@@ -158,7 +158,8 @@ function Attendance({ classes }: { classes: Report["classes"] }) {
             {classes.map(({ id, number }, index) => (
               <span key={id} className="max-w-9 min-w-0 flex-1 text-center">
                 <span className="relative left-1/2 inline-block -translate-x-1/2 whitespace-nowrap">
-                  {index % step === 0 && (number ?? index + 1)}
+                  {(index === 0 || (index + 1) % step === 0) &&
+                    (number ?? index + 1)}
                 </span>
               </span>
             ))}
