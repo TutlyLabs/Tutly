@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { RULES } from "./plainTokens";
+import { colourLikeThePhone, RULES } from "./plainTokens";
 
 /** The first rule that fits at the start, as the editor looks for one. */
 function first(code: string) {
@@ -30,4 +30,23 @@ it("leaves the rest to the editor", () => {
   for (const code of ["< b", "count + 1", "truely", "=> x", "const a"])
     expect(first(code)).toBeNull();
   expect(first("if (a)")![1]).toContain("@keywords");
+});
+
+it("takes the place of the editor's own colours before it draws", async () => {
+  const factories: Record<string, any> = {};
+  const loader = () =>
+    Promise.resolve({ language: { tokenizer: { common: ["theirs"] } } });
+  colourLikeThePhone({
+    languages: {
+      getLanguages: () => [
+        { id: "javascript", loader },
+        { id: "css", loader },
+      ],
+      registerTokensProviderFactory: (id: string, factory: unknown) =>
+        (factories[id] = factory),
+    },
+  });
+  expect(Object.keys(factories)).toEqual(["javascript"]);
+  const { tokenizer } = await factories.javascript.create();
+  expect(tokenizer.common).toEqual([...RULES, "theirs"]);
 });

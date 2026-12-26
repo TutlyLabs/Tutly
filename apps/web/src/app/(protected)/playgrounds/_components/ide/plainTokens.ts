@@ -39,11 +39,12 @@ export function colourLikeThePhone(monaco: any) {
   isDone = true;
   for (const { id, loader } of monaco.languages.getLanguages()) {
     if (!loader || !["javascript", "typescript"].includes(id)) continue;
-    void loader()
-      .then(({ language }: { language: Language }) =>
-        monaco.languages.setMonarchTokensProvider(id, withTags(language)),
-      )
-      // Without it the colours are the usual ones.
-      .catch(() => undefined);
+    // In place of the editor's own, which would otherwise arrive later and win.
+    monaco.languages.registerTokensProviderFactory(id, {
+      create: () =>
+        loader().then(({ language }: { language: Language }) =>
+          withTags(language),
+        ),
+    });
   }
 }
