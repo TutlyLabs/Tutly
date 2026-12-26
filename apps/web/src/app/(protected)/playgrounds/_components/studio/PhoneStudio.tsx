@@ -104,7 +104,10 @@ export default function PhoneStudio({
           </div>
         )}
         <div className={at("code")}>
-          <Writing restrictFiles={restrictFiles} />
+          <Writing
+            restrictFiles={restrictFiles}
+            isPage={template === "static"}
+          />
         </div>
         <div className={at("result")}>
           <Result
@@ -170,6 +173,7 @@ function Switch({
 /** Where a page begins, for somebody who opens it. */
 const FIRST = [
   "/index.html",
+  "/styles.css",
   "/src/App.tsx",
   "/src/App.jsx",
   "/src/App.js",
@@ -193,11 +197,20 @@ function inOrder(paths: string[]): string[] {
   return [...paths].sort((a, b) => rank(a) - rank(b));
 }
 
-function Writing({ restrictFiles }: { restrictFiles: boolean }) {
+function Writing({
+  restrictFiles,
+  isPage,
+}: {
+  restrictFiles: boolean;
+  /** Without packages, so nobody needs the list of them. */
+  isPage: boolean;
+}) {
   const files = useFiles({ respectVisibleFiles: restrictFiles });
   const scope = useContext(EditableScopeContext);
   const editor = useRef<TouchEditorHandle>(null);
-  const paths = inOrder(files.paths);
+  const paths = inOrder(files.paths).filter(
+    (path) => !(isPage && path === "/package.json"),
+  );
   const [chosen, setChosen] = useState<string | null>(null);
   const start = files.visibleFilesFromProps?.length ? files.activeFile : null;
   const path =
