@@ -311,7 +311,7 @@ export function activeLink(
 }
 
 const OUTSIDE_THE_MENU: Record<string, string> = {
-  "/change-password": "Password",
+  "/sessions": "Sign-in",
   "/vscode": "Editor",
 };
 

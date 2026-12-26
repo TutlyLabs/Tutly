@@ -7,7 +7,10 @@ import { hashPassword, verifyPassword } from "@tutly/auth/password";
 import { createLogger } from "@tutly/logger";
 
 import type { AuthedSessionContext } from "../trpc";
-import { requireCourseReadAccess } from "../lib/authorization";
+import {
+  requireCourseReadAccess,
+  requireOwnSession,
+} from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
 import {
   assertCanManageAccount,
@@ -733,6 +736,7 @@ export const usersRouter = createTRPCRouter({
   }),
 
   deleteOtherSessions: protectedProcedure.mutation(async ({ ctx }) => {
+    requireOwnSession(ctx);
     await endOtherSessions(ctx);
   }),
 
@@ -743,7 +747,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const currentUser = ctx.session.user;
+      const currentUser = requireOwnSession(ctx);
 
       const session = await ctx.db.session.findFirst({
         where: {
