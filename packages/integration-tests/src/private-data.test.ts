@@ -1,3 +1,4 @@
+import * as trpcRoute from "@/app/api/trpc/[trpc]/route";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "@tutly/db";
@@ -88,33 +89,70 @@ describe("sessions", () => {
 });
 
 describe("connected accounts", () => {
-  it("are listed without what signs in there", async () => {
-    const secrets = {
-      accessToken: `access-${uid()}`,
-      refreshToken: `refresh-${uid()}`,
-      idToken: `id-${uid()}`,
-      password: `hash-${uid()}`,
-    };
-    const services = ["github", "google", "zoom", "gemini", "codesandbox"];
+  const services = ["github", "google", "zoom", "gemini", "codesandbox"];
+  const stored = {
+    accessToken: `access-${uid()}`,
+    refreshToken: `refresh-${uid()}`,
+    idToken: `id-${uid()}`,
+    password: `hash-${uid()}`,
+  };
+
+  beforeAll(async () => {
     await db.account.createMany({
       data: services.map((providerId) => ({
         providerId,
         accountId: uid(),
         userId: room.classmate.id,
-        ...secrets,
+        ...stored,
       })),
     });
+    await setPassword(room.instructor, PASSWORD);
+  });
 
+  it("are listed with the end of a typed key and nothing else that is stored", async () => {
     const accounts = await classmate.oauth.getAccounts();
     expect(Object.values(accounts).map((one) => one?.providerId)).toEqual(
       expect.arrayContaining(services),
     );
     const listed = JSON.stringify(accounts);
-    for (const secret of Object.values(secrets))
-      expect(listed).not.toContain(secret);
-    // Of a key that was typed in, enough stays to recognise it.
-    expect(accounts.gemini?.accessToken).toMatch(/^access-\*+.{3}$/);
-    expect(accounts.google?.accessToken).toBeNull();
+    for (const value of Object.values(stored))
+      expect(listed).not.toContain(value);
+
+    const end = `${"*".repeat(25)}${stored.accessToken.slice(-3)}`;
+    for (const { providerId, ...account } of Object.values(accounts).flatMap(
+      (one) => one ?? [],
+    ))
+      expect(account, providerId).toMatchObject({
+        accessToken: ["gemini", "codesandbox"].includes(providerId)
+          ? end
+          : null,
+        refreshToken: null,
+        idToken: null,
+        password: null,
+      });
+  });
+
+  it("are the same for staff viewing as the person, and never kept on the way", async () => {
+    const browser = new Browser();
+    await browser.signIn(room.instructor.username, PASSWORD);
+    const { ok } = await browser.auth("/admin/impersonate-user", {
+      userId: room.classmate.id,
+    });
+    expect(ok).toBe(true);
+
+    const response = await browser.call(
+      trpcRoute,
+      "/api/trpc/oauth.getAccounts",
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const answer = await response.text();
+    for (const path of ["/get-access-token", "/refresh-token"])
+      expect((await browser.auth(path, { providerId: "google" })).status).toBe(
+        404,
+      );
+    for (const service of services) expect(answer).toContain(service);
+    for (const value of Object.values(stored))
+      expect(answer).not.toContain(value);
   });
 });
 

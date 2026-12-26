@@ -5,7 +5,7 @@ import { db } from "@tutly/db";
 
 function maskToken(token: string | null | undefined): string | null {
   if (!token) return null;
-  if (token.length > 6) return token.slice(0, 7) + "*".repeat(25) + token.slice(-3);
+  if (token.length > 6) return "*".repeat(25) + token.slice(-3);
   return "*".repeat(token.length);
 }
 
