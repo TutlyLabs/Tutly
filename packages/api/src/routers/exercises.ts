@@ -284,8 +284,8 @@ export const exercisesRouter = createTRPCRouter({
   similar: protectedProcedure
     .input(byId)
     .query(async ({ ctx, input: { id } }) => {
-      const { scope } = await openResults(ctx, id);
-      return readSimilar(ctx.db, await loadExercise(ctx.db, id), scope);
+      const access = await openResults(ctx, id);
+      return readSimilar(ctx.db, await loadExercise(ctx.db, id), access);
     }),
 
   /** Everything one student has handed in, and every test with its input. */
@@ -362,6 +362,7 @@ export const exercisesRouter = createTRPCRouter({
         await requireAssignmentManageAccess(ctx, input.id);
         await loadExercise(ctx.db, input.id);
       }
+      if (input.copyOf) await requireAssignmentManageAccess(ctx, input.copyOf);
       const saved = await ctx.db.$transaction(
         (tx) =>
           saveExercise(tx, {

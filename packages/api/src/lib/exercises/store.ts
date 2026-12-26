@@ -11,7 +11,7 @@ import type {
 import type { Transaction } from "../idempotency";
 import type { Recheck } from "./recheck";
 import { exerciseSchema, storedTestSchema } from "../../schemas/exercise";
-import { changesResults, readRecheck } from "./recheck";
+import { changesResults, originOf, readRecheck } from "./recheck";
 import { HAND_IN } from "./results";
 
 type Reader = Pick<Db, "attachment"> | Transaction;
@@ -72,6 +72,8 @@ export async function loadExercise(db: Reader, id: string) {
   return {
     ...about,
     maxAttempts: maxSubmissions,
+    /** What it was copied from first, or itself. */
+    originId: originOf(workspaceConfig?.exercise, id),
     isOnlyPractice: attachmentType === "PRACTICE",
     exercise: exercise.data,
     tests,
@@ -129,6 +131,7 @@ export async function saveExercise(
     maxAttempts,
     detailsJson,
     isOnlyPractice,
+    copyOf,
     ...about
   }: SaveExercise,
 ) {
@@ -145,13 +148,15 @@ export async function saveExercise(
     ...exercise,
     isPractice: exercise.isPractice || isOnlyPractice,
   };
-  const recheck = id
-    ? await recheckAfter(tx, id, { exercise, tests, isOnlyPractice })
+  const before = id ? await loadExercise(tx, id) : null;
+  const recheck = before
+    ? await recheckAfter(tx, before, { exercise, tests, isOnlyPractice })
     : null;
+  const source = copyOf && !before ? await loadExercise(tx, copyOf) : before;
   const saved = id
     ? await tx.attachment.update({ where: { id }, data })
     : await tx.attachment.create({ data });
-  await writeConfig(tx, saved.id, stored, recheck);
+  await writeConfig(tx, saved.id, stored, source?.originId, recheck);
   await saveTests(tx, saved.id, tests);
   return saved;
 }
@@ -159,14 +164,13 @@ export async function saveExercise(
 /** Older hand-ins keep their points until somebody runs them again. */
 async function recheckAfter(
   tx: Transaction,
-  id: string,
+  before: LoadedExercise,
   changed: Pick<SaveExercise, "exercise" | "tests" | "isOnlyPractice">,
 ): Promise<Recheck> {
-  const [before, recheck, handIns] = await Promise.all([
-    loadExercise(tx, id),
-    readRecheck(tx, id),
+  const [recheck, handIns] = await Promise.all([
+    readRecheck(tx, before.id),
     tx.submissionTestRun.count({
-      where: { assignmentId: id, trigger: HAND_IN },
+      where: { assignmentId: before.id, trigger: HAND_IN },
     }),
   ]);
   if (handIns > 0 && changed.isOnlyPractice && !before.isOnlyPractice)
@@ -184,10 +188,12 @@ function writeConfig(
   tx: Transaction,
   assignmentId: string,
   exercise: Exercise,
+  originId: string = assignmentId,
   recheck: Recheck | null = null,
 ) {
   const stored = {
     ...exercise,
+    originId,
     testsChangedAt: recheck?.testsChangedAt?.toISOString() ?? null,
     runAgainAt: recheck?.runAgainAt?.toISOString() ?? null,
   };
@@ -205,7 +211,7 @@ export async function copyExercise(
   /** Where the copy belongs. */
   target: Partial<Prisma.AttachmentUncheckedCreateInput>,
 ): Promise<{ id: string }> {
-  const { tests, exercise, maxAttempts, isOnlyPractice, ...about } =
+  const { tests, exercise, maxAttempts, isOnlyPractice, originId, ...about } =
     await loadExercise(tx, exerciseId);
   const copy = await tx.attachment.create({
     data: {
@@ -222,7 +228,7 @@ export async function copyExercise(
     },
     select: { id: true },
   });
-  await writeConfig(tx, copy.id, exercise);
+  await writeConfig(tx, copy.id, exercise, originId);
   await tx.assignmentTestCase.createMany({
     data: tests.map((test, position) => ({
       ...rowOf(test, position),

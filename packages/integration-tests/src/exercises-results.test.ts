@@ -8,7 +8,12 @@ import { db } from "@tutly/db";
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
 import { check, post } from "./harness/exercises";
-import { createClassroom } from "./harness/factories";
+import {
+  createClassroom,
+  createCourse,
+  createUser,
+  enroll,
+} from "./harness/factories";
 import { as } from "./harness/session";
 
 let room: Classroom;
@@ -66,6 +71,23 @@ const pointsOf = async (id: string) =>
       select: { score: true, maxScore: true, testRunId: true },
     })
   )[0];
+
+/** The same steps, with names of their own. */
+const solve = (total: string, value: string) => `
+def largest_gap(values):
+    ${total} = 0
+    for index in range(1, len(values)):
+        ${value} = abs(values[index] - values[index - 1])
+        if ${value} > ${total} and ${value} % 2 == 0:
+            ${total} = ${value}
+    return ${total}
+
+count = int(input())
+rows = [int(part) for part in input().split()]
+print(largest_gap(rows[:count]))
+`;
+
+const PASSED: RunOutcome[] = ["PASSED", "PASSED", "PASSED"];
 
 describe("how it went", () => {
   it("shows everybody with their best hand-in, and what most fail at", async () => {
@@ -192,22 +214,8 @@ describe("how it went", () => {
 
   it("finds two that are nearly the same", async () => {
     const id = await save();
-    const solve = (total: string, value: string) => `
-def largest_gap(values):
-    ${total} = 0
-    for index in range(1, len(values)):
-        ${value} = abs(values[index] - values[index - 1])
-        if ${value} > ${total} and ${value} % 2 == 0:
-            ${total} = ${value}
-    return ${total}
-
-count = int(input())
-rows = [int(part) for part in input().split()]
-print(largest_gap(rows[:count]))
-`;
-    const passed: RunOutcome[] = ["PASSED", "PASSED", "PASSED"];
-    await handIn(student, id, passed, solve("best", "gap"));
-    await handIn(classmate, id, passed, solve("most", "step"));
+    await handIn(student, id, PASSED, solve("best", "gap"));
+    await handIn(classmate, id, PASSED, solve("most", "step"));
     expect(await instructor.exercises.similar({ id })).toMatchObject([
       {
         language: "python",
@@ -218,6 +226,67 @@ print(largest_gap(rows[:count]))
       },
     ]);
     expect(await mentor.exercises.similar({ id })).toEqual([]);
+  });
+});
+
+describe("the same exercise in an older batch", () => {
+  /** Another batch with one student, who hands in this code. */
+  const olderBatch = async (id: string, code: string) => {
+    const course = await createCourse(room.instructor, { title: "Batch 2025" });
+    const senior = await createUser(room.organization);
+    await enroll(senior, course);
+    const { copies } = await instructor.attachments.copyAssignments({
+      fromCourseId: room.course.id,
+      into: [{ courseId: course.id, assignments: [{ id, classId: null }] }],
+      idempotencyKey: `copy-into-the-older-batch-${course.id}`,
+    });
+    const copyId = copies[0]!.id;
+    await handIn(await as(senior), copyId, PASSED, code);
+    return { copyId, senior, course };
+  };
+
+  it("is compared as well, and says which batch it was", async () => {
+    const id = await save();
+    const { copyId, senior, course } = await olderBatch(
+      id,
+      solve("best", "gap"),
+    );
+    await handIn(student, id, PASSED, solve("most", "step"));
+    const [group, ...others] = await instructor.exercises.similar({ id });
+    expect(others).toEqual([]);
+    expect(
+      group!.students
+        .map(({ username, batch, exerciseId }) => [username, batch, exerciseId])
+        .sort(),
+    ).toEqual(
+      [
+        [room.student.username, null, id],
+        [senior.username, course.title, copyId],
+      ].sort(),
+    );
+    // It works from the copy as well, and a mentor only sees the own group.
+    expect(await instructor.exercises.similar({ id: copyId })).toHaveLength(1);
+    expect(await mentor.exercises.similar({ id })).toEqual([]);
+  });
+
+  it("only shows where somebody of this batch is in the group", async () => {
+    const id = await save();
+    await olderBatch(id, solve("best", "gap"));
+    await olderBatch(id, solve("top", "jump"));
+    await handIn(student, id, PASSED, "print(3)");
+    expect(await instructor.exercises.similar({ id })).toEqual([]);
+  });
+
+  it("is known when a new one began with it", async () => {
+    const id = await save();
+    const { copyId } = await olderBatch(id, solve("best", "gap"));
+    const again = await save({ copyOf: copyId });
+    await handIn(student, again, PASSED, solve("most", "step"));
+    expect(await instructor.exercises.similar({ id: again })).toHaveLength(1);
+    const stranger = await as((await createClassroom()).instructor);
+    await expect(
+      stranger.exercises.save(write({ copyOf: id })),
+    ).rejects.toThrow();
   });
 });
 
