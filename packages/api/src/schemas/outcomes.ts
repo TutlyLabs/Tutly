@@ -35,7 +35,8 @@ export const courseOutcomesSchema = z.object({
       number: count,
       /** Not everybody gets it. */
       isPicked: z.boolean(),
-      outcome: outcomeNumber.nullable(),
+      /** Mostly one. It counts for each of them. */
+      outcomes: z.array(outcomeNumber),
       answered: count,
       reached: count,
     }),

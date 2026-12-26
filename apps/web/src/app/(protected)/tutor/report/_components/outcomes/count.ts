@@ -18,7 +18,9 @@ export const testsOf = (questions: readonly Question[]) => [
 
 export function countOutcomes({ outcomes, questions, rules }: CourseOutcomes) {
   const rows = outcomes.map((outcome): OutcomeRow => {
-    const own = questions.filter((item) => item.outcome === outcome.number);
+    const own = questions.filter((item) =>
+      item.outcomes.includes(outcome.number),
+    );
     return {
       ...outcome,
       ...outcomeReach(own, rules),
@@ -41,7 +43,7 @@ export const hardestFirst = (questions: readonly Question[]) =>
 export const withoutOutcome = (questions: readonly Question[]) => [
   ...new Map(
     questions
-      .filter(({ outcome }) => outcome === null)
+      .filter(({ outcomes }) => outcomes.length === 0)
       .map((question) => [question.id, question]),
   ).values(),
 ];

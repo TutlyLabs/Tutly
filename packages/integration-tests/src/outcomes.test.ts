@@ -97,7 +97,7 @@ describe("the outcomes of a course", () => {
       test: { id: testId },
       number: 3,
       isPicked: false,
-      outcome: null,
+      outcomes: [],
     });
   });
 
@@ -108,16 +108,18 @@ describe("the outcomes of a course", () => {
     const [first, second] = before.questions.map(({ id }) => id);
     await db.question.update({
       where: { id: first },
-      data: { outcome: "CO2" },
+      data: { outcome: "CO2, CO3" },
     });
     const now = async () =>
-      (await teacher.get({ courseId })).questions.map(({ outcome }) => outcome);
-    expect(await now()).toEqual([2, null]);
+      (await teacher.get({ courseId })).questions.map(
+        ({ outcomes }) => outcomes,
+      );
+    expect(await now()).toEqual([[2, 3], []]);
     await Promise.all([
       teacher.setOutcome({ courseId, questionId: first!, outcome: null }),
       teacher.setOutcome({ courseId, questionId: second!, outcome: 3 }),
     ]);
-    expect(await now()).toEqual([null, 3]);
+    expect(await now()).toEqual([[], [3]]);
   });
 
   it("keep their number when others go, and lose their questions with them", async () => {
@@ -150,7 +152,7 @@ describe("the outcomes of a course", () => {
       { number: 2, text: "Care for wounds" },
       { number: 3, text: "Talk" },
     ]);
-    expect(after.questions.map(({ outcome }) => outcome)).toEqual([null, 2]);
+    expect(after.questions.map(({ outcomes }) => outcomes)).toEqual([[], [2]]);
   });
 
   it("leave out drafts, and need a question of this course", async () => {

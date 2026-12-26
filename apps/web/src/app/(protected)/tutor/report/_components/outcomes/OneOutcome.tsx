@@ -1,4 +1,3 @@
-import { ShareBar } from "@/components/teach/ShareBar";
 import { plural } from "@/lib/plural";
 import { EmptyPage } from "@tutly/ui/empty-page";
 import { Panel } from "@tutly/ui/panel";
@@ -59,12 +58,19 @@ export function OneOutcome({
                   </p>
                 </div>
                 {isCounted(question) ? (
-                  <ShareBar
-                    value={question.reached}
-                    max={question.answered}
-                    label={`Reached it: ${question.text}`}
-                    className="md:w-42"
-                  />
+                  <div className="md:w-42 md:shrink-0">
+                    <p className="text-muted-foreground mb-1.75 text-[0.84375rem] leading-tight">
+                      <b className="text-foreground text-[0.9375rem] font-semibold">
+                        {question.reached}
+                      </b>{" "}
+                      of {question.answered} reached it
+                    </p>
+                    <Progress
+                      value={question.reached}
+                      max={question.answered}
+                      label={`Reached it: ${question.text}`}
+                    />
+                  </div>
                 ) : (
                   <p className="text-muted-foreground text-small">
                     {plural(question.answered, "answer")}, not counted

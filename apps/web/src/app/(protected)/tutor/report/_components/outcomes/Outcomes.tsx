@@ -19,7 +19,7 @@ import { ReportSkeleton } from "../ReportSkeleton";
 import { countOutcomes, levelWords, testsOf, withoutOutcome } from "./count";
 import { FirstOutcomes } from "./FirstOutcomes";
 import { RulesDialog } from "./RulesDialog";
-import { saveOutcomes } from "./save-outcomes";
+import { ROUNDED, saveOutcomes } from "./save-outcomes";
 
 const GRID =
   "grid items-center gap-x-4 grid-cols-[1.6fr_1fr] md:grid-cols-[minmax(0,1fr)_10.5rem_4rem_1rem]";
@@ -204,7 +204,7 @@ function Rules({
     <Panel title="How it is counted">
       <p className="text-muted-foreground border-line border-b pb-3 text-[0.90625rem]">
         An answer counts from {rules.answer}% of its marks. An outcome is the
-        average of its questions.
+        average of its questions. {ROUNDED}
       </p>
       <div className="pt-1.5">
         <Facts

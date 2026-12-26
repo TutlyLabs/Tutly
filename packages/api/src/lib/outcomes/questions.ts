@@ -1,5 +1,5 @@
 import type { Db } from "@tutly/db";
-import { outcomeNumber } from "@tutly/utils/papers";
+import { outcomeNumbers } from "@tutly/utils/papers";
 
 import type { StoredOutcomes } from "../../schemas/outcomes";
 import type { Transaction } from "../idempotency";
@@ -27,7 +27,8 @@ export interface AskedInCourse {
   test: { id: string; title: string };
   number: number;
   isPicked: boolean;
-  outcome: number | null;
+  /** Mostly one. A paper can name several. */
+  outcomes: number[];
 }
 
 const firstLine = (text: string) =>
@@ -87,10 +88,10 @@ export async function askedInCourse(
           test,
           number,
           isPicked: pick < items.length,
-          outcome:
+          outcomes:
             chosen === undefined
-              ? outcomeNumber(asked.outcome, numbers)
-              : chosen,
+              ? outcomeNumbers(asked.outcome, numbers)
+              : [chosen ?? []].flat(),
         };
       }),
     );

@@ -34,7 +34,7 @@ export const saveOutcomes = (db: Db, { courseId, outcomes }: SaveOutcomes) =>
     const list = numberOutcomes(
       outcomes,
       now.list.map(({ number }) => number),
-      asked.every(({ outcome }) => outcome === null),
+      asked.every(({ outcomes: own }) => own.length === 0),
     );
     const left = new Set(list.map(({ number }) => number));
     return {

@@ -5,6 +5,10 @@ import { ENOUGH_ANSWERS, isCounted } from "@tutly/utils/papers";
 import type { CourseOutcomes } from "./count";
 import { countOutcomes, hardestFirst } from "./count";
 
+/** Also on the page. 69.6 is shown as 70 and is the level of 70. */
+export const ROUNDED =
+  "The average is rounded to a whole percent, and the level comes from that number.";
+
 type Cell = string | number | null;
 
 interface Sheet {
@@ -18,7 +22,9 @@ interface Sheet {
 export function sheetsOf(course: CourseOutcomes): Sheet[] {
   const { rows, average } = countOutcomes(course);
   const { answer, levels } = course.rules;
-  const loose = course.questions.filter(({ outcome }) => outcome === null);
+  const loose = course.questions.filter(
+    ({ outcomes }) => outcomes.length === 0,
+  );
   const behind = [
     ...rows.flatMap(({ number, questions }) =>
       hardestFirst(questions).map((question) => ({ number, question })),
@@ -87,6 +93,7 @@ export function sheetsOf(course: CourseOutcomes): Sheet[] {
         ["Answers a question needs to be counted", ENOUGH_ANSWERS],
         ["The share of a question is counted among those who answered it."],
         ["An outcome is the average of its questions, each with equal weight."],
+        [ROUNDED],
       ],
     },
   ];

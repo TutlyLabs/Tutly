@@ -5,7 +5,7 @@ import {
   areRules,
   averageLevel,
   numberOutcomes,
-  outcomeNumber,
+  outcomeNumbers,
   outcomeReach,
   outcomesFrom,
   questionReach,
@@ -98,18 +98,37 @@ describe("the settings", () => {
 });
 
 describe("the words of a teacher", () => {
-  it("finds the number of an outcome", () => {
-    const numbers = ["CO2", "2", "co 3", "Outcome 5", "CO6", "CO0", "x", null];
-    expect(numbers.map((text) => outcomeNumber(text, [2, 3, 5]))).toEqual([
-      2,
-      2,
-      3,
-      5,
-      null,
-      null,
-      null,
-      null,
-    ]);
+  it.each([
+    ["CO2", [2]],
+    ["2", [2]],
+    ["co 3", [3]],
+    ["CO-05", [5]],
+    ["Outcome 5", [5]],
+    ["Course outcome 5", [5]],
+    ["CO1, CO3", [1, 3]],
+    ["CO3 CO1", [1, 3]],
+    ["1/3 and 5", [1, 3, 5]],
+    ["CO1ANDCO3", [1, 3]],
+    ["CO1CO3", [1, 3]],
+    ["COURSEOUTCOME5", [5]],
+    ["CO2, CO2", [2]],
+  ])("finds every outcome in %j", (text, numbers) => {
+    expect(outcomeNumbers(text, [1, 2, 3, 5])).toEqual(numbers);
+  });
+
+  it.each([
+    "Unit 2 CO3",
+    "UNIT2CO3",
+    "CO1-CO3",
+    "CO1-3",
+    "CO1, CO9",
+    "1.2",
+    "CO",
+    "wound care",
+    "",
+    null,
+  ])("leaves %j for somebody to choose", (text) => {
+    expect(outcomeNumbers(text, [1, 2, 3, 5])).toEqual([]);
   });
 
   it("reads a pasted list", () => {

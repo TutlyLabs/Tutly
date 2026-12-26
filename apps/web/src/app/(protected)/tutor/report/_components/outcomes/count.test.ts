@@ -13,7 +13,7 @@ import { sheetsOf } from "./save-outcomes";
 
 const question = (
   id: string,
-  outcome: number | null,
+  outcome: number | number[] | null,
   reached: number,
   answered: number,
   title = "Mid-term 1",
@@ -23,7 +23,7 @@ const question = (
   test: { id: title, title },
   number: 1,
   isPicked: false,
-  outcome,
+  outcomes: outcome === null ? [] : [outcome].flat(),
   reached,
   answered,
 });
@@ -60,6 +60,13 @@ it("counts each outcome from its own questions", () => {
     { number: 4, percent: null, level: null, tests: [] },
   ]);
   expect(average).toBe(2);
+  // Named by the paper for two, so it counts for both.
+  const both = { ...course, questions: [question("f", [1, 3], 45, 60)] };
+  expect(countOutcomes(both).rows.map(({ percent }) => percent)).toEqual([
+    75,
+    75,
+    null,
+  ]);
   expect([2.25, 2, 5 / 3].map(levelWords)).toEqual(["2.25", "2", "1.67"]);
 });
 

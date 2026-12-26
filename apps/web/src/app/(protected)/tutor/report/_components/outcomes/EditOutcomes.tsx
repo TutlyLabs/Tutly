@@ -51,13 +51,15 @@ export function EditOutcomes({
   const numbered = numberOutcomes(
     lines,
     outcomes.map(({ number }) => number),
-    questions.every(({ outcome }) => outcome === null),
+    questions.every((question) => question.outcomes.length === 0),
   );
   const filled = lines.filter(({ text }) => text.trim());
   const problem = problemWith(lines.map(({ text }) => text.trim()));
   const left = new Set(filled.flatMap(({ number }) => number ?? []));
-  const owned = questions.filter(({ outcome }) => outcome !== null);
-  const losing = owned.filter(({ outcome }) => !left.has(outcome!)).length;
+  const owned = questions.filter((question) => question.outcomes.length > 0);
+  const losing = owned.filter((question) =>
+    question.outcomes.some((number) => !left.has(number)),
+  ).length;
 
   const change = (key: number, text: string) =>
     setLines(

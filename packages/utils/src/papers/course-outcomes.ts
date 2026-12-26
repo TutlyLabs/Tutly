@@ -92,13 +92,26 @@ export function averageLevel(levels: readonly (Level | null)[]) {
     : known.reduce<number>((sum, level) => sum + level, 0) / known.length;
 }
 
-/** "CO2", "2" and "outcome 2" are the number 2, if there is one. */
-export function outcomeNumber(
+const ONE_OUTCOME =
+  /^(?:(?:course\s*)?outcome|clo|co|lo)?[\s.:-]*0*(\d{1,3})$/i;
+/** An import takes the spaces out: "CO1ANDCO3". */
+const BETWEEN =
+  /\s*[,;/&+]\s*|(?<=\d)\s*and\s*|(?<=\d)\s*(?=(?:clo|co|lo)[\s.:-]*\d)/i;
+
+/**
+ * Which outcomes a question names: "CO2", "2", "Outcome 5" or "CO1, CO3". When
+ * any part of it is not clear, such as "Unit 2 CO3", it names none: somebody
+ * has to choose, so that it never counts quietly for the wrong one.
+ */
+export function outcomeNumbers(
   text: string | null | undefined,
-  numbers: readonly number[],
-): number | null {
-  const number = Number(/\d+/.exec(text ?? "")?.[0] ?? 0);
-  return numbers.includes(number) ? number : null;
+  known: readonly number[],
+): number[] {
+  const parts = (text ?? "").trim().split(BETWEEN);
+  const numbers = parts.map((part) => Number(ONE_OUTCOME.exec(part)?.[1]));
+  return numbers.every((number) => known.includes(number))
+    ? [...new Set(numbers)].sort((a, b) => a - b)
+    : [];
 }
 
 /** A pasted list, one per line, with or without numbers in front. */
