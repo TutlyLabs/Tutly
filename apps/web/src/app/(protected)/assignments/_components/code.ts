@@ -1,3 +1,5 @@
+import { isLanguage, LANGUAGES } from "@tutly/utils/code-run";
+
 export interface CodeFile {
   path: string;
   /** The last part of the path. */
@@ -35,6 +37,14 @@ export function filesOf(stored: unknown): CodeFile[] {
       (a, b) => rankOf(a.path) - rankOf(b.path) || a.path.localeCompare(b.path),
     )
     .slice(0, MOST_FILES);
+}
+
+/** What was handed in for a coding exercise: one file in one language. */
+export function exerciseFile(stored: unknown): CodeFile[] {
+  const { language, code } = (stored ?? {}) as Record<string, unknown>;
+  if (!isLanguage(language) || typeof code !== "string") return [];
+  const path = LANGUAGES[language].mainFile;
+  return [{ path, name: path, code }];
 }
 
 export type Token = "word" | "text" | "call" | "note" | null;
