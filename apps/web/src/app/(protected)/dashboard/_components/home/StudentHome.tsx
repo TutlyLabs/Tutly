@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref } from "@/components/learn/ClassRow";
 import { CoursePicker } from "@/components/learn/CoursePicker";
@@ -19,6 +20,7 @@ import { WorkRow } from "@/components/learn/WorkRow";
 import { capital, dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
+import { moduleEnabled } from "@tutly/auth/modules";
 import { Badge } from "@tutly/ui/badge";
 import { Button } from "@tutly/ui/button";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
@@ -238,6 +240,8 @@ function FirstSteps({
   /** Playgrounds are for writing code. */
   codes: boolean;
 }) {
+  const { user } = useAuthSession();
+  const hasPlaygrounds = codes && moduleEnabled(user?.organization, "code");
   const steps = [
     {
       icon: UserRound,
@@ -253,7 +257,7 @@ function FirstSteps({
       action: "Write",
       href: "/notes",
     },
-    ...(codes
+    ...(hasPlaygrounds
       ? [
           {
             icon: Code,

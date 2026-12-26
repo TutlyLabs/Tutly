@@ -111,7 +111,10 @@ export function AddAddress({
             autoCorrect="off"
             spellCheck={false}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              setProblem(undefined);
+            }}
             note={
               kind === "tutly"
                 ? `${text.trim().toLowerCase() || "lakeside"}.tutly.in`

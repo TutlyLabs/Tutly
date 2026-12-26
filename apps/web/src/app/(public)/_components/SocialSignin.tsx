@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 
 import { Button } from "@tutly/ui/button";
+import { cn } from "@tutly/utils";
 
 import { otherServiceProblem } from "@/lib/auth/sign-in";
 import { isNative } from "@/lib/native";
@@ -88,7 +89,7 @@ export function SocialSignin({
             alt=""
             width={18}
             height={18}
-            className="rounded-full"
+            className={cn("rounded-full", id === "github" && "dark:invert")}
           />
           Continue with {name}
         </Button>
