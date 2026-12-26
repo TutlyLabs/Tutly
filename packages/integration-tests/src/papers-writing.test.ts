@@ -223,6 +223,15 @@ describe("writing a test", () => {
     });
   });
 
+  it("says that the time was over when the page hands in by itself", async () => {
+    const test = await createTest(room);
+    const { sittingId } = await start(test.id);
+    const { tab } = seat("a");
+    await expect(
+      api.papers.handIn({ sittingId, tab, changes: {}, isTimeOver: true }),
+    ).resolves.toMatchObject({ handedIn: { by: "time" } });
+  });
+
   it("hands in for a student who is gone, once", async () => {
     const test = await createTest(room);
     const { sittingId } = await start(test.id);

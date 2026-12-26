@@ -1,0 +1,292 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { HandedIn, TestServer, TestState, Unsent } from "./session";
+import { createSession } from "./session";
+
+const MINUTE = 60_000;
+const START = new Date("2026-12-28T04:30:00Z").getTime();
+
+/** A server as strict as the real one, with a cable that can be pulled. */
+function createWorld({ minutes = 30 } = {}) {
+  let kept: Unsent | null = null;
+  const world = {
+    isOnline: true,
+    endsAt: START + minutes * MINUTE,
+    answers: {} as Record<string, unknown>,
+    events: [] as string[],
+    late: null as { answers: object; writtenAt: Date } | null,
+    handedIn: null as HandedIn | null,
+    tab: "a",
+    calls: 0,
+    state: null as unknown as TestState,
+    kept: () => kept,
+  };
+  const close = (by: HandedIn["by"], at = Date.now()) => {
+    world.handedIn ??= {
+      at: new Date(at),
+      by,
+      teacher: null,
+      answered: Object.keys(world.answers).length,
+      questions: 3,
+    };
+    return { state: "HANDED_IN" as const, handedIn: world.handedIn };
+  };
+  const serverFor = (tab: string): TestServer => {
+    const save = async (
+      changes: Parameters<TestServer["save"]>[0]["changes"],
+      handIn?: HandedIn["by"],
+    ) => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      world.calls += 1;
+      if (!world.isOnline) throw new Error("Failed to fetch");
+      if (world.handedIn) return close(null);
+      if (Date.now() > world.endsAt + 10_000)
+        return close("time", world.endsAt);
+      if (tab !== world.tab) return { state: "ELSEWHERE" as const };
+      Object.assign(world.answers, changes.answers);
+      world.events.push(...(changes.events ?? []).map(({ kind }) => kind));
+      if (handIn) return close(handIn);
+      return {
+        state: "SAVED" as const,
+        now: new Date(),
+        endsAt: new Date(world.endsAt),
+        messages: [],
+      };
+    };
+    return {
+      save: ({ changes }) => save(changes),
+      handIn: ({ changes, isTimeOver }) =>
+        save(changes, isTimeOver ? "time" : "student"),
+      sendLate: async (late) => {
+        if (!world.isOnline) throw new Error("Failed to fetch");
+        world.late = late;
+        return {
+          answers: Object.keys(late.answers).length,
+          handedIn: world.handedIn!,
+        };
+      },
+    };
+  };
+  const open = (tab = "a") => {
+    world.tab = tab;
+    return createSession({
+      paper: {
+        sittingId: "s1",
+        now: new Date(),
+        endsAt: new Date(world.endsAt),
+        answers: { ...(world.answers as Record<string, number[]>) },
+        later: [],
+        messages: [],
+      },
+      server: serverFor(tab),
+      keeper: {
+        read: () => structuredClone(kept),
+        write: (unsent) => (kept = structuredClone(unsent)),
+      },
+      clock: () => Date.now(),
+      onChange: (state) => (world.state = state),
+    });
+  };
+  return { world, open };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(START);
+});
+afterEach(() => vi.useRealTimers());
+
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+describe("writing a test", () => {
+  it("saves a moment after an answer, and says when it is there", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    session.answer(1, [2]);
+    expect(world.state).toMatchObject({ saving: "saving" });
+    expect(world.kept()?.answers).toEqual({ "1": [2] });
+    await pass(800);
+    expect(world.answers).toEqual({ "1": [2] });
+    expect(world.state.saving).toBe("saved");
+    expect(world.kept()).toBeNull();
+  });
+
+  it("sends fast typing once, and never loses the last letter", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    for (const text of ["w", "wh", "why"]) {
+      session.answer(2, text);
+      await pass(100);
+    }
+    await pass(620);
+    // Written while the save before is still on its way.
+    session.answer(2, "why?");
+    await pass(2_000);
+    expect(world.answers).toEqual({ "2": "why?" });
+    expect(world.calls).toBe(2);
+  });
+
+  it("says every 15 seconds that it is still open, not more", async () => {
+    const { world, open } = createWorld();
+    open();
+    await pass(61_000);
+    expect(world.calls).toBe(4);
+  });
+
+  it("notices more time and moves the end", async () => {
+    const { world, open } = createWorld({ minutes: 5 });
+    open();
+    await pass(MINUTE);
+    world.endsAt += 10 * MINUTE;
+    await pass(16_000);
+    expect(world.state).toMatchObject({ added: 10, endsAt: world.endsAt });
+    await pass(5 * MINUTE);
+    expect(world.state.phase).toBe("writing");
+    await pass(10 * MINUTE);
+    expect(world.state).toMatchObject({
+      phase: "done",
+      handedIn: { by: "time" },
+    });
+  });
+
+  it("goes on in another window, and this one stops", async () => {
+    const { world, open } = createWorld();
+    const first = open("a");
+    open("b");
+    first.answer(1, [0]);
+    await pass(1_000);
+    expect(world.state.phase).toBe("elsewhere");
+    expect(world.answers).toEqual({});
+    const calls = world.calls;
+    first.stop();
+    await pass(14_000);
+    expect(world.calls).toBe(calls);
+    // Both windows share the device, so the answer is not lost.
+    expect(world.kept()?.answers).toEqual({ "1": [0] });
+  });
+
+  it("reports leaving at once", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    session.report({ kind: "left" });
+    await pass(60);
+    expect(world.events).toEqual(["left"]);
+  });
+});
+
+describe("without internet", () => {
+  it("keeps writing, tries again, and says how long it was", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    world.isOnline = false;
+    session.answer(1, [1]);
+    await pass(5_000);
+    expect(world.state.saving).toBe("offline");
+    session.answer(3, "still here");
+    await pass(60_000);
+    expect(world.kept()?.answers).toEqual({ "1": [1], "3": "still here" });
+    // About every eight seconds, not a storm.
+    expect(world.calls).toBeLessThan(12);
+
+    world.isOnline = true;
+    session.wake();
+    await pass(2_000);
+    expect(world.answers).toEqual({ "1": [1], "3": "still here" });
+    expect(world.state.saving).toBe("saved");
+    expect(world.events).toEqual(["offline"]);
+  });
+
+  it("goes on after a crash with what was only on the device", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    world.isOnline = false;
+    session.answer(2, "kept");
+    await pass(1_000);
+    session.stop();
+    world.isOnline = true;
+    open("after-the-crash");
+    expect(world.state.answers).toEqual({ "2": "kept" });
+    await pass(200);
+    expect(world.answers).toEqual({ "2": "kept" });
+  });
+
+  it("sends what was written before the end, when it comes back after it", async () => {
+    const { world, open } = createWorld({ minutes: 2 });
+    const session = open();
+    session.answer(1, [0]);
+    await pass(1_000);
+    world.isOnline = false;
+    session.answer(2, "in time");
+    const written = Date.now();
+    await pass(3 * MINUTE);
+    // The time is over, also here.
+    session.answer(3, "too late");
+    expect(world.state.answers).not.toHaveProperty("3");
+    world.isOnline = true;
+    await pass(10_000);
+    expect(world.state).toMatchObject({
+      phase: "done",
+      late: 1,
+      handedIn: { by: "time", answered: 1 },
+    });
+    expect(world.late).toEqual({
+      answers: { "2": "in time" },
+      writtenAt: new Date(written),
+    });
+    expect(world.kept()).toBeNull();
+  });
+});
+
+describe("the end", () => {
+  it("hands in with the last answer, and nothing is late", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    session.answer(1, [1]);
+    void session.handIn();
+    await pass(200);
+    expect(world.state).toMatchObject({
+      phase: "done",
+      late: 0,
+      handedIn: { by: "student", answered: 1 },
+    });
+    expect(world.late).toBeNull();
+    const calls = world.calls;
+    await pass(MINUTE);
+    expect(world.calls).toBe(calls);
+  });
+
+  it("hands in by itself when the time is over", async () => {
+    const { world, open } = createWorld({ minutes: 1 });
+    const session = open();
+    await pass(MINUTE - 100);
+    session.answer(1, [2]);
+    await pass(200);
+    expect(world.state).toMatchObject({
+      phase: "done",
+      late: 0,
+      handedIn: { by: "time", answered: 1 },
+    });
+  });
+
+  it("does not hand in twice when a save is on its way", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    session.answer(1, [1]);
+    await pass(720);
+    session.answer(2, "x");
+    void session.handIn();
+    void session.handIn();
+    await pass(500);
+    expect(world.answers).toEqual({ "1": [1], "2": "x" });
+    expect(world.state.phase).toBe("done");
+  });
+
+  it("follows the server and not the clock of the device", async () => {
+    const { world, open } = createWorld({ minutes: 1 });
+    open();
+    await pass(30_000);
+    world.endsAt -= 20_000;
+    await pass(16_000);
+    expect(world.state.phase).toBe("done");
+  });
+});
