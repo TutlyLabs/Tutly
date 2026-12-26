@@ -206,7 +206,11 @@ export const collegeNoticesRouter = createTRPCRouter({
       const { readers, title, text, fileId, onPhone, idempotencyKey } = input;
       const courseIds = [...new Set(readers.courseIds)];
       const known = await ctx.db.course.count({
-        where: { id: { in: courseIds }, createdBy: { organizationId } },
+        where: {
+          id: { in: courseIds },
+          isPersonal: false,
+          createdBy: { organizationId },
+        },
       });
       if (known !== courseIds.length) throw notFound("Course");
       const chosen = { roles: [...new Set(readers.roles)], courseIds };
