@@ -9,145 +9,202 @@ import {
   createClassroom,
   createSubmission,
   createUser,
-  enroll,
+  uid,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
-
 let room: Classroom;
-let instructor: Api;
-let mentor: Api;
+let instructor: Api["people"];
 
-const seen = (user: { id: string }, lastSeen: Date | null) =>
-  db.user.update({ where: { id: user.id }, data: { lastSeen } });
+/** An own password, as somebody has after choosing it. */
+const withPassword = (user: { id: string }) =>
+  db.account.create({
+    data: {
+      id: uid(),
+      accountId: user.id,
+      userId: user.id,
+      providerId: "credential",
+      password: "hash",
+    },
+  });
 
 beforeEach(async () => {
   room = await createClassroom();
-  instructor = await as(room.instructor);
-  mentor = await as(room.mentor);
+  await db.account.deleteMany({
+    where: { user: { organizationId: room.organization.id } },
+  });
+  instructor = (await as(room.instructor)).people;
 });
 
-describe("the people of a course", () => {
-  it("come with their mentor and when they were last here", async () => {
-    const lost = await createUser(room.organization);
-    await enroll(lost, room.course);
-    await seen(lost, null);
-    await seen(room.student, daysAgo(40));
-    await seen(room.classmate, daysAgo(40));
-    await createSubmission(room.classmateEnrollment, room.assignment);
-
-    const input = { courseId: room.course.id };
-    const all = await instructor.people.course(input);
-    expect(all.counts).toEqual({ all: 3, withoutMentor: 1, away: 1, never: 1 });
-    const groups = await Promise.all(
-      (["withoutMentor", "away", "never"] as const).map((group) =>
-        instructor.people.course({ ...input, group }),
-      ),
-    );
-    expect(groups.map(({ items }) => items.map((i) => i.person.id))).toEqual([
-      [lost.id],
-      [room.student.id],
-      [lost.id],
-    ]);
-    expect(
-      all.items.find(({ person }) => person.id === room.classmate.id),
-    ).toMatchObject({ mentor: { id: room.otherMentor.id } });
-    const found = await instructor.people.course({
-      ...input,
-      search: lost.username.toLowerCase(),
+describe("everybody in a college", () => {
+  it("is there with or without a course", async () => {
+    await createUser(room.organization, { role: "ADMIN" });
+    const { items, counts } = await instructor.everybody({});
+    expect(counts).toEqual({
+      all: 6,
+      mentors: 2,
+      withoutCourse: 1,
+      cannotSignIn: 6,
     });
-    expect(found).toMatchObject({ total: 1, counts: { all: 3 } });
-  });
-
-  it("are only the own group for a mentor", async () => {
-    const input = { courseId: room.course.id };
-    const own = await mentor.people.course(input);
-    expect(own.items.map(({ person }) => person.id)).toEqual([room.student.id]);
-    expect(own.counts.all).toBe(1);
-    await expectDenied(mentor.people.mentors(input));
-    await expectDenied(mentor.people.withoutMentor(input));
-    await expectDenied(mentor.people.everybody({}));
-  });
-
-  it("get their mentors in one go, and all or none", async () => {
-    const input = { courseId: room.course.id };
-    const lost = await createUser(room.organization);
-    await enroll(lost, room.course);
-    expect(await instructor.people.withoutMentor(input)).toMatchObject([
-      { id: lost.id },
-    ]);
-    await instructor.people.setMentors({
-      ...input,
-      students: [
-        { username: lost.username, mentorUsername: room.mentor.username },
-        { username: room.student.username, mentorUsername: null },
-      ],
-    });
-    expect(await instructor.people.withoutMentor(input)).toMatchObject([
-      { id: room.student.id },
-    ]);
-    expect(await instructor.people.mentors(input)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          person: expect.objectContaining({ id: room.mentor.id }),
-          students: 1,
-        }),
-      ]),
-    );
-    await expectError(
-      instructor.people.setMentors({
-        ...input,
-        students: [
-          { username: lost.username, mentorUsername: null },
-          { username: room.outsider.username, mentorUsername: null },
-        ],
-      }),
-      "NOT_FOUND",
-    );
-    expect((await instructor.people.withoutMentor(input)).length).toBe(1);
-    // A student cannot look after others.
-    await expectError(
-      instructor.people.setMentors({
-        ...input,
-        students: [
-          {
-            username: lost.username,
-            mentorUsername: room.classmate.username,
-          },
-        ],
-      }),
-      "NOT_FOUND",
-    );
-  });
-});
-
-describe("everybody", () => {
-  it("is the whole college, with or without a course", async () => {
-    const { items, counts } = await instructor.people.everybody({});
-    expect(counts).toEqual({ all: 6, mentors: 2, withoutCourse: 1 });
     expect(
       items.find(({ person }) => person.id === room.student.id),
-    ).toMatchObject({ courses: [{ id: room.course.id }], role: "STUDENT" });
-    const without = await instructor.people.everybody({
-      group: "withoutCourse",
-    });
+    ).toMatchObject({ role: "STUDENT", courses: [{ id: room.course.id }] });
+    const without = await instructor.everybody({ group: "withoutCourse" });
     expect(without.items.map(({ person }) => person.id)).toEqual([
       room.outsider.id,
     ]);
+    const search = room.mentor.username.toLowerCase();
+    expect(await instructor.everybody({ search })).toMatchObject({
+      total: 1,
+      counts: { all: 6 },
+    });
   });
 
-  it("never shows another college", async () => {
-    const other = await createClassroom();
-    const elsewhere = await as(other.instructor);
-    const { items } = await elsewhere.people.everybody({ limit: 100 });
-    expect(items.map(({ person }) => person.id)).not.toContain(room.student.id);
-    await expectDenied(elsewhere.people.course({ courseId: room.course.id }));
-    await expectDenied(
-      elsewhere.people.setMentors({
-        courseId: room.course.id,
-        students: [{ username: room.student.username, mentorUsername: null }],
-      }),
+  it("knows who cannot sign in yet", async () => {
+    await withPassword(room.student);
+    await withPassword(room.classmate);
+    await db.user.update({
+      where: { id: room.classmate.id },
+      data: { oneTimePasswordUntil: new Date() },
+    });
+    await db.user.update({
+      where: { id: room.outsider.id },
+      data: { disabledAt: new Date() },
+    });
+    const people = await instructor.cannotSignIn({});
+    const stateOf = (user: { id: string }) =>
+      people.find(({ person }) => person.id === user.id)?.hasUnused;
+    expect(stateOf(room.student)).toBeUndefined();
+    expect(stateOf(room.outsider)).toBeUndefined();
+    expect(stateOf(room.classmate)).toBe(true);
+    expect(stateOf(room.mentor)).toBe(false);
+    expect((await instructor.everybody({})).counts.cannotSignIn).toBe(
+      people.length,
     );
+    const inCourse = await instructor.cannotSignIn({
+      courseId: room.course.id,
+    });
+    expect(inCourse.map(({ person }) => person.id)).not.toContain(
+      room.instructor.id,
+    );
+  });
+
+  it("is closed to mentors, students and other colleges", async () => {
+    const other = (await as((await createClassroom()).instructor)).people;
+    const { items } = await other.everybody({ limit: 100 });
+    expect(items.map(({ person }) => person.id)).not.toContain(room.student.id);
+    const { id, username, name } = room.student;
+    const calls = [
+      other.one({ username }),
+      other.newPassword({ id }),
+      other.save({ id, username, name, email: null, role: "STUDENT" }),
+      other.cannotSignIn({ courseId: room.course.id }),
+    ];
+    for (const user of [room.mentor, room.student]) {
+      const { people } = await as(user);
+      calls.push(people.one({ username }), people.newPassword({ id }));
+      await expectDenied(people.everybody({}));
+      await expectDenied(people.create({ role: "STUDENT", rows: [] }));
+    }
+    for (const call of calls) await expectDenied(call);
+  });
+});
+
+describe("one person", () => {
+  it("comes with courses, mentor and what was done there", async () => {
+    await createSubmission(room.enrollment, room.assignment);
+    const { username } = room.student;
+    expect(await instructor.one({ username })).toMatchObject({
+      person: { id: room.student.id },
+      role: "STUDENT",
+      password: "none",
+      courses: [
+        {
+          id: room.course.id,
+          mentor: { id: room.mentor.id },
+          handedIn: 1,
+          work: 1,
+        },
+      ],
+    });
+  });
+
+  it("can be changed, but never into somebody else", async () => {
+    const { id } = room.student;
+    const own = { id, name: "Ananya Rao", role: "STUDENT" as const };
+    await instructor.save({ ...own, username: `x${uid()}`, email: null });
+    expect(await db.user.findUnique({ where: { id } })).toMatchObject({
+      name: "Ananya Rao",
+      email: null,
+    });
+    await expectError(
+      instructor.save({ ...own, username: room.mentor.username, email: null }),
+      "CONFLICT",
+    );
+    await expectError(
+      instructor.save({
+        id: room.instructor.id,
+        name: "I",
+        username: room.instructor.username,
+        email: null,
+        role: "STUDENT",
+      }),
+      "BAD_REQUEST",
+    );
+  });
+
+  it("gets a new first password, which ends every session", async () => {
+    await withPassword(room.student);
+    await as(room.student);
+    const { id, username } = room.student;
+    const { oneTimePassword } = await instructor.newPassword({ id });
+    expect(oneTimePassword).toMatch(/^[a-z0-9]{5}-[a-z0-9]{5}$/);
+    expect((await instructor.one({ username })).password).toBe("temporary");
+    expect(await db.session.count({ where: { userId: id } })).toBe(0);
+  });
+});
+
+describe("a list of people", () => {
+  it("is checked first, then added all at once", async () => {
+    const [a, b] = [`n${uid()}`.slice(0, 20), `m${uid()}`.slice(0, 20)];
+    const rows = [
+      { username: a, name: "Divya Pillai", email: "" },
+      { username: b, name: "Nikhil P", email: `${b}@College.edu` },
+    ];
+    const known = {
+      username: room.student.username.toLowerCase(),
+      name: "",
+      email: "",
+    };
+    expect(await instructor.checkList({ rows: [...rows, known] })).toEqual([
+      { kind: "new" },
+      { kind: "new" },
+      {
+        kind: "known",
+        person: expect.objectContaining({ id: room.student.id }),
+      },
+    ]);
+    const created = await instructor.create({ role: "STUDENT", rows });
+    expect(created).toHaveLength(2);
+    expect(
+      await db.user.findUnique({ where: { username: b.toUpperCase() } }),
+    ).toMatchObject({
+      name: "Nikhil P",
+      email: `${b}@college.edu`.toLowerCase(),
+      organizationId: room.organization.id,
+      role: "STUDENT",
+    });
+    expect((await instructor.everybody({ group: "cannotSignIn" })).total).toBe(
+      8,
+    );
+  });
+
+  it("adds nobody when one of them exists by now", async () => {
+    const rows = [
+      { username: `q${uid()}`.slice(0, 20), name: "New", email: "" },
+      { username: room.student.username, name: "Old", email: "" },
+    ];
+    await expectError(instructor.create({ role: "STUDENT", rows }), "CONFLICT");
+    expect((await instructor.everybody({})).counts.all).toBe(6);
   });
 });
