@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -34,9 +34,11 @@ const exercise = {
 
 let root: Root;
 let code: SavedCode;
+const onCode = (now: SavedCode) => void (code = now);
 
 function Page() {
-  code = useSavedCode(exercise, exercise.languages, () => undefined);
+  const code = useSavedCode(exercise, exercise.languages, () => undefined);
+  useEffect(() => onCode(code));
   return (
     <CodeEditor
       language={code.language}
