@@ -5,7 +5,7 @@ import { Play, Plus } from "lucide-react";
 
 import { factsOf, titleOf } from "@/components/plan/facts";
 import { usePlanActions } from "@/components/plan/use-plan-actions";
-import { taskOf } from "@/lib/focus/task";
+import { countsTime, taskOf } from "@/lib/focus/task";
 import { BREAKS, LENGTHS } from "@/lib/focus/timer";
 import { changeFocusSettings, useFocusSettings } from "@/lib/focus/settings";
 import { useFocusActions } from "@/lib/focus/use-focus";
@@ -109,7 +109,9 @@ export function Choose({
         <div className="md:-mx-3">
           {choices.map((choice) => {
             const short = factsOf(choice, now, { short: true });
-            const facts = short.length > 0 ? short : factsOf(choice, now);
+            const isTimed = choice.tracked && countsTime(choice.tracked);
+            const facts =
+              short.length > 0 && !isTimed ? short : factsOf(choice, now);
             return (
               <label
                 key={choice.id}

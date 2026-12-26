@@ -158,7 +158,7 @@ export function Stage({
       ref={stage}
       data-slot="panel"
       aria-label="Timer"
-      className="bg-panel rounded-panel relative flex flex-col items-center justify-center px-6 py-8 text-center max-md:rounded-none max-md:bg-transparent max-md:px-0 max-md:pt-2 max-md:pb-0 md:min-h-130"
+      className="bg-panel rounded-panel relative flex flex-col items-center justify-center px-6 py-8 text-center max-md:rounded-none max-md:bg-transparent max-md:px-0 max-md:pt-2 max-md:pb-0 md:min-h-130 [&:fullscreen]:rounded-none"
     >
       <Tools stage={stage} />
       <TimerRing size={264} width={11} share={share} isQuiet={phase !== "RUNS"}>
