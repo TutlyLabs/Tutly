@@ -56,8 +56,6 @@ const ClassNotes = dynamic(() => import("../ClassNotes"), {
   loading: () => <p className="text-muted-foreground">Loading</p>,
 });
 
-const isTab = (tab: PanelTab | false): tab is PanelTab => tab !== false;
-
 /** One class for those who run the course, and for mentors with their group. */
 export default function StaffClass({
   user,
@@ -100,14 +98,14 @@ export default function StaffClass({
   const isReady = item.hasRecording;
   const editHref = `/courses/class/edit?id=${courseId}&classId=${classId}`;
 
-  const tabs = [
-    canManage &&
-      isReady && {
-        id: "chapters",
-        label: "Chapters",
-        keeps: true,
-        content: <ChapterEditor classId={classId} video={video} />,
-      },
+  const chapters: PanelTab = {
+    id: "chapters",
+    label: "Chapters",
+    keeps: true,
+    content: <ChapterEditor classId={classId} video={video} />,
+  };
+  const tabs: PanelTab[] = [
+    ...(canManage && isReady ? [chapters] : []),
     {
       id: "work",
       label: "Work",
@@ -150,7 +148,7 @@ export default function StaffClass({
         />
       ),
     },
-  ].filter(isTab);
+  ];
 
   return (
     <PlayerProvider value={player}>

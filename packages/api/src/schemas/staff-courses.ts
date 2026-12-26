@@ -54,7 +54,7 @@ export const classResultsSchema = z.object({
       id: z.string(),
       /** Students, each once. */
       handedIn: count,
-      /** Work without a mark. */
+      /** Without a mark, and not from the old pile of the marking page. */
       toMark: count,
     }),
   ),

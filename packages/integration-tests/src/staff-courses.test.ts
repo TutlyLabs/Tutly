@@ -134,12 +134,18 @@ describe("the numbers of one class", () => {
       present: 1,
       work: [{ handedIn: 2, toMark: 1 }],
     });
+    // The marking page puts this under "Older".
+    await db.submission.updateMany({
+      where: { attachmentId: assignment.id, points: { none: {} } },
+      data: { submissionDate: daysAgo(40) },
+    });
+    expect((await instructor.classResults(input)).work[0]?.toMark).toBe(0);
     // Only the own student of the mentor.
     expect(await mentor.classResults(input)).toEqual({
       canManage: false,
       students: 1,
       present: 0,
-      work: [{ id: assignment.id, handedIn: 1, toMark: 1 }],
+      work: [{ id: assignment.id, handedIn: 1, toMark: 0 }],
     });
   });
 

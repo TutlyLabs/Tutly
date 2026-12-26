@@ -33,6 +33,7 @@ import { Progress } from "@tutly/ui/progress";
 import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
+import { markingHref } from "../../../../assignments/_components/marking/HandInRow";
 import { NewWorkDialog } from "../../../../dashboard/_components/home/NewWorkDialog";
 import type { CoursePage } from "../../../_components/staff/StaffCourse";
 import type { StaffClass as ClassItem } from "../../../_components/staff/StaffWeeks";
@@ -184,7 +185,11 @@ function Assignment({
             handed in
           </span>
         )}
-        {result && result.toMark > 0 && `${result.toMark} to mark`}
+        {result && result.toMark > 0 && (
+          <Link href={markingHref(id)} className="underline underline-offset-4">
+            {result.toMark} to mark
+          </Link>
+        )}
         {dueDate && dueDay(dueDate)}
       </Parts>
     </>
