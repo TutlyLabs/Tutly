@@ -19,7 +19,7 @@ export default function LeaderboardPage() {
   return look === "new" ? <NewLook /> : <TodaysLook username={user.username} />;
 }
 
-/** Without a league there is no ranking, and nobody reads the marks of others. */
+/** Students see no other ranking, so without a League there is no page. */
 function NewLook() {
   const { isPending, has } = useFeatures();
   if (isPending) return <LeagueSkeleton />;

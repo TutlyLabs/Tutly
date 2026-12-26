@@ -116,6 +116,8 @@ export const studentHomeSchema = z.object({
         tag: z.enum(["NEW", "MISSED"]).nullable(),
         isLive: z.boolean(),
         hasRecording: z.boolean(),
+        /** Watching it makes the day count, see `COUNTED_VIDEOS`. */
+        countsForDay: z.boolean(),
       }),
     )
     .max(3),

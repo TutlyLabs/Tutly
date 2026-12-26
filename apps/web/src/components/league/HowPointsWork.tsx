@@ -5,7 +5,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  focusWindow,
 } from "@tutly/ui/dialog";
 import { Facts } from "@tutly/ui/panel";
 
@@ -15,15 +14,17 @@ type Ways = RouterOutputs["engagement"]["points"]["ways"];
 
 export function HowPointsWork({
   ways,
+  codes,
   onClose,
 }: {
   ways: Ways;
+  codes: boolean;
   onClose: () => void;
 }) {
   const handIns = ways.find((way) => way.kind === "ASSIGNMENT_SUBMITTED");
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent onOpenAutoFocus={focusWindow}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>How points work</DialogTitle>
           <DialogDescription>
@@ -31,12 +32,15 @@ export function HowPointsWork({
             moves down.
           </DialogDescription>
         </DialogHeader>
-        <Facts items={ways.map(wayText)} />
+        <Facts items={ways.map((way) => wayText(way, codes))} />
         <ul className="text-muted-foreground text-small list-disc space-y-1.5 pl-4.5">
           {handIns?.perDay && (
             <li>The first {handIns.perDay} assignments of a day count.</li>
           )}
-          <li>Notes and code count once a day, on five days a week.</li>
+          <li>
+            {codes ? "Notes and code" : "Notes"} count once a day, on five days
+            a week.
+          </li>
           <li>Points never change your marks.</li>
         </ul>
       </DialogContent>

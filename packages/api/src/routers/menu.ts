@@ -4,6 +4,8 @@ import { dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 import { countWithoutAttendance } from "../lib/attendance-overview";
 import { usesCode } from "../lib/coding";
 import { countToMark } from "../lib/marking";
+import { openWorkOf } from "../lib/open-work";
+import { seenBy } from "../lib/seen-courses";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -23,6 +25,19 @@ export const menuRouter = createTRPCRouter({
     },
   ),
 
+  /**
+   * The marks that staff chose for courses. By title, because that is what
+   * every list of courses has.
+   */
+  marks: protectedProcedure.query(({ ctx }) =>
+    ctx.db.course.findMany({
+      where: {
+        AND: [seenBy(ctx.session.user), { image: { startsWith: "/figures/" } }],
+      },
+      select: { title: true, image: true },
+    }),
+  ),
+
   /** What the menu of a student shows besides its links. */
   student: protectedProcedure.query(async ({ ctx }) => {
     const { username, organizationId } = ctx.session.user;
@@ -33,28 +48,9 @@ export const menuRouter = createTRPCRouter({
       OR: [{ course }, { courseId: null, class: { course } }],
     };
 
-    // Like the page itself: a course that is over leaves nothing to do.
-    const isRunning = { OR: [{ endDate: null }, { endDate: coming }] };
-    const running: Prisma.CourseWhereInput = {
-      isPublished: true,
-      ...isRunning,
-      enrolledUsers: { some: { username, ...isRunning } },
-    };
-
     const [codes, openWork, liveClass, dueDate, holiday] = await Promise.all([
       usesCode(ctx.db, ctx.session.user),
-      ctx.db.attachment.count({
-        where: {
-          attachmentType: "ASSIGNMENT",
-          OR: [
-            { course: running },
-            { courseId: null, class: { course: running } },
-          ],
-          submissions: {
-            none: { enrolledUser: { username }, status: "SUBMITTED" },
-          },
-        },
-      }),
+      ctx.db.attachment.count({ where: openWorkOf(username, new Date()) }),
       ctx.db.class.findFirst({
         where: { course, classType: "LIVE", endTime: coming },
         select: { id: true },

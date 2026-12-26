@@ -37,9 +37,11 @@ const SHOWN_AWARDS = 6;
 export function PointsPanel({
   weekKey,
   points,
+  codes,
 }: {
   weekKey: string;
   points: number;
+  codes: boolean;
 }) {
   const { data, isError } = api.engagement.history.useQuery({ limit: 50 });
   if (isError) return null;
@@ -53,7 +55,7 @@ export function PointsPanel({
     <Panel title={`Your ${pointsText(points)}`}>
       <Facts
         items={shown.map((award) => ({
-          name: awardText(award),
+          name: awardText(award, codes),
           value: award.points > 0 ? `+${award.points}` : award.points,
         }))}
       />
@@ -66,10 +68,10 @@ export function PointsPanel({
 
 type Ways = RouterOutputs["engagement"]["points"]["ways"];
 
-export function WaysPanel({ ways }: { ways: Ways }) {
+export function WaysPanel({ ways, codes }: { ways: Ways; codes: boolean }) {
   return (
     <Panel title="What brings points">
-      <Facts items={ways.map(wayText)} />
+      <Facts items={ways.map((way) => wayText(way, codes))} />
     </Panel>
   );
 }

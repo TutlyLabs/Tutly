@@ -56,7 +56,6 @@ export function MarkBar(panel: MarkPanelProps) {
         <SheetContent
           side="bottom"
           className="rounded-t-dialog max-h-[calc(100dvh-env(safe-area-inset-top)-3.5rem)] gap-0 overflow-y-auto border-0 p-4 pt-5 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:hidden"
-          onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <SheetTitle className="sr-only">Mark for {person.name}</SheetTitle>
           <SheetDescription className="sr-only">

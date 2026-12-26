@@ -103,7 +103,10 @@ export function standingText(
 }
 
 /** One award, without the kind repeating what the title says. */
-export function awardText({ kind, title, day, reason }: Award): string {
+export function awardText(
+  { kind, title, day, reason }: Award,
+  codes: boolean,
+): string {
   switch (kind) {
     case "ASSIGNMENT_SUBMITTED":
       return `${title}, handed in`;
@@ -112,7 +115,7 @@ export function awardText({ kind, title, day, reason }: Award): string {
     case "CLASS_ATTENDED":
       return `${title}, attended`;
     case "STUDY":
-      return `Notes and code, ${dayName(startOfDay(day))}`;
+      return `${codes ? "Notes and code" : "Notes"}, ${dayName(startOfDay(day))}`;
     case "COMEBACK":
       return "Welcome back";
     case "STAFF_ADJUSTMENT":
@@ -129,9 +132,10 @@ const WAYS: Record<Way["kind"], string> = {
   STAFF_ADJUSTMENT: "Changed by staff",
 };
 
-export function wayText({ kind, points, countsThisWeek }: Way) {
+export function wayText({ kind, points, countsThisWeek }: Way, codes: boolean) {
+  const name = kind === "STUDY" && !codes ? "Ten minutes of notes" : WAYS[kind];
   return {
-    name: countsThisWeek ? WAYS[kind] : `${WAYS[kind]}, once it is recorded`,
+    name: countsThisWeek ? name : `${name}, once it is recorded`,
     value: kind === "ASSIGNMENT_QUALITY" ? `up to ${points}` : String(points),
   };
 }

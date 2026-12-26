@@ -116,7 +116,7 @@ describe("league words", () => {
 
   it("does not promise points for attendance at once", () => {
     const way = { kind: "CLASS_ATTENDED" as const, points: 10, perDay: null };
-    expect(wayText({ ...way, countsThisWeek: false }).name).toContain(
+    expect(wayText({ ...way, countsThisWeek: false }, true).name).toContain(
       "once it is recorded",
     );
   });
