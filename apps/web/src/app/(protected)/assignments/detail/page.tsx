@@ -1,12 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
 import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import AssignmentDetailClient from "../_components/AssignmentDetailClient";
+import { AssignmentSkeleton } from "../_components/student/AssignmentsSkeleton";
+
+const StudentAssignment = dynamic(
+  () => import("../_components/student/StudentAssignment"),
+  { loading: () => <AssignmentSkeleton /> },
+);
 
 export default function AssignmentDetailPage() {
   const { user } = useAuthSession();
@@ -17,8 +25,19 @@ export default function AssignmentDetailPage() {
     key: "sandbox_submission",
   });
 
-  if (!user || flagQ.isLoading) return <PageLoader />;
+  const isNew = useLook() === "new" && user?.role === "STUDENT";
+
+  if (!user || flagQ.isLoading)
+    return isNew ? <AssignmentSkeleton /> : <PageLoader />;
   if (!assignmentId) return <Navigate to="/assignments" />;
+  if (isNew)
+    return (
+      <StudentAssignment
+        key={assignmentId}
+        assignmentId={assignmentId}
+        hasSandbox={Boolean(flagQ.data)}
+      />
+    );
 
   const searchParams: Record<string, string> = {};
   for (const [k, v] of sp.entries()) searchParams[k] = v;

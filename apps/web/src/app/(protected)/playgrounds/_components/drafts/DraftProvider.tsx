@@ -1,0 +1,223 @@
+"use client";
+
+import { isTRPCClientError } from "@trpc/client";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import type { CanWrite, EditorFiles } from "@/lib/drafts/files";
+import type {
+  DraftFiles,
+  DraftStart,
+  DraftState,
+  SaveProblem,
+} from "@/lib/drafts/keeper";
+import PageLoader from "@/components/loader/PageLoader";
+import { draftOf, withDraft } from "@/lib/drafts/files";
+import { decideStart, DraftKeeper, stateAtStart } from "@/lib/drafts/keeper";
+import { createDraftStore } from "@/lib/drafts/store";
+import { api, type RouterInputs } from "@/trpc/react";
+
+export type DraftPlace = RouterInputs["drafts"]["get"]["place"];
+
+interface Draft {
+  state: DraftState;
+  keeper: DraftKeeper;
+  /** What the editor was given last. A new object makes it start from there. */
+  given: EditorFiles;
+  /** The files of the assignment or template, to start over from. */
+  starter: DraftFiles;
+  canWrite: CanWrite;
+}
+
+const DraftContext = createContext<Draft | null>(null);
+
+/** `null` where nothing is saved. */
+export const useDraft = () => useContext(DraftContext);
+
+const OPEN_TIMEOUT_MS = 6_000;
+
+const nameOf = (place: DraftPlace) =>
+  "assignmentId" in place
+    ? `assignment:${place.assignmentId}`
+    : `free:${place.template}`;
+
+/** The same after a reload, different in every tab. */
+function tabId(): string {
+  const key = "tutly:tab";
+  try {
+    const known = sessionStorage.getItem(key);
+    if (known) return known;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem(key, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+function problemOf(error: unknown): SaveProblem {
+  if (!isTRPCClientError(error)) return { kind: "offline" };
+  const { code } = (error.data ?? {}) as { code?: string };
+  switch (code) {
+    case "TOO_MANY_REQUESTS":
+      return { kind: "busy" };
+    case "BAD_REQUEST":
+      return { kind: "refused", message: "This project is too large." };
+    case "PRECONDITION_FAILED":
+      return { kind: "refused", message: error.message };
+    case "FORBIDDEN":
+    case "NOT_FOUND":
+      return {
+        kind: "refused",
+        message: "This assignment is no longer open to you.",
+      };
+    default:
+      return { kind: "offline" };
+  }
+}
+
+interface Props {
+  /** `null` where nothing should be saved, such as work already handed in. */
+  place: DraftPlace | null;
+  userId: string;
+  starter: EditorFiles;
+  canWrite: CanWrite;
+  children: (files: EditorFiles) => ReactNode;
+}
+
+/** Opens the editor with the saved draft and keeps it saved from then on. */
+export function DraftProvider({ place, ...props }: Props) {
+  if (!place) return props.children(props.starter);
+  return <LoadDraft key={nameOf(place)} place={place} {...props} />;
+}
+
+type Opened = { isOn: false } | { isOn: true; start: DraftStart; tab: string };
+
+function LoadDraft({ place, ...props }: Props & { place: DraftPlace }) {
+  const utils = api.useUtils();
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const { userId } = props;
+
+  useEffect(() => {
+    let isCurrent = true;
+    const tab = tabId();
+    void utils.client.drafts.get
+      .query({ place }, { signal: AbortSignal.timeout(OPEN_TIMEOUT_MS) })
+      .catch(() => "unreachable" as const)
+      .then((answer) => {
+        if (!isCurrent) return;
+        // Without an answer, keeping the work is the safer guess.
+        if (answer !== "unreachable" && !answer.isOn)
+          return setOpened({ isOn: false });
+        const local = createDraftStore(localStorage, {
+          userId,
+          place: nameOf(place),
+          tabId: tab,
+        }).read();
+        const server = answer === "unreachable" ? answer : answer.draft;
+        setOpened({ isOn: true, tab, start: decideStart(server, local) });
+      });
+    return () => {
+      isCurrent = false;
+    };
+    // Opened once; the key changes with the place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!opened) return <PageLoader />;
+  if (!opened.isOn) return props.children(props.starter);
+  const { start, tab } = opened;
+  return <KeepDraft {...props} place={place} start={start} tab={tab} />;
+}
+
+function KeepDraft({
+  place,
+  userId,
+  starter,
+  canWrite,
+  start,
+  tab,
+  children,
+}: Props & { place: DraftPlace; start: DraftStart; tab: string }) {
+  const utils = api.useUtils();
+  const name = nameOf(place);
+  const channelName = `tutly:drafts:${userId}:${name}`;
+  const [state, setState] = useState(() => stateAtStart(start));
+  const [given, setGiven] = useState<EditorFiles>(() =>
+    start.files ? withDraft(starter, start.files, canWrite) : starter,
+  );
+
+  const [keeper] = useState(() => {
+    const { drafts } = utils.client;
+    return new DraftKeeper({
+      server: {
+        load: async () => (await drafts.get.query({ place })).draft,
+        save: (files, basedOn) => drafts.save.mutate({ place, files, basedOn }),
+        judge: problemOf,
+      },
+      store: createDraftStore(localStorage, {
+        userId,
+        place: name,
+        tabId: tab,
+      }),
+      files: start.files ?? draftOf(starter, canWrite),
+      start,
+      onState: setState,
+      onReplace: (files) => setGiven(withDraft(starter, files, canWrite)),
+      onSaved: () => {
+        if (!("BroadcastChannel" in window)) return;
+        const channel = new BroadcastChannel(channelName);
+        channel.postMessage(tab);
+        channel.close();
+      },
+    });
+  });
+
+  useEffect(() => {
+    const channel =
+      "BroadcastChannel" in window ? new BroadcastChannel(channelName) : null;
+    channel?.addEventListener("message", ({ data }) => {
+      if (data !== tab) void keeper.refresh();
+    });
+    const onVisible = () =>
+      void (document.hidden ? keeper.flush() : keeper.refresh());
+    const onOnline = () => void keeper.flush();
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (!keeper.isSafe) event.preventDefault();
+    };
+    keeper.open();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("beforeunload", onLeave);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("beforeunload", onLeave);
+      channel?.close();
+      void keeper.flush();
+      keeper.close();
+    };
+  }, [keeper, channelName, tab]);
+
+  const draft = useMemo(
+    () => ({
+      state,
+      keeper,
+      given,
+      starter: draftOf(starter, canWrite),
+      canWrite,
+    }),
+    [state, keeper, given, starter, canWrite],
+  );
+  return (
+    <DraftContext.Provider value={draft}>
+      {children(given)}
+    </DraftContext.Provider>
+  );
+}

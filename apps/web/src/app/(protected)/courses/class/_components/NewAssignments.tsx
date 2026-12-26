@@ -63,9 +63,19 @@ export interface NewAttachmentPageProps {
   courseId?: string;
   classId?: string;
   isEditing?: boolean;
-  attachment?: Omit<
+  /** Only what the form shows, so that a new column never matters here. */
+  attachment?: Pick<
     Attachment,
-    "gitTemplateRepo" | "hiddenTestFiles" | "sandboxTemplate" | "testNames"
+    | "attachmentType"
+    | "classId"
+    | "details"
+    | "detailsJson"
+    | "dueDate"
+    | "id"
+    | "link"
+    | "maxSubmissions"
+    | "submissionMode"
+    | "title"
   >;
   onCancel?: () => void;
   onComplete?: () => void;

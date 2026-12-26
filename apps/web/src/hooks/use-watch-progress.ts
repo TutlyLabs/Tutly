@@ -53,6 +53,7 @@ export function useWatchProgress(videoId: string | undefined, link: string) {
           const { positionSec, durationSec = null } = report;
           utils.videos.getProgress.setData({ videoId }, (last) => ({
             completedAt: last?.completedAt ?? null,
+            watched: [...(last?.watched ?? []), ...report.seen],
             positionSec,
             durationSec,
             updatedAt: new Date(),
