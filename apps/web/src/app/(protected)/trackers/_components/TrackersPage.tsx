@@ -109,6 +109,10 @@ export default function TrackersPage() {
       {isOffline && <OfflineNote />}
       <Section title="Ready-made">
         <ReadyMadeRows />
+        <p className="text-muted-foreground text-small mt-3">
+          A list is a starting point. Compare it with your own syllabus, and
+          change what is different.
+        </p>
       </Section>
       <p className="text-muted-foreground mt-6.5 flex items-start gap-1.75 text-[0.84375rem]">
         <Lock className="mt-0.5 size-3.75 shrink-0" aria-hidden />
