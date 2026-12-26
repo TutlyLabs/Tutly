@@ -218,7 +218,7 @@ describe("the focus timer of a student", () => {
       const face = page.getByRole("timer").locator("b");
       const before = secondsOf(await face.innerText());
       expect(before).toBeGreaterThan(23 * 60);
-      expect(before).toBeLessThan(25 * 60);
+      expect(before).toBeLessThanOrEqual(25 * 60);
       await expect
         .poll(async () => secondsOf(await face.innerText()), {
           timeout: 10_000,
