@@ -54,8 +54,10 @@ const text = (hex) =>
   );
 
 globalThis.require = require;
-vm.runInThisContext(fs.readFileSync("${file}", "utf8"), { filename: "${file}" });
-const solve = vm.runInThisContext("${name}");
+const solve = vm.runInThisContext(
+  fs.readFileSync("${file}", "utf8") + "\\n;${name}",
+  { filename: "${file}" },
+);
 const args = [${params.map(({ type }) => read(type)).join(", ")}];
 const answer = solve(...args);
 const shown = JSON.stringify(${returns ? "answer" : "args[0]"});

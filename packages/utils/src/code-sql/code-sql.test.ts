@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 
-import { SQL_FUNCTIONS } from ".";
+import { splitStatements, SQL_FUNCTIONS } from ".";
 
 const db = new DatabaseSync(":memory:");
 for (const { name, size, run } of SQL_FUNCTIONS)
@@ -71,5 +71,40 @@ describe("functions that SQLite does not have", () => {
     expect(
       db.prepare("SELECT a.x, b.x AS y FROM a LEFT JOIN b ON a.x = b.x").all(),
     ).toHaveLength(1);
+  });
+});
+
+describe("splitting a script", () => {
+  const texts = (sql: string) => splitStatements(sql).map(({ text }) => text);
+
+  it("ends a statement only at a semicolon that ends one", () => {
+    expect(
+      texts(`SELECT 'a;b', "c;d", \`e;f\`; -- not; here
+        /* nor; here */ SELECT 2;;
+        SELECT 'it''s; fine'`),
+    ).toEqual([
+      "SELECT 'a;b', \"c;d\", `e;f`",
+      "SELECT 2",
+      "SELECT 'it''s; fine'",
+    ]);
+    expect(texts(" ; -- nothing\n")).toEqual([]);
+    expect(texts("SELECT 'open; ")).toEqual(["SELECT 'open;"]);
+  });
+
+  it("keeps a trigger in one piece, and a transaction in several", () => {
+    const trigger = `CREATE TEMP TRIGGER t AFTER INSERT ON a BEGIN
+      UPDATE a SET x = CASE WHEN x > 1 THEN 1 ELSE 0 END;
+      DELETE FROM b;
+    END`;
+    expect(texts(`${trigger}; SELECT 1`)).toEqual([trigger, "SELECT 1"]);
+    expect(texts("BEGIN; DELETE FROM a; END; SELECT 1")).toHaveLength(4);
+  });
+
+  it("knows where each one starts", () => {
+    expect(
+      splitStatements("-- first\nSELECT 1;\n\n  SELECT 2").map(
+        ({ line }) => line,
+      ),
+    ).toEqual([2, 4]);
   });
 });

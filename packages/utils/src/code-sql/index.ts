@@ -345,3 +345,53 @@ export const SQL_FUNCTIONS: SqlFunction[] = [
     }),
   ),
 ];
+
+export interface SqlStatement {
+  text: string;
+  /** Where it starts, from 1. */
+  line: number;
+}
+
+/**
+ * The statements of a script. The answer of a query is the table of the last
+ * one that has any, so the browser and the runner have to split alike. A `;`
+ * inside a text, a name, a comment or a trigger ends nothing.
+ */
+export function splitStatements(sql: string): SqlStatement[] {
+  const TOKENS =
+    /'(?:[^']|'')*'?|"(?:[^"]|"")*"?|`(?:[^`]|``)*`?|\[[^\]]*\]?|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|;|[A-Za-z_]\w*|\s+|[\s\S]/g;
+  const statements: SqlStatement[] = [];
+  let from = -1;
+  let words: string[] = [];
+  let depth = 0;
+
+  const close = (until: number) => {
+    if (from >= 0)
+      statements.push({
+        text: sql.slice(from, until).trim(),
+        line: sql.slice(0, from).split("\n").length,
+      });
+    from = -1;
+    words = [];
+    depth = 0;
+  };
+
+  for (const token of sql.matchAll(TOKENS)) {
+    const [text] = token;
+    if (/^(?:\s|--|\/\*)/.test(text)) continue;
+    if (text === ";" && depth === 0) {
+      close(token.index);
+      continue;
+    }
+    if (from < 0) from = token.index;
+    if (!/^[A-Za-z_]/.test(text)) continue;
+    const word = text.toUpperCase();
+    if (words.length < 4) words.push(word);
+    // Only a trigger holds statements of its own.
+    const isTrigger = words[0] === "CREATE" && words.includes("TRIGGER");
+    if (isTrigger && (word === "BEGIN" || word === "CASE")) depth++;
+    if (isTrigger && word === "END" && depth > 0) depth--;
+  }
+  close(sql.length);
+  return statements;
+}

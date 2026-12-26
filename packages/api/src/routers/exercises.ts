@@ -1,0 +1,304 @@
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+
+import type { InstalledLanguage } from "@tutly/utils/code-run";
+
+import type { TRPCContext } from "../trpc";
+import {
+  requireAssignmentManageAccess,
+  requireClassManageAccess,
+  requireCourseManageAccess,
+} from "../lib/authorization";
+import { draftFilesSchema, saveDraft } from "../lib/drafts";
+import { recordAct } from "../lib/engagement/record-act";
+import { openExercise } from "../lib/exercises/access";
+import { buildRun } from "../lib/exercises/build-run";
+import { HAND_IN, handIn } from "../lib/exercises/hand-in";
+import {
+  draftKey,
+  readSavedCode,
+  toDraftFiles,
+} from "../lib/exercises/saved-code";
+import { loadExercise, saveExercise } from "../lib/exercises/store";
+import {
+  countBefore,
+  listAttempts,
+  RUN_FIELDS,
+  showAttempt,
+  showHandIn,
+  toSolve,
+} from "../lib/exercises/view";
+import { idempotencyKeySchema, idempotentId } from "../lib/idempotency";
+import { parseDueDate } from "../lib/india-time";
+import { announce } from "../lib/notifications/announce";
+import {
+  enqueueTestRun,
+  readCodeRun,
+  readLanguages,
+  startCodeRun,
+} from "../lib/runner-client";
+import { assignmentIdSchema, idSchema } from "../schemas/common";
+import {
+  codeSchema,
+  languageSchema,
+  saveExerciseSchema,
+  tryExerciseSchema,
+} from "../schemas/exercise";
+import {
+  createTRPCRouter,
+  permissionProcedure,
+  protectedProcedure,
+} from "../trpc";
+
+const byId = z.object({ id: assignmentIdSchema });
+const written = byId.extend({ language: languageSchema, code: codeSchema });
+
+const LANGUAGES_FOR_MS = 60_000;
+let installed: { list: InstalledLanguage[]; readAt: number } | null = null;
+
+/** Kept when the runner is away for a moment, so no page loses its languages. */
+async function installedLanguages() {
+  if (!installed || Date.now() - installed.readAt > LANGUAGES_FOR_MS) {
+    const list = await readLanguages();
+    if (list) installed = { list, readAt: Date.now() };
+  }
+  return installed?.list ?? [];
+}
+
+async function start(run: Parameters<typeof startCodeRun>[0], userId: string) {
+  const started = await startCodeRun(run, userId);
+  if (!started)
+    throw new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message: "Code cannot be run at the moment. Try again in a minute.",
+    });
+  return { runId: started.id };
+}
+
+/** One own submission for each exercise. */
+const submissionOf = (
+  ctx: TRPCContext,
+  exerciseId: string,
+  enrolledUserId: string | undefined,
+) =>
+  enrolledUserId
+    ? ctx.db.submission.findFirst({
+        where: { attachmentId: exerciseId, enrolledUserId },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      })
+    : null;
+
+export const exercisesRouter = createTRPCRouter({
+  /** What the runner can run today. */
+  languages: protectedProcedure.query(installedLanguages),
+
+  /** Everything the solving page needs, for students and for staff. */
+  open: protectedProcedure.input(byId).query(async ({ ctx, input: { id } }) => {
+    const access = await openExercise(ctx, id);
+    const [exercise, saved, submission] = await Promise.all([
+      loadExercise(ctx.db, id),
+      readSavedCode(ctx.db, access.user.id, id),
+      submissionOf(ctx, id, access.enrollment?.id),
+    ]);
+    const attempts = submission
+      ? await listAttempts(ctx.db, submission.id)
+      : [];
+    return {
+      ...toSolve(exercise),
+      courseId: access.courseId,
+      canEdit: access.isStaff,
+      /** Staff who are not in the course can run, but have nothing to hand in. */
+      canHandIn: access.enrollment !== null,
+      endsAt: access.endsAt,
+      results: access.results,
+      saved,
+      attempts: attempts.map((run) => showAttempt(run, access.results)),
+    };
+  }),
+
+  /** Send back the `version` of the last answer as `basedOn`. */
+  saveCode: protectedProcedure
+    .input(
+      byId.extend({
+        language: languageSchema,
+        codes: z.partialRecord(languageSchema, codeSchema),
+        basedOn: z.number().int().positive().nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input: { id, language, codes, basedOn } }) => {
+      const { user, courseId } = await openExercise(ctx, id);
+      const files = draftFilesSchema.safeParse(
+        toDraftFiles({ language, codes }),
+      );
+      if (!files.success)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This is more code than can be saved.",
+        });
+      return saveDraft(ctx.db, {
+        user,
+        key: draftKey(id),
+        assignment: { id, courseId },
+        files: files.data,
+        basedOn,
+      });
+    }),
+
+  /** Runs the examples, or the student's own input. Nothing is kept. */
+  run: protectedProcedure
+    .input(written.extend({ input: codeSchema.optional() }))
+    .mutation(async ({ ctx, input: { id, language, code, input } }) => {
+      const { user } = await openExercise(ctx, id);
+      const { exercise, tests } = await loadExercise(ctx.db, id);
+      const toRun =
+        input === undefined
+          ? tests.filter(({ isHidden }) => !isHidden)
+          : [{ id: "own", input, isHidden: false }];
+      return start(buildRun(exercise, language, code, toRun), user.id);
+    }),
+
+  /** `null` when the runner has forgotten the run: start it again. */
+  runState: protectedProcedure
+    .input(z.object({ runId: idSchema }))
+    .query(({ ctx, input }) =>
+      readCodeRun(input.runId, ctx.session.user.id, 10),
+    ),
+
+  handIn: protectedProcedure
+    .input(written.extend({ idempotencyKey: idempotencyKeySchema }))
+    .mutation(async ({ ctx, input }) => {
+      const { id, language, code, idempotencyKey } = input;
+      const { user, enrollment, results } = await openExercise(ctx, id);
+      if (!enrollment)
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Only students of this course can hand in.",
+        });
+      const { run, isFirst, isRepeated } = await handIn(ctx.db, {
+        ...(idempotencyKey && {
+          id: idempotentId(user.id, `exercise:${id}`, idempotencyKey),
+        }),
+        exercise: await loadExercise(ctx.db, id),
+        userId: user.id,
+        enrolledUserId: enrollment.id,
+        language,
+        code,
+      });
+      if (!isRepeated) void enqueueTestRun(run.id);
+      if (isFirst)
+        recordAct(ctx.db, {
+          type: "submission.submitted",
+          submissionId: run.submissionId,
+        });
+      return showAttempt(run, results);
+    }),
+
+  /** One hand-in, for its student and for whoever teaches them. */
+  attempt: protectedProcedure
+    .input(z.object({ attemptId: idSchema }))
+    .query(async ({ ctx, input }) => {
+      const run = await ctx.db.submissionTestRun.findUnique({
+        where: { id: input.attemptId, trigger: HAND_IN },
+        select: {
+          ...RUN_FIELDS,
+          outputSummary: true,
+          assignmentId: true,
+          submission: {
+            select: {
+              enrolledUser: {
+                select: { username: true, mentorUsername: true },
+              },
+            },
+          },
+        },
+      });
+      const notFound = new TRPCError({
+        code: "NOT_FOUND",
+        message: "Hand-in not found",
+      });
+      if (!run) throw notFound;
+      const access = await openExercise(ctx, run.assignmentId);
+      const { username, mentorUsername } = run.submission.enrolledUser;
+      const isOwn = username === access.user.username;
+      const isTeacher =
+        access.isStaff || mentorUsername === access.user.username;
+      if (!isOwn && !isTeacher) throw notFound;
+
+      const [exercise, ahead] = await Promise.all([
+        loadExercise(ctx.db, run.assignmentId),
+        run.status === "QUEUED" ? countBefore(ctx.db, run.createdAt) : null,
+      ]);
+      const shown = isTeacher && !isOwn ? "all" : access.results;
+      return { ...showHandIn(run, exercise, shown), ahead };
+    }),
+
+  /** With the solution and every test, for whoever may change it. */
+  forEditing: protectedProcedure
+    .input(byId)
+    .query(async ({ ctx, input: { id } }) => {
+      await requireAssignmentManageAccess(ctx, id);
+      const [exercise, handedIn] = await Promise.all([
+        loadExercise(ctx.db, id),
+        ctx.db.submission.count({
+          where: { attachmentId: id, status: "SUBMITTED" },
+        }),
+      ]);
+      return { ...exercise, handedIn };
+    }),
+
+  save: permissionProcedure("assignment", "create")
+    .input(saveExerciseSchema)
+    .mutation(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      if (input.classId) {
+        const { courseId } = await requireClassManageAccess(ctx, input.classId);
+        if (courseId !== input.courseId)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "The class belongs to another course.",
+          });
+      }
+      if (input.id) {
+        await requireAssignmentManageAccess(ctx, input.id);
+        await loadExercise(ctx.db, input.id);
+      }
+      const saved = await ctx.db.$transaction(
+        (tx) =>
+          saveExercise(tx, {
+            ...input,
+            dueDate: input.dueDate && parseDueDate(input.dueDate),
+          }),
+        { timeout: 30_000 },
+      );
+      if (!input.id)
+        announce(ctx.db, {
+          type: "ASSIGNMENT_CREATED",
+          objectId: saved.id,
+          courseId: input.courseId,
+          causedById: ctx.session.user.id,
+        });
+      return { id: saved.id };
+    }),
+
+  /** Runs code against tests that are still being written. */
+  tryOut: permissionProcedure("assignment", "create")
+    .input(tryExerciseSchema)
+    .mutation(async ({ ctx, input }) => {
+      await requireCourseManageAccess(ctx, input.courseId);
+      const { exercise, language, code, tests, fillIn } = input;
+      const run = buildRun(
+        exercise,
+        language,
+        code,
+        tests.map((test, index) => ({
+          id: test.id ?? String(index),
+          input: test.input,
+          // Their own tests: nothing to hide from the teacher.
+          isHidden: false,
+          ...(!fillIn && { expected: test.expected }),
+        })),
+      );
+      return start(run, ctx.session.user.id);
+    }),
+});
