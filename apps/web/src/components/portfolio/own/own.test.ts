@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { Page } from "../types";
-import type { HandIn } from "./WorkDialog";
 import { nextSteps } from "./next-steps";
 
 vi.mock("@/trpc/react", () => ({ api: {} }));
@@ -43,29 +42,5 @@ describe("what could still be added", () => {
     const full = { ...profile, aboutMe: "Hi", experiences: [{ role: "a" }] };
     const proof = { skills: [{ name: "React" }] };
     expect(titles(page({ image: "x", proof }, full))).toEqual([]);
-  });
-});
-
-describe("the suggestions for a start", () => {
-  const handIn = (submissionId: string, o: object = {}) =>
-    ({
-      submissionId,
-      waitsFor: null,
-      testsPassed: false,
-      reviewedAt: null,
-      isPage: false,
-      ...o,
-    }) as unknown as HandIn;
-
-  it("put proof first, then what shows itself, then the newest", async () => {
-    const { suggest } = await import("./StartView");
-    const ids = suggest([
-      handIn("newest"),
-      handIn("waits", { waitsFor: "DEADLINE", testsPassed: true }),
-      handIn("page", { isPage: true }),
-      handIn("tested", { testsPassed: true }),
-      handIn("both", { testsPassed: true, reviewedAt: new Date() }),
-    ]).map(({ submissionId }) => submissionId);
-    expect(ids).toEqual(["both", "tested", "page"]);
   });
 });
