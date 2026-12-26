@@ -213,7 +213,11 @@ function TimeAndName({
 }) {
   const lengthSec = usePlayerState((state) => state.lengthSec);
   const second = usePlayerState((state) => Math.floor(state.positionSec));
-  const name = chapterAt(chapters, pointed?.second ?? second)?.title;
+  const isHeld = usePlayerState((state) => state.isHeld && !state.isPlaying);
+  const name =
+    isHeld && !pointed
+      ? undefined
+      : chapterAt(chapters, pointed?.second ?? second)?.title;
   return (
     <>
       <span
@@ -241,6 +245,9 @@ function TimeAndName({
           <b className="font-semibold tabular-nums">
             {formatDurationSeconds(pointed.second)}
           </b>
+        )}
+        {isHeld && !pointed && (
+          <span className="truncate">Waits while you speak</span>
         )}
         {name && <span className="truncate max-md:hidden">{name}</span>}
         {name && (

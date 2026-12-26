@@ -3,8 +3,16 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { EllipsisVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  EllipsisVertical,
+  FileText,
+  ListChecks,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
+import { editWorkHref, newWorkHref } from "@/components/teach/work-links";
 import { useRefresh } from "@/hooks/use-refresh";
 import { plural } from "@/lib/plural";
 import { dueDay } from "@/lib/when";
@@ -57,7 +65,7 @@ export function StaffWork({
   results: Results | undefined;
 }) {
   const { canManage } = course;
-  const [dialog, setDialog] = useState<"new" | "link" | Attachment>();
+  const [dialog, setDialog] = useState<"file" | "link" | Attachment>();
   const [toDelete, setToDelete] = useState<Attachment>();
   const isAssignment = ({ attachmentType }: Attachment) =>
     attachmentType === "ASSIGNMENT";
@@ -68,6 +76,7 @@ export function StaffWork({
     canManage && (
       <More
         name={one.title}
+        editHref={isAssignment(one) ? editWorkHref(one.id) : undefined}
         onEdit={() => setDialog(one)}
         onDelete={() => setToDelete(one)}
       />
@@ -122,10 +131,26 @@ export function StaffWork({
           >
             Choose one
           </Button>
-          <Button onClick={() => setDialog("new")}>
-            <Plus />
-            New
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button>
+                <Plus />
+                New
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link href={newWorkHref(course.id, item.id)}>
+                  <ListChecks />
+                  Assignment
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDialog("file")}>
+                <FileText />
+                File
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       )}
       <NewWorkDialog
@@ -198,10 +223,13 @@ function Assignment({
 
 function More({
   name,
+  editHref,
   onEdit,
   onDelete,
 }: {
   name: string;
+  /** Assignments have a page of their own. */
+  editHref?: string;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -214,10 +242,19 @@ function More({
         <EllipsisVertical className="size-4.5" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onEdit}>
-          <Pencil />
-          Edit
-        </DropdownMenuItem>
+        {editHref ? (
+          <DropdownMenuItem asChild>
+            <Link href={editHref}>
+              <Pencil />
+              Edit
+            </Link>
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem onSelect={onEdit}>
+            <Pencil />
+            Edit
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onDelete}>
           <Trash2 />
