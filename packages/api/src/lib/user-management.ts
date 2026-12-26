@@ -1,6 +1,8 @@
+import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
+import { hashPassword } from "@tutly/auth/password";
 import {
   findUsernamesIgnoringCase,
   normalizeUsername,
@@ -178,6 +180,44 @@ export async function saveCredentialPassword(
   await db.account.create({
     data: { accountId: userId, userId, providerId: "credential", password },
   });
+}
+
+export const TEMPORARY_PASSWORD_DAYS = 30;
+
+// No 0/O/1/l/I, so it reads back the same however it is passed on.
+const TEMPORARY_PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+
+/** A short password a person can read out, from a cryptographic source. */
+export function generateTemporaryPassword(length = 10): string {
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    out += TEMPORARY_PASSWORD_ALPHABET[
+      randomInt(TEMPORARY_PASSWORD_ALPHABET.length)
+    ];
+  }
+  return out;
+}
+
+/**
+ * Gives a user a fresh temporary password: stores only its hash as the
+ * credential and stamps the expiry. Returns the plaintext once — the caller
+ * hands it to the person, and it is never stored in the clear.
+ */
+export async function setTemporaryPassword(
+  db: Pick<Db, "account" | "user">,
+  userId: string,
+): Promise<string> {
+  const password = generateTemporaryPassword();
+  await saveCredentialPassword(db, userId, await hashPassword(password));
+  await db.user.update({
+    where: { id: userId },
+    data: {
+      oneTimePasswordUntil: new Date(
+        Date.now() + TEMPORARY_PASSWORD_DAYS * 86_400_000,
+      ),
+    },
+  });
+  return password;
 }
 
 const TEXT_COLUMNS = new Set(["name", "username", "email"]);

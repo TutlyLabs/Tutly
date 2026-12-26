@@ -570,6 +570,53 @@ export const usersRouter = createTRPCRouter({
       return { message: "Password changed successfully" };
     }),
 
+  // The one call a temporary-password session may make (see the tRPC gate).
+  setInitialPassword: protectedProcedure
+    .input(z.object({ newPassword: newPasswordSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const user = ctx.session.user;
+      if (user.passwordState !== "temporary") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message:
+            user.passwordState === "expired"
+              ? "This one-time password has expired. Ask your college for a new one."
+              : "There is no temporary password to replace.",
+        });
+      }
+
+      const account = await ctx.db.account.findFirst({
+        where: { userId: user.id, providerId: "credential" },
+        select: { id: true, password: true },
+      });
+      if (
+        account?.password &&
+        (await verifyPassword({
+          password: input.newPassword,
+          hash: account.password,
+        }))
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Choose a password different from the temporary one.",
+        });
+      }
+
+      await saveCredentialPassword(
+        ctx.db,
+        user.id,
+        await hashPassword(input.newPassword),
+      );
+      await ctx.db.user.update({
+        where: { id: user.id },
+        data: { oneTimePasswordUntil: null },
+      });
+      // Ends every session, including this one; the person signs in afresh.
+      await ctx.db.session.deleteMany({ where: { userId: user.id } });
+
+      return { ok: true };
+    }),
+
   getUserProfile: protectedProcedure.query(async ({ ctx }) => {
     const currentUser = ctx.session.user;
 
