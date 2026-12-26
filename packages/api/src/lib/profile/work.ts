@@ -260,7 +260,12 @@ export async function getWork(
   return (await Promise.all(shown)).filter((item) => item !== null);
 }
 
-function kindOfItem(item: WorkItem, fileKind: FileKind | undefined) {
+type WorkKind = FileKind | "RUN" | "LINK" | "TEXT";
+
+function kindOfItem(
+  item: WorkItem,
+  fileKind: FileKind | undefined,
+): WorkKind {
   if (fileKind) return fileKind;
   if (item.link) return "LINK";
   return item.text ? "TEXT" : "RUN";
