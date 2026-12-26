@@ -67,7 +67,8 @@ export function AudienceCard() {
   );
 }
 
-function Choices({ settings }: { settings: Settings }) {
+/** Who can see the page, its link and its parts. Also used in a dialog. */
+export function Choices({ settings }: { settings: Settings }) {
   const id = useId();
   const utils = api.useUtils();
   const [isOpening, setIsOpening] = useState(false);
