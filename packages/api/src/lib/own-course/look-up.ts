@@ -1,15 +1,18 @@
 import { recogniseLink } from "@tutly/utils/video-link";
 
 import type { FoundVideo } from "../../schemas/own-course";
-import { lookUp } from "../classroom/look-up";
+import { isPlaylist, lookUp } from "../classroom/look-up";
 
 /** Asked at the same time, so that one paste is no burst. */
 const AT_ONCE = 5;
 
 async function lookUpVideo(link: string): Promise<FoundVideo> {
   const found = recogniseLink(link);
-  const kind =
-    found?.kind === "YOUTUBE" || found?.kind === "DRIVE" ? found.kind : null;
+  const kind = isPlaylist(found)
+    ? ("PLAYLIST" as const)
+    : found?.kind === "YOUTUBE" || found?.kind === "DRIVE"
+      ? found.kind
+      : null;
   if (!found || !kind)
     return { link, kind: null, title: null, madeBy: null, access: "UNKNOWN" };
   return { link: found.url, kind, ...(await lookUp(found)) };

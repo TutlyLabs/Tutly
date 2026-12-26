@@ -58,8 +58,8 @@ export const lookUpSchema = z.object({
 
 export const foundVideoSchema = z.object({
   link: z.string(),
-  /** What it is, `null` for a page that is no video. */
-  kind: z.enum(["YOUTUBE", "DRIVE"]).nullable(),
+  /** What it is, `null` for a page that is none of it. */
+  kind: z.enum(["YOUTUBE", "DRIVE", "PLAYLIST"]).nullable(),
   title: z.string().nullable(),
   madeBy: z.string().nullable(),
   access: z.enum(["OPEN", "PRIVATE", "MISSING", "UNKNOWN"]),

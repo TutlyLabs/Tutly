@@ -75,10 +75,16 @@ async function onDrive(url: string): Promise<LookedUp> {
   };
 }
 
+export const isPlaylist = (
+  link: FoundLink | null,
+): link is Extract<FoundLink, { kind: "NOT_A_VIDEO" }> =>
+  link?.kind === "NOT_A_VIDEO" && link.what === "PLAYLIST";
+
 /** The title of a video, and whether students can open it. */
 export async function lookUp(link: FoundLink | null): Promise<LookedUp> {
   try {
-    if (link?.kind === "YOUTUBE") return await onYouTube(link.url);
+    if (link?.kind === "YOUTUBE" || isPlaylist(link))
+      return await onYouTube(link.url);
     if (link?.kind === "DRIVE") return await onDrive(link.url);
   } catch {
     // Staff can add a class while the other service is down.

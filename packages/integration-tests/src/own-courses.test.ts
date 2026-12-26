@@ -265,6 +265,7 @@ describe("pasted links", () => {
         "https://youtu.be/aaaaaaaaaaa?t=9",
         "https://youtu.be/gonexxxxxxx",
         "https://example.edu/page",
+        "https://www.youtube.com/playlist?list=PL_a_whole_list",
       ],
     });
     expect(found).toEqual([
@@ -277,6 +278,7 @@ describe("pasted links", () => {
       },
       expect.objectContaining({ title: null, access: "MISSING" }),
       expect.objectContaining({ kind: null, access: "UNKNOWN" }),
+      expect.objectContaining({ kind: "PLAYLIST", title: "_whole_list" }),
     ]);
   });
 });
