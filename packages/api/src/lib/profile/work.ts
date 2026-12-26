@@ -56,7 +56,7 @@ export function parseWork(value: unknown): WorkItem[] {
   return value.flatMap((item) => itemSchema.safeParse(item).data ?? []);
 }
 
-const skillNames = z.array(z.string()).catch([]);
+export const skillNames = z.array(z.string()).catch([]);
 
 export const HAND_IN = {
   id: true,
@@ -248,6 +248,7 @@ export async function getWork(
       // Only the owner learns why others do not see it.
       owner: isSelf
         ? {
+            submissionId: item.submissionId,
             isGone,
             waitsFor: waits,
             hasFeedback: Boolean(feedback),
@@ -260,7 +261,12 @@ export async function getWork(
   return (await Promise.all(shown)).filter((item) => item !== null);
 }
 
-function kindOfItem(item: WorkItem, fileKind: FileKind | undefined) {
+type WorkKind = FileKind | "RUN" | "LINK" | "TEXT";
+
+function kindOfItem(
+  item: WorkItem,
+  fileKind: FileKind | undefined,
+): WorkKind {
   if (fileKind) return fileKind;
   if (item.link) return "LINK";
   return item.text ? "TEXT" : "RUN";

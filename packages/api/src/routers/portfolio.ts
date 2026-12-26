@@ -35,6 +35,7 @@ import {
   parseWork,
   proofOf,
   savePicture,
+  skillNames,
   waitsFor,
   WORK_LIMITS,
 } from "../lib/profile/work";
@@ -210,10 +211,22 @@ export const portfolioRouter = createTRPCRouter({
         handedInAt: handIn.submissionDate,
         ...proofOf(handIn),
         kind,
+        /** A plain page can be shown before it is chosen. */
+        isPage: handIn.assignment.submissionMode === "HTML_CSS_JS",
+        skills: skillNames.parse(handIn.skills),
         waitsFor: waitsFor(handIn, now),
       };
     });
   }),
+
+  /** The code of an own hand-in, to look at it before choosing. */
+  handInProject: protectedProcedure
+    .input(z.object({ submissionId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const handIn = await myHandIn(ctx, input.submissionId);
+      if (kindOf(handIn) !== "CODE") notFound();
+      return requireSound(await projectOfHandIn(ctx, handIn));
+    }),
 
   add: protectedProcedure
     .input(
