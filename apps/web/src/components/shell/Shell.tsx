@@ -10,6 +10,7 @@ import { LayoutContent } from "@/components/LayoutContent";
 import { AddTodoProvider } from "@/components/plan/AddTodo";
 import {
   activeLink,
+  getAccountLinks,
   getNavigation,
   pageTitle,
   type NavFlags,
@@ -17,10 +18,13 @@ import {
 import type { SessionUser } from "@/lib/auth";
 import { PlannerProvider, useHasPlan } from "@/lib/planner/PlannerProvider";
 import { useFeatures } from "@/lib/use-feature";
+import { useLastKnown } from "@/lib/use-last-known";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
+import { CourseMarksProvider } from "./CourseMarksProvider";
 import { HeadingProvider, useHeadingOverride } from "./heading";
+import { OfflineLine } from "./OfflineLine";
 import { Sidebar } from "./Sidebar";
 import { TabBar } from "./TabBar";
 import { TopBar } from "./TopBar";
@@ -38,7 +42,9 @@ export function Shell(props: ShellProps) {
   const { user, impersonating } = props;
   const frame = (
     <HeadingProvider>
-      <Frame {...props} />
+      <CourseMarksProvider>
+        <Frame {...props} />
+      </CourseMarksProvider>
     </HeadingProvider>
   );
   if (user.role !== "STUDENT" || impersonating) return frame;
@@ -78,7 +84,11 @@ function Frame({
   const course = !isStudent || (menu?.hasCourse ?? true);
   const plan = useHasPlan();
 
-  const league = useFeatures().has("engagement.league");
+  const features = useFeatures();
+  const league = useLastKnown(
+    "menuHasLeague",
+    features.isPending ? undefined : features.has("engagement.league"),
+  );
 
   const groups = useMemo(
     () =>
@@ -95,7 +105,10 @@ function Frame({
   );
   // Nothing is left out here, so that every page can be found.
   const everything = useMemo(
-    () => getNavigation(user.role, { integrations, assistant, plan, league }),
+    () => [
+      ...getNavigation(user.role, { integrations, assistant, plan, league }),
+      { id: "account", links: getAccountLinks(user.role) },
+    ],
     [user.role, integrations, assistant, plan, league],
   );
   const onDesktop = useMemo(
@@ -108,7 +121,7 @@ function Frame({
   );
   const activeUrl = activeLink(groups, pathname)?.url;
   const heading = useHeadingOverride();
-  const { title, back } = heading ?? pageTitle(groups, pathname);
+  const { title, back } = heading ?? pageTitle(everything, pathname);
   const home = groups[0]?.links[0]?.url ?? "/dashboard";
 
   const { data: unread } = api.chat.getUnreadCount.useQuery(undefined, {
@@ -173,6 +186,7 @@ function Frame({
             onSearch={() => setSearch("open")}
           />
         )}
+        <OfflineLine />
         <LayoutContent>{children}</LayoutContent>
       </div>
       {!hideSidebar && (

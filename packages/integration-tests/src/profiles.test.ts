@@ -1,9 +1,10 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { db } from "@tutly/db";
 
 import type { Classroom, TestUser } from "./harness/factories";
 import type { Api } from "./harness/session";
+import { outbox } from "./harness/email";
 import { expectDenied, expectError } from "./harness/expect";
 import {
   createClassroom,
@@ -133,11 +134,13 @@ describe("a page for anyone", () => {
       username: null,
       isSelf: false,
       canTakeDown: false,
+      isOpen: true,
       name: user.name,
       image: null,
       role: "STUDENT",
       openTo: null,
       place: null,
+      takesMessages: false,
       college: room.organization.name,
       createdAt: user.createdAt,
       enrolledUsers: [
@@ -173,6 +176,7 @@ describe("a page for anyone", () => {
       taughtCourses: [],
       work: [],
       certificates: [],
+      badges: [],
       proof: {
         skills: [],
         unread: 0,
@@ -277,11 +281,11 @@ describe("the preview", () => {
       });
       const handle = await publish(api);
       const seen = await pageFor(visitor, handle);
-      expect({ ...before, handle }).toEqual(seen);
+      expect({ ...before, handle, isOpen: true }).toEqual(seen);
       expect(await api.profile.preview()).toEqual(seen);
 
       await api.profile.setAudience({ audience: "ONLY_ME" });
-      expect(await api.profile.preview()).toEqual(seen);
+      expect(await api.profile.preview()).toEqual({ ...seen, isOpen: false });
     }
   });
 
@@ -455,5 +459,79 @@ describe("the lines at the top", () => {
       openTo: null,
       profile: { headline: null },
     });
+  });
+});
+
+describe("writing to the owner of a page", () => {
+  const MESSAGE = {
+    name: "Ravi <b>Kumar</b>",
+    email: "ravi@company.test",
+    message: "Your shop works well. <a href='https://x.test'>Look</a>",
+  };
+  const takeMessages = (api: Api, takesMessages = true) =>
+    api.profile.setIntro({
+      headline: "",
+      branch: "",
+      academicYear: "",
+      place: "",
+      openTo: "",
+      takesMessages,
+    });
+  const mailTo = ({ email }: TestUser) =>
+    outbox.filter(({ to }) => to.includes(email!));
+
+  it("starts off, and works only while the page is open to anyone", async () => {
+    const { user, api } = await newStudent();
+    const address = await publish(api);
+    const write = (viewer = visitor) =>
+      viewer.profile.contact({ address, ...MESSAGE });
+    await expectError(write(), "NOT_FOUND");
+
+    await takeMessages(api);
+    expect(await pageFor(visitor, address)).toMatchObject({
+      takesMessages: true,
+    });
+    await api.profile.setAudience({ audience: "COLLEGE" });
+    expect(await pageFor(classmate, address)).toMatchObject({
+      takesMessages: false,
+    });
+    await expectError(write(classmate), "NOT_FOUND");
+    expect(mailTo(user)).toEqual([]);
+  });
+
+  it("passes the words on as plain text and tells nobody the address", async () => {
+    const { user, api } = await newStudent();
+    const address = await publish(api);
+    await takeMessages(api);
+    expect(JSON.stringify(await pageFor(visitor, address))).not.toContain(
+      user.email,
+    );
+    expect(
+      await visitor.profile.contact({ address, ...MESSAGE }),
+    ).toBeUndefined();
+
+    const [mail] = await vi.waitFor(() => {
+      const found = mailTo(user);
+      expect(found).toHaveLength(1);
+      return found;
+    });
+    expect(mail).toMatchObject({ to: [user.email], replyTo: MESSAGE.email });
+    expect(mail?.subject).not.toContain("Ravi");
+    expect(mail?.body).toContain("Your shop works well.");
+    expect(mail?.body).not.toMatch(/<a |<b>Kumar/);
+  });
+
+  it("stops after ten messages a day", async () => {
+    const { api } = await newStudent();
+    const address = await publish(api);
+    await takeMessages(api);
+    const write = (index: number) =>
+      visitor.profile.contact({
+        address,
+        ...MESSAGE,
+        message: `Message number ${index}`,
+      });
+    for (let index = 0; index < 10; index++) await write(index);
+    await expectError(write(10), "TOO_MANY_REQUESTS");
   });
 });

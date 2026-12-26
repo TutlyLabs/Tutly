@@ -48,6 +48,10 @@
       "types": "./src/lib/storage-locator.ts",
       "default": "./src/lib/storage-locator.ts"
     },
+    "./lib/test-names": {
+      "types": "./src/lib/test-names.ts",
+      "default": "./src/lib/test-names.ts"
+    },
     "./lib/template-policy": {
       "types": "./src/lib/template-policy.ts",
       "default": "./src/lib/template-policy.ts"
@@ -63,6 +67,10 @@
     "./lib/notifications/group": {
       "types": "./src/lib/notifications/group.ts",
       "default": "./src/lib/notifications/group.ts"
+    },
+    "./lib/push": {
+      "types": "./src/lib/push/index.ts",
+      "default": "./src/lib/push/index.ts"
     },
     "./lib/engagement/*": {
       "types": "./src/lib/engagement/*.ts",

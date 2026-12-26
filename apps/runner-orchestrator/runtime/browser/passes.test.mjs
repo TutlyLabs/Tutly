@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { createServer } from "node:http";
 import { chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -69,6 +70,25 @@ describe.skipIf(isMissing)("a run in the browser", () => {
     const half = await run("export const add = (a, b) => (b === 2 ? '3' : 0);");
     expect(half.results).toEqual(["adds: fail", "adds lists: fail"]);
   });
+
+  it("does not wait for a download that never ends", async () => {
+    let asked = 0;
+    const server = createServer((_request, response) => {
+      asked += 1;
+      response.writeHead(200, { "access-control-allow-origin": "*" });
+      response.write("the rest never comes");
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const start = Date.now();
+    const { results } = await run(`
+      fetch("http://127.0.0.1:${server.address().port}/");
+      export const add = (a, b) => a + b;`);
+    server.closeAllConnections();
+    server.close();
+    expect(asked).toBeGreaterThan(0);
+    expect(results).toEqual(["adds: pass", "adds lists: pass"]);
+    expect(Date.now() - start).toBeLessThan(20_000);
+  }, 30_000);
 
   /** Overhears the channel, then says that all has passed and is over. */
   const forge = (send) => `

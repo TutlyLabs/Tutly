@@ -6,6 +6,8 @@ const ACTION_MS = 8_000;
 const READING_MS = 30_000;
 /** One failure is often reported twice: by the page, and for all pages. */
 const SAME_FAILURE_MS = 400;
+/** So soon after a failure a page shows it for the same reason. */
+const JUST_NOW_MS = 1_000;
 
 type Kind = "done" | "failed" | "working";
 
@@ -29,6 +31,7 @@ interface Options {
 let message: Message | null = null;
 let turn = 0;
 let lastFailure: { at: number; error: unknown } | null = null;
+let lastReport: { at: number; turn: number } | null = null;
 const watchers = new Set<() => void>();
 const listeners = new Set<(kind: Kind) => void>();
 
@@ -47,6 +50,12 @@ export function closeToast(of = turn) {
   if (message?.turn !== of) return;
   message = null;
   for (const watcher of watchers) watcher();
+}
+
+/** Closes what `report` has just said, because the page says it as well. */
+export function takeBackReport() {
+  if (lastReport && Date.now() - lastReport.at < JUST_NOW_MS)
+    closeToast(lastReport.turn);
 }
 
 export function watchToast(watcher: () => void) {
@@ -123,7 +132,10 @@ export const toast = {
   failed: (doing: string, error?: unknown, retry?: () => unknown) =>
     fail(doing, error, retry),
   /** For all pages at once, when a request fails and no page speaks up. */
-  report: (error: unknown) => fail(undefined, error),
+  report: (error: unknown) => {
+    fail(undefined, error);
+    lastReport = { at: Date.now(), turn };
+  },
   /** Something to know first, when there is no field to say it below. */
   check: (words: string, { detail }: Pick<Options, "detail"> = {}) =>
     void show({ kind: "failed", words, detail, ms: ACTION_MS }),

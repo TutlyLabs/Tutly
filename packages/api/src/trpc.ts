@@ -8,6 +8,7 @@ import type {
   Resource,
 } from "@tutly/auth/permissions";
 import type { SessionUser, SessionWithUser } from "@tutly/auth/session";
+import { mustReplacePassword } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 import { withRequestLogging, withTiming } from "./lib/request-logging";
 import { hasPermission } from "@tutly/auth/access-control";
@@ -95,9 +96,24 @@ export const publicProcedure = baseProcedure.use((opts) =>
   withProcedureTelemetry(opts, () => opts.next()),
 );
 
-export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
+/** The only call a temporary-password session may make; everything else waits. */
+const PASSWORD_CHANGE_PATHS = new Set(["users.setInitialPassword"]);
+
+export const protectedProcedure = publicProcedure.use(({ ctx, next, path }) => {
   if (!ctx.session?.user) {
     throw new TRPCError({ code: "UNAUTHORIZED" });
+  }
+  // A temporary or expired password caps the session to setting a new one, in
+  // one place for every procedure. The client reads the code to send the person
+  // to the "set a password" screen.
+  if (
+    mustReplacePassword(ctx.session.user) &&
+    !PASSWORD_CHANGE_PATHS.has(path)
+  ) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "PASSWORD_CHANGE_REQUIRED",
+    });
   }
   return next({
     ctx: {

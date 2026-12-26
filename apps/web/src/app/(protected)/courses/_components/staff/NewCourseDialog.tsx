@@ -55,7 +55,7 @@ export function NewCourseDialog({
               id="course-title"
               name="title"
               required
-              autoFocus
+              data-first-focus
               autoComplete="off"
               maxLength={120}
               placeholder="Biology (Batch-1)"

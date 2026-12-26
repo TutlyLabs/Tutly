@@ -18,7 +18,10 @@ export function useClassTime({
   courseId: string;
   classId: string;
 }) {
-  const isOn = useFeatures().hasIn(courseId, "engagement.points");
+  const { hasIn } = useFeatures();
+  const isOn =
+    hasIn(courseId, "engagement.points") ||
+    hasIn(courseId, "engagement.streak");
   const { mutate } = api.engagement.classOpen.useMutation({
     // The next minute tries again.
     onError: () => undefined,

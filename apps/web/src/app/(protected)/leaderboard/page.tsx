@@ -2,10 +2,10 @@
 
 import dynamic from "next/dynamic";
 
+import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { League, LeagueSkeleton } from "@/components/league/League";
-import { GroupMarks } from "@/components/league/MarksRanking";
 import { useFeatures } from "@/lib/use-feature";
 import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
@@ -16,21 +16,14 @@ export default function LeaderboardPage() {
   const { user } = useAuthSession();
   const look = useLook();
   if (!user) return <PageLoader />;
-  return look === "new" ? (
-    <NewLook username={user.username} />
-  ) : (
-    <TodaysLook username={user.username} />
-  );
+  return look === "new" ? <NewLook /> : <TodaysLook username={user.username} />;
 }
 
-function NewLook({ username }: { username: string }) {
+/** Students see no other ranking, so without a League there is no page. */
+function NewLook() {
   const { isPending, has } = useFeatures();
   if (isPending) return <LeagueSkeleton />;
-  return has("engagement.league") ? (
-    <League />
-  ) : (
-    <GroupMarks username={username} />
-  );
+  return has("engagement.league") ? <League /> : <Navigate to="/dashboard" />;
 }
 
 function TodaysLook({ username }: { username: string }) {

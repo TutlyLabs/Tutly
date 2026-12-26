@@ -27,14 +27,19 @@ const featureOff = () =>
 export async function requireCourseFeature(
   ctx: TRPCContext,
   courseId: string,
-  feature: EngagementFeature,
+  /** With several, one of them is enough. */
+  feature: EngagementFeature | readonly EngagementFeature[],
   access: Access = "read",
 ) {
   const { role, organizationId } = requireUser(ctx);
   if (access === "manage") await requireCourseManageAccess(ctx, courseId);
   else await requireCourseReadAccess(ctx, courseId);
   const target = { role, organizationId, courseId };
-  if (!(await isFeatureOn(ctx.db, feature, target))) throw featureOff();
+  const features = typeof feature === "string" ? [feature] : feature;
+  const areOn = await Promise.all(
+    features.map((one) => isFeatureOn(ctx.db, one, target)),
+  );
+  if (!areOn.some(Boolean)) throw featureOff();
 }
 
 /** Takes a `courseId`; checks the role, the course and the feature. */
@@ -56,7 +61,7 @@ export function courseProcedure<R extends Resource>(
 export function classProcedure<R extends Resource>(
   resource: R,
   action: ActionsOf<R>,
-  feature: EngagementFeature,
+  feature: EngagementFeature | readonly EngagementFeature[],
   access?: Access,
 ) {
   return permissionProcedure(resource, action)
