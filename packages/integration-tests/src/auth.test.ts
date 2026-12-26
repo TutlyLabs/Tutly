@@ -120,6 +120,31 @@ describe("disabled account", () => {
   });
 });
 
+describe("another service", () => {
+  beforeAll(freshUser);
+
+  it("can be removed again, and the password stays", async () => {
+    await db.account.create({
+      data: { userId: user.id, providerId: "github", accountId: "12345" },
+    });
+    await browser.signIn(user.username, PASSWORD);
+    const connected = async () =>
+      (await browser.api.users.getUserSessions.query()).accounts;
+    const github = (await connected()).find(
+      ({ providerId }) => providerId === "github",
+    );
+
+    const answer = await browser.auth("/unlink-account", {
+      accountId: github?.id,
+    });
+    expect(answer.ok).toBe(true);
+    expect((await connected()).map(({ providerId }) => providerId)).toEqual([
+      "credential",
+    ]);
+    expect(await canSignIn(user.username, PASSWORD)).toBe(true);
+  });
+});
+
 describe("password change", () => {
   beforeAll(freshUser);
 
