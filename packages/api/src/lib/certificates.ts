@@ -108,6 +108,8 @@ export interface Student {
   name: string;
   username: string;
   college: string | null;
+  /** Whom the college has sign, instead of the instructor. */
+  signer: string | null;
 }
 
 export const findCertificate = (db: Db, userId: string, courseId: string) =>
@@ -142,6 +144,7 @@ export async function issueCertificate(
         courseTitle: progress.courseTitle,
         college: student.college,
         instructor: course.createdBy.name,
+        signer: student.signer,
         classes: course._count.classes,
         assignments: progress.totalAssignments,
         allMarked: progress.assignmentsMarked >= progress.totalAssignments,
@@ -178,6 +181,7 @@ export function toPaper({
   courseTitle,
   college,
   instructor,
+  signer,
   classes,
   assignments,
   allMarked,
@@ -189,6 +193,7 @@ export function toPaper({
     courseTitle,
     college,
     instructor,
+    signer,
     classes,
     assignments,
     allMarked,

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
+import { keepsRight } from "@tutly/auth/modules";
 import { Prisma } from "@tutly/db/client";
 
 import {
@@ -29,12 +30,13 @@ export type StoredNotice = z.infer<typeof storedSchema>;
 export const readStored = (metadata: unknown): StoredNotice =>
   storedSchema.parse(metadata ?? {});
 
-type Me = Pick<SessionUser, "id" | "role" | "organizationId">;
+type Me = Pick<SessionUser, "id" | "role" | "organizationId" | "organization">;
 
 /** Who writes for the college reads all of its notices. */
-export const canWriteNotices = ({ role, organizationId }: Me) =>
-  organizationId !== null &&
-  ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"].includes(role);
+export const canWriteNotices = (me: Me) =>
+  me.organizationId !== null &&
+  ["INSTRUCTOR", "ADMIN", "SUPER_ADMIN"].includes(me.role) &&
+  keepsRight(me, "instructors_write_notices");
 
 /** The writer, and whoever runs the college. */
 export const canChangeNotice = (

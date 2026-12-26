@@ -17,6 +17,7 @@ import {
   ListChecks,
   MessagesSquare,
   Plug,
+  Settings,
   Sparkles,
   Trophy,
   UsersRound,
@@ -174,6 +175,15 @@ const STAFF_NAV: GatedGroup[] = [
       }),
     ],
   },
+  {
+    id: "college",
+    title: "College",
+    links: [
+      link("Settings", "/college", Settings, {
+        all: [{ college: ["update"] }],
+      }),
+    ],
+  },
 ];
 
 /** Stands in the menu of the account. */
@@ -215,6 +225,8 @@ export interface NavFlags {
   code?: boolean;
   /** On in a course of this person, or theirs to switch on. */
   league?: boolean;
+  /** Off when the college does not use it. */
+  files?: boolean;
 }
 
 const LEAGUE = new Set(["/leaderboard", "/tutor/leaderboard"]);
@@ -249,6 +261,7 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
       .filter((link) => link !== SCHEDULE || (flags.schedule ?? true))
       .filter((link) => !ABOUT_CODE.includes(link) || (flags.code ?? true))
       .filter((link) => !LEAGUE.has(link.url) || flags.league)
+      .filter((link) => link !== FILES || (flags.files ?? true))
       .map(({ permission: _permission, ...link }) => link),
   }));
 

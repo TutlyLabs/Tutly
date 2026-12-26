@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 
+import { useKeepsRight } from "@/lib/permissions/client";
 import { splitEvenly } from "@/lib/split-evenly";
 import { api, type RouterInputs } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
@@ -269,7 +270,9 @@ function Add({
 }) {
   const id = useId();
   const [role, setRole] = useState<Role>("STUDENT");
-  const [courseId, setCourseId] = useState(firstCourse ?? NO_COURSE);
+  const mayEnrol = useKeepsRight("instructors_add_people");
+  const [chosenCourse, setCourseId] = useState(firstCourse ?? NO_COURSE);
+  const courseId = mayEnrol ? chosenCourse : NO_COURSE;
   const [isSplit, setSplit] = useState(true);
   const [isAdding, setAdding] = useState(false);
   /** Kept when a later step fails, so that they still get their passwords. */
@@ -369,19 +372,21 @@ function Add({
             ))}
           </SelectContent>
         </Select>
-        <Select value={courseId} onValueChange={setCourseId}>
-          <SelectTrigger aria-label="Course" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_COURSE}>Without a course</SelectItem>
-            {running?.map(({ id: one, title }) => (
-              <SelectItem key={one} value={one}>
-                <span className="truncate">{title}</span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {mayEnrol && (
+          <Select value={courseId} onValueChange={setCourseId}>
+            <SelectTrigger aria-label="Course" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_COURSE}>Without a course</SelectItem>
+              {running?.map(({ id: one, title }) => (
+                <SelectItem key={one} value={one}>
+                  <span className="truncate">{title}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
       {canSplit && (
         <div className="mt-1.5 flex min-h-11 items-center justify-between gap-3">

@@ -34,11 +34,10 @@ drift. Two consequences you will hit immediately:
 1. **You cannot express "students only" as a grant.** Every grant a student
    holds, an instructor also holds. Learner-only UI uses `none` instead —
    "hidden from anyone holding the staff counterpart".
-2. **ADMIN and INSTRUCTOR are currently indistinguishable.** `ADMIN_GRANTS` is
-   `{ ...INSTRUCTOR_GRANTS }`. No permission check can separate them. Anywhere
-   the UI must treat them differently, it still has to compare roles — and that
-   is a signal the grant table needs a real ADMIN-only action, not that the
-   helper is missing a feature.
+2. **An ADMIN is an INSTRUCTOR who also runs the college.** The only thing the
+   grant table adds is `college`, the settings of one's own college. What a
+   college keeps from its instructors is a switch, see `keepsRight` in
+   `@tutly/auth/modules`; the server asks for it besides the permission.
 
 To ask whether somebody runs courses, use `runsCourses(role)` from
 `@tutly/auth/roles`: an instructor for their own courses, an admin for those of

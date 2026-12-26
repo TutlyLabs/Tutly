@@ -37,6 +37,8 @@ const reachable = (role: Role) => [
       .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR")
       .map((url) => (SAVED.includes(url) ? "/saved" : url)),
   ),
+  // New, for whoever runs a college.
+  ...(role === "ADMIN" ? ["/college"] : []),
 ];
 
 const urls = (role: Role, flags: NavFlags = {}) =>
@@ -55,6 +57,13 @@ describe("getNavigation", () => {
       expect(everywhere(role).sort()).toEqual(reachable(role).sort());
     },
   );
+
+  it("leaves out the files of a college that does not use them", () => {
+    for (const role of ["STUDENT", "INSTRUCTOR"] as const)
+      expect(urls(role, { files: false })).toEqual(
+        urls(role).filter((url) => url !== "/drive"),
+      );
+  });
 
   it("leaves out the schedule while nothing is planned", () => {
     expect(urls("STUDENT", { schedule: false })).toEqual(

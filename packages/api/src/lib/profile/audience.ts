@@ -1,4 +1,5 @@
 import type { ProfileAudience } from "@tutly/db/browser";
+import { moduleEnabled } from "@tutly/auth/modules";
 
 /** Parts of a page the owner can hide. The header always shows. */
 export const PROFILE_SECTIONS = [
@@ -21,6 +22,8 @@ const ADULTS_ONLY: readonly ProfileSection[] = ["activity", "links"];
 
 export interface Visibility {
   isProfilePublic: boolean;
+  /** Its college, which can keep every profile inside. */
+  organization: { modules: unknown } | null;
   profile: {
     audience: ProfileAudience;
     hiddenSections: string[];
@@ -40,11 +43,12 @@ export function isUnder18(dateOfBirth: Date | null, now: Date): boolean {
  * ever stored after the owner confirmed being an adult.
  */
 export function audienceOf(
-  { isProfilePublic, profile }: Visibility,
+  { isProfilePublic, profile, organization }: Visibility,
   now: Date,
 ): Audience {
   if (!isProfilePublic) return "ONLY_ME";
   if (profile?.audience !== "ANYONE") return "COLLEGE";
+  if (!moduleEnabled(organization, "public_profiles")) return "COLLEGE";
   return isUnder18(profile.dateOfBirth, now) ? "COLLEGE" : "ANYONE";
 }
 

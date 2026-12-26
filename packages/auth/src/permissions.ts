@@ -29,6 +29,8 @@ export const statement = {
   session: [...defaultStatements.session, "read"],
 
   organization: ["create", "read", "list", "update"],
+  /** One's own college, where `organization` is every college. */
+  college: ["read", "update"],
   domain: ["create", "read", "list", "verify", "delete", "provision"],
   course: ["create", "read", "list", "update", "delete", "manage"],
   enrollment: [
@@ -300,8 +302,11 @@ const INSTRUCTOR_GRANTS = {
   league: [...MENTOR_GRANTS.league, "audit"],
 } satisfies Grants;
 
-// ADMIN adds nothing over INSTRUCTOR yet; it exists so the hierarchy is total.
-const ADMIN_GRANTS = { ...INSTRUCTOR_GRANTS } satisfies Grants;
+/** Whoever runs one college. */
+const ADMIN_GRANTS = {
+  ...INSTRUCTOR_GRANTS,
+  college: ["read", "update"],
+} satisfies Grants;
 
 const SUPER_ADMIN_GRANTS = {
   ...ADMIN_GRANTS,

@@ -89,7 +89,9 @@ export function Paper({
   const base = getPreviewUrl();
   const facts = [
     { name: "Date", value: onDay(paper.finishedAt) },
-    paper.instructor && { name: "Instructor", value: paper.instructor },
+    paper.signer
+      ? { name: "Signed by", value: paper.signer }
+      : paper.instructor && { name: "Instructor", value: paper.instructor },
     {
       name: `Check it at ${base.replace(/^https?:\/\//, "")}/certificate`,
       value: paper.number,
