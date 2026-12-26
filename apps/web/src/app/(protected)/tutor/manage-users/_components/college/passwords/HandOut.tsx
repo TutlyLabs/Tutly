@@ -42,7 +42,9 @@ export function HandOut({
     // The menu and "back" lead away as well.
     const stay = (event: MouseEvent) => {
       const { target } = event;
-      if (!(target instanceof Element) || !target.closest("a[href]")) return;
+      const link = target instanceof Element && target.closest("a[href]");
+      // Saving a file clicks a link too.
+      if (!link || link.hasAttribute("download")) return;
       event.preventDefault();
       event.stopPropagation();
       setSure(true);

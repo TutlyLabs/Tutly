@@ -377,7 +377,7 @@ function Add({
             <SelectItem value={NO_COURSE}>Without a course</SelectItem>
             {running?.map(({ id: one, title }) => (
               <SelectItem key={one} value={one}>
-                {title}
+                <span className="truncate">{title}</span>
               </SelectItem>
             ))}
           </SelectContent>
