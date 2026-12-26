@@ -78,12 +78,12 @@ export const homeRouter = createTRPCRouter({
       studentHome(ctx.db, ctx.session.user, input?.courseId),
     ),
 
-  /** The last two weeks, without what `student` shows. */
+  /** The last weeks, without what `student` shows, unless all is asked for. */
   lately: student
-    .input(z.object({ courseId: courseIdSchema }))
+    .input(z.object({ courseId: courseIdSchema, all: z.boolean().optional() }))
     .output(latelySchema)
     .query(({ ctx, input }) =>
-      latelyFor(ctx.db, ctx.session.user, input.courseId),
+      latelyFor(ctx.db, ctx.session.user, input.courseId, input.all),
     ),
 
   /** Read from attendance and hand-ins, so it needs no feature. */

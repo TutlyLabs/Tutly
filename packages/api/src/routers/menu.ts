@@ -1,4 +1,5 @@
 import type { Prisma } from "@tutly/db/client";
+import { dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 
 import { countWithoutAttendance } from "../lib/attendance-overview";
 import {
@@ -54,7 +55,8 @@ export const menuRouter = createTRPCRouter({
       }),
       ctx.db.holidays.findFirst({
         where: {
-          endDate: coming,
+          // Stored as a moment on its last day, which counts until midnight.
+          endDate: { gte: startOfDay(dayKeyOf(new Date())) },
           OR: [
             { organizationId: null, courseId: null },
             { course },

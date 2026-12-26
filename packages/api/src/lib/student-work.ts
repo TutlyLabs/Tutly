@@ -66,12 +66,15 @@ export function orderClasses<T extends ClassRow>(rows: T[], now: Date) {
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   const numbers = classNumbers(dated);
-  const past = dated
+  const numbered = dated.map((item) => ({
+    ...item,
+    number: numbers.get(item.id) ?? null,
+  }));
+  const past = numbered
     .filter((item) => item.date <= now)
-    .map((item) => ({ ...item, number: numbers.get(item.id) ?? null }))
     .reverse()
     .sort((a, b) => Number(b.live) - Number(a.live));
-  const coming = dated.filter((item) => item.date > now);
+  const coming = numbered.filter((item) => item.date > now);
   return { past, coming };
 }
 
