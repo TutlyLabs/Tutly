@@ -1,6 +1,8 @@
-The pictures in neutral/ and things/ come from Fluent Emoji
-(https://github.com/microsoft/fluentui-emoji). They were resized, and the
-figures in neutral/ were recoloured.
+The pictures in league/, medals/, neutral/, neutral-large/ and things/ come from
+Fluent Emoji
+(https://github.com/microsoft/fluentui-emoji). They were resized, and the cups in
+league/ and the
+figures were recoloured.
 
     MIT License
 
@@ -27,7 +29,8 @@ figures in neutral/ were recoloured.
 --------------------------------------------------------------------------------
 
 The marks in logos/ come from Devicon (https://github.com/devicons/devicon).
-They stay trademarks of their owners and only name the subject of a course.
+They stay trademarks of their owners and only name the subject of a course or
+a skill.
 
     The MIT License (MIT)
 

@@ -24,7 +24,6 @@ import { Progress } from "@tutly/ui/progress";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 
-import NewClassDialog from "../../class/_components/newClass";
 import { CourseSkeleton } from "../student/CourseSkeleton";
 import { CourseNumbers } from "./StaffCourses";
 import { StaffWeeks } from "./StaffWeeks";
@@ -92,15 +91,12 @@ function Header({ course }: { course: CoursePage }) {
             </Link>
           </Button>
           {classList.length > 0 && (
-            <NewClassDialog
-              courseId={id}
-              trigger={
-                <Button>
-                  <Plus />
-                  New class
-                </Button>
-              }
-            />
+            <Button asChild>
+              <Link href={`/courses/class/new?id=${id}`}>
+                <Plus />
+                New class
+              </Link>
+            </Button>
           )}
         </div>
       )}
@@ -156,7 +152,9 @@ function NothingYet({ course: { id, canManage } }: { course: CoursePage }) {
           title="Add the first class"
           facts="A name and a date are enough"
         >
-          <NewClassDialog courseId={id} trigger={<Button>Add</Button>} />
+          <Button asChild>
+            <Link href={`/courses/class/new?id=${id}`}>Add</Link>
+          </Button>
         </Row>
         {[
           {

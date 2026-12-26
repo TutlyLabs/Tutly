@@ -35,6 +35,30 @@ describe("getNavigation", () => {
     ).toEqual(urls("STUDENT").filter((url) => url !== "/schedule"));
   });
 
+  it("leaves out what is only for code in another subject", () => {
+    const links = getNavigation("STUDENT", { code: false });
+    expect(
+      links.flatMap((group) => group.links).map((link) => link.url),
+    ).toEqual(
+      urls("STUDENT").filter(
+        (url) =>
+          !["/playgrounds", "/coding-platforms/leaderboard"].includes(url),
+      ),
+    );
+  });
+
+  it("says League where one is switched on", () => {
+    const names = (role: "STUDENT" | "INSTRUCTOR", league: boolean) =>
+      getNavigation(role, { league })
+        .flatMap((group) => group.links)
+        .filter(({ url }) => url.endsWith("/leaderboard"))
+        .map(({ title }) => title);
+    expect(names("STUDENT", true)).toContain("League");
+    expect(names("INSTRUCTOR", true)).toEqual(["League"]);
+    expect(names("STUDENT", false)).toContain("Leaderboard");
+    expect(names("STUDENT", false)).not.toContain("League");
+  });
+
   it("never shows staff pages to a learner", () => {
     expect(
       urls("STUDENT").filter((url) => /^\/(tutor|super-admin)/.test(url)),

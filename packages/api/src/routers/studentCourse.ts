@@ -64,7 +64,11 @@ export const studentCourseRouter = createTRPCRouter({
               maxSubmissions: true,
               submissions: {
                 where: { enrolledUser: { username } },
-                select: { status: true, points: { select: POINT_FIELDS } },
+                select: {
+                  status: true,
+                  points: { select: POINT_FIELDS },
+                  review: { select: { status: true } },
+                },
               },
             },
             orderBy: { createdAt: "asc" },

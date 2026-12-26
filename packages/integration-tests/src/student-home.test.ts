@@ -96,7 +96,7 @@ describe("the home of a student", () => {
       teacher: null,
       mentor: null,
       isNew: true,
-      hasCodingProfile: false,
+      usesCode: false,
       classCount: 0,
       watch: [],
       todo: [],
