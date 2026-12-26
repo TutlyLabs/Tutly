@@ -175,29 +175,34 @@ export function canManageCourse(user: AuthedUser, course: CourseForAccess) {
   );
 }
 
+/** What the caller has asked for by its id. */
+type Asked = "Course" | "Class";
+
+// The same words for what does not exist and for what is not theirs, so that
+// nobody can probe which ids exist.
+const notFound = (asked: Asked) =>
+  new TRPCError({ code: "NOT_FOUND", message: `${asked} not found` });
+
 /** A personal course does not exist for anybody but its owner. */
-async function loadCourse(ctx: TRPCContext, courseId: string) {
+async function loadCourse(ctx: TRPCContext, courseId: string, asked: Asked) {
   const user = requireUser(ctx);
   const course = await ctx.db.course.findUnique({
     where: { id: courseId },
     select: courseAccessSelect,
   });
-  if (!course || (course.isPersonal && !isCourseOwner(user, course))) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
-  }
+  if (!course || (course.isPersonal && !isCourseOwner(user, course)))
+    throw notFound(asked);
   return course;
 }
 
 export async function requireCourseManageAccess(
   ctx: TRPCContext,
   courseId: string,
+  asked: Asked = "Course",
 ) {
   const user = requireUser(ctx);
-  const course = await loadCourse(ctx, courseId);
-  if (!canManageCourse(user, course)) {
-    // NOT_FOUND so a non-member cannot probe which course ids exist.
-    throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
-  }
+  const course = await loadCourse(ctx, courseId, asked);
+  if (!canManageCourse(user, course)) throw notFound(asked);
   return course;
 }
 
@@ -224,7 +229,7 @@ export async function requireCourseDeleteAccess(
       message: "Only instructors can delete courses",
     });
   }
-  const course = await loadCourse(ctx, courseId);
+  const course = await loadCourse(ctx, courseId, "Course");
   if (!isCourseOwner(user, course)) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
   }
@@ -235,9 +240,10 @@ export async function requireCourseDeleteAccess(
 export async function requireCourseReadAccess(
   ctx: TRPCContext,
   courseId: string,
+  asked: Asked = "Course",
 ) {
   const user = requireUser(ctx);
-  const course = await loadCourse(ctx, courseId);
+  const course = await loadCourse(ctx, courseId, asked);
   // Nobody but the owner comes this far.
   if (course.isPersonal || canManageCourse(user, course)) return course;
 
@@ -247,32 +253,17 @@ export async function requireCourseReadAccess(
       OR: [{ username: user.username }, { mentorUsername: user.username }],
     },
   });
-  if (membership === 0) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
-  }
+  if (membership === 0) throw notFound(asked);
   return course;
 }
 
-/** A class of a personal course is as unknown to others as one that is not. */
 async function loadClass(ctx: TRPCContext, classId: string) {
-  const user = requireUser(ctx);
   const cls = await ctx.db.class.findUnique({
     where: { id: classId },
-    select: {
-      id: true,
-      courseId: true,
-      videoId: true,
-      course: { select: { isPersonal: true, createdById: true } },
-    },
+    select: { id: true, courseId: true, videoId: true },
   });
-  if (
-    !cls?.courseId ||
-    !cls.course ||
-    (cls.course.isPersonal && !isCourseOwner(user, cls.course))
-  ) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
-  }
-  return { id: cls.id, courseId: cls.courseId, videoId: cls.videoId };
+  if (!cls?.courseId) throw notFound("Class");
+  return { ...cls, courseId: cls.courseId };
 }
 
 /** Same as above but keyed off a class, which is the id most routers hold. */
@@ -281,7 +272,7 @@ export async function requireClassReadAccess(
   classId: string,
 ) {
   const cls = await loadClass(ctx, classId);
-  await requireCourseReadAccess(ctx, cls.courseId);
+  await requireCourseReadAccess(ctx, cls.courseId, "Class");
   return cls;
 }
 
@@ -290,7 +281,7 @@ export async function requireClassManageAccess(
   classId: string,
 ) {
   const cls = await loadClass(ctx, classId);
-  await requireCourseManageAccess(ctx, cls.courseId);
+  await requireCourseManageAccess(ctx, cls.courseId, "Class");
   return cls;
 }
 

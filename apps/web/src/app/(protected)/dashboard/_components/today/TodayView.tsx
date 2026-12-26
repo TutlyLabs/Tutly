@@ -5,6 +5,7 @@ import type { RowContext } from "@/components/plan/EntryRow";
 import { EntryRow } from "@/components/plan/EntryRow";
 import { titleOf } from "@/components/plan/facts";
 import { OfflineNote } from "@/components/plan/Notes";
+import { WeekPanel } from "@/components/week/WeekPanel";
 import { usePlanActions } from "@/components/plan/use-plan-actions";
 import { dateWords } from "@/components/plan/words";
 import type { Entry } from "@/lib/planner/entries";
@@ -70,6 +71,7 @@ export function TodayView({
         <AddLine day={today} />
       </div>
       {isOffline && <OfflineNote />}
+      <WeekPanel now={now} />
       <Section
         title={isFirstDay ? "First steps" : dateWords(today)}
         className="mt-6.5 max-md:mt-4.5"

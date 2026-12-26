@@ -183,6 +183,22 @@ export const sharedTrackerSchema = trackerFieldsSchema
   });
 export type SharedTracker = z.infer<typeof sharedTrackerSchema>;
 
+/** What may stand on the picture of a week. */
+export const weekCardSchema = z.object({
+  /** `null` below 18, and while the age is not known. */
+  person: z
+    .object({
+      name: z.string(),
+      /** The file itself, "data:image/png;base64,…". */
+      photo: z.string().nullable(),
+    })
+    .nullable(),
+  isYoung: z.boolean(),
+  /** The student's page, when everybody can open it. */
+  page: z.string().nullable(),
+});
+export type WeekCard = z.infer<typeof weekCardSchema>;
+
 export const courseWorkSchema = z.object({
   /** What matters now, what is planned, and what was done lately. */
   items: z.array(

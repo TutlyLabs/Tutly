@@ -69,6 +69,19 @@ tab and another device show the same timer, also without a connection.
 - Sounds are calculated in a worker (`lib/focus/sounds.ts`). They are the same on
   every device, and nothing has to be downloaded or licensed.
 
+## The picture of the week
+
+On Sunday from 6 pm the home shows a card of the week (`lib/week` of the web app), and
+only when something was finished. It is drawn on a canvas in the browser, so the
+picture on the page is the one that is shared, and the server does no work for it.
+
+`planner.weekCard` decides who may be named: below 18, or without a birth date, it
+sends neither a name nor a picture nor a link to a page. Do not fill these in from the
+session.
+
+A todo without steps is never offered for the card, because it may be private. The
+link of a tracker is made when the student saves or shares the card.
+
 ## Course work
 
 `planner.courseWork` reads the courses each time. Nothing is copied, so it cannot
