@@ -1,5 +1,6 @@
 "use client";
 
+import { Navigate } from "@/components/auth/Navigate";
 import { useHeading } from "@/components/shell/heading";
 import { ALL_WORK } from "@/components/teach/work-links";
 import { api } from "@/trpc/react";
@@ -29,14 +30,17 @@ export function EditAssignmentPage({ id }: { id: string }) {
     // A new copy would replace what is being typed.
     { staleTime: Infinity, refetchOnWindowFocus: false },
   );
-  if (data)
+  if (data) {
+    const { mode } = data;
+    if (mode === "CODE") return <Navigate to={`/exercises/edit?id=${id}`} />;
     return (
       <WithCourse
         courseId={data.course.id}
         classId={data.class?.id ?? null}
-        existing={data}
+        existing={{ ...data, mode }}
       />
     );
+  }
   return isError ? (
     <LoadError onRetry={() => void refetch()} className={PAGE} />
   ) : (
