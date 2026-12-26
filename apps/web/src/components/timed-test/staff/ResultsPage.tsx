@@ -15,7 +15,7 @@ import { formatMark } from "@tutly/utils/papers";
 
 import type { Results } from "./results";
 import { ALL_TESTS, resultsHref } from "../setup/links";
-import { Numbers } from "./Numbers";
+import { count, Numbers } from "./Numbers";
 import {
   CountAgain,
   NotesPanel,
@@ -120,9 +120,9 @@ export default function ResultsPage({ testId }: { testId: string }) {
         <div className="mb-7">
           <Numbers
             items={[
-              { value: data.writing, words: "are still writing" },
+              count(data.writing, "is still writing", "are still writing"),
               { value: handedIn, words: "handed in" },
-              { value: absent, words: "were not there" },
+              count(absent, "was not there", "were not there"),
               ...(average === null
                 ? []
                 : [
@@ -131,10 +131,7 @@ export default function ResultsPage({ testId }: { testId: string }) {
                       words: `of ${formatMark(max)} on average`,
                     },
                   ]),
-              {
-                value: unread,
-                words: unread === 1 ? "text to read" : "texts to read",
-              },
+              count(unread, "text to read", "texts to read"),
             ]
               .filter(({ value }) => value !== 0)
               .slice(0, 4)}

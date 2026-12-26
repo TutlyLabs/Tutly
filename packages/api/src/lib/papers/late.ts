@@ -1,8 +1,11 @@
 import type { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
+import { GRACE_SECONDS } from "@tutly/utils/papers";
+
 import type { lateSchema } from "../../schemas/papers";
 import type { TRPCContext } from "../../trpc";
+import type { Transaction } from "../idempotency";
 import type { LateAnswer } from "./sitting";
 import { enqueueAndForget } from "../../jobs/enqueue";
 import { tellLate } from "../../jobs/tell-late";
@@ -21,12 +24,22 @@ import {
 const refuse = (message: string) =>
   new TRPCError({ code: "CONFLICT", message });
 
+const putAnswers = (
+  tx: Transaction,
+  sittingId: string,
+  given: Record<string, LateAnswer["given"]>,
+) => tx.$executeRaw`
+  update submission s
+  set data = s.data || jsonb_build_object('answers',
+    (s.data->'answers') || ${sqlJson(given)})
+  where s.id = ${sittingId}`;
+
 const lockOf = (testId: string, userId: string) => ["sitting", testId, userId];
 
 /**
  * Answers from a time without internet that arrive after the end. Nobody can
  * check the clock of a device, so they are kept beside the test until a
- * teacher decides.
+ * teacher decides. What was on its way when the test ended just counts.
  */
 export async function sendLate(
   ctx: TRPCContext,
@@ -47,7 +60,7 @@ export async function sendLate(
   await closeAndMark(ctx.db, { testId });
   const now = new Date();
 
-  return withLock(ctx.db, lockOf(testId, user.id), async (tx) => {
+  const sent = await withLock(ctx.db, lockOf(testId, user.id), async (tx) => {
     const known = await findSitting(tx, testId, user.username);
     if (!known?.isHandedIn) throw refuse("This test is still open");
     const { late, drawn } = known.sitting;
@@ -70,6 +83,24 @@ export async function sendLate(
     }
     const count = Object.keys(answers).length;
     if (count === 0) return { answers: 0, handedIn: end };
+    if (!late && now.getTime() - end.at.getTime() <= GRACE_SECONDS * 1000) {
+      const given = Object.fromEntries(
+        Object.entries(answers).map(([number, answer]) => [
+          number,
+          answer.given,
+        ]),
+      );
+      await putAnswers(tx, known.id, given);
+      const work = {
+        ...known.work,
+        answers: { ...known.work.answers, ...given },
+      };
+      return {
+        answers: 0,
+        handedIn: handedIn({ ...known, work }),
+        isNew: true,
+      };
+    }
     const lines = [entryOf(now, "lateAnswers", { answers: count })];
     if (input.offlineSince && !late) {
       const ms = now.getTime() - input.offlineSince.getTime();
@@ -88,6 +119,8 @@ export async function sendLate(
       where s.id = ${known.id}`;
     return { answers: count, handedIn: end };
   });
+  if ("isNew" in sent) await markSittings(ctx.db, testId, [input.sittingId]);
+  return { answers: sent.answers, handedIn: sent.handedIn };
 }
 
 /** Counts late answers, or leaves them out. Both stand in the record. */
@@ -141,12 +174,7 @@ export async function decideLate(
           late: { ...late, answers: withBefore, isCounted },
         })}
         where s.id = ${known.id}`;
-      if (isCounted)
-        await tx.$executeRaw`
-          update submission s
-          set data = s.data || jsonb_build_object('answers',
-            (s.data->'answers') || ${sqlJson(given)})
-          where s.id = ${known.id}`;
+      if (isCounted) await putAnswers(tx, known.id, given);
       return { sittingId: known.id, isNews: true };
     },
   );

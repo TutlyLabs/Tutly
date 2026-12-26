@@ -294,6 +294,37 @@ describe("the room of a test", () => {
     expect(data).toMatchObject({ answers: { "1": [0] } });
   });
 
+  it("takes no time from somebody who handed in by mistake", async () => {
+    const test = await createTest(room);
+    const testId = test.id;
+    const { username } = room.student;
+    const { sittingId, endsAt } = await enter(testId);
+    const handIn = () =>
+      student.papers.handIn({ sittingId, tab: seat("a").tab, changes: {} });
+    await handIn();
+    const seen = await teacher.papers.room({ testId });
+    expect(rowOf(seen, room.student)).toMatchObject({
+      stand: "handedIn",
+      ownEnd: endsAt,
+    });
+    await mentor.papers.letIn({ testId, username, minutes: 5 });
+    expect((await enter(testId)).endsAt).toEqual(endsAt);
+    expect(kindsOf((await stored(sittingId)).sitting)).toEqual([
+      "started",
+      "handedIn",
+      "letIn",
+      "reopened",
+    ]);
+
+    // After the teacher has ended it only the minutes count.
+    await teacher.papers.end({ testId, username });
+    await teacher.papers.letIn({ testId, username, minutes: 5 });
+    const again = await enter(testId);
+    expect(
+      Math.round((again.endsAt.getTime() - again.now.getTime()) / MINUTE),
+    ).toBe(5);
+  });
+
   it("writes to everybody and ends the test", async () => {
     const test = await createTest(room);
     const testId = test.id;

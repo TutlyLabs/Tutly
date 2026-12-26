@@ -280,6 +280,17 @@ describe("writing a test", () => {
     expect(
       await db.submission.count({ where: { attachmentId: test.id } }),
     ).toBe(1);
+    const { sitting } = await stored(ids[0]!);
+    expect(kindsOf(sitting)).toEqual(["started"]);
+    // A new load of the page is something else.
+    await student.api.papers.enter({
+      testId: test.id,
+      seat: { ...seat("a"), tab: seat("c").tab },
+    });
+    expect(kindsOf((await stored(ids[0]!)).sitting)).toEqual([
+      "started",
+      "reopened",
+    ]);
   });
 
   it("keeps every answer when many arrive together", async () => {

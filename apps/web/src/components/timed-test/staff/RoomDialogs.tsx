@@ -123,8 +123,12 @@ function Time({
   const give = api.papers.giveTime.useMutation(options);
   const letIn = api.papers.letIn.useMutation(options);
   const name = row && firstName(row.name);
+  const back = new Date(openedAt + minutes * MINUTE);
+  const keepsOwnEnd = Boolean(row?.ownEnd && row.ownEnd > back);
   const end = isBack
-    ? new Date(openedAt + minutes * MINUTE)
+    ? keepsOwnEnd
+      ? row!.ownEnd
+      : back
     : row
       ? row.endsAt && new Date(row.endsAt.getTime() + minutes * MINUTE)
       : room.closesAt && new Date(room.closesAt.getTime() + minutes * MINUTE);
@@ -173,7 +177,9 @@ function Time({
           <p className="text-muted-foreground mt-3.5 text-[0.90625rem]">
             {end &&
               (isBack
-                ? `Until ${atTime(end)} then. `
+                ? keepsOwnEnd
+                  ? `Until ${atTime(end)}, as before. No time is lost. `
+                  : `Until ${atTime(end)} then. `
                 : row
                   ? `Until ${atTime(end)} then. `
                   : `It closes at ${atTime(end)} then. Everybody sees it at once.`)}

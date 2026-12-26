@@ -1,5 +1,11 @@
 import { cn } from "@tutly/utils";
 
+/** "1 is writing", "32 are writing" */
+export const count = (value: number, one: string, many: string) => ({
+  value,
+  words: value === 1 ? one : many,
+});
+
 /** Up to four numbers above a list. One that is zero is left out. */
 export function Numbers({
   items,

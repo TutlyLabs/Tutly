@@ -146,6 +146,13 @@ export async function enterTest(
 
       const { seat: before, log } = known.sitting;
       const isSameDevice = !before || before.device === seat.device;
+      // The same page asks twice when an answer got lost on the way.
+      if (
+        inNetwork &&
+        before?.device === seat.device &&
+        before.tab === seat.tab
+      )
+        return { sitting: known };
       const refused = !inNetwork
         ? ("OTHER_NETWORK" as const)
         : paper.watch.oneDevice && !isSameDevice

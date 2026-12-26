@@ -31,7 +31,7 @@ export interface TestEvent {
   question?: number;
 }
 
-interface Changes {
+export interface Changes {
   answers?: Record<string, Given | null>;
   later?: number[];
   events?: TestEvent[];

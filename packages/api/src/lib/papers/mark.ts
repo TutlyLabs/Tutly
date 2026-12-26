@@ -85,6 +85,7 @@ async function evaluate(
   const now = new Date();
   return sittings.map(({ id, answers, sitting, enrolledUserId }) => ({
     id,
+    answers,
     before: sitting.marks ?? null,
     marks: countMarks(
       sitting,
@@ -123,17 +124,18 @@ export async function markSittings(
   for (const some of parts(ids)) {
     const rows = await loadToMark(db, testId, some);
     await finishExercises(db, rows);
-    const marked = (await evaluate(db, paper, rows)).map(({ id, marks }) => ({
-      id,
-      marks,
-    }));
+    const marked = (await evaluate(db, paper, rows)).map(
+      ({ id, answers, marks }) => ({ id, answers, marks }),
+    );
     if (marked.length === 0) continue;
-    // Not a new activity of the student, so "updatedAt" stays.
+    // Not a new activity of the student, so "updatedAt" stays. Whoever put in
+    // other answers meanwhile counts them, and must not be overwritten.
     await db.$executeRaw`
       update submission s
       set sitting = s.sitting || jsonb_build_object('marks', m.marks)
-      from jsonb_to_recordset(${sqlJson(marked)}) as m(id text, marks jsonb)
-      where s.id = m.id`;
+      from jsonb_to_recordset(${sqlJson(marked)}) as m(id text, answers jsonb, marks jsonb)
+      where s.id = m.id
+        and coalesce(s.data->'answers', '{}'::jsonb) = m.answers`;
     if (paper.marksShownAt)
       await publishTotals(
         db,
