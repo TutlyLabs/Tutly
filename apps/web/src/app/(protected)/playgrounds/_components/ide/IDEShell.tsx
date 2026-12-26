@@ -339,13 +339,15 @@ export default function IDEShell({
               </ResizablePanelGroup>
             </div>
           </div>
-          <StatusBar
-            localSyncFolder={
-              localSync.status.kind === "active"
-                ? localSync.status.folderName
-                : null
-            }
-          />
+          {(!studio || localSync.status.kind === "active") && (
+            <StatusBar
+              localSyncFolder={
+                localSync.status.kind === "active"
+                  ? localSync.status.folderName
+                  : null
+              }
+            />
+          )}
           <CommandPalette />
         </div>
       </EditableScopeContext.Provider>

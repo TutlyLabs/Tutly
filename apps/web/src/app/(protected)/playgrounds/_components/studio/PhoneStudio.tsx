@@ -73,6 +73,12 @@ export default function PhoneStudio({
     "code",
     "result",
   ];
+  const open = (name: Part) => {
+    // The keyboard would stay and cover half of what was asked for.
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+    setChosen(name);
+  };
   const at = (name: Part) =>
     cn(
       "absolute inset-0 flex flex-col",
@@ -84,12 +90,11 @@ export default function PhoneStudio({
       className="bg-background text-foreground fixed inset-x-0 z-45 flex flex-col overflow-hidden"
       style={{ top, height: height ?? "100dvh" }}
     >
-      {!hasKeyboard && (
-        <div className="shrink-0 pt-[env(safe-area-inset-top)]">
-          <StudioBar studio={studio} />
-          <Switch parts={parts} value={part} onChange={setChosen} />
-        </div>
-      )}
+      <div className="shrink-0 pt-[env(safe-area-inset-top)]">
+        {/* While somebody writes, every line counts. */}
+        {!hasKeyboard && <StudioBar studio={studio} />}
+        <Switch parts={parts} value={part} onChange={open} />
+      </div>
       <div className="relative min-h-0 flex-1">
         {assignment && (
           <div className={at("text")}>
@@ -135,7 +140,7 @@ function Switch({
   onChange: (part: Part) => void;
 }) {
   return (
-    <div className="px-4 pb-2.5">
+    <div className="px-4 pt-0.5 pb-2.5">
       <div
         role="tablist"
         aria-label="Parts of the playground"
