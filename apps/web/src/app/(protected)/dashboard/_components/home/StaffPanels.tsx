@@ -6,6 +6,11 @@ import type { RouterOutputs } from "@/trpc/react";
 import { Facts, Panel } from "@tutly/ui/panel";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 
+import {
+  reportHref,
+  studentHref,
+} from "../../../tutor/report/_components/hrefs";
+
 type People = RouterOutputs["home"]["people"];
 
 export function ToMark({ mentors }: { mentors: People["mentors"] }) {
@@ -37,13 +42,17 @@ export function LookAt({ students }: { students: People["lookAt"] }) {
   if (students.length === 0) return null;
   return (
     <Panel
-      title={<PanelLink href="/tutor/glimpse">Students to look at</PanelLink>}
+      title={
+        <PanelLink href={reportHref(students[0]!.courseId, "students")}>
+          Students to look at
+        </PanelLink>
+      }
     >
       <ul>
         {students.map(({ person, courseId, reason }) => (
           <li key={`${person.id} ${courseId}`}>
             <Link
-              href={`/tutor/statistics/detail?${new URLSearchParams({ id: courseId, student: person.username }).toString()}`}
+              href={studentHref(courseId, person.username)}
               className="group flex items-center gap-3 rounded-lg py-1.75 leading-[1.35]"
             >
               <PersonAvatar

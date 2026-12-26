@@ -2,9 +2,9 @@
 
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
 
 import { useHeading } from "@/components/shell/heading";
+import { ChoiceRow } from "@/components/teach/ChoiceRow";
 import { useRefresh } from "@/hooks/use-refresh";
 import { groupCourses } from "@/lib/batches";
 import { nextWeekTitle, toWeeks } from "@/lib/weeks";
@@ -25,7 +25,6 @@ import {
 } from "@tutly/ui/select";
 import { Switch } from "@tutly/ui/switch";
 import { toast } from "@tutly/ui/toast";
-import { cn } from "@tutly/utils";
 import { classTitle } from "@tutly/utils/titles";
 
 import { CourseSkeleton } from "../student/CourseSkeleton";
@@ -111,7 +110,7 @@ function Choose({
                     <ChoiceRow
                       key={item.id}
                       title={classTitle(item.title)}
-                      day={capital(dayName(item.heldAt))}
+                      detail={capital(dayName(item.heldAt))}
                       checked={chosen.has(item.id)}
                       onChange={(on) => set([item.id], on)}
                     />
@@ -132,48 +131,6 @@ function Choose({
       </div>
       <Target courseId={courseId} weeks={weeks} chosen={[...chosen]} />
     </div>
-  );
-}
-
-function ChoiceRow({
-  title,
-  day,
-  checked,
-  onChange,
-}: {
-  title: string;
-  day: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <li>
-      <label className="flex cursor-pointer items-center gap-3.5 rounded-lg py-3.25">
-        <span className="grid size-10 shrink-0 place-items-center">
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(event) => onChange(event.currentTarget.checked)}
-            className="peer sr-only"
-          />
-          <span
-            aria-hidden
-            className={cn(
-              "peer-focus-visible:outline-ring grid size-6 place-items-center rounded-full outline-offset-2 transition-colors duration-150 peer-focus-visible:outline-2",
-              checked
-                ? "bg-primary text-primary-foreground"
-                : "inset-ring-input inset-ring-[1.5px]",
-            )}
-          >
-            {checked && <Check className="size-3.5 stroke-3" />}
-          </span>
-        </span>
-        <span className="min-w-0">
-          <span className="text-item block truncate">{title}</span>
-          <span className="text-muted-foreground text-small block">{day}</span>
-        </span>
-      </label>
-    </li>
   );
 }
 

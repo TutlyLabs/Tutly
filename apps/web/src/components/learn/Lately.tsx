@@ -4,6 +4,7 @@ import { ArrowUp, Check, MessageCircle, Play } from "lucide-react";
 import { AgendaDay } from "./AgendaDay";
 import { classHref, markWords } from "./ClassRow";
 import { byDay } from "@/lib/days";
+import { capital } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -44,7 +45,7 @@ export function LatelyDays({ items: all }: { items: LatelyItem[] }) {
 interface LatelyRowProps {
   icon: React.ComponentType;
   title: string;
-  text: string | string[] | null;
+  text: string | null;
   action?: string;
   href?: string;
 }
@@ -72,11 +73,11 @@ function rowOf(item: Item, courseId: string): LatelyRowProps {
           : `${tests.passed} of ${tests.total} tests passed`);
       const next = mark
         ? markWords(mark.score, mark.maxScore)
-        : "With your mentor";
+        : "with your mentor";
       return {
         icon: ArrowUp,
         title: `You handed in ${work.title}`,
-        text: passed ? [passed, next] : next,
+        text: passed ? `${passed}, ${next}` : capital(next),
       };
     }
     case "CLASS": {

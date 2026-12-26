@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   canManageCourse,
+  organizationUserFilter,
   requireClassReadAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
@@ -9,8 +10,26 @@ import {
 } from "../lib/authorization";
 import { classResults } from "../lib/staff-courses/class-results";
 import { moveClasses } from "../lib/staff-courses/move";
+import {
+  addPeople,
+  courseMentors,
+  giveMentors,
+  outsiders,
+  removePerson,
+} from "../lib/staff-courses/people";
 import { staffCoursePage, staffCourses } from "../lib/staff-courses/read";
-import { classIdSchema, courseIdSchema } from "../schemas/common";
+import {
+  classIdSchema,
+  courseIdSchema,
+  usernameSchema,
+} from "../schemas/common";
+import {
+  addPeopleInput,
+  courseMentorsSchema,
+  giveMentorsInput,
+  outsidersInput,
+  outsidersSchema,
+} from "../schemas/course-people";
 import { okSchema } from "../schemas/engagement";
 import {
   classResultsSchema,
@@ -22,6 +41,16 @@ import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 /** Mentors and those who run courses, never students. */
 const staff = permissionProcedure("enrollment", "list");
+
+/** The people of a course, for those who run it. */
+const manager = permissionProcedure("course", "update")
+  .input(z.object({ courseId: courseIdSchema }))
+  .use(async ({ ctx, input, next }) => {
+    await requireCourseManageAccess(ctx, input.courseId);
+    return next({
+      ctx: { college: organizationUserFilter(requireUser(ctx)) },
+    });
+  });
 
 export const staffCoursesRouter = createTRPCRouter({
   list: staff
@@ -73,6 +102,34 @@ export const staffCoursesRouter = createTRPCRouter({
         where: { id: courseId },
         data: { endDate: isOver ? new Date() : null },
       });
+      return { ok: true as const };
+    }),
+
+  mentors: manager
+    .output(courseMentorsSchema)
+    .query(({ ctx, input }) => courseMentors(ctx.db, input.courseId)),
+
+  /** Who could be added. */
+  outsiders: manager
+    .input(outsidersInput)
+    .output(outsidersSchema)
+    .query(({ ctx, input }) => outsiders(ctx.db, ctx.college, input)),
+
+  addPeople: manager
+    .input(addPeopleInput)
+    .mutation(({ ctx, input }) =>
+      addPeople(ctx.db, ctx.college, ctx.session.user.id, input),
+    ),
+
+  giveMentors: manager
+    .input(giveMentorsInput)
+    .mutation(({ ctx, input }) => giveMentors(ctx.db, input)),
+
+  removePerson: manager
+    .input(z.object({ username: usernameSchema }))
+    .output(okSchema)
+    .mutation(async ({ ctx, input }) => {
+      await removePerson(ctx.db, input);
       return { ok: true as const };
     }),
 });

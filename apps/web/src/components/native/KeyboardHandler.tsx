@@ -4,6 +4,10 @@ import { useEffect } from "react";
 
 import { isNative } from "@/lib/native";
 
+/** A place that follows the keyboard by itself, such as an open chat. */
+const keepsKeyboard = (el: Element | null | undefined) =>
+  Boolean(el?.closest("[data-keeps-keyboard]"));
+
 const isEditable = (el: Element | null): boolean => {
   if (!el) return false;
   const tag = el.tagName;
@@ -25,7 +29,7 @@ export default function KeyboardHandler() {
 
       const showSub = await Keyboard.addListener("keyboardWillShow", () => {
         const el = document.activeElement;
-        if (!isEditable(el)) return;
+        if (!isEditable(el) || keepsKeyboard(el)) return;
         setTimeout(() => {
           (el as HTMLElement).scrollIntoView({
             block: "center",
@@ -38,6 +42,7 @@ export default function KeyboardHandler() {
         const target = e.target as Element | null;
         if (
           isEditable(target) ||
+          keepsKeyboard(target) ||
           target?.closest("input, textarea, [contenteditable='true']")
         ) {
           return;
