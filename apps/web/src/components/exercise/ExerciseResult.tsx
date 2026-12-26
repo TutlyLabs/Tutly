@@ -589,22 +589,16 @@ export function ExerciseResult({
       : secondsWords(slowest);
 
   const hidden = `They run when ${isInTest ? "the test ends" : "you hand in"}.`;
-  if (exercise.kind === "SQL" && total === 0) {
-    const result = done?.result.results[0];
+  const own = done?.result.results[0];
+  const itWords = own && `It ${OUTCOMES[own.outcome]}`;
+  if (exercise.kind === "SQL" && total === 0)
     return (
       <>
-        <Head
-          title={
-            !result
-              ? "All tests are hidden"
-              : `It ${result.outcome === "RAN" ? "ran" : OUTCOMES[result.outcome]}`
-          }
-          aside={time}
-        />
+        <Head title={itWords ?? "All tests are hidden"} aside={time} />
         <TestDetails
           exercise={exercise}
           example={{ id: "own", input: "", expected: undefined }}
-          result={result}
+          result={own}
           language="sql"
         />
         <p className="text-muted-foreground mt-3">
@@ -612,11 +606,10 @@ export function ExerciseResult({
         </p>
       </>
     );
-  }
   if (isOwn)
     return (
       <>
-        <Head title={done ? "It ran" : "Your own input"} aside={time}>
+        <Head title={itWords ?? "Your own input"} aside={time}>
           {tabs}
         </Head>
         <OwnInput
