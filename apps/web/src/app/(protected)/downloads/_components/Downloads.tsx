@@ -38,11 +38,11 @@ export function Downloads() {
   const [toRemove, setToRemove] = useState<OfflineVideoMeta | null>(null);
 
   useEffect(() => {
-    void (
+    const read = async () =>
       isNative()
-        ? listOfflineVideos().catch(() => [])
-        : Promise.resolve("BROWSER" as const)
-    ).then(setList);
+        ? await listOfflineVideos().catch((): OfflineVideoMeta[] => [])
+        : ("BROWSER" as const);
+    void read().then(setList);
   }, []);
 
   const remove = async ({ videoId }: OfflineVideoMeta) => {
