@@ -13,12 +13,19 @@ import { HTML_STARTER } from "@tutly/utils/playground-starter";
 import { useBundlerUrl } from "@/hooks/use-bundler-url";
 import type { SessionUser } from "@/lib/auth";
 import type { DraftPlace } from "@/lib/drafts/place";
+import { useLook } from "@/lib/use-look";
+import { api } from "@/trpc/react";
 
 import { DraftProvider } from "./drafts/DraftProvider";
 import { DraftStatus } from "./drafts/DraftStatus";
+import { AssignmentFirst } from "./ide/AssignmentFirst";
 import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
 import { IDEProvider, useIDE } from "./ide/ideStore";
+import { sandpackThemeOf } from "./sandpack-theme";
+import { kindOf } from "./start/kinds";
+import { CopyButton, SharedBy } from "./studio/CopyButton";
+import { type Studio, StudioFrame } from "./studio/StudioBar";
 import SubmitAssignment from "./SubmitAssignment";
 
 const titleForTemplate: Partial<Record<SandpackPredefinedTemplate, string>> = {
@@ -41,6 +48,8 @@ type PlaygroundProps = {
   currentUser: SessionUser;
   /** Where unfinished code is kept; left out where nothing should be saved. */
   draftPlace?: DraftPlace | null;
+  /** Somebody else's, opened by link. */
+  shared?: { template: string; title: string | null; by: string };
 };
 
 const canWriteAll = () => true;
@@ -51,8 +60,9 @@ const Playground = ({
   template = "static",
   currentUser,
   draftPlace = null,
+  shared,
 }: PlaygroundProps) => {
-  const bundlerUrl = useBundlerUrl();
+  const bundlerUrl = useBundlerUrl({ isClosed: shared !== undefined });
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -61,9 +71,14 @@ const Playground = ({
     [initialFiles],
   );
   const title = titleForTemplate[template] ?? "Studio";
-  const sandpackTheme = resolvedTheme === "dark" ? "dark" : "light";
+  const isNew = useLook() === "new" || shared !== undefined;
+  const sandpackTheme = sandpackThemeOf(resolvedTheme);
 
   if (!mounted) return null;
+
+  const handIn = assignmentId ? (
+    <SubmitAssignment currentUser={currentUser} assignmentId={assignmentId} />
+  ) : null;
 
   return (
     <DraftProvider
@@ -81,33 +96,97 @@ const Playground = ({
         >
           <IDEProvider>
             <AutoOpenEntry startingFiles={startingFiles} template={template} />
-            <div className="bg-background fixed inset-0 z-[55] flex flex-col">
-              <IDEShell
+            {isNew ? (
+              <NewStudio
                 template={template}
-                topBar={
-                  <IDEHeader
-                    title={title}
-                    rightSlot={
-                      <>
-                        <DraftStatus projectName={title} />
-                        {assignmentId ? (
-                          <SubmitAssignment
-                            currentUser={currentUser}
-                            assignmentId={assignmentId}
-                          />
-                        ) : null}
-                      </>
-                    }
-                  />
-                }
+                assignmentId={assignmentId}
+                studio={shared && studioOfShared(shared, startingFiles)}
+                handIn={currentUser.role === "STUDENT" ? handIn : null}
               />
-            </div>
+            ) : (
+              <div className="bg-background fixed inset-0 z-[55] flex flex-col">
+                <IDEShell
+                  template={template}
+                  topBar={
+                    <IDEHeader
+                      title={title}
+                      rightSlot={
+                        <>
+                          <DraftStatus projectName={title} />
+                          {handIn}
+                        </>
+                      }
+                    />
+                  }
+                />
+              </div>
+            )}
           </IDEProvider>
         </SandpackProvider>
       )}
     </DraftProvider>
   );
 };
+
+function studioOfShared(
+  { template, title, by }: NonNullable<PlaygroundProps["shared"]>,
+  files: SandpackFiles,
+): Studio {
+  const given = Object.fromEntries(
+    Object.entries(files).map(([path, file]) => [
+      path,
+      typeof file === "string" ? file : file.code,
+    ]),
+  );
+  return {
+    title: title ?? kindOf(template).name,
+    isPractice: true,
+    back: "/playgrounds",
+    note: <SharedBy name={by} given={given} />,
+    action: <CopyButton template={template} given={given} />,
+    isResultFirst: true,
+    isClosed: true,
+  };
+}
+
+function NewStudio({
+  template,
+  assignmentId,
+  studio: known,
+  handIn,
+}: Pick<PlaygroundProps, "assignmentId"> & {
+  template: SandpackPredefinedTemplate;
+  studio?: Studio;
+  handIn: React.ReactNode;
+}) {
+  // The same answer the button for handing in waits for.
+  const { data } = api.assignments.getAssignmentDetailsForSubmission.useQuery(
+    { id: assignmentId ?? "" },
+    { enabled: Boolean(assignmentId) },
+  );
+  const own: Studio = assignmentId
+    ? {
+        title: data?.assignment.title ?? "Assignment",
+        isPractice: false,
+        back: `/assignments/detail?id=${assignmentId}`,
+        action: handIn,
+      }
+    : {
+        title: kindOf(template).name,
+        isPractice: true,
+        back: "/playgrounds",
+      };
+  return (
+    <StudioFrame>
+      {data && <AssignmentFirst />}
+      <IDEShell
+        template={template}
+        assignment={data?.assignment}
+        studio={known ?? own}
+      />
+    </StudioFrame>
+  );
+}
 
 function AutoOpenEntry({
   startingFiles,

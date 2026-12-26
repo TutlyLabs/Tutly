@@ -10,47 +10,83 @@ export const PAGE = "html-css-js";
 interface Kind {
   template: string;
   name: string;
+  /** For whoever does not know what the name means. */
+  about?: string;
+  /** Courses that need it. */
+  courses?: RegExp;
   /** In /figures/logos, or a mark in one colour. */
   logo: string | { icon: IconType; colour: string };
 }
 
+const PACKAGES = "For libraries from npm";
 const VUE = { icon: SiVuedotjs, colour: "#2f9e6e" };
 
 /** What can be started, the most used first. */
-export const KINDS: Kind[] = [
-  { template: PAGE, name: "HTML, CSS and JavaScript", logo: "html5" },
-  { template: "react", name: "React", logo: "react" },
-  { template: "react-ts", name: "React with TypeScript", logo: "react" },
+const KINDS: Kind[] = [
+  {
+    template: PAGE,
+    name: "HTML, CSS and JavaScript",
+    courses: /\b(html5?|css|javascript|js|web|mern)\b|full.?stack|front.?end/i,
+    logo: "html5",
+  },
+  {
+    template: "react",
+    name: "React",
+    courses: /\b(react|mern|next[. ]?js)\b/i,
+    logo: "react",
+  },
+  {
+    template: "react-ts",
+    name: "React with TypeScript",
+    logo: "react",
+  },
   {
     template: "vanilla",
     name: "JavaScript with packages",
+    about: PACKAGES,
+    courses: /\b(javascript|js|node|mern)\b/i,
     logo: "javascript",
   },
   {
     template: "vanilla-ts",
     name: "TypeScript with packages",
+    about: PACKAGES,
+    courses: /\btypescript\b/i,
     logo: "typescript",
   },
-  { template: "vue", name: "Vue", logo: VUE },
+  { template: "vue", name: "Vue", courses: /\bvue\b/i, logo: VUE },
   { template: "vue-ts", name: "Vue with TypeScript", logo: VUE },
   {
     template: "angular",
     name: "Angular",
+    courses: /\bangular\b/i,
     logo: { icon: SiAngular, colour: "#c3002f" },
   },
   {
     template: "svelte",
     name: "Svelte",
+    courses: /\bsvelte\b/i,
     logo: { icon: RiSvelteFill, colour: "#e23c00" },
   },
   {
     template: "solid",
     name: "Solid",
+    courses: /\bsolid[. ]?js\b/i,
     logo: { icon: SiSolid, colour: "#2c4f7c" },
   },
 ];
 
 const PAGE_KIND = KINDS[0]!;
+
+/** What the courses of somebody need comes first. */
+export function kindsFor(courses: string[]): Kind[] {
+  const isNeeded = (kind: Kind) =>
+    courses.some((title) => kind.courses?.test(title));
+  return [
+    ...KINDS.filter(isNeeded),
+    ...KINDS.filter((kind) => !isNeeded(kind)),
+  ];
+}
 
 /** Older drafts can belong to a template that is no longer offered. */
 export const kindOf = (template: string): Kind =>

@@ -3,7 +3,9 @@
 import { useRef, useState, useEffect } from "react";
 import { Button } from "@tutly/ui/button";
 import { Play, Send, Save } from "lucide-react";
+import { useLook } from "@/lib/use-look";
 import { LocalPlaygroundSetupScreen } from "./local-playground-screen";
+import { LocalSetup } from "./local-setup";
 import { PageLayout } from "@/components/PageLayout";
 
 interface VSCodeEditorProps {
@@ -29,6 +31,7 @@ export default function VSCodeEditor({
   const [isVSCodeReady, setIsVSCodeReady] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [showSetup, setShowSetup] = useState(true);
+  const isNew = useLook() === "new";
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -67,7 +70,15 @@ export default function VSCodeEditor({
         }}
       >
         {/* Local Playground Setup Screen */}
-        {showSetup && (
+        {showSetup && isNew && (
+          <LocalSetup
+            assignmentId={assignmentId}
+            assignmentName={assignmentName}
+            userId={userId}
+            onComplete={handleSetupComplete}
+          />
+        )}
+        {showSetup && !isNew && (
           <LocalPlaygroundSetupScreen
             assignmentId={assignmentId}
             assignmentName={assignmentName}

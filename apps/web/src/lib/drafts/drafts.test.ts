@@ -203,6 +203,27 @@ describe("a draft", () => {
 });
 
 describe("without a connection", () => {
+  it("has everything on the server before it is shared", async () => {
+    const tab = await openTab("a");
+    let answer = () => {};
+    server.save.mockImplementationOnce(async (files) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      const savedAt = new Date();
+      server.draft = { files, version: 1, savedAt };
+      return { status: "SAVED", version: 1, savedAt };
+    });
+    tab.keeper.change(code("first"));
+    void tab.keeper.flush();
+    tab.keeper.change(code("first and second"));
+    let isSettled = false;
+    const settled = tab.keeper.settle().then(() => (isSettled = true));
+    await Promise.resolve();
+    expect(isSettled).toBe(false);
+    answer();
+    await settled;
+    expect(server.draft?.files).toEqual(code("first and second"));
+  });
+
   it("keeps the work here and sends it when the connection is back", async () => {
     const tab = await openTab("a");
     server.isDown = true;

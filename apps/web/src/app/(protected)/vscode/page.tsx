@@ -1,15 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
+import { Button } from "@tutly/ui/button";
+import { EmptyPage } from "@tutly/ui/empty-page";
 import VSCodeEditor from "./vscode-editor";
 
 export default function VSCodePage() {
   const { user } = useAuthSession();
+  const isNew = useLook() === "new";
   const searchParams = useSearchParams();
   const config = searchParams.get("config");
   const initialAssignmentId = searchParams.get("assignmentId");
@@ -20,6 +25,21 @@ export default function VSCodePage() {
   );
 
   if (!user || cfg.isLoading) return <PageLoader />;
+  if (!cfg.data?.isAuthorized && isNew) {
+    return (
+      <EmptyPage
+        thing="memo"
+        title="This link does not work any more"
+        action={
+          <Button asChild>
+            <Link href="/assignments">Open your assignments</Link>
+          </Button>
+        }
+      >
+        Open the editor from the assignment again.
+      </EmptyPage>
+    );
+  }
   if (!cfg.data?.isAuthorized) {
     return (
       <div className="bg-background flex min-h-[calc(100vh-7rem)] w-full flex-col items-center justify-center px-6">

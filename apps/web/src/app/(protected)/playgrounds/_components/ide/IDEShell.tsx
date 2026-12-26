@@ -13,6 +13,7 @@ import {
 } from "@tutly/ui/resizable";
 import { Skeleton } from "@tutly/ui/skeleton";
 
+import PageLoader from "@/components/loader/PageLoader";
 import { lazy } from "@/lib/lazy";
 import ActivityBar from "./ActivityBar";
 import BottomPanel from "./BottomPanel";
@@ -32,18 +33,30 @@ import SettingsPanel from "./SettingsPanel";
 import StatusBar from "./StatusBar";
 import { useLocalSync } from "./useLocalSync";
 import { DraftSync } from "../drafts/DraftSync";
+import { DesktopBar } from "../studio/DesktopBar";
+import type { Studio } from "../studio/StudioBar";
+import { useIsPhone } from "../studio/use-phone";
 
-/** Brings a large editor along, which nobody needs for practice. */
+const loadingText = (
+  <div role="status" aria-label="Loading" className="space-y-3 p-4">
+    <Skeleton className="h-6 w-1/2" />
+    <Skeleton className="h-24" />
+  </div>
+);
+/** Both bring a large editor along, which nobody needs for practice. */
+const AssignmentText = lazy(
+  () => import("../studio/AssignmentText"),
+  loadingText,
+);
 const AssignmentPreview = lazy(
   () =>
     import("../../sandbox/_components/AssignmentPreview").then(
       (loaded) => loaded.AssignmentPreview,
     ),
-  <div role="status" aria-label="Loading" className="space-y-3 p-4">
-    <Skeleton className="h-6 w-1/2" />
-    <Skeleton className="h-24" />
-  </div>,
+  loadingText,
 );
+
+const PhoneStudio = lazy(() => import("../studio/PhoneStudio"), <PageLoader />);
 
 type LogEntry = { type: string; args: unknown[]; id: string };
 
@@ -55,6 +68,7 @@ export default function IDEShell({
   projectName,
   assignment,
   restrictFiles = false,
+  studio,
 }: {
   template?: SandpackPredefinedTemplate;
   topBar?: React.ReactNode;
@@ -63,7 +77,10 @@ export default function IDEShell({
   projectName?: string;
   assignment?: any | null;
   restrictFiles?: boolean;
+  /** Only in the new look. */
+  studio?: Studio;
 }) {
+  const isPhone = useIsPhone();
   const {
     state,
     closeTab,
@@ -178,11 +195,28 @@ export default function IDEShell({
     localSync,
   ]);
 
+  if (studio && isPhone) {
+    return (
+      <EditableScopeContext.Provider value={scope}>
+        <DraftSync />
+        <PhoneStudio
+          studio={studio}
+          template={template}
+          assignment={assignment ?? null}
+          restrictFiles={restrictFiles}
+          logs={staticLogs}
+          onLog={handleStaticLog}
+          onClearLogs={handleClearStaticLogs}
+        />
+      </EditableScopeContext.Provider>
+    );
+  }
+
   return (
     <ClosableTabsContext.Provider value={closableTabs}>
       <EditableScopeContext.Provider value={scope}>
         <div className="bg-background text-foreground flex h-full min-h-0 w-full flex-col overflow-hidden">
-          {topBar}
+          {studio ? <DesktopBar studio={studio} /> : topBar}
           <DraftSync />
           <div className="flex min-h-0 flex-1">
             <ActivityBar
@@ -207,7 +241,10 @@ export default function IDEShell({
                     minSize={10}
                     maxSize={40}
                   >
-                    <SidebarBody assignment={assignment ?? null} />
+                    <SidebarBody
+                      assignment={assignment ?? null}
+                      isNew={studio !== undefined}
+                    />
                   </ResizablePanel>,
                   <ResizableHandle key="sidebar-handle" />,
                 ]}
@@ -279,6 +316,7 @@ export default function IDEShell({
                           minSize={20}
                         >
                           <PreviewPane
+                            isClosed={studio?.isClosed}
                             template={template}
                             onStaticLog={handleStaticLog}
                             onClearStaticLogs={handleClearStaticLogs}
@@ -302,6 +340,7 @@ export default function IDEShell({
                       </ResizablePanelGroup>
                     ) : (
                       <PreviewPane
+                        isClosed={studio?.isClosed}
                         template={template}
                         onStaticLog={handleStaticLog}
                         onClearStaticLogs={handleClearStaticLogs}
@@ -312,13 +351,15 @@ export default function IDEShell({
               </ResizablePanelGroup>
             </div>
           </div>
-          <StatusBar
-            localSyncFolder={
-              localSync.status.kind === "active"
-                ? localSync.status.folderName
-                : null
-            }
-          />
+          {(!studio || localSync.status.kind === "active") && (
+            <StatusBar
+              localSyncFolder={
+                localSync.status.kind === "active"
+                  ? localSync.status.folderName
+                  : null
+              }
+            />
+          )}
           <CommandPalette />
         </div>
       </EditableScopeContext.Provider>
@@ -326,13 +367,25 @@ export default function IDEShell({
   );
 }
 
-function SidebarBody({ assignment }: { assignment: any | null }) {
+function SidebarBody({
+  assignment,
+  isNew,
+}: {
+  assignment: any | null;
+  isNew: boolean;
+}) {
   const { state } = useIDE();
   return (
     <div className="bg-muted/10 flex h-full min-h-0 flex-col border-r">
-      {state.sidebar.active === "assignment" && assignment && (
-        <AssignmentPreview assignment={assignment} />
-      )}
+      {state.sidebar.active === "assignment" &&
+        assignment &&
+        (isNew ? (
+          <div className="h-full overflow-y-auto p-4">
+            <AssignmentText assignment={assignment} />
+          </div>
+        ) : (
+          <AssignmentPreview assignment={assignment} />
+        ))}
       {state.sidebar.active === "files" && <FileTree />}
       {state.sidebar.active === "search" && <SearchPanel />}
       {state.sidebar.active === "settings" && <SettingsPanel />}

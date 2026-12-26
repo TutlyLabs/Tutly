@@ -2,7 +2,7 @@
 
 import { useSandpack } from "@codesandbox/sandpack-react";
 import { formatDistanceToNow } from "date-fns";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -95,7 +95,14 @@ export function lookOf(state: DraftState): Look {
 }
 
 /** Says whether the code is safe, and holds what can be done with it. */
-export function DraftStatus({ projectName }: { projectName: string }) {
+export function DraftStatus({
+  projectName,
+  isQuiet = false,
+}: {
+  projectName: string;
+  /** A sign instead of words on a phone, as long as all is well. */
+  isQuiet?: boolean;
+}) {
   const draft = useDraft();
   const { sandpack } = useSandpack();
   const [isAsking, setAsking] = useState(false);
@@ -145,7 +152,13 @@ export function DraftStatus({ projectName }: { projectName: string }) {
                 : "text-muted-foreground font-normal",
             )}
           >
-            <span aria-live="polite">{label}</span>
+            {isQuiet && !isUrgent && <Check className="size-4 md:hidden" />}
+            <span
+              aria-live="polite"
+              className={cn(isQuiet && !isUrgent && "max-md:sr-only")}
+            >
+              {label}
+            </span>
             <ChevronDown className="size-3" />
           </Button>
         </DropdownMenuTrigger>
