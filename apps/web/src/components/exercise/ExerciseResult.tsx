@@ -447,7 +447,7 @@ function OwnInput({
 
 export function ExerciseResult({
   exercise,
-  inTest,
+  isInTest,
   run,
   handIn,
   isHandIn,
@@ -459,8 +459,8 @@ export function ExerciseResult({
   onNext,
 }: {
   exercise: OpenedExercise;
-  /** The name of the test. What is saved at its end counts, nobody hands in. */
-  inTest: string | null;
+  /** What is saved at the end counts there, nobody hands in. */
+  isInTest: boolean;
   run: Run;
   handIn: Pick<
     ReturnType<typeof useHandIn>,
@@ -588,7 +588,7 @@ export function ExerciseResult({
       ? "one was stopped"
       : secondsWords(slowest);
 
-  const hidden = `They run when ${inTest ? `${inTest} ends` : "you hand in"}.`;
+  const hidden = `They run when ${isInTest ? "the test ends" : "you hand in"}.`;
   if (exercise.kind === "SQL" && total === 0) {
     const result = done?.result.results[0];
     return (
@@ -649,7 +649,7 @@ export function ExerciseResult({
                 : `Test ${at + 1} ${OUTCOMES[stopped.outcome]}`
               : "It ran"
           }
-          aside={`How many pass is shown after ${inTest ?? "the test"}.`}
+          aside="How many tests pass is shown after the test."
         >
           {tabs}
         </Head>
@@ -668,11 +668,11 @@ export function ExerciseResult({
         </Head>
         <Good
           of={done.result}
-          title={inTest ? "These tests pass" : "Ready to hand in"}
+          title={isInTest ? "These tests pass" : "Ready to hand in"}
         >
           {exercise.hiddenTests > 0 &&
-            `${later} ${inTest ? `when ${inTest} ends` : "then"}. `}
-          {inTest
+            `${later} ${isInTest ? "when the test ends" : "then"}. `}
+          {isInTest
             ? "What stands in the editor at the end counts."
             : exercise.maxAttempts === null
               ? "You can hand in as often as you like."

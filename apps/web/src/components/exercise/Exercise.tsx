@@ -78,8 +78,6 @@ export interface ExerciseProps {
    * counts, and nothing can be written after this.
    */
   endsAt?: Date;
-  /** What the test is called, for sentences like "after Unit test 2". */
-  testName?: string;
   /** In a test: above the title, instead of the facts below it. */
   intro?: React.ReactNode;
   /** Only text from the clipboard; what was copied here stays allowed. */
@@ -339,7 +337,6 @@ export function Workbench({
   preview,
   ref,
   endsAt: givenEnd,
-  testName = "the test",
   intro,
   noPaste,
   onEvent,
@@ -566,7 +563,7 @@ export function Workbench({
     >
       <ExerciseResult
         exercise={exercise}
-        inTest={isInTest ? testName : null}
+        isInTest={isInTest}
         run={run}
         handIn={handIn}
         isHandIn={last === "handIn"}

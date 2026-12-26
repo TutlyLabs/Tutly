@@ -180,7 +180,7 @@ describe("a query with every test hidden", () => {
     const tables = "CREATE TABLE people (name TEXT);";
     await show(
       { kind: "SQL", languages: ["sql"], examples: [], tables },
-      { languages: ["sql"], endsAt: inAnHour(), testName: "Unit test 2" },
+      { languages: ["sql"], endsAt: inAnHour() },
     );
     const result = () =>
       place.querySelector("[aria-label=Result]")!.textContent;
@@ -189,7 +189,7 @@ describe("a query with every test hidden", () => {
     expect(runs[0]!.tests).toEqual([{ id: "own", setup: tables }]);
     expect(result()).toContain("It ran");
     expect(result()).toContain("Your rows");
-    expect(result()).toContain("They run when Unit test 2 ends.");
+    expect(result()).toContain("They run when the test ends.");
     expect(result()).not.toMatch(/tests? pass/);
   });
 });
@@ -200,7 +200,6 @@ describe("inside a test", () => {
       {},
       {
         endsAt: inAnHour(),
-        testName: "Unit test 2",
         intro: <p>Question 3 of 5</p>,
       },
     );
@@ -214,9 +213,7 @@ describe("inside a test", () => {
     expect(editor().dataset.hasHandIn).toBe("false");
     await press("Run");
     expect(place.textContent).toContain("These tests pass");
-    expect(place.textContent).toContain(
-      "2 more tests run when Unit test 2 ends",
-    );
+    expect(place.textContent).toContain("2 more tests run when the test ends");
     expect(place.textContent).not.toContain("Ready to hand in");
   });
 
@@ -226,15 +223,12 @@ describe("inside a test", () => {
   });
 
   it("compares nothing without results, and shows what was printed", async () => {
-    await show(
-      { results: "none" },
-      { endsAt: inAnHour(), testName: "Unit test 2" },
-    );
+    await show({ results: "none" }, { endsAt: inAnHour() });
     await press("Run");
     expect(runs[0]!.tests).toEqual([{ id: "t1", stdin: "1 2" }]);
     const result = place.querySelector("[aria-label=Result]")!.textContent;
     expect(result).toContain("It ran");
-    expect(result).toContain("How many pass is shown after Unit test 2.");
+    expect(result).toContain("How many tests pass is shown after the test.");
     expect(result).toContain("what it printed");
     expect(result).not.toContain("Expected");
     expect(result).not.toMatch(/tests? pass(es)?$|of 1 test/);
