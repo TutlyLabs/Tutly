@@ -13,12 +13,16 @@ import { HTML_STARTER } from "@tutly/utils/playground-starter";
 import { useBundlerUrl } from "@/hooks/use-bundler-url";
 import type { SessionUser } from "@/lib/auth";
 import type { DraftPlace } from "@/lib/drafts/place";
+import { useLook } from "@/lib/use-look";
+import { api } from "@/trpc/react";
 
 import { DraftProvider } from "./drafts/DraftProvider";
 import { DraftStatus } from "./drafts/DraftStatus";
 import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
 import { IDEProvider, useIDE } from "./ide/ideStore";
+import { kindOf } from "./start/kinds";
+import { StudioFrame } from "./studio/StudioBar";
 import SubmitAssignment from "./SubmitAssignment";
 
 const titleForTemplate: Partial<Record<SandpackPredefinedTemplate, string>> = {
@@ -61,9 +65,14 @@ const Playground = ({
     [initialFiles],
   );
   const title = titleForTemplate[template] ?? "Studio";
+  const isNew = useLook() === "new";
   const sandpackTheme = resolvedTheme === "dark" ? "dark" : "light";
 
   if (!mounted) return null;
+
+  const handIn = assignmentId ? (
+    <SubmitAssignment currentUser={currentUser} assignmentId={assignmentId} />
+  ) : null;
 
   return (
     <DraftProvider
@@ -81,33 +90,72 @@ const Playground = ({
         >
           <IDEProvider>
             <AutoOpenEntry startingFiles={startingFiles} template={template} />
-            <div className="bg-background fixed inset-0 z-[55] flex flex-col">
-              <IDEShell
+            {isNew ? (
+              <NewStudio
                 template={template}
-                topBar={
-                  <IDEHeader
-                    title={title}
-                    rightSlot={
-                      <>
-                        <DraftStatus projectName={title} />
-                        {assignmentId ? (
-                          <SubmitAssignment
-                            currentUser={currentUser}
-                            assignmentId={assignmentId}
-                          />
-                        ) : null}
-                      </>
-                    }
-                  />
-                }
+                assignmentId={assignmentId}
+                handIn={currentUser.role === "STUDENT" ? handIn : null}
               />
-            </div>
+            ) : (
+              <div className="bg-background fixed inset-0 z-[55] flex flex-col">
+                <IDEShell
+                  template={template}
+                  topBar={
+                    <IDEHeader
+                      title={title}
+                      rightSlot={
+                        <>
+                          <DraftStatus projectName={title} />
+                          {handIn}
+                        </>
+                      }
+                    />
+                  }
+                />
+              </div>
+            )}
           </IDEProvider>
         </SandpackProvider>
       )}
     </DraftProvider>
   );
 };
+
+function NewStudio({
+  template,
+  assignmentId,
+  handIn,
+}: Pick<PlaygroundProps, "assignmentId"> & {
+  template: SandpackPredefinedTemplate;
+  handIn: React.ReactNode;
+}) {
+  // The same answer the button for handing in waits for.
+  const { data } = api.assignments.getAssignmentDetailsForSubmission.useQuery(
+    { id: assignmentId ?? "" },
+    { enabled: Boolean(assignmentId) },
+  );
+  const studio = assignmentId
+    ? {
+        title: data?.assignment.title ?? "",
+        isPractice: false,
+        back: `/assignments/detail?id=${assignmentId}`,
+        handIn,
+      }
+    : {
+        title: kindOf(template).name,
+        isPractice: true,
+        back: "/playgrounds",
+      };
+  return (
+    <StudioFrame>
+      <IDEShell
+        template={template}
+        assignment={data?.assignment}
+        studio={studio}
+      />
+    </StudioFrame>
+  );
+}
 
 function AutoOpenEntry({
   startingFiles,

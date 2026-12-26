@@ -31,7 +31,7 @@ const SubmitAssignment = ({
       isLoading={isPending}
     />
   ) : (
-    <Skeleton className="h-8 w-48" />
+    <Skeleton className="look:h-10 look:w-24 look:rounded-full h-8 w-48" />
   );
 };
 

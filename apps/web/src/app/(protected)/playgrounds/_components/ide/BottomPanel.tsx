@@ -220,7 +220,7 @@ function EmptyState({
   );
 }
 
-function formatArg(arg: unknown): string {
+export function formatArg(arg: unknown): string {
   if (arg === null) return "null";
   if (arg === undefined) return "undefined";
   if (typeof arg === "string") return arg;
@@ -329,7 +329,7 @@ const SANDPACK_RUN_BUTTON_SELECTOR =
 // Cold bundler boots take a while before the run control mounts.
 const RUN_BUTTON_WAIT_MS = 20000;
 
-function TestsPanel({
+export function TestsPanel({
   showDetails,
   runRequest,
   onComplete,

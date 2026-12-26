@@ -1,0 +1,100 @@
+// @vitest-environment happy-dom
+import { EditorView } from "@codemirror/view";
+import { act, createRef } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { signsFor } from "./signs";
+import TouchEditor, { type TouchEditorHandle } from "./TouchEditor";
+
+let root: Root;
+let place: HTMLElement;
+let written: [string, string][];
+const handle = createRef<TouchEditorHandle>();
+
+const show = (path: string, value: string, readOnly = false) =>
+  act(async () =>
+    root.render(
+      <TouchEditor
+        ref={handle}
+        path={path}
+        value={value}
+        readOnly={readOnly}
+        onChange={(at, text) => written.push([at, text])}
+      />,
+    ),
+  );
+const editor = () =>
+  EditorView.findFromDOM(place.querySelector<HTMLElement>(".cm-editor")!)!;
+const text = () => editor().state.doc.toString();
+const type = (letters: string) =>
+  act(async () =>
+    editor().dispatch({
+      changes: { from: editor().state.doc.length, insert: letters },
+      userEvent: "input.type",
+    }),
+  );
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  place = document.createElement("div");
+  document.body.replaceChildren(place);
+  root = createRoot(place);
+  written = [];
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+});
+
+describe("the editor for a phone", () => {
+  it("keeps every letter when the page answers late", async () => {
+    await show("/a.css", "");
+    await type("a");
+    await type("b");
+    await show("/a.css", "a");
+    await type("c");
+    await show("/a.css", "ab");
+    await show("/a.css", "abc");
+    expect(text()).toBe("abc");
+    expect(written.map(([, code]) => code)).toEqual(["a", "ab", "abc"]);
+  });
+
+  it("goes back in one file after a look at another", async () => {
+    await show("/a.css", "p {}");
+    await type("\nh1 {}");
+    await show("/b.js", "let x;");
+    expect(text()).toBe("let x;");
+    await type("\nlet y;");
+    await show("/a.css", "p {}\nh1 {}");
+    act(() => handle.current!.undo());
+    expect(text()).toBe("p {}");
+    expect(written).toEqual([
+      ["/a.css", "p {}\nh1 {}"],
+      ["/b.js", "let x;\nlet y;"],
+      ["/a.css", "p {}"],
+    ]);
+  });
+
+  it("takes over what comes from outside without sending it back", async () => {
+    await show("/a.css", "mine");
+    await show("/a.css", "from another device");
+    expect(text()).toBe("from another device");
+    expect(written).toEqual([]);
+  });
+
+  it("puts in signs, but not where nothing may be changed", async () => {
+    await show("/index.html", "");
+    act(() => handle.current!.insert("<"));
+    expect(text()).toBe("<");
+    await show("/tests.js", "locked", true);
+    act(() => handle.current!.insert(";"));
+    expect(text()).toBe("locked");
+  });
+
+  it("offers the signs of the language", () => {
+    expect(signsFor("/index.html").slice(0, 3)).toEqual(["<", ">", "/"]);
+    expect(signsFor("/styles.css")).toContain("{");
+    expect(signsFor("/App.tsx")).toContain("`");
+  });
+});

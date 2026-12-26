@@ -13,6 +13,7 @@ import {
 } from "@tutly/ui/resizable";
 import { Skeleton } from "@tutly/ui/skeleton";
 
+import PageLoader from "@/components/loader/PageLoader";
 import { lazy } from "@/lib/lazy";
 import ActivityBar from "./ActivityBar";
 import BottomPanel from "./BottomPanel";
@@ -32,6 +33,9 @@ import SettingsPanel from "./SettingsPanel";
 import StatusBar from "./StatusBar";
 import { useLocalSync } from "./useLocalSync";
 import { DraftSync } from "../drafts/DraftSync";
+import { DesktopBar } from "../studio/DesktopBar";
+import type { Studio } from "../studio/StudioBar";
+import { useIsPhone } from "../studio/use-phone";
 
 /** Brings a large editor along, which nobody needs for practice. */
 const AssignmentPreview = lazy(
@@ -45,6 +49,8 @@ const AssignmentPreview = lazy(
   </div>,
 );
 
+const PhoneStudio = lazy(() => import("../studio/PhoneStudio"), <PageLoader />);
+
 type LogEntry = { type: string; args: unknown[]; id: string };
 
 export default function IDEShell({
@@ -55,6 +61,7 @@ export default function IDEShell({
   projectName,
   assignment,
   restrictFiles = false,
+  studio,
 }: {
   template?: SandpackPredefinedTemplate;
   topBar?: React.ReactNode;
@@ -63,7 +70,10 @@ export default function IDEShell({
   projectName?: string;
   assignment?: any | null;
   restrictFiles?: boolean;
+  /** Only in the new look. */
+  studio?: Studio;
 }) {
+  const isPhone = useIsPhone();
   const {
     state,
     closeTab,
@@ -178,11 +188,28 @@ export default function IDEShell({
     localSync,
   ]);
 
+  if (studio && isPhone) {
+    return (
+      <EditableScopeContext.Provider value={scope}>
+        <DraftSync />
+        <PhoneStudio
+          studio={studio}
+          template={template}
+          assignment={assignment ?? null}
+          restrictFiles={restrictFiles}
+          logs={staticLogs}
+          onLog={handleStaticLog}
+          onClearLogs={handleClearStaticLogs}
+        />
+      </EditableScopeContext.Provider>
+    );
+  }
+
   return (
     <ClosableTabsContext.Provider value={closableTabs}>
       <EditableScopeContext.Provider value={scope}>
         <div className="bg-background text-foreground flex h-full min-h-0 w-full flex-col overflow-hidden">
-          {topBar}
+          {studio ? <DesktopBar studio={studio} /> : topBar}
           <DraftSync />
           <div className="flex min-h-0 flex-1">
             <ActivityBar
