@@ -266,7 +266,10 @@ function Delete({
 
 function QuestionSkeleton() {
   return (
-    <div aria-busy className="mx-auto flex max-w-[73.5rem] gap-3.5 lg:pr-[23rem]">
+    <div
+      aria-busy
+      className="mx-auto flex max-w-[73.5rem] gap-3.5 lg:pr-[23rem]"
+    >
       <Skeleton className="size-11 shrink-0 rounded-full" />
       <div className="flex-1 space-y-3 pt-1">
         <Skeleton className="h-4 w-40" />
