@@ -121,7 +121,6 @@ describe("the list to practise", () => {
     const id = await save();
     const after = await student.menu.student();
     expect(after).toMatchObject({ practice: true, openWork: before.openWork });
-    expect((await instructor.menu.staff()).practice).toBe(true);
     expect((await instructor.exercises.forEditing({ id })).isOnlyPractice).toBe(
       true,
     );

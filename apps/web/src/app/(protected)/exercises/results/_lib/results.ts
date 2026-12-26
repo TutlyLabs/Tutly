@@ -14,8 +14,8 @@ export const resultsHref = (
 export const GROUPS = {
   HANDED_IN: "Handed in",
   ALL_PASS: "All tests pass",
-  NOT_YET: "Not yet",
-  NOT_STARTED: "Not started",
+  NOT_YET: "Not all pass",
+  NOT_STARTED: "Not handed in",
 } as const;
 export type Group = keyof typeof GROUPS;
 

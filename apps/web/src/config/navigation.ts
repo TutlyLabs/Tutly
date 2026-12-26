@@ -105,7 +105,7 @@ const CODING_PROFILES = link(
   SquareTerminal,
   { all: [{ codingProfile: ["list"] }], none: STAFF },
 );
-/** Shows once a teacher has put an exercise there. */
+/** Students see it once a teacher has put an exercise there. */
 const EXERCISES = link("Exercises", "/exercises", Braces, {
   all: [{ course: ["list"] }],
 });
@@ -233,7 +233,7 @@ export interface NavFlags {
   schedule?: boolean;
   /** Off for a student who has nothing to do with code. */
   code?: boolean;
-  /** There are coding exercises to practise. */
+  /** Off for a student while there is nothing to practise. */
   exercises?: boolean;
   /** Weekly leagues are on in a course of this person. */
   league?: boolean;
