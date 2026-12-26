@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { cache } from "react";
-import { api } from "@/trpc/server";
 import { Portfolio } from "@/components/portfolio/Portfolio";
 import { PrivateProfile } from "@/components/portfolio/PrivateProfile";
 import { PublicFrame } from "@/components/portfolio/PublicFrame";
 import { PublicProfile } from "@/components/portfolio/PublicProfile";
 
-const getPage = cache(async (username: string) => {
-  const page = await api.users.getPublicProfile({ username }).catch(() => null);
-  return page && !("isPrivate" in page) ? page : null;
-});
+import { getPage } from "./get-page";
 
 export async function generateMetadata({
   params,

@@ -23,10 +23,16 @@ export function Checked({ children }: { children: string }) {
   );
 }
 
-export function WorkMarks({ work }: { work: Work }) {
+export function WorkMarks({
+  work,
+  className,
+}: {
+  work: Work;
+  className?: string;
+}) {
   if (!work.reviewedAt && !work.testsPassed) return null;
   return (
-    <p className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1">
+    <p className={cn("mt-2 flex flex-wrap gap-x-3.5 gap-y-1", className)}>
       {work.reviewedAt && <Checked>Reviewed by a mentor</Checked>}
       {work.testsPassed && <Checked>All tests passed</Checked>}
     </p>
