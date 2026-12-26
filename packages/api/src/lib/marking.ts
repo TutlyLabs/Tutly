@@ -160,17 +160,28 @@ export async function markingOverview(
   };
 }
 
-/** The number in the menu. Must agree with the first tab of the page. */
-export async function countToMark(db: Db, viewer: Viewer, now = new Date()) {
+/** What waits for a mark in each course, without the old pile. */
+export async function toMarkByCourse(
+  db: Db,
+  viewer: Viewer,
+  now = new Date(),
+): Promise<Map<string, number>> {
   const courses = await coursesOf(db, viewer, now);
-  const [row] = await db.$queryRaw<{ count: number }[]>`
-    select count(*)::int as count ${FROM}
+  const rows = await db.$queryRaw<{ courseId: string; count: number }[]>`
+    select e."courseId", count(*)::int as count ${FROM}
     where ${seenBy(
       viewer,
       courses.map(({ id }) => id),
     )}
-      and s."submissionDate" >= ${oldPileUntil(now)} and not ${IS_MARKED}`;
-  return row?.count ?? 0;
+      and s."submissionDate" >= ${oldPileUntil(now)} and not ${IS_MARKED}
+    group by e."courseId"`;
+  return new Map(rows.map(({ courseId, count }) => [courseId, count]));
+}
+
+/** The number in the menu. Must agree with the first tab of the page. */
+export async function countToMark(db: Db, viewer: Viewer, now = new Date()) {
+  const counts = await toMarkByCourse(db, viewer, now);
+  return [...counts.values()].reduce((sum, count) => sum + count, 0);
 }
 
 interface HandInRow {
