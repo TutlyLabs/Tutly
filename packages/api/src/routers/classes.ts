@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { isSameVideo } from "@tutly/utils/video-link";
+
 import {
   requireClassManageAccess,
   requireClassReadAccess,
@@ -242,7 +244,7 @@ export const classesRouter = createTRPCRouter({
           where: { id: existingClass.video.id },
           data: { videoLink, videoType: input.videoType },
         });
-        if (videoLink !== existingClass.video.videoLink) {
+        if (!isSameVideo(videoLink, existingClass.video.videoLink)) {
           await forgetPositions(ctx.db, existingClass.video.id);
         }
       }
