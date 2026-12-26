@@ -18,10 +18,25 @@ export const REPORT_GROUPS = [
   "NOTHING_HANDED_IN",
 ] as const;
 
+export const STUDENT_SORTS = [
+  "ATTENDANCE",
+  "HANDED_IN",
+  "MARKS",
+  "LAST_HERE",
+] as const;
+
+/** Without it the names decide. */
+export const studentSortSchema = z.object({
+  by: z.enum(STUDENT_SORTS),
+  /** The other way round, the lowest is first. */
+  highestFirst: z.boolean(),
+});
+
 export const reportStudentsInput = paginationSchema.extend({
   courseId: courseIdSchema,
   group: z.enum(REPORT_GROUPS).default("ALL"),
   mentorUsername: usernameSchema.optional(),
+  sort: studentSortSchema.optional(),
   search: z.string().trim().max(100).default(""),
 });
 
@@ -86,7 +101,8 @@ export const reportStudentSchema = z.object({
   handedIn: count,
   work: count,
   average: mark,
-  points: count,
+  /** The sum of the marks, `null` while nothing is marked. */
+  points: count.nullable(),
   /** The last sign-in, class or hand-in. */
   lastHere: z.date().nullable(),
 });
@@ -192,6 +208,7 @@ export const reportFileSchema = z.array(reportStudentSchema);
 
 export type CourseReport = z.infer<typeof courseReportSchema>;
 export type ReportStudent = z.infer<typeof reportStudentSchema>;
+export type StudentSort = z.infer<typeof studentSortSchema>;
 export type ReportStudents = z.infer<typeof reportStudentsSchema>;
 export type ReportStudentsInput = z.output<typeof reportStudentsInput>;
 export type Department = z.infer<typeof departmentReportSchema>;

@@ -181,7 +181,9 @@ export async function studentsIn(db: Db, scope: ReportScope, now: Date) {
       handedIn: own.length,
       work: assignments.length,
       average: averageMark(own.flatMap((item) => markOf(item) ?? [])),
-      points: own.reduce((sum, { score }) => sum + (score ?? 0), 0),
+      points: own.some(({ score }) => score !== null)
+        ? own.reduce((sum, { score }) => sum + (score ?? 0), 0)
+        : null,
       lastHere: latest([
         row?.lastSeen,
         row?.lastClass,
