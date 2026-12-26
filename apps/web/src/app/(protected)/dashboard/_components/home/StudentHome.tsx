@@ -16,7 +16,6 @@ import { classHref } from "@/components/learn/ClassRow";
 import { CoursePicker } from "@/components/learn/CoursePicker";
 import { MessageButton } from "@/components/learn/MessageButton";
 import { WorkRow } from "@/components/learn/WorkRow";
-import { isAboutCode } from "@/lib/subject";
 import { capital, dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
@@ -28,7 +27,7 @@ import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
 import { classTitle } from "@tutly/utils/titles";
 
-import { Lately } from "./Lately";
+import { Lately } from "@/components/learn/Lately";
 import { CodingPlatforms, ThisWeek, YourProgress } from "./StudentPanels";
 import { StudentHomeSkeleton } from "./StudentHomeSkeleton";
 
@@ -58,7 +57,7 @@ export default function StudentHome() {
       </div>
     );
   }
-  const codes = data.hasCodingProfile || isAboutCode(course.title);
+  const codes = data.usesCode;
   const scopes = data.courses.map(({ id, title }) => ({
     id,
     title,

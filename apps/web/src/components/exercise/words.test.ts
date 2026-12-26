@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+
+import type { CodeResult, SqlTable } from "@tutly/utils/code-run";
+
+import { compareLines } from "./compare-lines";
+import { crashWords, explain, marksOf } from "./explain";
+import {
+  inSentence,
+  nearMiss,
+  passWords,
+  secondsWords,
+  tableDifference,
+  waitWords,
+} from "./words";
+
+describe("what stands above a result", () => {
+  it("counts tests in words", () => {
+    expect(passWords(2, 3)).toBe("2 of 3 tests pass");
+    expect(passWords(3, 3)).toBe("All 3 tests pass");
+    expect(passWords(1, 1)).toBe("The test passes");
+  });
+
+  it("tells a place while it means something, then a time", () => {
+    expect(waitWords(null)).toBe("Waiting");
+    expect(waitWords(0)).toBe("You are next");
+    expect(waitWords(5)).toBe("5 before you");
+    expect(waitWords(10)).toBe("About a minute");
+    expect(waitWords(60)).toBe("About 5 minutes");
+  });
+
+  it("never says that something took no time", () => {
+    expect(secondsWords(3)).toBe("0.01 s");
+    expect(secondsWords(1234)).toBe("1.23 s");
+  });
+});
+
+describe("an answer that is nearly right", () => {
+  it.each([
+    ["", "4", "Your code printed nothing"],
+    ["1 2\n3", "1 2 3", "Right, except for the spaces and line breaks"],
+    ["yes", "YES", "Right, except for capital letters"],
+    ["b\na", "a\nb", "The right lines, in the wrong order"],
+    ["Enter n:\n4", "4", "The answer is right, but more is printed before it"],
+    ["5", "4", null],
+  ])("%j for %j", (answer, expected, words) => {
+    expect(nearMiss(answer, expected)).toBe(words);
+  });
+});
+
+describe("two tables", () => {
+  const table = (columns: string[], ...rows: SqlTable["rows"]) => ({
+    columns,
+    rows,
+  });
+  const expected = table(["n"], ["a"], ["b"]);
+
+  it.each<[SqlTable, string]>([
+    [table([]), "Your query gives no table"],
+    [table(["n", "m"], ["a", 1]), "The answer has 1 column, yours has 2"],
+    [table(["n"], ["a"]), "The answer has 2 rows, yours has 1"],
+    [table(["n"], ["b"], ["a"]), "The right rows, in the wrong order"],
+    [table(["n"], ["a"], ["c"]), "One row is different"],
+  ])("%j", (answer, words) => {
+    expect(tableDifference(answer, expected).words).toBe(words);
+  });
+
+  it("marks the rows that differ", () => {
+    const { marked } = tableDifference(table(["n"], ["a"], ["c"]), expected);
+    expect([...marked.answer]).toEqual([1]);
+    expect([...marked.expected]).toEqual([1]);
+  });
+});
+
+describe("mistakes in our words", () => {
+  it("knows the common ones, and keeps the others as they are", () => {
+    expect(explain("python", "SyntaxError: expected ':'").short).toBe(
+      "A colon is missing at the end",
+    );
+    expect(explain("c", "'total' undeclared (first use)").short).toBe(
+      "total is not declared",
+    );
+    expect(explain("go", "declared and not used: x").short).toBe(
+      "x is never used",
+    );
+    expect(explain("sql", "no such column: nam").short).toBe(
+      "There is no column nam",
+    );
+    expect(explain("java", "error 4711\nmore").short).toBe("error 4711");
+  });
+
+  it("puts them into a sentence without touching names", () => {
+    expect(inSentence("A colon is missing")).toBe("a colon is missing");
+    expect(inSentence("Total is not declared")).toBe("total is not declared");
+    expect(inSentence("N1 has no value yet")).toBe("N1 has no value yet");
+  });
+
+  const result = (changes: Partial<CodeResult>): CodeResult => ({
+    status: "DONE",
+    results: [],
+    ...changes,
+  });
+
+  it("marks only lines of the student's own file", () => {
+    const note = { line: 3, message: "expected ';'", isError: true };
+    const failed = result({
+      status: "DID_NOT_COMPILE",
+      compile: {
+        output: "",
+        notes: [
+          { ...note, file: "solution.c" },
+          { ...note, file: "main.c", line: 90 },
+        ],
+      },
+    });
+    expect(marksOf("c", "solution.c", failed)).toMatchObject([
+      { line: 3, short: "A semicolon is missing" },
+    ]);
+  });
+
+  it("marks where it crashed, not a warning of a run that passed", () => {
+    const warned = result({
+      compile: {
+        output: "",
+        notes: [{ file: "main.c", line: 1, message: "unused", isError: false }],
+      },
+    });
+    expect(marksOf("c", "main.c", warned)).toEqual([]);
+    const crashed = result({
+      results: [
+        {
+          id: "1",
+          outcome: "CRASHED",
+          place: { file: "main.py", line: 7 },
+          stderr: "Traceback\nIndexError: list index out of range\n",
+        },
+      ],
+    });
+    expect(marksOf("python", "main.py", crashed)).toMatchObject([
+      { line: 7, short: "The list is shorter than that" },
+    ]);
+  });
+
+  it("says something when a program only leaves a number", () => {
+    const crash = { id: "1", outcome: "CRASHED" as const };
+    expect(crashWords("c", { ...crash, exitCode: 136 })).toBe(
+      "It divides by zero.",
+    );
+    expect(crashWords("c", { ...crash, exitCode: 3 })).toContain("number 3");
+  });
+});
+
+describe("two hand-ins", () => {
+  it("shows what was taken out and added", () => {
+    expect(
+      compareLines("a\nb\nc\nd\n", "a\nx\nc\nd\ne\n").map(
+        ({ kind, text }) => `${kind} ${text}`,
+      ),
+    ).toEqual(["same a", "gone b", "new x", "same c", "same d", "new e"]);
+    expect(compareLines("a", "a").every(({ kind }) => kind === "same")).toBe(
+      true,
+    );
+  });
+});

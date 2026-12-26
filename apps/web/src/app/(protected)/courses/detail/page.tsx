@@ -20,6 +20,10 @@ const StudentCourse = dynamic(
   { loading: () => <CourseSkeleton /> },
 );
 
+const StaffCourse = dynamic(() => import("../_components/staff/StaffCourse"), {
+  loading: () => <CourseSkeleton />,
+});
+
 export default function CoursePage() {
   const { user } = useAuthSession();
   const id = useSearchParams().get("id");
@@ -29,6 +33,7 @@ export default function CoursePage() {
   if (look === "new" && user.role === "STUDENT") {
     return <StudentCourse courseId={id} />;
   }
+  if (look === "new") return <StaffCourse courseId={id} />;
   return (
     <PageLayout forceClose className="!p-0">
       <CourseDetailsClient user={user} courseId={id} />

@@ -23,6 +23,7 @@ import { loadExercise, saveExercise } from "../lib/exercises/store";
 import {
   countBefore,
   listAttempts,
+  readAround,
   RUN_FIELDS,
   showAttempt,
   showHandIn,
@@ -116,6 +117,14 @@ export const exercisesRouter = createTRPCRouter({
       attempts: attempts.map((run) => showAttempt(run, access.results)),
     };
   }),
+
+  /** For the line above the exercise. A test has a line of its own. */
+  around: protectedProcedure
+    .input(byId)
+    .query(async ({ ctx, input: { id } }) => {
+      const { user } = await openExercise(ctx, id);
+      return readAround(ctx.db, id, user);
+    }),
 
   /** Send back the `version` of the last answer as `basedOn`. */
   saveCode: protectedProcedure

@@ -446,6 +446,33 @@ describe("handing in", () => {
   });
 });
 
+describe("the exercises of a class", () => {
+  it("shows them in order, with the solved ones", async () => {
+    const classId = room.cls.id;
+    const first = await save({ title: "First", classId });
+    const second = await save({ title: "Second", classId });
+    await save({ title: "Elsewhere" });
+    const { id: attemptId } = await handIn(first);
+    await check(attemptId, ["PASSED", "PASSED"]);
+
+    expect(await student.exercises.around({ id: second })).toMatchObject({
+      courseId: room.course.id,
+      class: { id: classId },
+      exercises: [
+        { id: first, title: "First", isSolved: true },
+        { id: second, title: "Second", isSolved: false },
+      ],
+    });
+    const { exercises } = await (
+      await as(room.classmate)
+    ).exercises.around({ id: second });
+    expect(exercises.map(({ isSolved }) => isSolved)).toEqual([false, false]);
+    await expect(
+      (await as(room.outsider)).exercises.around({ id: second }),
+    ).rejects.toThrow();
+  });
+});
+
 describe("a function to write", () => {
   const twoSum = () =>
     save({

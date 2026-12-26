@@ -1,5 +1,6 @@
 "use client";
 
+import { Navigate } from "@/components/auth/Navigate";
 import type { SessionUser } from "@/lib/auth";
 import AssignmentPage from "./AssignmentPage";
 import { api } from "@/trpc/react";
@@ -79,6 +80,9 @@ export default function AssignmentDetailClient({
 
   const { assignment, assignments, isCourseAdmin, mentors, pagination } =
     assignmentData;
+
+  if (assignment.submissionMode === "CODE")
+    return <Navigate to={`/exercises/solve?id=${assignmentId}`} />;
 
   return (
     <AssignmentPage

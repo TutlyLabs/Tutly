@@ -12,7 +12,12 @@ import {
   PERSON,
   readCourse,
 } from "./home/own-course";
-import { addMarks, averageMark, POINT_FIELDS } from "./student-work";
+import {
+  addMarks,
+  averageMark,
+  isLeftToMentor,
+  POINT_FIELDS,
+} from "./student-work";
 import { readTestNames } from "./test-names";
 import { TEST_RUNNER_SOURCE } from "./test-run-scoring";
 
@@ -104,6 +109,7 @@ const attemptsAt = (db: Db, username: string, attachmentId: string) =>
       points: { select: POINT_FIELDS },
       review: {
         select: {
+          status: true,
           reviewedAt: true,
           feedback: true,
           reviewer: { select: PERSON },
@@ -115,7 +121,7 @@ const attemptsAt = (db: Db, username: string, attachmentId: string) =>
 type Attempt = Awaited<ReturnType<typeof attemptsAt>>[number];
 
 function marksOf({ points, review }: Attempt) {
-  if (points.length === 0) return null;
+  if (points.length === 0 || isLeftToMentor({ points, review })) return null;
   const tests = points.filter(({ category }) => category === "TESTS");
   const mentor = points.filter(({ category }) => category !== "TESTS");
   const saved = Math.max(...points.map((p) => p.updatedAt.getTime()));
@@ -206,6 +212,9 @@ export async function ownAssignment(
       : null,
     mentor: course.mentor,
     hasStarted: tries.length > 0,
+    draftId: tries.some(({ status }) => status === "SUBMITTED")
+      ? null
+      : (tries[0]?.id ?? null),
     maxAttempts: row.maxSubmissions ?? 1,
     attempts: tries
       .filter(({ status }) => status === "SUBMITTED")

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check, ChevronDown, ExternalLink, FileText, Play } from "lucide-react";
 
+import { Navigate } from "@/components/auth/Navigate";
 import ContentPreview from "@/components/ContentPreview";
 import { classHref } from "@/components/learn/ClassRow";
 import { MessageButton } from "@/components/learn/MessageButton";
@@ -46,6 +47,8 @@ export default function StudentAssignment({
   const { data, isError, error, refetch } = api.studentWork.one.useQuery({
     assignmentId,
   });
+  if (data?.mode === "CODE")
+    return <Navigate to={`/exercises/solve?id=${assignmentId}`} />;
   if (data) return <Loaded work={data} hasSandbox={hasSandbox} />;
   if (!isError) return <AssignmentSkeleton />;
   return error.data?.code === "NOT_FOUND" ? (

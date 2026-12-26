@@ -92,6 +92,8 @@ export const oneWorkSchema = refSchema.extend({
     .nullable(),
   mentor: personSchema.nullable(),
   hasStarted: z.boolean(),
+  /** The work in progress, for its test runs. `null` once handed in. */
+  draftId: z.string().nullable(),
   /** How often it can be handed in. */
   maxAttempts: z.number().int(),
   /** Handed in, the latest first. */

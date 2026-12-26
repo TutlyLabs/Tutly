@@ -14,7 +14,7 @@ import {
   type Overview,
 } from "./overview";
 
-export function WhereYouStand({
+export function YourProgress({
   classes,
   courses,
 }: {
@@ -29,7 +29,7 @@ export function WhereYouStand({
     return count > 0 ? [{ name: title, value: `${count} missing` }] : [];
   });
   return (
-    <Panel title="Where you stand">
+    <Panel title="Your progress">
       <Progress
         value={done}
         max={classes.length}
