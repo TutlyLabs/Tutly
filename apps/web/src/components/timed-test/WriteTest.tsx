@@ -102,6 +102,10 @@ function TheEnd({
 
   const close = <Button onClick={onClose}>Close</Button>;
   const when = atTime(handedIn.at);
+  const ending =
+    handedIn.by === "teacher"
+      ? `${handedIn.teacher ?? "Your teacher"} has ended the test`
+      : "The time is over";
   if (dropped > 0)
     return (
       <WholePage
@@ -116,22 +120,14 @@ function TheEnd({
     );
   if (late > 0)
     return (
-      <WholePage icon={<Clock />} title="The time is over" action={close}>
+      <WholePage icon={<Clock />} title={ending} action={close}>
         Your test was handed in at {when}. {many(late, "answer")} from the time
         without internet arrived later. {teacher} decides whether{" "}
         {late === 1 ? "it counts" : "they count"}.
       </WholePage>
     );
   return (
-    <WholePage
-      icon={<Check />}
-      title={
-        handedIn.by === "teacher"
-          ? `${handedIn.teacher ?? "Your teacher"} has ended the test`
-          : "The time is over"
-      }
-      action={close}
-    >
+    <WholePage icon={<Check />} title={ending} action={close}>
       Your test was handed in {handedIn.by === "time" && "by itself "}at {when}.{" "}
       {handedIn.answered} of {handedIn.questions} questions have an answer, and
       all of them have arrived.

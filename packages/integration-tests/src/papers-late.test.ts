@@ -148,6 +148,36 @@ describe("answers that arrive after the end", () => {
     ).toMatchObject({ answers: 0 });
   });
 
+  it("just count when they were on their way as the teacher ended it", async () => {
+    const { id: testId } = await createTest(room, { kinds: ["one"] });
+    const { sittingId, questions } = await enter(testId);
+    const right = [questions[0]!.options!.indexOf("right")];
+    const send = (given: number[]) =>
+      student.papers.sendLate({
+        sittingId,
+        answers: late({ "1": given }, new Date()),
+        offlineSince: null,
+      });
+    await teacher.papers.end({ testId, username: room.student.username });
+    expect(await send(right)).toMatchObject({
+      answers: 0,
+      handedIn: { by: "teacher", answered: 1 },
+    });
+    const { sitting, data } = await stored(sittingId);
+    expect(data).toMatchObject({ answers: { "1": right } });
+    expect(sitting.marks?.total).toBe(50);
+    expect(sitting.late).toBeUndefined();
+    expect(kindsOf(sitting)).toEqual(["started", "ended"]);
+
+    // A moment later a teacher has to decide.
+    await db.submission.update({
+      where: { id: sittingId },
+      data: { submissionDate: new Date(Date.now() - 11_000) },
+    });
+    expect(await send([])).toMatchObject({ answers: 1 });
+    expect((await stored(sittingId)).sitting.marks?.total).toBe(50);
+  });
+
   it("can be left out", async () => {
     const { testId, sittingId, right } = await offlineOverTheEnd();
     await student.papers.sendLate({
