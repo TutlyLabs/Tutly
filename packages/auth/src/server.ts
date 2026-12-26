@@ -25,6 +25,7 @@ import {
 } from "./admin-policy";
 import { CLIENT_IP_HEADER } from "./client-ip";
 import { hashPassword, verifyPassword } from "./password";
+import { upgradePasswordHash } from "./password-upgrade";
 import { ac } from "./permissions";
 import { accountRateLimit, addressRateLimit } from "./rate-limit";
 import { hideTokenFromBrowser } from "./session";
@@ -49,6 +50,7 @@ export interface CreateServerAuthOptions {
     hash: (plaintext: string) => Promise<string>;
     verify: (data: { password: string; hash: string }) => Promise<boolean>;
   };
+  onError?: (error: unknown) => void;
   afterEmailVerification?: (user: User) => Promise<void>;
   trustedOrigins?: (request?: Request) => string[];
   /**
@@ -88,6 +90,8 @@ const MCP_CONSENT_PAGE = "/oauth/consent";
 
 const canManageOAuthClients = (user?: Record<string, unknown>) =>
   hasPermission(user?.role as Role | undefined, { apiKey: ["create"] });
+
+const PASSWORD_SIGN_IN_PATHS = new Set(["/sign-in/email", "/sign-in/username"]);
 
 const NATIVE_TRUSTED_ORIGINS = [
   "tutly://",
@@ -266,6 +270,16 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
             context: { body: { ...body, scope: MCP_SCOPES.join(" ") } },
           };
         }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (opts.password || !PASSWORD_SIGN_IN_PATHS.has(ctx.path)) return;
+        const userId = ctx.context.newSession?.user.id;
+        const { password } = (ctx.body ?? {}) as { password?: unknown };
+        if (!userId || typeof password !== "string") return;
+        // Sign-in already succeeded; a failed upgrade is retried next time.
+        await upgradePasswordHash(opts.db, userId, password).catch(
+          (error: unknown) => opts.onError?.(error),
+        );
       }),
     },
     trustedOrigins: (request) => [

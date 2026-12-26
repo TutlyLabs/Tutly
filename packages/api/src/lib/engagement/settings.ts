@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
@@ -45,6 +46,59 @@ export async function updateSettings(
     create: { userId: user.id, ...data },
     update: data,
     select,
+  });
+}
+
+/**
+ * Takes a nickname off every ranking and tells the student. A neutral one takes
+ * its place, because the real name would show who was behind it. `false` when
+ * the student has changed it since staff saw it.
+ */
+export async function removeNickname(
+  db: Db,
+  {
+    actorId,
+    courseId,
+    username,
+    nickname,
+  }: {
+    actorId: string;
+    courseId: string;
+    username: string;
+    nickname: string;
+  },
+): Promise<boolean> {
+  const student = await db.user.findFirst({
+    where: {
+      username,
+      role: "STUDENT",
+      enrolledUsers: { some: { courseId } },
+    },
+    select: { id: true },
+  });
+  if (!student) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "This student is not in the course",
+    });
+  }
+  const neutral = `Student ${randomInt(100_000, 1_000_000)}`;
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.profile.updateMany({
+      where: { userId: student.id, nickname },
+      data: { nickname: neutral },
+    });
+    if (count === 0) return false;
+    await tx.notification.create({
+      data: {
+        intendedForId: student.id,
+        causedById: actorId,
+        eventType: "CUSTOM_MESSAGE",
+        mediumSent: "NOTIFICATION",
+        message: `Your course staff removed your nickname. Rankings show you as "${neutral}" until you choose another one.`,
+      },
+    });
+    return true;
   });
 }
 

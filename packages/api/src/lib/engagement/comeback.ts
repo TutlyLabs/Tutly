@@ -19,7 +19,10 @@ import { isInReach, reachOf } from "./reach";
 import { calendarOf } from "./streak";
 import { MEASURABLE } from "./study";
 
-/** Finishing one of these ends the break and earns the bonus. */
+/**
+ * Finishing one of these ends the break and earns the bonus. Study counts only
+ * with own writing, because the bonus counts in the league.
+ */
 const STEPS = [
   "ASSIGNMENT_SUBMITTED",
   "STUDY",
@@ -94,8 +97,12 @@ const hasStep = (
   steps: readonly PointEventKind[] = STEPS,
 ) =>
   days.some(
-    ({ day, kinds }) =>
-      day >= from && day < before && kinds.some((kind) => steps.includes(kind)),
+    ({ day, kinds, hasProvenStudy }) =>
+      day >= from &&
+      day < before &&
+      kinds.some(
+        (kind) => steps.includes(kind) && (kind !== "STUDY" || hasProvenStudy),
+      ),
   );
 
 /**
