@@ -5,15 +5,16 @@ import { addDays, dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 
 import type { Lately } from "../../schemas/home";
 import type { Learner } from "./own-course";
+import { LATELY_SHOWN } from "../../schemas/home";
 import { addMarks } from "../student-work";
 import { TEST_RUNNER_SOURCE } from "../test-run-scoring";
 import { chooseCourse, latestTests, readCourse } from "./own-course";
 import { excerpt } from "./text";
 
 const DAYS = 14;
-const SHOWN = 5;
+const SHOWN = LATELY_SHOWN.home;
 /** For a page that shows nothing else. */
-const ALL = { days: 60, shown: 12 };
+const ALL = { days: 60, shown: LATELY_SHOWN.all };
 const MAX_TEXT = 280;
 
 type Work = Awaited<ReturnType<typeof readCourse>>["work"][number];

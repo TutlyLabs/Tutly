@@ -25,7 +25,7 @@ export function Brand({
     >
       <span className="grid size-8.5 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-white shadow-[inset_0_0_0_1px_#0000000f]">
         <img
-          src={logo ?? "/figures/crest.webp"}
+          src={logo || "/figures/crest.webp"}
           alt=""
           width={34}
           height={34}
