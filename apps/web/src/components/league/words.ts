@@ -8,6 +8,9 @@ export type Standing = Extract<League, { status: "JOINED" }>["standing"];
 export type PastWeek = RouterOutputs["league"]["history"]["items"][number];
 type Award = RouterOutputs["engagement"]["history"]["items"][number];
 type Way = RouterOutputs["engagement"]["points"]["ways"][number];
+export type CourseStanding = NonNullable<
+  RouterOutputs["league"]["courseStanding"]
+>;
 
 const plural = new Intl.PluralRules("en", { type: "ordinal" });
 const ENDINGS: Record<string, string> = { one: "st", two: "nd", few: "rd" };
@@ -67,8 +70,43 @@ export function gapText({ me, rows, movingUp }: Standing): string {
   return parts.join(" ");
 }
 
+/**
+ * Where a student is in the whole course. The lower half reads how far the
+ * middle is, never a place.
+ */
+export function standingText(
+  standing: CourseStanding,
+  handInPoints: number | null,
+): { fact: string; next: string } {
+  const brings = handInPoints && `brings ${pointsText(handInPoints)}.`;
+  switch (standing.kind) {
+    case "NOT_STARTED":
+      return {
+        fact: brings
+          ? `The first assignment ${brings}`
+          : "It starts with the first assignment.",
+        next: "Then you see here where you are.",
+      };
+    case "UPPER_HALF":
+      return {
+        fact: `${ordinal(standing.place)} of ${standing.total}.`,
+        next: standing.isUpperQuarter
+          ? "In the upper quarter."
+          : "In the upper half.",
+      };
+    case "LOWER_HALF":
+      return {
+        fact: `${pointsText(standing.toMiddle)} to the middle.`,
+        next: brings ? `An assignment ${brings}` : "",
+      };
+  }
+}
+
 /** One award, without the kind repeating what the title says. */
-export function awardText({ kind, title, day, reason }: Award): string {
+export function awardText(
+  { kind, title, day, reason }: Award,
+  codes: boolean,
+): string {
   switch (kind) {
     case "ASSIGNMENT_SUBMITTED":
       return `${title}, handed in`;
@@ -77,7 +115,7 @@ export function awardText({ kind, title, day, reason }: Award): string {
     case "CLASS_ATTENDED":
       return `${title}, attended`;
     case "STUDY":
-      return `Notes and code, ${dayName(startOfDay(day))}`;
+      return `${codes ? "Notes and code" : "Notes"}, ${dayName(startOfDay(day))}`;
     case "COMEBACK":
       return "Welcome back";
     case "STAFF_ADJUSTMENT":
@@ -94,9 +132,10 @@ const WAYS: Record<Way["kind"], string> = {
   STAFF_ADJUSTMENT: "Changed by staff",
 };
 
-export function wayText({ kind, points, countsThisWeek }: Way) {
+export function wayText({ kind, points, countsThisWeek }: Way, codes: boolean) {
+  const name = kind === "STUDY" && !codes ? "Ten minutes of notes" : WAYS[kind];
   return {
-    name: countsThisWeek ? WAYS[kind] : `${WAYS[kind]}, once it is recorded`,
+    name: countsThisWeek ? name : `${name}, once it is recorded`,
     value: kind === "ASSIGNMENT_QUALITY" ? `up to ${points}` : String(points),
   };
 }

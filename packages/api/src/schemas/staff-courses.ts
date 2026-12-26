@@ -38,10 +38,39 @@ export const staffCoursePageSchema = staffCourseSchema.extend({
   canManage: z.boolean(),
   /** Only the one who created a course can delete it. */
   canDelete: z.boolean(),
+  department: z.string().nullable(),
+  semester: count.nullable(),
+  /** Of all courses of the college, to write it the same way. */
+  departments: z.array(z.string()),
   assignments: count,
   mentorList: z.array(z.object({ person: personSchema, students: count })),
   /** Coming ones too, the latest first. */
   classList: z.array(staffClassSchema),
+});
+
+/** Of a mentor only the own students. */
+export const classResultsSchema = z.object({
+  canManage: z.boolean(),
+  students: count,
+  /** `null` until attendance is taken. */
+  present: count.nullable(),
+  work: z.array(
+    z.object({
+      /** Of the assignment. */
+      id: z.string(),
+      /** Students, each once. */
+      handedIn: count,
+      /** Without a mark, and not from the old pile of the marking page. */
+      toMark: count,
+    }),
+  ),
+});
+
+/** Recordings that can be closed for students without Tutly knowing. */
+export const linkedRecordingSchema = z.object({
+  classId: z.string(),
+  link: z.string(),
+  place: z.enum(["DRIVE", "YOUTUBE"]),
 });
 
 export const moveClassesSchema = z.object({
@@ -59,3 +88,4 @@ export const moveClassesSchema = z.object({
 export type StaffCourse = z.infer<typeof staffCourseSchema>;
 export type StaffCoursePage = z.infer<typeof staffCoursePageSchema>;
 export type MoveClasses = z.output<typeof moveClassesSchema>;
+export type ClassResults = z.infer<typeof classResultsSchema>;

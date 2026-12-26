@@ -154,3 +154,12 @@ export function isSameVideo(
     return first.kind === second.kind && first.id === second.id;
   return first.url === second.url;
 }
+
+/** A small picture of the video. Drive only gives one for a shared file. */
+export function pictureOf(link: FoundLink | null | undefined) {
+  if (link?.kind === "YOUTUBE")
+    return `https://i.ytimg.com/vi/${link.id}/mqdefault.jpg`;
+  if (link?.kind === "DRIVE")
+    return `https://drive.google.com/thumbnail?id=${link.id}&sz=w320`;
+  return null;
+}

@@ -319,7 +319,7 @@ function Running({
       />
       {facts.length > 0 && (
         <aside className="max-lg:mt-8">
-          <Panel title="Your progress">
+          <Panel title="Still open">
             <Facts items={facts} />
           </Panel>
         </aside>

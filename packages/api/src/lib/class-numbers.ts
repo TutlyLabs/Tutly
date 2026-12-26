@@ -23,10 +23,16 @@ export function classNumbers(classes: readonly DatedClass[]) {
   );
 }
 
-/** The numbers of all classes of one course. */
-export const numbersOf = async (db: Db, courseId: string) =>
+/** The numbers of all classes of the courses. */
+export const numbersIn = async (db: Db, courseIds: string[]) =>
   classNumbers(
-    await db.$queryRaw<DatedClass[]>`
-      select id, "courseId", title from "Class" where "courseId" = ${courseId}
-      order by coalesce("startTime", "createdAt"), id`,
+    courseIds.length === 0
+      ? []
+      : await db.$queryRaw<DatedClass[]>`
+          select id, "courseId", title from "Class"
+          where "courseId" = any(${courseIds}::text[])
+          order by coalesce("startTime", "createdAt"), id`,
   );
+
+export const numbersOf = (db: Db, courseId: string) =>
+  numbersIn(db, [courseId]);

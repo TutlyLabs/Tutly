@@ -170,17 +170,23 @@ export async function storingIdentity<T>(write: Promise<T>): Promise<T> {
 
 /** Sets the password, whether or not the person has one yet. */
 export async function saveCredentialPassword(
-  db: Pick<Db, "account">,
+  db: Pick<Db, "account" | "user">,
   userId: string,
   password: string,
+  temporaryUntil: Date | null = null,
 ) {
   const { count } = await db.account.updateMany({
     where: { userId, providerId: "credential" },
     data: { password },
   });
-  if (count > 0) return;
-  await db.account.create({
-    data: { accountId: userId, userId, providerId: "credential", password },
+  if (count === 0) {
+    await db.account.create({
+      data: { accountId: userId, userId, providerId: "credential", password },
+    });
+  }
+  await db.user.update({
+    where: { id: userId },
+    data: { oneTimePasswordUntil: temporaryUntil },
   });
 }
 
@@ -218,15 +224,12 @@ export async function setTemporaryPassword(
   userId: string,
 ): Promise<string> {
   const password = generateTemporaryPassword();
-  await saveCredentialPassword(db, userId, await hashPassword(password));
-  await db.user.update({
-    where: { id: userId },
-    data: {
-      oneTimePasswordUntil: new Date(
-        Date.now() + TEMPORARY_PASSWORD_DAYS * 86_400_000,
-      ),
-    },
-  });
+  await saveCredentialPassword(
+    db,
+    userId,
+    await hashPassword(password),
+    new Date(Date.now() + TEMPORARY_PASSWORD_DAYS * 86_400_000),
+  );
   return password;
 }
 

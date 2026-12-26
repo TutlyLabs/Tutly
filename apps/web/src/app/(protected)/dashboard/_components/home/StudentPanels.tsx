@@ -74,11 +74,7 @@ const PLATFORMS = [
 export function CodingPlatforms() {
   return (
     <Panel
-      title={
-        <PanelLink href="/coding-platforms/leaderboard">
-          Coding platforms
-        </PanelLink>
-      }
+      title={<PanelLink href="/profile#coding">Coding platforms</PanelLink>}
     >
       <ul className="mt-3 mb-1 flex justify-between">
         {PLATFORMS.map(({ name, icon: Icon }) => (

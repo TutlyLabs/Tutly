@@ -8,9 +8,11 @@ import { SiCodeforces, SiCodechef, SiHackerrank } from "react-icons/si";
 import { TbBrandLeetcode } from "react-icons/tb";
 import type { IconType } from "react-icons";
 
+import { Navigate } from "@/components/auth/Navigate";
 import { Pagination } from "@/components/table/Pagination";
 import { UserAvatar } from "@/components/UserAvatar";
 import { UserLink } from "@/components/UserLink";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
 import { Input } from "@tutly/ui/input";
@@ -60,7 +62,16 @@ const PLATFORM_META: Record<
 
 type ViewMode = "grid" | "list";
 
+/** In the new look everybody's are on their own page. */
 export default function CodingLeaderboardPage() {
+  return useLook() === "new" ? (
+    <Navigate to="/profile#coding" />
+  ) : (
+    <TodayProfiles />
+  );
+}
+
+function TodayProfiles() {
   const [search, setSearch] = useState("");
   const [view, setView] = useState<ViewMode>("list");
   const [page, setPage] = useState(1);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Building2, ChevronDown } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { groupCourses } from "@/lib/batches";
@@ -22,49 +22,77 @@ type Course = Pick<
   "id" | "title" | "image" | "students" | "ownStudents" | "sections"
 >;
 
-export interface Chosen {
-  courseId: string;
-  section?: string;
-}
+/** A course, maybe one section of it, or a whole department. */
+export type Chosen =
+  | { courseId: string; section?: string }
+  | { department: string };
 
-/** One button for the course and its section. */
+/** One button for all of it. */
 export function CourseChoice({
   courses,
+  departments,
   chosen,
   onChange,
 }: {
   courses: Course[];
+  /** Only for their head. */
+  departments: string[];
   chosen: Chosen;
   onChange: (chosen: Chosen) => void;
 }) {
   const isPhone = useIsMobile();
   const [isOpen, setOpen] = useState(false);
   const isOnlyChoice =
-    courses.length < 2 && courses.every(({ sections }) => !sections.length);
+    courses.length < 2 &&
+    departments.length === 0 &&
+    courses.every(({ sections }) => !sections.length);
   if (isOnlyChoice) return null;
 
   const all = groupCourses(courses).flatMap((group) => group.courses);
-  const label = all.find(({ id }) => id === chosen.courseId)?.label;
+  const nameOf = (department: string) =>
+    departments.length > 1 ? `All of ${department}` : "Whole department";
+  const course = "courseId" in chosen ? chosen : undefined;
+  const label =
+    "department" in chosen
+      ? nameOf(chosen.department)
+      : all.find(({ id }) => id === chosen.courseId)?.label;
+  const choose = (next: Chosen) => {
+    setOpen(false);
+    onChange(next);
+  };
   const button = (
     <Button variant="secondary" size="sm" className="max-w-72 min-w-0">
       <span className="flex min-w-0">
         <span className="truncate">{label}</span>
-        {chosen.section && <span>, {chosen.section}</span>}
+        {course?.section && <span>, {course.section}</span>}
       </span>
       <ChevronDown aria-hidden />
     </Button>
   );
   const list = (
     <ul>
-      {all.map((course) => (
+      {departments.map((department) => (
+        <li key={department}>
+          <Line
+            isChosen={
+              "department" in chosen && chosen.department === department
+            }
+            onClick={() => choose({ department })}
+          >
+            <Building2
+              className="text-muted-foreground mx-0.5 size-5 shrink-0"
+              aria-hidden
+            />
+            <LineTitle>{nameOf(department)}</LineTitle>
+          </Line>
+        </li>
+      ))}
+      {all.map((item) => (
         <CourseLine
-          key={course.id}
-          course={course}
-          chosen={chosen.courseId === course.id ? chosen : undefined}
-          onChange={(next) => {
-            setOpen(false);
-            onChange(next);
-          }}
+          key={item.id}
+          course={item}
+          chosen={course?.courseId === item.id ? course : undefined}
+          onChange={choose}
         />
       ))}
     </ul>
@@ -111,29 +139,19 @@ function CourseLine({
 }: {
   course: Course;
   /** Only when it is this course. */
-  chosen?: Chosen;
+  chosen?: { section?: string };
   onChange: (chosen: Chosen) => void;
 }) {
   return (
     <li>
-      <button
-        type="button"
-        aria-current={chosen ? "true" : undefined}
-        onClick={() => onChange({ courseId: id })}
-        className={cn(
-          "hover:bg-soft flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150",
-          chosen && "bg-soft",
-        )}
-      >
+      <Line isChosen={!!chosen} onClick={() => onChange({ courseId: id })}>
         <SubjectLogo course={title} image={image} size={24} />
-        <span className="line-clamp-2 min-w-0 flex-1 text-[0.9375rem] leading-snug font-medium">
-          {title}
-        </span>
+        <LineTitle>{title}</LineTitle>
         <span className="text-muted-foreground text-small">
           {ownStudents ?? students}
           <span className="sr-only"> students</span>
         </span>
-      </button>
+      </Line>
       {sections.length > 0 && (
         <div
           role="group"
@@ -160,3 +178,31 @@ function CourseLine({
     </li>
   );
 }
+
+const Line = ({
+  isChosen,
+  onClick,
+  children,
+}: {
+  isChosen: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) => (
+  <button
+    type="button"
+    aria-current={isChosen ? "true" : undefined}
+    onClick={onClick}
+    className={cn(
+      "hover:bg-soft flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150",
+      isChosen && "bg-soft",
+    )}
+  >
+    {children}
+  </button>
+);
+
+const LineTitle = ({ children }: { children: React.ReactNode }) => (
+  <span className="line-clamp-2 min-w-0 flex-1 text-[0.9375rem] leading-snug font-medium">
+    {children}
+  </span>
+);

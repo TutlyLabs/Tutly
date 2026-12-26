@@ -6,6 +6,7 @@ import {
   requireRecordOwner,
   requireUserInOrganization,
 } from "../lib/authorization";
+import { placesOf } from "../lib/saved-places";
 import { paginationSchema, toPage } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -97,8 +98,18 @@ export const bookmarksRouter = createTRPCRouter({
       const total = groups
         .filter((group) => !category || group.category === category)
         .reduce((sum, group) => sum + group._count, 0);
+      const places = await placesOf(ctx.db, ctx.session.user, items);
+      const named = items.map((bookmark) => ({
+        ...bookmark,
+        /** `null` when it is gone, or not open to the user any more. */
+        place: places.get(bookmark.objectId) ?? null,
+      }));
       return {
-        ...toPage(items, total, { page, limit }),
+        ...toPage(named, total, { page, limit }),
+        counts: groups.map(({ category: of, _count }) => ({
+          category: of,
+          count: _count,
+        })),
         saved: groups.reduce((sum, group) => sum + group._count, 0),
         categories: groups.map((group) => group.category),
       };

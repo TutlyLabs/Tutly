@@ -34,12 +34,15 @@ export const unmarkedBySection = (db: Db, courseId: string, now: Date) =>
     Prisma.sql`e."mentorUsername", e.section`,
   );
 
-function piles<T extends Pile>(
-  db: Db,
-  courseIds: string[],
-  now: Date,
-  by: Prisma.Sql,
-) {
+export const unmarkedByCourse = (db: Db, courseIds: string[], now: Date) =>
+  piles<Omit<Pile, "mentorUsername"> & { courseId: string }>(
+    db,
+    courseIds,
+    now,
+    Prisma.sql`e."courseId"`,
+  );
+
+function piles<T>(db: Db, courseIds: string[], now: Date, by: Prisma.Sql) {
   const recently = oldPileUntil(now);
   return db.$queryRaw<T[]>`
     select ${by},

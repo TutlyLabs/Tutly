@@ -25,6 +25,7 @@ vi.mock("@/trpc/react", () => {
         engagement: { settings: nothing },
       }),
       features: { mine: query("features") },
+      menu: { student: query("menu") },
       engagement: {
         points: query("points"),
         history: query("awards"),
@@ -37,8 +38,8 @@ vi.mock("@/trpc/react", () => {
         current: query("league"),
         lastResult: query("lastResult"),
         history: query("history"),
-        mentorGroup: query("mentorGroup"),
-        courseTop: query("courseTop"),
+        ownGroup: query("ownGroup"),
+        courseStanding: query("courseStanding"),
         markResultSeen: {
           useMutation: () => ({ mutate: seen, isPending: false }),
         },
@@ -214,5 +215,45 @@ describe("the League page", () => {
         .click(),
     );
     expect(seen).toHaveBeenCalledWith({ weekKey: "2026-12-07" });
+  });
+
+  it("ranks only the week, beside it are two lines about the student", async () => {
+    const running: LeagueData = {
+      ...summary,
+      points: 20,
+      status: "JOINED",
+      standing: {
+        movingUp: 4,
+        me: { place: 4, movement: 0, toNextPlace: 5, toMoveUp: 0 },
+        rows: people(8, 3),
+      },
+    };
+    await show(running, {
+      ownGroup: { average: 31.4, lastWeek: 28 },
+      courseStanding: { kind: "LOWER_HALF", toMiddle: 24 },
+    });
+    expect(text()).toContain("Your group31.4 points each. Last week 28.");
+    expect(text()).toContain("24 points to the middle.");
+    expect(text()).toContain("An assignment brings 10 points.");
+    expect(text()).not.toMatch(/mentor|upper|lower/i);
+    // The week is the only list of people.
+    expect(document.querySelectorAll("aside ol")).toHaveLength(0);
+  });
+
+  it("says nothing about code to whoever does not learn it", async () => {
+    const study = {
+      kind: "STUDY",
+      points: 5,
+      perDay: 1,
+      countsThisWeek: true,
+    };
+    const points = { thisWeek: 0, bestWeek: null, ways: [study] };
+    const notJoined: LeagueData = { ...summary, status: "NOT_JOINED" };
+    await show(notJoined, { points });
+    expect(text()).toContain("or write notes or code for ten minutes");
+    await show(notJoined, { points, menu: { usesCode: false } });
+    expect(text()).toContain("or write notes for ten minutes");
+    expect(text()).toContain("Ten minutes of notes");
+    expect(text()).not.toMatch(/code/i);
   });
 });
