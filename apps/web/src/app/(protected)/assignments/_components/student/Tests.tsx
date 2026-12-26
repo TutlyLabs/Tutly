@@ -10,7 +10,7 @@ import { cn } from "@tutly/utils";
 const SHOWN = 12;
 const RUNNING = new Set(["QUEUED", "RUNNING"]);
 
-interface TestLine {
+export interface TestLine {
   title: string;
   /** Empty before the first run. */
   passed?: boolean;

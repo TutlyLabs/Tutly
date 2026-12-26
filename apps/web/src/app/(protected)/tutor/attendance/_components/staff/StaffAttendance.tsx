@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@tutly/ui/toast";
 
 import { useHeading } from "@/components/shell/heading";
+import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { onDay } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
 import { EmptyPage } from "@tutly/ui/empty-page";
@@ -31,8 +32,8 @@ import { hasAttendance, type ClassOverview, type Overview } from "./overview";
 import {
   OpenNamesPanel,
   PresentTrend,
-  WhereYouStand,
   WhichFile,
+  YourProgress,
 } from "./SidePanels";
 import { Students } from "./Students";
 
@@ -123,6 +124,7 @@ export function StaffAttendance({
       }
       className="mx-auto max-w-[73.5rem]"
     >
+      <PhoneTitle>Attendance</PhoneTitle>
       <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <TabsList aria-label="Attendance">
           {canAdd && (
@@ -176,7 +178,7 @@ export function StaffAttendance({
             side={
               missing.length > 1 ? (
                 <>
-                  <WhereYouStand classes={classes} courses={shown} />
+                  <YourProgress classes={classes} courses={shown} />
                   <WhichFile />
                 </>
               ) : (

@@ -106,8 +106,8 @@ export const studentHomeSchema = z.object({
   mentor: personSchema.nullable(),
   /** Has not opened, attended or handed in anything in this course. */
   isNew: z.boolean(),
-  /** Has a profile on a platform for coding. */
-  hasCodingProfile: z.boolean(),
+  /** Playgrounds and coding platforms are of use here. */
+  usesCode: z.boolean(),
   classCount: z.number().int(),
   watch: z
     .array(

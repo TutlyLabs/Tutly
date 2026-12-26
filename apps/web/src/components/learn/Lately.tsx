@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ArrowUp, Check, MessageCircle, Play } from "lucide-react";
 
-import { AgendaDay } from "@/components/learn/AgendaDay";
-import { classHref, markWords } from "@/components/learn/ClassRow";
+import { AgendaDay } from "./AgendaDay";
+import { classHref, markWords } from "./ClassRow";
 import { byDay } from "@/lib/days";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
@@ -17,15 +17,21 @@ type Item = RouterOutputs["home"]["lately"][number];
 export function Lately({ courseId }: { courseId: string }) {
   const { data } = api.home.lately.useQuery({ courseId });
   if (!data?.length) return null;
+  return <LatelyDays items={data.map((item) => ({ ...item, courseId }))} />;
+}
+
+export type LatelyItem = Item & { courseId: string };
+
+export function LatelyDays({ items: all }: { items: LatelyItem[] }) {
   return (
     <Section title="Lately">
       <ol className="divide-line divide-y">
-        {byDay(data, ({ at }) => at).map(({ day, items }) => (
+        {byDay(all, ({ at }) => at).map(({ day, items }) => (
           <AgendaDay key={day.toISOString()} day={day}>
             {items.map((item) => (
               <LatelyRow
                 key={`${item.kind} ${item.at.toISOString()}`}
-                {...rowOf(item, courseId)}
+                {...rowOf(item, item.courseId)}
               />
             ))}
           </AgendaDay>
@@ -38,7 +44,7 @@ export function Lately({ courseId }: { courseId: string }) {
 interface LatelyRowProps {
   icon: React.ComponentType;
   title: string;
-  text: string | null;
+  text: string | string[] | null;
   action?: string;
   href?: string;
 }
@@ -70,7 +76,7 @@ function rowOf(item: Item, courseId: string): LatelyRowProps {
       return {
         icon: ArrowUp,
         title: `You handed in ${work.title}`,
-        text: [passed, next].filter(Boolean).join(", "),
+        text: passed ? [passed, next] : next,
       };
     }
     case "CLASS": {

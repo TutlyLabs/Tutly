@@ -11,14 +11,8 @@ import { Skeleton } from "@tutly/ui/skeleton";
 import { cn } from "@tutly/utils";
 
 import type { Attempt, Work } from "./StudentAssignment";
-import { filesOf, tokensOf, type CodeFile, type Token } from "./code";
-
-const COLORS: Record<NonNullable<Token>, string> = {
-  word: "text-[#c792ea]",
-  text: "text-[#a5d6a7]",
-  call: "text-[#82aaff]",
-  note: "text-[#8c8c8c]",
-};
+import { filesOf, type CodeFile } from "../code";
+import { CodeText } from "../CodeText";
 
 function openAt(
   { mode, hasProject }: Work,
@@ -86,7 +80,6 @@ export function YourWork({
 function Code({ files, href }: { files: CodeFile[]; href: string }) {
   const [chosen, setChosen] = useState(0);
   const file = files[chosen] ?? files[0]!;
-  const tokens = useMemo(() => tokensOf(file), [file]);
   return (
     <div className="rounded-xl bg-[#1a1a1a] text-[#e6e6e6] dark:bg-[#141414]">
       <div className="flex h-11 items-center gap-5 border-b border-[#2c2c2c] px-4.5 text-[0.84375rem]">
@@ -125,18 +118,10 @@ function Code({ files, href }: { files: CodeFile[]; href: string }) {
       <pre
         tabIndex={0}
         aria-label={file.name}
-        className="max-h-120 overflow-auto px-3.5 py-3.5 font-mono text-[0.71875rem] leading-[1.7] whitespace-pre-wrap md:px-4.5 md:py-4 md:text-[0.8125rem] md:whitespace-pre"
+        className="max-h-120 overflow-auto px-3.5 py-3.5 font-mono text-[0.71875rem] leading-[1.7] md:px-4.5 md:py-4 md:text-[0.8125rem]"
       >
         <code>
-          {tokens.map(([kind, text], index) =>
-            kind ? (
-              <span key={index} className={COLORS[kind]}>
-                {text}
-              </span>
-            ) : (
-              text
-            ),
-          )}
+          <CodeText file={file} />
         </code>
       </pre>
     </div>
