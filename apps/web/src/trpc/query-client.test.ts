@@ -49,20 +49,6 @@ describe("createQueryClient", () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
-  it("keeps a change that waits for the connection out of the saved cache", () => {
-    onlineManager.setOnline(false);
-    const client = createQueryClient();
-    const cache = client.getMutationCache();
-    void cache
-      .build(client, { mutationFn: () => Promise.resolve() })
-      .execute(undefined);
-    const waiting = cache.getAll().filter(({ state }) => state.isPaused);
-    const saved = dehydrate(client).mutations;
-    onlineManager.setOnline(true);
-    expect(waiting).toHaveLength(1);
-    expect(saved).toEqual([]);
-  });
-
   describe("when calls are rate limited", () => {
     beforeEach(() => {
       vi.stubGlobal("window", {});
@@ -85,5 +71,19 @@ describe("createQueryClient", () => {
         id: "rate-limited",
       });
     });
+  });
+
+  it("keeps a change that waits for the connection out of the saved cache", () => {
+    onlineManager.setOnline(false);
+    const client = createQueryClient();
+    const cache = client.getMutationCache();
+    void cache
+      .build(client, { mutationFn: () => Promise.resolve() })
+      .execute(undefined);
+    const waiting = cache.getAll().filter(({ state }) => state.isPaused);
+    const saved = dehydrate(client).mutations;
+    onlineManager.setOnline(true);
+    expect(waiting).toHaveLength(1);
+    expect(saved).toEqual([]);
   });
 });
