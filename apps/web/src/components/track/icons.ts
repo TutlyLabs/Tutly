@@ -53,7 +53,7 @@ const WORDS: [RegExp, string][] = [
   [/\b(?:sleep|asleep|bed|midnight)\b/i, "moon"],
   [/\b(?:walk|steps|run|running)\b/i, "footprints"],
   [/\b(?:gym|workout|push-?ups?|yoga|exercise)\b/i, "dumbbell"],
-  [/\bguitar\b/i, "guitar"],
+  [/\b(?:guitar|fingerstyle)\b/i, "guitar"],
   [/\b(?:music|piano|sing|singing|violin|tabla|riyaz|drums?)\b/i, "music"],
   [/\b(?:draw|drawing|sketch|sketches|paint|painting)\b/i, "palette"],
   [

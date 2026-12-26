@@ -1,4 +1,11 @@
-import type { Change, Todo, Tracker, TrackerEntry, WorkItem } from "./types";
+import type {
+  Change,
+  FocusSession,
+  Todo,
+  Tracker,
+  TrackerEntry,
+  WorkItem,
+} from "./types";
 
 /** Saturday 26 December 2026, 16:00 in India. */
 export const NOW = new Date("2026-12-26T16:00:00+05:30");
@@ -15,6 +22,7 @@ export const todo = (more: Partial<Todo> = {}): Todo => ({
   minutes: null,
   repeat: null,
   order: count,
+  trackerId: null,
   doneAt: null,
   deletedAt: null,
   createdAt: NOW,
@@ -89,6 +97,24 @@ export const entry = (more: Partial<TrackerEntry> = {}): TrackerEntry => ({
   day: "2026-12-26",
   amount: 1,
   note: "",
+  deletedAt: null,
+  createdAt: NOW,
+  ...more,
+});
+
+export const session = (more: Partial<FocusSession> = {}): FocusSession => ({
+  id: `session-${++count}`,
+  forId: "todo",
+  title: "DBMS record",
+  trackerId: null,
+  startedAt: NOW,
+  endsAt: new Date(NOW.getTime() + 25 * 60_000),
+  lengthSec: 25 * 60,
+  restSec: 5 * 60,
+  pausedAt: null,
+  answeredAt: null,
+  closedAt: null,
+  countedAt: null,
   deletedAt: null,
   createdAt: NOW,
   ...more,

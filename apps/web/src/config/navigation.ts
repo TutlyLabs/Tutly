@@ -305,6 +305,12 @@ export function getTabs(groups: NavGroup[]): NavLink[] {
   return (picked.length > 0 ? picked : links).slice(0, TABS);
 }
 
+const OPENED_FROM: Record<string, string> = {
+  "/assignments/": "/tutor/assignments",
+  "/focus": "/dashboard",
+  "/your-week": "/dashboard",
+};
+
 /** The most specific link wins, so a child page never lights up its parent. */
 export function activeLink(
   groups: NavGroup[],
@@ -314,10 +320,12 @@ export function activeLink(
   const [closest] = links
     .filter(({ url }) => pathname === url || pathname.startsWith(`${url}/`))
     .sort((a, b) => b.url.length - a.url.length);
-  // Staff open one assignment at the same address as students.
-  return closest || !pathname.startsWith("/assignments/")
-    ? closest
-    : links.find(({ url }) => url === "/tutor/assignments");
+  if (closest) return closest;
+  // Pages that open from another one, or at the address of the students.
+  const home = Object.keys(OPENED_FROM).find((page) =>
+    pathname.startsWith(page),
+  );
+  return links.find(({ url }) => home && url === OPENED_FROM[home]);
 }
 
 const OUTSIDE_THE_MENU: Record<string, string> = {

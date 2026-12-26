@@ -1,23 +1,38 @@
+import { sharedCourseHref } from "@/lib/own-course/hrefs";
+
+import { sharedHref } from "./hrefs";
+
 const KEY = "tutly:invite";
 const VALID_MS = 24 * 60 * 60_000;
+const HREFS = { tracker: sharedHref, course: sharedCourseHref };
 
-/** The list somebody wanted before signing in. The home opens it once. */
-export function keepInvite(key: string) {
+type Thing = keyof typeof HREFS;
+interface Invite {
+  thing: Thing;
+  key: string;
+}
+
+/** What somebody wanted before signing in. The home opens it once. */
+export function keepInvite(invite: Invite) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ key, at: Date.now() }));
+    localStorage.setItem(KEY, JSON.stringify({ ...invite, at: Date.now() }));
   } catch {
     // The link can be opened again after signing in.
   }
 }
 
+/** Where it is inside the app. */
 export function takeInvite(): string | null {
   try {
     const text = localStorage.getItem(KEY);
     if (!text) return null;
     localStorage.removeItem(KEY);
-    const { key, at } = JSON.parse(text) as { key?: unknown; at?: unknown };
+    const { thing, key, at } = JSON.parse(text) as Partial<
+      Invite & { at: number }
+    >;
     const isValid = typeof at === "number" && Date.now() - at < VALID_MS;
-    return isValid && typeof key === "string" ? key : null;
+    if (!isValid || typeof key !== "string" || !thing) return null;
+    return Object.hasOwn(HREFS, thing) ? HREFS[thing](key) : null;
   } catch {
     return null;
   }

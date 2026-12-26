@@ -9,3 +9,5 @@ export const sharedPath = (key: string) => `/t/${key}`;
 /** The same list inside the app. */
 export const sharedHref = (key: string) =>
   `/trackers/shared?key=${encodeURIComponent(key)}`;
+export const FOCUS = "/focus";
+export const YOUR_WEEK = "/your-week";

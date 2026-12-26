@@ -184,6 +184,7 @@ model User {
   todos             Todo[]
   trackers          Tracker[]
   trackerEntries    TrackerEntry[]
+  focusSessions FocusSession[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -1696,9 +1697,13 @@ model StudyDay {
   // open and in use.
   writtenSec    Int       @default(0)
   openSec       Int       @default(0)
+  // The focus timer ran while Tutly was open. Only the streak reads it, because
+  // a timer is easy to fake.
+  focusSec      Int       @default(0)
   // Each addition is capped at the time passed since these.
   lastStudiedAt DateTime?
   lastOpenAt    DateTime?
+  lastFocusAt   DateTime?
 
   @@id([userId, day])
 }
@@ -1793,6 +1798,8 @@ model Todo {
   minutes   Int?
   repeat    Json?
   order     Float     @default(0)
+  // Focus time of this todo is added to this tracker.
+  trackerId String?   @db.VarChar(100)
   doneAt    DateTime?
   deletedAt DateTime?
 
@@ -1863,6 +1870,44 @@ model TrackerEntry {
   amount    Int       @default(0)
   note      String    @default("")
   deletedAt DateTime?
+
+  stamps    Json     @default("{}")
+  revision  Int
+  createdAt DateTime @default(now())
+
+  @@id([userId, id])
+  @@index([userId, revision])
+}
+
+/// One run of the focus timer. It is a start, an end and a length, so every device
+/// shows the same one and a reload changes nothing. The old ones are the list of the
+/// day.
+model FocusSession {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @db.VarChar(100)
+
+  // A todo, "class:<id>", "assignment:<id>" or "tracker:<id>".
+  forId     String  @default("") @db.VarChar(110)
+  // Its name then. The todo may be deleted later.
+  title     String  @default("")
+  trackerId String? @db.VarChar(100)
+
+  startedAt DateTime?
+  // Moves when it is paused or gets longer.
+  endsAt    DateTime?
+  // Without the pauses.
+  lengthSec Int       @default(0)
+  restSec   Int       @default(0)
+  pausedAt  DateTime?
+
+  // The question at the end is answered.
+  answeredAt DateTime?
+  // Nothing of it is on the screen any more.
+  closedAt   DateTime?
+  // Its minutes are in the tracker.
+  countedAt  DateTime?
+  deletedAt  DateTime?
 
   stamps    Json     @default("{}")
   revision  Int

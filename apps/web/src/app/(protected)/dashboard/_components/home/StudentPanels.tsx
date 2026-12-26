@@ -18,9 +18,11 @@ import { Skeleton } from "@tutly/ui/skeleton";
 export function ThisWeek({
   explain,
   codes,
+  hasCourse,
 }: {
   explain: boolean;
   codes: boolean;
+  hasCourse?: boolean;
 }) {
   const { data, isError } = api.home.week.useQuery();
   if (isError) return null;
@@ -30,7 +32,7 @@ export function ThisWeek({
       <WeekDays days={data} />
       {explain && (
         <p className="text-muted-foreground text-small mt-3">
-          {howToTick(codes)}
+          {howToTick(codes, hasCourse)}
         </p>
       )}
     </Panel>

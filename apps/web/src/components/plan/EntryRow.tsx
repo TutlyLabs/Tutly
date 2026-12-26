@@ -9,9 +9,12 @@ import {
   GripVertical,
   Play,
   Radio,
+  Timer,
 } from "lucide-react";
 
 import { ClassMark } from "@/components/learn/ClassMark";
+import { taskOf } from "@/lib/focus/task";
+import { useFocusActions } from "@/lib/focus/use-focus";
 import type { Entry } from "@/lib/planner/entries";
 import { isMovable } from "@/lib/planner/entries";
 import type { WorkItem } from "@/lib/planner/types";
@@ -27,7 +30,14 @@ import { singular, stepWords } from "@/components/track/words";
 import { trackerHref } from "@/lib/planner/hrefs";
 import { dayKeyOf } from "@tutly/utils/engagement";
 
-import { actionOf, factsOf, hrefOf, shareOf, titleOf } from "./facts";
+import {
+  actionOf,
+  factsOf,
+  hrefOf,
+  shareOf,
+  stepsDone,
+  titleOf,
+} from "./facts";
 import { MovePopover } from "./MoveMenu";
 import { Tick } from "./Tick";
 import { dropEntry } from "./use-drag";
@@ -42,6 +52,10 @@ export interface RowContext {
   showCourse?: boolean;
   /** After some time away: "Continue with class 47". */
   isBack?: boolean;
+  /** The timer is on the page, and its button is the filled one. */
+  hasTimer?: boolean;
+  /** What the focus timer runs for. */
+  running?: { forId: string; startedAt: Date };
 }
 
 function WorkMark({ work }: { work: WorkItem }) {
@@ -105,7 +119,7 @@ const TOOL =
 /** One row of a list. An empty ring is one's own, a grey circle the course's. */
 export function EntryRow({
   entry,
-  context: { now, toggle, showCourse, isBack },
+  context: { now, toggle, showCourse, isBack, hasTimer, running },
   isPrimary,
   isLeaving,
   drag,
@@ -135,12 +149,20 @@ export function EntryRow({
   const { id, todo, work, tracked, time, doneAt } = entry;
   const isDone = doneAt !== null;
   const canTick = !work && !entry.isAhead;
+  const { start } = useFocusActions();
   const canMove = isMovable(entry) && !isLeaving;
   const canDrag = canMove && drag !== undefined && (isWeek || time === null);
   const title = titleOf(entry);
   const onward = isBack && !isDone ? onwardOf(entry, title) : null;
   const heading = onward?.title ?? title;
-  const facts = onward?.facts ?? factsOf(entry, now, { showCourse });
+  const isRunning = running?.forId === id && !isDone;
+  const facts = isRunning
+    ? [
+        entry.steps.length > 0 &&
+          `${stepsDone(entry)} of ${entry.steps.length}`,
+        `Running since ${timeOfDay(running.startedAt)}`,
+      ].filter(Boolean)
+    : (onward?.facts ?? factsOf(entry, now, { showCourse }));
   const when = isDone
     ? timeOfDay(doneAt)
     : time !== null
@@ -212,6 +234,7 @@ export function EntryRow({
           "relative isolate flex min-h-0 touch-pan-y items-center gap-3 transition-transform duration-200 select-none md:gap-3.5 md:select-auto",
           isDone ? "py-1.75" : "py-3.25",
           "before:bg-panel before:rounded-item before:absolute before:-inset-x-3 before:inset-y-0 before:-z-10 before:opacity-0 before:transition-opacity before:duration-150",
+          isRunning && "before:opacity-100",
           !isDone &&
             !isLeaving &&
             "md:group-hover/row:before:opacity-100 md:has-[[data-state=open]]:before:opacity-100",
@@ -254,6 +277,16 @@ export function EntryRow({
         )}
         {canMove && (
           <span className="hidden shrink-0 items-center md:group-focus-within/row:flex md:group-hover/row:flex md:has-[[data-state=open]]:flex">
+            {!isRunning && (
+              <button
+                type="button"
+                aria-label={`Focus on ${title}`}
+                onClick={() => start(taskOf(entry, title), todo?.minutes)}
+                className={TOOL}
+              >
+                <Timer aria-hidden />
+              </button>
+            )}
             <MovePopover entry={entry}>
               <button
                 type="button"
@@ -296,7 +329,7 @@ export function EntryRow({
             work={work}
             title={title}
             now={now}
-            isPrimary={isPrimary}
+            isPrimary={isPrimary && !hasTimer}
           />
         )}
         {tracked && !isDone && !entry.isAhead && (

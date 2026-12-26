@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, Flag, Repeat } from "lucide-react";
+import { CalendarDays, Flag, Repeat, Target } from "lucide-react";
 
+import { countsTime } from "@/lib/focus/task";
+import { usePlan } from "@/lib/planner/PlannerProvider";
+import { isEnded, trackedOf } from "@/lib/planner/trackers";
 import { useNow } from "@/lib/planner/use-now";
 import type { Entry } from "@/lib/planner/entries";
 import type { Todo, TodoFields } from "@/lib/planner/types";
@@ -105,6 +108,47 @@ function repeatsFrom(day: DayKey): { name: string; rule: RepeatRule }[] {
       rule: { every: "month", step: 1, monthDay: date },
     },
   ];
+}
+
+/** Focus time of the todo is added to it. Nobody without one sees it. */
+function TrackerChip({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (trackerId: string | null) => void;
+}) {
+  const { trackers, entries } = usePlan();
+  const choices = trackedOf(trackers, entries).filter(
+    (item) => countsTime(item) && (!isEnded(item) || item.tracker.id === value),
+  );
+  if (choices.length === 0) return null;
+  const chosen = choices.find(({ tracker }) => tracker.id === value);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(CHIP, !chosen && "text-muted-foreground")}
+      >
+        <Target aria-hidden />
+        {chosen?.tracker.title ?? "Tracker"}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {choices.map(({ tracker: { id, title } }) => (
+          <DropdownMenuItem key={id} onSelect={() => onChange(id)}>
+            {title}
+          </DropdownMenuItem>
+        ))}
+        {chosen && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onChange(null)}>
+              No tracker
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 /** Day, deadline and repeat of an own todo. */
@@ -220,6 +264,11 @@ export function TodoChips({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <TrackerChip
+        value={todo.trackerId}
+        onChange={(trackerId) => change({ trackerId })}
+      />
     </>
   );
 }

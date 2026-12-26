@@ -96,12 +96,16 @@ points belongs in `afterEarning`, which runs after every act that changed some.
 | ------------ | -------------------------------------------------------------- |
 | `writtenSec` | notes and code that the server compared with what it had       |
 | `openSec`    | a class page that was open and in use; never call this watched |
+| `focusSec`   | the focus timer ran while a page of Tutly was in view          |
 
 - No column grows faster than the server's own clock, so two tabs count once.
 - Ten minutes make the day active. Typed text counts for ten minutes a day and
   then earns `POINTS.studyDayWritten`, on at most five days a week.
 - Ten minutes with a class open also make the day active, but earn nothing. This
   holds for every kind of recording.
+- Focus time makes a day active too, but never leads to points or a bonus, because
+  a timer is easy to fake. `isProvenStudy` leaves it out. It is not added to
+  `openSec`: the timer may run beside an open class.
 - An open class can earn `POINTS.studyDayClassOpen`, once per class for good,
   when `VideoProgress` has enough open time and enough own notes. The basis is
   then `CLASS_OPEN:<class id>`. `engagement.classOpenPoints` switches this off.

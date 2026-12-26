@@ -1,5 +1,5 @@
 import type { Unsent } from "./outbox";
-import type { PlannerStorage } from "./storage";
+import type { Known, PlannerStorage } from "./storage";
 import type {
   Change,
   Changes,
@@ -10,6 +10,7 @@ import type {
 } from "./types";
 import {
   addChange,
+  forKinds,
   KINDS,
   withAnswer,
   withoutSent,
@@ -22,10 +23,9 @@ const PER_REQUEST = 200;
 const FIRST_RETRY_MS = 2_000;
 const LAST_RETRY_MS = 60_000;
 
-export interface Plan {
-  todos: readonly Rows["todos"][];
-  trackers: readonly Rows["trackers"][];
-  entries: readonly Rows["entries"][];
+type Lists = { [K in Kind]: readonly Rows[K][] };
+
+export interface Plan extends Lists {
   /** False only on a new device, until the first answer. */
   isReady: boolean;
   /** The last try did not reach the server. */
@@ -33,10 +33,14 @@ export interface Plan {
   unsent: number;
   /** Signed in as somebody else: their plan is not shown. */
   isClosed: boolean;
+  /** Milliseconds to add to the clock of this device, usually none. */
+  offset: number;
 }
 
-type KnownRows = { [K in Kind]: ReadonlyMap<string, Rows[K]> };
-type UnsentRows = { [K in Kind]: ReadonlyMap<string, Unsent<K>> };
+/** Inside, all rows are treated alike. */
+type AnyRow = Rows[Kind];
+type KnownRows = Record<Kind, ReadonlyMap<string, AnyRow>>;
+type UnsentRows = Record<Kind, ReadonlyMap<string, Unsent>>;
 
 /** The answer of the server when it did get the request. */
 const codeOf = (error: unknown): string | undefined => {
@@ -45,6 +49,13 @@ const codeOf = (error: unknown): string | undefined => {
 };
 const isRefusal = (error: unknown) =>
   ["BAD_REQUEST", "PRECONDITION_FAILED"].includes(codeOf(error) ?? "");
+
+/** How wrong the clock of this device is, as far as one can tell. */
+function offsetOf(answered: Date, sentAt: number, now: number): number {
+  const offset = answered.getTime() - (sentAt + now) / 2;
+  const doubt = (now - sentAt) / 2 + 1000;
+  return Math.abs(offset) > doubt ? Math.round(offset) : 0;
+}
 
 /** One row that waits to be sent. */
 interface Waiting {
@@ -69,49 +80,39 @@ export function createPlannerStore(
     const stored = storage.readKnown();
     if (!stored) return null;
     cursor = stored.cursor;
-    return {
-      todos: byId(stored.todos),
-      trackers: byId(stored.trackers),
-      entries: byId(stored.entries),
-    };
+    offset = stored.offset ?? 0;
+    return forKinds((kind) => byId<AnyRow>(stored[kind]));
   };
-  const readUnsent = (): UnsentRows => ({
-    todos: storage.readUnsent("todos"),
-    trackers: storage.readUnsent("trackers"),
-    entries: storage.readUnsent("entries"),
-  });
+  const readUnsent = (): UnsentRows =>
+    forKinds((kind) => storage.readUnsent(kind));
 
   let cursor: string | null = null;
+  let offset = 0;
   const stored = readKnown();
-  let known: KnownRows = stored ?? {
-    todos: new Map(),
-    trackers: new Map(),
-    entries: new Map(),
-  };
+  let known: KnownRows = stored ?? forKinds(() => new Map());
   let unsent = readUnsent();
   let state = {
     isReady: stored !== null,
     isOffline: false,
     isClosed: false,
+    offset,
   };
 
   const listeners = new Set<() => void>();
-  const view = <K extends Kind>(kind: K) =>
-    withUnsent(kind, known[kind], unsent[kind]);
+  const view = (kind: Kind) =>
+    withUnsent<Kind>(kind, known[kind], unsent[kind]);
   const count = () => KINDS.reduce((sum, kind) => sum + unsent[kind].size, 0);
   let plan: Plan = {
     ...state,
-    todos: view("todos"),
-    trackers: view("trackers"),
-    entries: view("entries"),
+    ...(forKinds(view) as Lists),
     unsent: count(),
   };
   /** Lists that did not change stay the same object, for the pages. */
   const publish = (changed: readonly Kind[]) => {
-    plan = { ...plan, ...state, unsent: count() };
-    if (changed.includes("todos")) plan.todos = view("todos");
-    if (changed.includes("trackers")) plan.trackers = view("trackers");
-    if (changed.includes("entries")) plan.entries = view("entries");
+    const lists = forKinds((kind): readonly AnyRow[] =>
+      changed.includes(kind) ? view(kind) : plan[kind],
+    ) as Lists;
+    plan = { ...plan, ...state, ...lists, unsent: count() };
     listeners.forEach((listener) => listener());
   };
 
@@ -144,23 +145,18 @@ export function createPlannerStore(
   };
 
   async function exchange(batch: readonly Waiting[]) {
-    const of = <K extends Kind>(kind: K) =>
+    const changes = forKinds((kind) =>
       batch
         .filter((row) => row.kind === kind)
-        .map(({ id, unsent: { set, at } }) => ({ id, set, at }));
-    const answer = await send({
-      cursor,
-      sentAt: Date.now(),
-      todos: of("todos"),
-      trackers: of("trackers"),
-      entries: of("entries"),
-    } as SyncRequest);
+        .map(({ id, unsent: { set, at } }) => ({ id, set, at })),
+    );
+    const sentAt = Date.now();
+    const answer = await send({ cursor, sentAt, ...changes } as SyncRequest);
+    offset = offsetOf(answer.now, sentAt, Date.now());
     const { isAll } = answer;
-    known = {
-      todos: withAnswer<"todos">(known.todos, answer.todos, isAll),
-      trackers: withAnswer<"trackers">(known.trackers, answer.trackers, isAll),
-      entries: withAnswer<"entries">(known.entries, answer.entries, isAll),
-    };
+    known = forKinds((kind) =>
+      withAnswer<Kind>(known[kind], answer[kind], isAll),
+    );
     cursor = answer.cursor;
     const changed = KINDS.filter(
       (kind) =>
@@ -172,16 +168,15 @@ export function createPlannerStore(
     if (changed.length > 0) {
       storage.writeKnown({
         cursor,
-        todos: [...known.todos.values()],
-        trackers: [...known.trackers.values()],
-        entries: [...known.entries.values()],
+        offset,
+        ...(forKinds((kind) => [...known[kind].values()]) as Pick<Known, Kind>),
       });
     }
     for (const { kind, id, unsent: sent } of batch) {
       const now: Unsent = unsent[kind].get(id) ?? sent;
       setUnsent(kind, id, withoutSent(now, sent));
     }
-    state = { isReady: true, isOffline: false, isClosed: false };
+    state = { isReady: true, isOffline: false, isClosed: false, offset };
     publish(changed);
   }
 
@@ -221,7 +216,12 @@ export function createPlannerStore(
         (error: unknown) => {
           const code = codeOf(error);
           const isClosed = code === "FORBIDDEN" || code === "UNAUTHORIZED";
-          state = { isReady: true, isOffline: code === undefined, isClosed };
+          state = {
+            ...state,
+            isReady: true,
+            isOffline: code === undefined,
+            isClosed,
+          };
           publish([]);
           if (isClosed) return;
           schedule(retryMs);
@@ -234,18 +234,17 @@ export function createPlannerStore(
     return running;
   }
 
-  function changeKind<K extends Kind>(
-    kind: K,
-    changes: readonly Change<K>[],
+  function changeKind(
+    kind: Kind,
+    changes: readonly Change<Kind>[],
     now: number,
   ) {
     for (const change of changes) {
       const { id } = change;
-      const waits: ReadonlyMap<string, Unsent<K>> = unsent[kind];
       // Another tab may have changed the same row.
-      const before = storage.readUnsentOf(kind, id) ?? waits.get(id);
+      const before = storage.readUnsentOf(kind, id) ?? unsent[kind].get(id);
       refused.delete(nameOf({ kind, id }));
-      setUnsent(kind, id, addChange(before, change, now) as Unsent);
+      setUnsent(kind, id, addChange<Kind>(before, change, now));
     }
   }
 
@@ -257,14 +256,11 @@ export function createPlannerStore(
     getPlan: () => plan,
 
     /** On the screen and on the device when it returns. */
-    change({ todos = [], trackers = [], entries = [] }: Changes) {
-      const lists = { todos, trackers, entries };
-      const changed = KINDS.filter((kind) => lists[kind].length > 0);
+    change(changes: Changes) {
+      const changed = KINDS.filter((kind) => changes[kind]?.length);
       if (changed.length === 0) return;
       const now = Date.now();
-      changeKind("todos", todos, now);
-      changeKind("trackers", trackers, now);
-      changeKind("entries", entries, now);
+      for (const kind of changed) changeKind(kind, changes[kind] ?? [], now);
       publish(changed);
       schedule(SEND_AFTER_MS);
     },
@@ -277,6 +273,7 @@ export function createPlannerStore(
       if (!what) return;
       if (what === "unsent") unsent = readUnsent();
       else known = readKnown() ?? known;
+      state = { ...state, offset };
       publish(KINDS);
     },
 

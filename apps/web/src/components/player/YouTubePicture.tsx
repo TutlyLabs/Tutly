@@ -49,7 +49,7 @@ const FOLLOW_MS = 250;
 
 let loading: Promise<YouTubeApi> | null = null;
 
-function loadApi(): Promise<YouTubeApi> {
+export function loadYouTube(): Promise<YouTubeApi> {
   const page = window as unknown as {
     YT?: Partial<YouTubeApi>;
     onYouTubeIframeAPIReady?: () => void;
@@ -117,7 +117,7 @@ export function YouTubePicture({
     };
 
     const start = async () => {
-      const api = await loadApi();
+      const api = await loadYouTube();
       if (isGone) return;
       new api.Player(place, {
         width: "100%",

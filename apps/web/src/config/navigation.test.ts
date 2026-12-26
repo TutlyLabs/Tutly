@@ -163,6 +163,10 @@ describe("getTabs of a student", () => {
 });
 
 describe("activeLink", () => {
+  it.each(["/focus", "/your-week"])("shows %s as a part of the home", (page) =>
+    expect(activeLink(getNavigation("STUDENT"), page)?.url).toBe("/dashboard"),
+  );
+
   const groups = getNavigation("INSTRUCTOR");
   it("prefers the most specific page", () => {
     expect(activeLink(groups, "/tutor/assignments/submissions")?.url).toBe(

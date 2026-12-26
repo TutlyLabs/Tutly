@@ -6,6 +6,8 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
 import { useNewBadges } from "@/components/badges/use-new-badges";
+import { FocusEngine } from "@/components/focus/FocusEngine";
+import { PhoneTimer } from "@/components/focus/SmallTimer";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
 import { AddTodoProvider } from "@/components/plan/AddTodo";
@@ -24,6 +26,8 @@ import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
 import { CourseMarksProvider } from "./CourseMarksProvider";
+import { cn } from "@tutly/utils";
+
 import { HeadingProvider, useHeadingOverride } from "./heading";
 import { OfflineLine } from "./OfflineLine";
 import { Sidebar } from "./Sidebar";
@@ -52,6 +56,7 @@ export function Shell(props: ShellProps) {
   return (
     <PlannerProvider key={user.id} userId={user.id}>
       <AddTodoProvider>{frame}</AddTodoProvider>
+      <FocusEngine />
     </PlannerProvider>
   );
 }
@@ -156,7 +161,13 @@ function Frame({
   }, []);
 
   return (
-    <div className="bg-background flex h-dvh w-full overflow-hidden">
+    <div
+      className={cn(
+        "bg-background flex h-dvh w-full overflow-hidden",
+        // The timer stands above the tabs, so the page ends higher.
+        "max-md:has-data-[slot=phone-timer]:[&_#main-content]:pb-[calc(env(safe-area-inset-bottom)+156px)]",
+      )}
+    >
       <a
         href="#main-content"
         className="bg-primary text-primary-foreground sr-only z-[100] rounded-full px-4 py-2 font-semibold focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
@@ -187,6 +198,7 @@ function Frame({
         <OfflineLine />
         <LayoutContent>{children}</LayoutContent>
       </div>
+      {!hideSidebar && <PhoneTimer />}
       {!hideSidebar && (
         <TabBar
           groups={groups}

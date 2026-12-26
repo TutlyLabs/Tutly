@@ -6,6 +6,7 @@ export type SyncRequest = RouterInputs["planner"]["sync"];
 export type Todo = SyncAnswer["todos"][number];
 export type Tracker = SyncAnswer["trackers"][number];
 export type TrackerEntry = SyncAnswer["entries"][number];
+export type FocusSession = SyncAnswer["sessions"][number];
 export type TrackerItem = Tracker["items"][number];
 export type SharedTracker = RouterOutputs["planner"]["shared"];
 
@@ -17,6 +18,7 @@ export interface Rows {
   todos: Todo;
   trackers: Tracker;
   entries: TrackerEntry;
+  sessions: FocusSession;
 }
 export type Kind = keyof Rows;
 export type Fields<K extends Kind> = Omit<Rows[K], "id" | "createdAt">;
