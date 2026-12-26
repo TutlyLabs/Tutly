@@ -44,7 +44,10 @@ export function Columns({
           <thead>
             <tr>
               {uses.map((use, i) => (
-                <th key={i} className="min-w-34 pr-1.5 pb-1.5 align-top font-normal last:pr-0">
+                <th
+                  key={i}
+                  className="min-w-34 pr-1.5 pb-1.5 align-top font-normal last:pr-0"
+                >
                   <Select
                     value={use}
                     onValueChange={(value) => choose(i, value as Use)}
