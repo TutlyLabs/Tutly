@@ -294,6 +294,17 @@ export async function requireClassReadAccess(
   return cls;
 }
 
+/** For what needs somebody else, because an owner is alone in a personal course. */
+export async function requireSharedClassAccess(
+  ctx: TRPCContext,
+  classId: string,
+) {
+  const cls = await loadClass(ctx, classId);
+  const course = await requireCourseReadAccess(ctx, cls.courseId, "Class");
+  if (course.isPersonal) throw notFound("Class");
+  return cls;
+}
+
 export async function requireClassManageAccess(
   ctx: TRPCContext,
   classId: string,

@@ -7,6 +7,7 @@ import {
   requireClassReadAccess,
   requireCourseReadAccess,
   requireRecordOwner,
+  requireSharedClassAccess,
   requireUser,
   requireUserInOrganization,
 } from "../lib/authorization";
@@ -114,7 +115,7 @@ export const doubtsRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const cls = await requireClassReadAccess(ctx, input.classId);
+      const cls = await requireSharedClassAccess(ctx, input.classId);
       return ctx.db.doubt.create({
         data: {
           description: input.text,

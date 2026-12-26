@@ -101,7 +101,7 @@ beforeAll(async () => {
       ]),
     ),
   ) as Record<string, Api>;
-  owner = await as(student);
+  owner = await as(student, { isUnlimited: true });
 
   // A department needs two courses.
   const second = await createCourse(room.instructor);
@@ -178,6 +178,41 @@ const changed = (first: Walk, second: Walk, after: Walk) => [
   ),
 ];
 
+/** What the owner has pages for; these would change or end the course. */
+const WITH_A_PAGE = new Set([
+  "ownCourses.change",
+  "ownCourses.remove",
+  "ownCourses.stopSharing",
+]);
+
+/** Everything else its owner could write by calling the API without a page. */
+async function writeEverything(ids: Record<string, string>) {
+  const { courseId, classId, videoId } = ids;
+  const writes = procedures.filter(
+    (one) =>
+      one.type === "mutation" &&
+      !WITH_A_PAGE.has(one.path) &&
+      asksFor(one, [...IDS, ...LISTS]),
+  );
+  const taken: string[] = [];
+  for (const procedure of writes)
+    for (const id of [courseId, classId, videoId]) {
+      const input = inputFor(procedure, {
+        ...ids,
+        id,
+        objectId: classId,
+        courseIds: [courseId],
+        intoCourseIds: [courseId],
+        classIds: [classId],
+        category: "CLASS",
+      });
+      const { kind } = await call(owner, procedure, input);
+      if (kind === "GIVEN") taken.push(procedure.path);
+      if (!asksFor(procedure, ["id"])) break;
+    }
+  return [...new Set(taken)].sort();
+}
+
 async function makePersonal() {
   const { id } = await owner.ownCourses.create({
     title: TITLE,
@@ -193,6 +228,8 @@ async function makePersonal() {
     orderBy: { createdAt: "asc" },
   });
   const { id: classId, videoId } = cls!;
+  const ids = { courseId: id, classId, videoId };
+  const taken = await writeEverything(ids);
   await owner.classPage.open({ classId });
   await owner.videos.saveProgress({ videoId, positionSec: 30 });
   await owner.classPage.setDone({ classId, done: true });
@@ -203,7 +240,18 @@ async function makePersonal() {
     tags: [],
   });
   await owner.ownCourses.share({ courseId: id });
-  return { courseId: id, classId, videoId };
+  // Refused by the API, and still nobody would see it.
+  const userId = room.student.id;
+  await db.doubt.create({
+    data: {
+      title: TITLE,
+      userId,
+      courseId: id,
+      classId,
+      response: { create: { description: TITLE, userId } },
+    },
+  });
+  return { ...ids, taken };
 }
 
 /** The same words for both; a new row has its own id and time. */
@@ -216,6 +264,11 @@ async function makeControl() {
   const cls = await createClass(course, { title: TITLE });
   await enroll(room.student, course, room.mentor);
   await enroll(room.classmate, course, room.mentor);
+  const question = await owner.doubts.ask({ classId: cls.id, text: TITLE });
+  await apis.instructor!.doubts.answer({
+    questionId: question.id,
+    text: TITLE,
+  });
   return { courseId: course.id, classId: cls.id };
 }
 
@@ -256,6 +309,8 @@ describe("a personal course", () => {
         "course classes",
         "class course",
         "enrolledUsers course",
+        "doubt course",
+        "response doubt",
       ]),
     );
     const second = await ask();
@@ -314,7 +369,15 @@ describe("a personal course", () => {
   }, 180_000);
 
   it("does not exist for anybody who knows its ids", async () => {
-    const { courseId, classId, videoId } = await makePersonal();
+    const { courseId, classId, videoId, taken } = await makePersonal();
+    // What belongs to the owner alone works. A question needs somebody else.
+    expect(taken).toEqual(
+      expect.arrayContaining(["bookmarks.toggleBookmark", "notes.updateNote"]),
+    );
+    const ask = (id: string) => owner.doubts.ask({ classId: id, text: TITLE });
+    const refusal = { code: "NOT_FOUND", message: "Class not found" };
+    await expect(ask(classId)).rejects.toMatchObject(refusal);
+    await expect(ask(randomUUID())).rejects.toMatchObject(refusal);
     const real = { courseId, classId, videoId };
     const none = {
       courseId: randomUUID(),

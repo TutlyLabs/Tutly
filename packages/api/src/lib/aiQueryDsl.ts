@@ -69,6 +69,12 @@ const ofTheCollege = (organizationId: string) => ({
   isPersonal: false,
 });
 
+/** A question can stand without a course. */
+const askedInTheCollege = (organizationId: string) => ({
+  user: { organizationId },
+  OR: [{ courseId: null }, { course: { isPersonal: false } }],
+});
+
 const MODELS: Record<AllowedModel, ModelDef> = {
   user: {
     description: "A person in the organization (student, mentor, instructor, admin).",
@@ -287,7 +293,7 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       response: { model: "response", list: true },
     },
     defaultSelect: ["id", "title", "userId", "courseId", "createdAt"],
-    tenancy: (organizationId) => ({ user: { organizationId } }),
+    tenancy: askedInTheCollege,
   },
   response: {
     description: "A reply to a doubt.",
@@ -304,7 +310,10 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       doubt: { model: "doubt", list: false },
     },
     defaultSelect: ["id", "description", "userId", "doubtId"],
-    tenancy: (organizationId) => ({ user: { organizationId } }),
+    tenancy: (organizationId) => ({
+      user: { organizationId },
+      doubt: askedInTheCollege(organizationId),
+    }),
   },
 };
 
