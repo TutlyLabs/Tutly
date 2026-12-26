@@ -196,7 +196,7 @@ describe("two friends in a room", () => {
       await own.waitForURL("**/rooms/room?id=*");
       await own.getByRole("button", { name: "Start now" }).waitFor();
       const { shareKey } = await db.room.findFirstOrThrow({
-        where: { group: { name: "Night shift" } },
+        where: { group: { members: { some: { userId: host.id } } } },
       });
 
       await visit(browser, "room-friend", async (other) => {
