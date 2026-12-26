@@ -34,8 +34,11 @@ export function toSolve({ exercise, tests, ...about }: LoadedExercise) {
         memoryMb: exercise.memoryMb ?? undefined,
       }),
     ),
-    examples: tests.flatMap(({ id, input, expected, isHidden, points }, i) =>
-      isHidden ? [] : [{ id, number: i + 1, input, expected, points }],
+    examples: tests.flatMap(
+      ({ id, input, expected, isHidden, points, hint }, i) =>
+        isHidden
+          ? []
+          : [{ id, number: i + 1, input, expected, points, note: hint }],
     ),
     hiddenTests: tests.filter(({ isHidden }) => isHidden).length,
     points: tests.reduce((sum, { points }) => sum + points, 0),
@@ -129,5 +132,65 @@ export function showHandIn(
     code: summary.code,
     compile: shown === "none" ? null : (summary.compile ?? null),
     tests: isDone ? showTests(summary, hints, shown) : null,
+  };
+}
+
+/** The other exercises of the class, and where to ask. */
+export async function readAround(
+  db: Db,
+  id: string,
+  user: { id: string; username: string },
+) {
+  const { class: cls, course } = await db.attachment.findUniqueOrThrow({
+    where: { id },
+    select: {
+      class: { select: { id: true, title: true, courseId: true } },
+      course: { select: { id: true, title: true } },
+    },
+  });
+  const courseId = course?.id ?? cls?.courseId ?? null;
+  const [exercises, group] = await Promise.all([
+    cls
+      ? db.attachment.findMany({
+          where: {
+            classId: cls.id,
+            submissionMode: "CODE",
+            attachmentType: "ASSIGNMENT",
+            partOfId: null,
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            title: true,
+            submissions: {
+              where: { enrolledUser: { username: user.username } },
+              select: {
+                points: {
+                  where: { category: "TESTS" },
+                  select: { score: true, maxScore: true },
+                },
+              },
+            },
+          },
+        })
+      : [],
+    courseId
+      ? db.groupMember.findFirst({
+          where: { userId: user.id, group: { courseId, type: "COURSE" } },
+          select: { groupId: true },
+        })
+      : null,
+  ]);
+  return {
+    courseId,
+    courseTitle: course?.title ?? null,
+    class: cls && { id: cls.id, title: cls.title },
+    chatId: group?.groupId ?? null,
+    exercises: exercises.map(({ submissions, ...exercise }) => ({
+      ...exercise,
+      isSolved: submissions.some(({ points }) =>
+        points.some(({ score, maxScore }) => score === maxScore),
+      ),
+    })),
   };
 }
