@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Role } from "@tutly/db";
+import { createCaller } from "@tutly/api";
 import { db } from "@tutly/db";
 import { addDays } from "@tutly/utils/engagement";
+import { HTML_STARTER } from "@tutly/utils/playground-starter";
 
 import type { Person, World } from "./harness/engagement";
 import { callAs, createWorld, ist } from "./harness/engagement";
@@ -77,8 +79,55 @@ describe("engagement API against a real database", () => {
     expect(ways).toContainEqual({
       kind: "ASSIGNMENT_SUBMITTED",
       points: 10,
+      perDay: 5,
       countsThisWeek: true,
     });
+  });
+
+  it("remembers the best week", async () => {
+    const student = await world.addStudent();
+    expect((await as(student).points()).bestWeek).toBeNull();
+    for (const day of ["2026-11-30", "2026-12-06", "2026-12-07", WEDNESDAY])
+      await submitOn(student, day);
+    // A Sunday belongs to the week of the Monday before.
+    expect((await as(student).points()).bestWeek).toEqual({
+      weekKey: "2026-11-30",
+      points: 20,
+    });
+  });
+
+  it("refuses starter code nobody changed, where points are on", async () => {
+    const student = await world.addStudent();
+    const work = await world.addWork();
+    const handIn = (files: Record<string, string>) =>
+      callAs(student).submissions.createSubmission({
+        assignmentDetails: {
+          id: work.id,
+          maxSubmissions: 1,
+          class: { courseId: world.courseId },
+        },
+        files,
+        mentorDetails: { mentor: { username: "nobody" } },
+      });
+    const count = () =>
+      db.submission.count({ where: { attachmentId: work.id } });
+    const untouched = {
+      ...HTML_STARTER,
+      "/index.html": `${HTML_STARTER["/index.html"]}\n\n`,
+      "/package.json": '{"main":"/index.js"}',
+    };
+    await expect(handIn(untouched)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    expect(await count()).toBe(0);
+    await handIn({ ...untouched, "/index.js": "alert('mine')" });
+    expect(await count()).toBe(1);
+
+    await db.submission.deleteMany({ where: { attachmentId: work.id } });
+    const place = { courseId: world.courseId };
+    await world.switchOn(["engagement.points"], place, false);
+    await handIn(untouched);
+    expect(await count()).toBe(1);
   });
 
   it("adds up the week and pages through the history", async () => {
@@ -286,6 +335,49 @@ describe("engagement API against a real database", () => {
       });
     });
 
+    it("are only compared where points are on", async () => {
+      const student = await world.addStudent();
+      const cls = await world.addClass(ist(MONDAY));
+      const reads = vi.fn();
+      const watched = db.$extends({
+        query: {
+          notes: {
+            findUnique: ({ args, query }) => {
+              reads();
+              return query(args);
+            },
+          },
+        },
+      });
+      const { notes } = createCaller({
+        db: watched as unknown as typeof db,
+        session: {
+          user: { ...student, role: "STUDENT", adminForCourses: [] },
+          session: null,
+        },
+        token: null,
+        source: "integration-tests",
+        headers: new Headers(),
+        authMethod: "session",
+      } as unknown as Parameters<typeof createCaller>[0]);
+      const save = (text: string) =>
+        notes.updateNote({
+          objectId: cls.id,
+          category: "CLASS",
+          description: text,
+          tags: [],
+        });
+      await save("Closures remember where they were made");
+      expect(reads).toHaveBeenCalledTimes(1);
+      const place = { courseId: world.courseId };
+      await world.switchOn(["engagement.points"], place, false);
+      await save("Closures remember where they were made, and why");
+      expect(reads).toHaveBeenCalledTimes(1);
+      expect(
+        await db.notes.findFirst({ where: { objectId: cls.id } }),
+      ).toMatchObject({ description: expect.stringContaining("and why") });
+    });
+
     it("leave a measured class to its player", async () => {
       const student = await world.addStudent();
       const cls = await world.addClass(ist(MONDAY), { videoType: "HLS" });
@@ -330,6 +422,66 @@ describe("engagement API against a real database", () => {
       await expect(
         api.updateSettings({ nickname: "a\u200b\u200b" }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("removing a nickname", () => {
+    const setUp = async () => {
+      const student = await world.addStudent({ name: "Asha Rao" });
+      await as(student).updateSettings({ nickname: "Rude Name" });
+      const { courseId } = world;
+      const { username } = student;
+      return { student, input: { courseId, username, nickname: "Rude Name" } };
+    };
+
+    it("puts a neutral one in its place and tells the student once", async () => {
+      const { student, input } = await setUp();
+      const staff = as(world.instructor, "INSTRUCTOR");
+      const answers = [
+        await staff.removeNickname(input),
+        await staff.removeNickname(input),
+      ];
+      expect(answers).toEqual([{ isRemoved: true }, { isRemoved: false }]);
+      const { nickname } = await as(student).settings();
+      expect(nickname).toMatch(/^Student \d{6}$/);
+      const told = await db.notification.findMany({
+        where: { intendedForId: student.id },
+      });
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatchObject({
+        causedById: world.instructor.id,
+        message: expect.stringContaining(nickname!),
+      });
+      expect(told[0]!.message).not.toContain("Rude Name");
+      expect(
+        await as(student).updateSettings({ nickname: "Night Owl" }),
+      ).toMatchObject({ nickname: "Night Owl" });
+    });
+
+    it("is only for the course's own staff and students", async () => {
+      const { student, input } = await setUp();
+      const outsider = await world.addPerson("STUDENT", world.organizationId);
+      const elsewhere = await world.addOrganization();
+      const stranger = await world.addPerson("INSTRUCTOR", elsewhere.id);
+      const mentor = await world.addPerson("MENTOR", world.organizationId);
+      await world.enrol(mentor, world.courseId);
+      const { username } = outsider;
+      for (const [call, code] of [
+        [as(student).removeNickname(input), "FORBIDDEN"],
+        [as(mentor, "MENTOR").removeNickname(input), "FORBIDDEN"],
+        [as(stranger, "INSTRUCTOR").removeNickname(input), "NOT_FOUND"],
+        [
+          as(world.instructor, "INSTRUCTOR").removeNickname({
+            ...input,
+            username,
+          }),
+          "NOT_FOUND",
+        ],
+      ] as const)
+        await expect(call).rejects.toMatchObject({ code });
+      expect(await as(student).settings()).toMatchObject({
+        nickname: "Rude Name",
+      });
     });
   });
 

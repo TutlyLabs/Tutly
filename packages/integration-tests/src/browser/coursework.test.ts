@@ -337,7 +337,7 @@ describe("coursework in the browser", () => {
       await dialog.getByRole("button", { name: "Import", exact: true }).click();
 
       await page
-        .getByText("Imported 29 users, 1 failed")
+        .getByText("29 users imported, 1 not")
         .waitFor({ timeout: 60_000 });
       await page.getByText(`Row 17 (${refused})`).waitFor();
     });

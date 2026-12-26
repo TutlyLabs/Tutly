@@ -27,6 +27,22 @@ export function withoutTemplateFiles<
   };
 }
 
+/** The editor writes this one by itself. */
+const EDITOR_FILE = "/package.json";
+
+const withoutSpaces = (code: string) => code.replace(/\s+/g, "");
+
+/** True when nothing but spacing differs from what the student was given. */
+export const isUntouched = (
+  files: Record<string, string>,
+  starter: Record<string, string>,
+): boolean =>
+  Object.entries(files).every(([path, code]) => {
+    if (path === EDITOR_FILE) return true;
+    const given = starter[path];
+    return given !== undefined && withoutSpaces(given) === withoutSpaces(code);
+  });
+
 interface Artifact {
   assignmentId: string | null;
   submissionId: string | null;

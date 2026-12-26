@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useTheme } from "next-themes";
 import { ChevronLeft, Moon, Search, Sun } from "lucide-react";
 
-import Notifications from "@/components/Notifications";
+import { Bell } from "./Bell";
+import { StreakButton } from "@/components/streak/StreakButton";
 import { firstName } from "@/lib/first-name";
 import { greeting } from "@/lib/greeting";
 import type { SessionUser } from "@/lib/auth";
@@ -71,6 +72,7 @@ export function TopBar({
           )}
         </div>
         {!back && <span className="mr-auto md:hidden" />}
+        <StreakButton isStudent={user.role === "STUDENT"} />
 
         <button
           type="button"
@@ -93,7 +95,7 @@ export function TopBar({
             <Moon className="size-5.25" aria-hidden />
           )}
         </button>
-        <Notifications user={user} />
+        <Bell />
         <span className="flex md:hidden">
           <AccountMenu user={user} variant="phone" />
         </span>

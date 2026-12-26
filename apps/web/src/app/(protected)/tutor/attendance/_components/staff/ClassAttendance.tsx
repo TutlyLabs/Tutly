@@ -9,7 +9,7 @@ import { toast } from "@tutly/ui/toast";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { useHeading } from "@/components/shell/heading";
 import { SearchBox } from "@/components/teach/SearchBox";
-import { capital, dayName, timeOfDay } from "@/lib/when";
+import { capital, dayName, onDay, timeOfDay } from "@/lib/when";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
@@ -236,10 +236,10 @@ function SendRecording({ head }: { head: Head }) {
         </h3>
         <p className="text-muted-foreground text-small">
           {canSendTo === 0
-            ? `Everybody who was not there got a notice, the last one ${sentWords(recordingSentAt!)}.`
+            ? `Everybody who was not there got a notice, the last one ${onDay(recordingSentAt!)}.`
             : `${plural(canSendTo, "student gets", "students get")} a notice with a link to this class.${
                 recordingSentAt
-                  ? ` The others got it ${sentWords(recordingSentAt)}.`
+                  ? ` The others got it ${onDay(recordingSentAt)}.`
                   : ""
               }`}
         </p>
@@ -255,9 +255,4 @@ function SendRecording({ head }: { head: Head }) {
       )}
     </section>
   );
-}
-
-function sentWords(at: Date) {
-  const day = dayName(at);
-  return /^\d/.test(day) ? `on ${day}` : day;
 }

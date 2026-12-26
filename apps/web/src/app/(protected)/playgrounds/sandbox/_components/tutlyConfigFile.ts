@@ -73,3 +73,67 @@ export function parseTutlyConfig(raw: string): ParsedTutlyConfig {
     };
   }
 }
+
+export const HIDDEN_PATH_RE = /(^|\/)__hidden__(\/|$)/i;
+// Mirrors isSolutionPath in template-policy.ts — keep in sync.
+export const SOLUTION_PATH_RE = /^\/solution(\/|\.|$)|\.solution\./i;
+
+/** The files that students never get, by their path or by their switch. */
+export function hiddenFrom(paths: string[], rawConfig: string): Set<string> {
+  const parsed = parseTutlyConfig(rawConfig);
+  const flags = ((parsed.ok && parsed.config.fileMeta) || {}) as FileMeta;
+  return new Set(
+    paths.filter(
+      (path) =>
+        HIDDEN_PATH_RE.test(path) ||
+        SOLUTION_PATH_RE.test(path) ||
+        flags[path]?.hidden === true,
+    ),
+  );
+}
+
+/** Flags follow their file to its new path, so a hidden test stays hidden. */
+export function moveFlags(
+  rawConfig: string,
+  moves: Record<string, string>,
+): string {
+  const parsed = parseTutlyConfig(rawConfig);
+  if (!parsed.ok) return rawConfig;
+  const { fileMeta, options, ...config } = parsed.config as {
+    fileMeta?: FileMeta;
+    options?: { visibleFiles?: string[]; activeFile?: string };
+  };
+  const moved = (path: string) => moves[path] ?? path;
+  return JSON.stringify(
+    {
+      ...config,
+      options: options && {
+        ...options,
+        visibleFiles: options.visibleFiles?.map(moved),
+        activeFile: options.activeFile && moved(options.activeFile),
+      },
+      fileMeta:
+        fileMeta &&
+        Object.fromEntries(
+          Object.entries(fileMeta).map(([path, flags]) => [moved(path), flags]),
+        ),
+    },
+    null,
+    2,
+  );
+}
+
+/** A copy of a file starts with the same flags. */
+export function copyFlags(rawConfig: string, from: string, to: string): string {
+  const parsed = parseTutlyConfig(rawConfig);
+  const fileMeta = (parsed.ok ? parsed.config.fileMeta : null) as
+    | FileMeta
+    | null
+    | undefined;
+  if (!parsed.ok || !fileMeta?.[from]) return rawConfig;
+  return JSON.stringify(
+    { ...parsed.config, fileMeta: { ...fileMeta, [to]: fileMeta[from] } },
+    null,
+    2,
+  );
+}

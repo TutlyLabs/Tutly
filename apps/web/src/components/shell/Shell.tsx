@@ -14,7 +14,6 @@ import {
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
 import { useLayout } from "@/providers/layout-provider";
-import { NotificationsProvider } from "@/providers/notifications-provider";
 import { api } from "@/trpc/react";
 
 import { HeadingProvider, useHeadingOverride } from "./heading";
@@ -34,11 +33,9 @@ export interface ShellProps extends Omit<NavFlags, "schedule"> {
 
 export function Shell(props: ShellProps) {
   return (
-    <NotificationsProvider>
-      <HeadingProvider>
-        <Frame {...props} />
-      </HeadingProvider>
-    </NotificationsProvider>
+    <HeadingProvider>
+      <Frame {...props} />
+    </HeadingProvider>
   );
 }
 

@@ -11,14 +11,18 @@ import {
 import { adjustPoints } from "../lib/engagement/adjust";
 import { comebackPlan } from "../lib/engagement/comeback";
 import { pointsHistory } from "../lib/engagement/history";
-import { pointsOf } from "../lib/engagement/ledger";
+import { bestWeekOf, pointsOf } from "../lib/engagement/ledger";
 import {
   classProcedure,
   courseProcedure,
   memberProcedure,
 } from "../lib/engagement/procedures";
 import { recordAct } from "../lib/engagement/record-act";
-import { settingsOf, updateSettings } from "../lib/engagement/settings";
+import {
+  removeNickname,
+  settingsOf,
+  updateSettings,
+} from "../lib/engagement/settings";
 import { choosePace, loadStreak } from "../lib/engagement/streak";
 import { classStudyOf } from "../lib/engagement/study";
 import { usernameSchema } from "../schemas/common";
@@ -58,21 +62,31 @@ export const engagementRouter = createTRPCRouter({
       z.object({
         thisWeek: z.number().int(),
         lifetime: z.number().int(),
+        /** The week with the most points so far. */
+        bestWeek: z
+          .object({ weekKey: daySchema, points: z.number().int() })
+          .nullable(),
         /** What earns points, and how many at most each time. */
         ways: z.array(
           z.object({
             kind: z.enum(PointEventKind),
             points: z.number().int(),
+            /** How many times a day it counts; `null` without a limit. */
+            perDay: z.number().int().nullable(),
             /** Without this it only adds to totals and streaks: do not promise it. */
             countsThisWeek: z.boolean(),
           }),
         ),
       }),
     )
-    .query(async ({ ctx }) => ({
-      ...(await pointsOf(ctx.db, ctx.session.user.id, weekKeyOf(new Date()))),
-      ways: [...WAYS_TO_EARN],
-    })),
+    .query(async ({ ctx }) => {
+      const { id } = ctx.session.user;
+      const [points, bestWeek] = await Promise.all([
+        pointsOf(ctx.db, id, weekKeyOf(new Date())),
+        bestWeekOf(ctx.db, id),
+      ]);
+      return { ...points, bestWeek, ways: [...WAYS_TO_EARN] };
+    }),
 
   /** "How I earned this". */
   history: memberProcedure("engagement", "read", "engagement.points")
@@ -104,6 +118,8 @@ export const engagementRouter = createTRPCRouter({
       z.object({
         /** Active days in the current unbroken run. */
         run: z.number().int(),
+        /** Weeks of that run with an active day; a free week is not counted. */
+        runWeeks: z.number().int(),
         bestRun: z.number().int(),
         pace: paceSchema,
         /** Set when a different pace starts next Monday. */
@@ -120,7 +136,6 @@ export const engagementRouter = createTRPCRouter({
         /** What `study` needs to make a day active. */
         studyGoal: z.object({
           activeSec: z.number().int(),
-          proofSec: z.number().int(),
           paidDaysPerWeek: z.number().int(),
         }),
       }),
@@ -224,4 +239,23 @@ export const engagementRouter = createTRPCRouter({
       await adjustPoints(ctx.db, { ...input, actorId: ctx.session.user.id });
       return { ok: true as const };
     }),
+
+  /**
+   * For staff: replaces a nickname with a neutral one and tells the student.
+   * `isRemoved` is false when the student has changed it in the meantime.
+   */
+  removeNickname: courseProcedure(
+    "engagement",
+    "adjust",
+    "engagement.points",
+    "manage",
+  )
+    .input(z.object({ username: usernameSchema, nickname: z.string().max(30) }))
+    .output(z.object({ isRemoved: z.boolean() }))
+    .mutation(async ({ ctx, input }) => ({
+      isRemoved: await removeNickname(ctx.db, {
+        ...input,
+        actorId: ctx.session.user.id,
+      }),
+    })),
 });

@@ -20,7 +20,7 @@ const latest = <T extends { at: Date }>(list: T[]) =>
   list.sort((a, b) => b.at.getTime() - a.at.getTime())[0];
 
 /** The last time a person marked it. The test runner gives points as well. */
-function lastMark({ submissions }: Work) {
+export function lastMark({ submissions }: Pick<Work, "submissions">) {
   return latest(
     submissions.flatMap(({ points, review }) => {
       const byPerson = points.filter(
@@ -39,7 +39,7 @@ function lastMark({ submissions }: Work) {
   );
 }
 
-const lastHandIn = ({ submissions }: Work) =>
+export const lastHandIn = ({ submissions }: Pick<Work, "submissions">) =>
   latest(
     submissions
       .filter(({ status }) => status === "SUBMITTED")
