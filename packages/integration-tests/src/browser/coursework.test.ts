@@ -39,7 +39,7 @@ beforeEach(async () => {
 async function signIn(page: Page, user: TestUser) {
   // Until its requests settle, the form is server-rendered HTML without handlers.
   await page.goto("/sign-in", { waitUntil: "networkidle" });
-  await page.getByLabel("Email or Username").fill(user.username);
+  await page.getByLabel("Roll number or email").fill(user.username);
   await page.locator("input[type=password]").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/dashboard");

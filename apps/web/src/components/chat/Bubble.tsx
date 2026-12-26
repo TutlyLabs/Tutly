@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import {
+  CircleAlert,
   Copy,
   Download,
   Ellipsis,
@@ -131,6 +132,7 @@ export function Bubble({
   canPost,
   isMarked,
   onReply,
+  onReport,
   onJump,
   onChanged,
 }: {
@@ -142,6 +144,7 @@ export function Bubble({
   /** Somebody just jumped here. */
   isMarked: boolean;
   onReply: (message: Message) => void;
+  onReport: (message: Message) => void;
   onJump: (messageId: string) => void;
   /** Done once the messages are here again. */
   onChanged: () => Promise<void>;
@@ -174,7 +177,9 @@ export function Bubble({
         data-message={messageId}
         className="text-muted-foreground text-small py-1 italic"
       >
-        This message was deleted
+        {message.byCollege
+          ? "The college deleted this message"
+          : "This message was deleted"}
       </p>
     );
   }
@@ -209,6 +214,15 @@ export function Bubble({
           },
         ]
       : []),
+    ...(isMine
+      ? []
+      : [
+          {
+            words: "Report to the college",
+            Icon: CircleAlert,
+            run: () => onReport(message),
+          },
+        ]),
   ];
   const reactWith = (emoji: string) => react.mutate({ messageId, emoji });
   return (

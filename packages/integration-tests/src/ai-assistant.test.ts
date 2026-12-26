@@ -15,8 +15,15 @@ let instructor: Api;
 
 beforeEach(async () => {
   [room, elsewhere] = await Promise.all([createClassroom(), createClassroom()]);
+  await allow(true);
   instructor = await as(room.instructor);
 });
+
+const allow = (assistant: boolean) =>
+  db.organization.update({
+    where: { id: room.organization.id },
+    data: { modules: { assistant } },
+  });
 
 const answers = (...texts: (string | object)[]) => {
   const queue = texts.map((text) =>
@@ -44,6 +51,46 @@ const students = {
 };
 
 describe("the AI assistant", () => {
+  it("sends nothing until the college has allowed it", async () => {
+    await saveKey();
+    const calls = answers("Never read");
+    for (const modules of [{ assistant: false }, {}]) {
+      await db.organization.update({
+        where: { id: room.organization.id },
+        data: { modules },
+      });
+      const teacher = await as(room.instructor);
+      await expectDenied(
+        teacher.aiQuery.executeAIQueryCombined({ userQuery: "Who is here?" }),
+      );
+      await expectDenied(teacher.aiQuery.getAvailableModels());
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("never sends an email address or a phone number", async () => {
+    await saveKey();
+    await db.user.update({
+      where: { id: room.student.id },
+      data: { mobile: "9876543210" },
+    });
+    const calls = answers(
+      {
+        model: "user",
+        operation: "findMany",
+        select: ["username", "email", "mobile"],
+        where: students,
+      },
+      "Here they are.",
+    );
+    const result = await ask("Give me the emails of all students");
+    const sent = await Promise.all(calls.map((call) => call.text()));
+    for (const text of [JSON.stringify(result), ...sent]) {
+      expect(text).not.toContain(room.student.email);
+      expect(text).not.toContain("9876543210");
+    }
+  });
+
   it("answers from the caller's own organisation only", async () => {
     await saveKey();
     const calls = answers(

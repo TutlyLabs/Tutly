@@ -4,6 +4,7 @@ import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
+import { moduleEnabled } from "@tutly/auth/modules";
 import { SandboxIntegration } from "./_components/Sandbox";
 import { ZoomIntegration } from "./_components/Zoom";
 import { GithubIntegration } from "./_components/Github";
@@ -53,9 +54,11 @@ export default function IntegrationsPage() {
       {features.zoom && <ZoomIntegration zoom={accounts?.zoom} />}
       {features.github && <GithubIntegration github={accounts?.github} />}
       {features.google && <GoogleIntegration google={accounts?.google} />}
-      {features.gemini && aiEnabledQ.data && (
-        <GeminiIntegration gemini={accounts?.gemini} />
-      )}
+      {features.gemini &&
+        aiEnabledQ.data &&
+        moduleEnabled(user.organization, "assistant") && (
+          <GeminiIntegration gemini={accounts?.gemini} />
+        )}
     </div>
   );
 }
