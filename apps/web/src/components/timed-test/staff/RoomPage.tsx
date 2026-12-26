@@ -507,7 +507,7 @@ function Loaded({
               value={search}
               onChange={setSearch}
               label="Name or roll number"
-              className="h-9.5 w-50 max-md:w-full"
+              className="h-9.5 w-56 max-md:w-full"
             />
           </div>
           <div

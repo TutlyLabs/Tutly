@@ -84,6 +84,8 @@ export interface TestState {
   handedIn: HandedIn | null;
   /** Answers that came too late and wait for a teacher. */
   late: number;
+  /** Written after the student had handed in, so they were not taken. */
+  dropped: number;
 }
 
 const PAUSE_MS = 700;
@@ -151,6 +153,7 @@ export function createSession({
     added: 0,
     handedIn: null,
     late: 0,
+    dropped: 0,
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let endTimer: ReturnType<typeof setTimeout> | undefined;
@@ -236,9 +239,23 @@ export function createSession({
     stop();
     const isLate =
       handedIn.by !== "student" && Object.keys(unsent.answers).length > 0;
-    set({ phase: "done", handedIn, saving: isLate ? "saving" : "saved" });
-    if (isLate) await sendLate();
-    else keeper.write(null);
+    if (isLate) {
+      set({ phase: "done", handedIn, saving: "saving" });
+      return sendLate();
+    }
+    // The answer to a hand-in can get lost, and then somebody writes on.
+    const after = Object.entries(unsent.answers).filter(
+      ([number]) => (unsent.times[number] ?? 0) > handedIn.at.getTime(),
+    );
+    unsent = {
+      ...unsent,
+      answers: Object.fromEntries(after),
+      later: null,
+      offlineSince: null,
+    };
+    // They are still there if a teacher lets the student back in.
+    keep();
+    set({ phase: "done", handedIn, saving: "saved", dropped: after.length });
   }
 
   async function send() {
@@ -282,6 +299,8 @@ export function createSession({
       if (seconds >= 5) events.push({ kind: "offline", seconds });
     }
     arrived(changes);
+    // There is more time than this page knew.
+    if (handIn?.isTimeOver) wantsHandIn = null;
     offset = answer.now.getTime() - clock();
     const endsAt = answer.endsAt.getTime();
     const added = Math.round((endsAt - state.endsAt) / MINUTE);

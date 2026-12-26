@@ -75,7 +75,7 @@ function TheEnd({
   hasCode: boolean;
   onClose: () => void;
 }) {
-  const { handedIn, late, unsent, offlineSince } = state;
+  const { handedIn, late, dropped, unsent, offlineSince } = state;
   if (!handedIn || (unsent > 0 && state.saving === "offline"))
     return offlineSince === null && !handedIn ? (
       <WholePage
@@ -102,6 +102,18 @@ function TheEnd({
 
   const close = <Button onClick={onClose}>Close</Button>;
   const when = atTime(handedIn.at);
+  if (dropped > 0)
+    return (
+      <WholePage
+        icon={<Check />}
+        title={`Your test was handed in at ${when}`}
+        action={close}
+      >
+        That was when you pressed “Hand in”. {many(dropped, "answer")} from
+        after that {dropped === 1 ? "was" : "were"} not taken. If you wanted to
+        go on, ask whoever runs the test to let you back in.
+      </WholePage>
+    );
   if (late > 0)
     return (
       <WholePage icon={<Clock />} title="The time is over" action={close}>
@@ -521,7 +533,11 @@ function Writing({
       </WholePage>
     );
   // Whoever handed it in knows that, and goes on to the page of the test.
-  if (state.phase === "done" && state.handedIn?.by === "student")
+  if (
+    state.phase === "done" &&
+    state.handedIn?.by === "student" &&
+    state.dropped === 0
+  )
     return <Leave onLeave={onDone} />;
   if (state.phase === "over" || state.phase === "done")
     return (

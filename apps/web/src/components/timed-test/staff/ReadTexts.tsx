@@ -97,9 +97,9 @@ function Reading({
   useEffect(() => {
     press.current = (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement;
-      const isTyping = target.closest("input, textarea") !== null;
-      if (event.key === "Enter" && !target.closest("button, a")) {
+      const target = event.target instanceof Element ? event.target : null;
+      const isTyping = Boolean(target?.closest("input, textarea"));
+      if (event.key === "Enter" && !target?.closest("button, a")) {
         event.preventDefault();
         next();
         return;

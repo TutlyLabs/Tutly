@@ -11,6 +11,8 @@ function createWorld({ minutes = 30 } = {}) {
   let kept: Unsent | null = null;
   const world = {
     isOnline: true,
+    /** The next answer of the server gets lost on the way back. */
+    losesAnswer: false,
     failsLate: false,
     endsAt: START + minutes * MINUTE,
     answers: {} as Record<string, unknown>,
@@ -46,7 +48,12 @@ function createWorld({ minutes = 30 } = {}) {
       if (tab !== world.tab) return { state: "ELSEWHERE" as const };
       Object.assign(world.answers, changes.answers);
       world.events.push(...(changes.events ?? []).map(({ kind }) => kind));
-      if (handIn) return close(handIn);
+      if (handIn) {
+        const answer = close(handIn);
+        if (!world.losesAnswer) return answer;
+        world.losesAnswer = false;
+        throw new Error("Failed to fetch");
+      }
       return {
         state: "SAVED" as const,
         now: new Date(),
@@ -57,7 +64,10 @@ function createWorld({ minutes = 30 } = {}) {
     return {
       save: ({ changes }) => save(changes),
       handIn: ({ changes, isTimeOver }) =>
-        save(changes, isTimeOver ? "time" : "student"),
+        // Before the end it does not believe that the time is over.
+        isTimeOver && Date.now() < world.endsAt - 5_000
+          ? save(changes)
+          : save(changes, isTimeOver ? "time" : "student"),
       sendLate: async (late) => {
         if (!world.isOnline || world.failsLate)
           throw new Error("Failed to fetch");
@@ -336,6 +346,52 @@ describe("the end", () => {
     await pass(1_000);
     expect(world.state.phase).toBe("writing");
     expect(world.answers).toEqual({ "1": [0] });
+  });
+
+  it("says what was not taken when the answer to a hand-in got lost", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    session.answer(1, [1]);
+    await pass(1_000);
+    world.losesAnswer = true;
+    session.answer(2, "in time");
+    void session.handIn();
+    await pass(100);
+    expect(world.state).toMatchObject({ phase: "writing", saving: "offline" });
+
+    // The student gives up on it and writes on.
+    session.answer(3, "too late");
+    await pass(10_000);
+    expect(world.answers).toEqual({ "1": [1], "2": "in time" });
+    expect(world.state).toMatchObject({
+      phase: "done",
+      dropped: 1,
+      handedIn: { by: "student" },
+    });
+    expect(world.late).toBeNull();
+
+    // Let back in, the answer is still there.
+    world.handedIn = null;
+    open("b");
+    await pass(1_000);
+    expect(world.answers).toMatchObject({ "3": "too late" });
+    expect(world.kept()).toBeNull();
+  });
+
+  it("goes on when there is more time than the page knew", async () => {
+    const { world, open } = createWorld({ minutes: 1 });
+    const session = open();
+    await pass(50_000);
+    world.endsAt += 10 * MINUTE;
+    await pass(9_900);
+    session.answer(1, [1]);
+    await pass(400);
+    expect(world.state).toMatchObject({ phase: "writing", added: 10 });
+    expect(world.handedIn).toBeNull();
+    session.answer(2, [2]);
+    await pass(1_000);
+    expect(world.answers).toEqual({ "1": [1], "2": [2] });
+    expect(world.handedIn).toBeNull();
   });
 
   it("follows the server and not the clock of the device", async () => {

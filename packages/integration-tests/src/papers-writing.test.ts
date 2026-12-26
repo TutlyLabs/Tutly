@@ -232,9 +232,27 @@ describe("writing a test", () => {
     const test = await createTest(room);
     const { sittingId } = await start(test.id);
     const { tab } = seat("a");
+    await db.submission.update({
+      where: { id: sittingId },
+      data: { editTime: new Date(Date.now() + 1_000) },
+    });
     await expect(
       api.papers.handIn({ sittingId, tab, changes: {}, isTimeOver: true }),
     ).resolves.toMatchObject({ handedIn: { by: "time" } });
+  });
+
+  it("does not believe a page that says so before the end", async () => {
+    const test = await createTest(room);
+    const { sittingId, endsAt } = await start(test.id);
+    const { tab } = seat("a");
+    const changes = { answers: { "1": [1] } };
+    expect(
+      await api.papers.handIn({ sittingId, tab, changes, isTimeOver: true }),
+    ).toMatchObject({ state: "SAVED", endsAt });
+    const { sitting, status, data } = await stored(sittingId);
+    expect(status).toBe("IN_PROGRESS");
+    expect(kindsOf(sitting)).toEqual(["started"]);
+    expect(data).toMatchObject({ answers: { "1": [1] } });
   });
 
   it("hands in for a student who is gone, once", async () => {
