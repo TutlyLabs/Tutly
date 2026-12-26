@@ -27,6 +27,8 @@ const TEST_FIELDS = {
       createdById: true,
       createdBy: {
         select: {
+          name: true,
+          image: true,
           organizationId: true,
           organization: { select: { testLogDays: true } },
         },

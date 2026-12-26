@@ -95,7 +95,7 @@ export function describeEntry(entry: LogEntry): string {
     case "handedIn":
       return "Handed in";
     case "timeOver":
-      return "Time was over, handed in automatically";
+      return "Time over, handed in by itself";
     case "lateAnswers":
       return `${answers} ${answers === 1 ? "answer" : "answers"} arrived after the end`;
     case "countedLate":
@@ -109,4 +109,34 @@ export function describeEntry(entry: LogEntry): string {
     case "ended":
       return `Ended${from}`;
   }
+}
+
+export interface RecordLine {
+  /** When it began. */
+  at: Date;
+  text: string;
+}
+
+/**
+ * The record as it is read: leaving and coming back are one line, and a line
+ * stands where it began. Staff and the student get the same words.
+ */
+export function readRecord(entries: readonly LogEntry[]): RecordLine[] {
+  const lines = entries.flatMap((entry, index): RecordLine[] => {
+    const { kind, seconds = 0 } = entry;
+    const at = new Date(entry.at);
+    const began = new Date(at.getTime() - seconds * 1000);
+    if (kind === "returned")
+      return [{ at: began, text: `Left the window for ${duration(seconds)}` }];
+    if (kind === "offline")
+      return [{ at: began, text: `No internet for ${duration(seconds)}` }];
+    if (kind === "left") {
+      const next = entries
+        .slice(index + 1)
+        .find((other) => other.kind === "returned" || other.kind === "left");
+      return next?.kind === "returned" ? [] : [{ at, text: "Left the window" }];
+    }
+    return [{ at, text: describeEntry(entry) }];
+  });
+  return lines.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
