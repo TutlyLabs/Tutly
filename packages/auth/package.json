@@ -24,6 +24,10 @@
       "types": "./src/session.ts",
       "default": "./src/session.ts"
     },
+    "./modules": {
+      "types": "./src/modules.ts",
+      "default": "./src/modules.ts"
+    },
     "./server": {
       "types": "./src/server.ts",
       "default": "./src/server.ts"

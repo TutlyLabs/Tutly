@@ -38,6 +38,12 @@ export interface EndOfClass {
 const LINK =
   "whitespace-nowrap text-[#c4c4c4] underline underline-offset-3 hover:text-white";
 
+/** From a link such as "Watch from 12:40": `&at=760`. */
+function useAskedSecond() {
+  const asked = Number(useSearchParams().get("at"));
+  return Number.isInteger(asked) && asked > 0 ? asked : null;
+}
+
 /** The picture with its bar underneath, for every source that plays here. */
 export function ClassPlayer({
   classId,
@@ -69,9 +75,8 @@ export function ClassPlayer({
   const { ref, mode, toggle } = useFullScreen<HTMLElement>();
   const link = recogniseLink(video.videoLink);
   const isUpload = video.videoType === "HLS";
-  // From a time in a note: "&at=212".
-  const wanted = Number(useSearchParams().get("at")) || null;
-  const savedAtSec = useKeepPlace(
+  const askedSec = useAskedSecond();
+  const keptSec = useKeepPlace(
     player,
     video.can.resume && !live ? video.id : undefined,
     isUpload
@@ -80,7 +85,7 @@ export function ClassPlayer({
         ? link.id
         : "",
   );
-  const startAtSec = wanted ?? savedAtSec;
+  const startAtSec = askedSec ?? keptSec;
   usePlayerKeys(player, video.chapters, toggle);
   const offlineCopy = useOfflineCopy(video.id);
   const hasEnded = usePlayerState((state) => state.hasEnded);
@@ -125,7 +130,7 @@ export function ClassPlayer({
         resourceKey={link.resourceKey}
         title={title}
         canJump={video.can.jumpToChapter}
-        startAtSec={wanted ?? 0}
+        startAtSec={askedSec ?? 0}
       />
     ) : null;
 

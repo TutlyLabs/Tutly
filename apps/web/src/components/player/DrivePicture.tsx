@@ -15,13 +15,13 @@ export function DrivePicture({
   resourceKey,
   title,
   canJump,
-  startAtSec,
+  startAtSec = 0,
 }: {
   id: string;
   resourceKey: string | null;
   title: string;
   canJump: boolean;
-  startAtSec: number;
+  startAtSec?: number;
 }) {
   const player = usePlayer();
   const [start, setStart] = useState({ second: startAtSec, turn: 0 });
