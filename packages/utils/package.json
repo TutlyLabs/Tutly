@@ -36,6 +36,10 @@
       "types": "./src/format.ts",
       "default": "./src/format.ts"
     },
+    "./planner": {
+      "types": "./src/planner/index.ts",
+      "default": "./src/planner/index.ts"
+    },
     "./titles": {
       "types": "./src/titles.ts",
       "default": "./src/titles.ts"
