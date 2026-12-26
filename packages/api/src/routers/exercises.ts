@@ -11,7 +11,7 @@ import {
 } from "../lib/authorization";
 import { draftFilesSchema, saveDraft } from "../lib/drafts";
 import { recordAct } from "../lib/engagement/record-act";
-import { openExercise } from "../lib/exercises/access";
+import { openExercise, requireTimeLeft } from "../lib/exercises/access";
 import { buildRun } from "../lib/exercises/build-run";
 import { HAND_IN, handIn } from "../lib/exercises/hand-in";
 import {
@@ -142,7 +142,9 @@ export const exercisesRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input: { id, language, codes, basedOn } }) => {
-      const { user, courseId } = await openExercise(ctx, id);
+      const access = await openExercise(ctx, id);
+      requireTimeLeft(access);
+      const { user, courseId } = access;
       const files = draftFilesSchema.safeParse(
         toDraftFiles({ language, codes }),
       );
@@ -184,7 +186,9 @@ export const exercisesRouter = createTRPCRouter({
     .input(written.extend({ idempotencyKey: idempotencyKeySchema }))
     .mutation(async ({ ctx, input }) => {
       const { id, language, code, idempotencyKey } = input;
-      const { user, enrollment, results } = await openExercise(ctx, id);
+      const access = await openExercise(ctx, id);
+      requireTimeLeft(access);
+      const { user, enrollment, results } = access;
       if (!enrollment)
         throw new TRPCError({
           code: "FORBIDDEN",

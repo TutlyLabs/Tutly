@@ -7,6 +7,8 @@ import { GRACE_SECONDS } from "@tutly/utils/papers";
 
 import type { TRPCContext } from "../../trpc";
 import type { Test } from "./access";
+import { enqueueAndForget } from "../../jobs/enqueue";
+import { markTest } from "../../jobs/mark-test";
 import { requireTestToWatch } from "./access";
 import { closeOverdue } from "./mark";
 import { findSitting } from "./sitting";
@@ -166,7 +168,8 @@ export function forgetRoom(testId: string) {
 
 async function refresh(db: Db, test: Test, snapshot: Snapshot) {
   const now = new Date();
-  await closeOverdue(db, { testId: test.id, now });
+  const closed = await closeOverdue(db, { testId: test.id, now });
+  if (closed > 0) await enqueueAndForget(markTest, { testId: test.id });
   const { only } = test.paper;
   const isMeant = only && new Set(only);
   const raw = (await readRoom(db, test)).filter(

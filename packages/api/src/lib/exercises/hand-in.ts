@@ -33,7 +33,8 @@ interface HandIn {
   isFinal?: boolean;
 }
 
-const lockOf = (exerciseId: string, enrolledUserId: string) => [
+/** Held by whoever hands in for this student. */
+export const lockOf = (exerciseId: string, enrolledUserId: string) => [
   "exercise",
   exerciseId,
   enrolledUserId,

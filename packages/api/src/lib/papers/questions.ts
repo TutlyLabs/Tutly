@@ -29,6 +29,18 @@ export async function loadAsked(
   );
 }
 
+/** Exercises are shown by their title, their text comes with the exercise. */
+export async function loadExerciseTitles(
+  db: Db | Transaction,
+  testId: string,
+): Promise<Map<string, string>> {
+  const rows = await db.attachment.findMany({
+    where: { partOfId: testId },
+    select: { id: true, title: true },
+  });
+  return new Map(rows.map(({ id, title }) => [id, title]));
+}
+
 export async function loadWithAnswers(
   db: Db | Transaction,
   ids: string[],

@@ -17,6 +17,8 @@ export interface SittingMarks {
   total: Mark;
   max: number;
   at: string;
+  /** Code is still being checked, so it is counted again soon. */
+  isWaiting?: boolean;
 }
 
 /**

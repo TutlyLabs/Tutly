@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { OpenPaper } from "@tutly/api/lib/papers/write";
-import { closeOverdue } from "@tutly/api/lib/papers/mark";
+import { closeAndMark } from "@tutly/api/lib/papers/mark";
 import { db } from "@tutly/db";
 import { EMPTY_PAPER } from "@tutly/utils/papers";
 
@@ -222,10 +222,10 @@ describe("writing a test", () => {
   it("hands in for a student who is gone, once", async () => {
     const test = await createTest(room);
     const { sittingId } = await start(test.id);
-    expect(await closeOverdue(db, { testId: test.id })).toBe(0);
+    expect(await closeAndMark(db, { testId: test.id })).toBe(0);
     await letTimeRunOut(sittingId);
-    expect(await closeOverdue(db)).toBeGreaterThanOrEqual(1);
-    expect(await closeOverdue(db, { testId: test.id })).toBe(0);
+    expect(await closeAndMark(db)).toBeGreaterThanOrEqual(1);
+    expect(await closeAndMark(db, { testId: test.id })).toBe(0);
     const { sitting } = await stored(sittingId);
     expect(kindsOf(sitting)).toEqual(["started", "timeOver"]);
     expect(sitting.marks?.total).toBe(0);

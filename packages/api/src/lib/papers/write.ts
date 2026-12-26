@@ -21,9 +21,9 @@ import type { ShownQuestion } from "./view";
 import { withLock } from "../idempotency";
 import { requireTestToWrite } from "./access";
 import { liveTest } from "./live";
-import { closeOverdue, markSittings } from "./mark";
+import { closeAndMark, markSittings } from "./mark";
 import { isInNetworks } from "./network";
-import { loadAsked, questionIdsOf } from "./questions";
+import { loadAsked, loadExerciseTitles, questionIdsOf } from "./questions";
 import {
   entryOf as entry,
   findSitting,
@@ -99,7 +99,10 @@ export async function enterTest(
 
   const early = stageOf(times, null, now);
   if (early === "soon") return CLOSED.soon;
-  const questions = await loadAsked(ctx.db, questionIdsOf(paper));
+  const [questions, exercises] = await Promise.all([
+    loadAsked(ctx.db, questionIdsOf(paper)),
+    loadExerciseTitles(ctx.db, testId),
+  ]);
 
   const entered = await withLock(
     ctx.db,
@@ -164,7 +167,7 @@ export async function enterTest(
 
   if ("state" in entered) {
     if (entered.state === "HANDED_IN")
-      await closeOverdue(ctx.db, { testId: test.id });
+      await closeAndMark(ctx.db, { testId: test.id });
     return entered;
   }
   const { sitting } = entered;
@@ -176,7 +179,12 @@ export async function enterTest(
       now,
       endsAt: sitting.endsAt,
       parts: showParts(paper),
-      questions: showQuestions(paper, sitting.sitting.drawn, questions),
+      questions: showQuestions(
+        paper,
+        sitting.sitting.drawn,
+        questions,
+        exercises,
+      ),
       ...sitting.work,
       watch: watchFor(test, user.username),
       messages: paper.messages,
@@ -296,6 +304,6 @@ export async function saveWork(
   });
   if (row.status === "SUBMITTED") return { state: "HANDED_IN" };
   if (!isOver(row.editTime, now)) return { state: "ELSEWHERE" };
-  await closeOverdue(ctx.db, { testId: own.attachmentId });
+  await closeAndMark(ctx.db, { testId: own.attachmentId });
   return { state: "HANDED_IN" };
 }
