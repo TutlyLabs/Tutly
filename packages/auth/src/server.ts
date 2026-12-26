@@ -15,7 +15,6 @@ import { username } from "better-auth/plugins/username";
 import type { Db } from "@tutly/db";
 import type { Role } from "@tutly/db/browser";
 
-import { usernameCase } from "./usernames";
 import type { CustomSessionInput, CustomSessionResult } from "./session";
 import { hasPermission } from "./access-control";
 import {
@@ -29,6 +28,7 @@ import { upgradePasswordHash } from "./password-upgrade";
 import { ac } from "./permissions";
 import { accountRateLimit, addressRateLimit } from "./rate-limit";
 import { hideTokenFromBrowser } from "./session";
+import { resetByUsername, usernameCase } from "./usernames";
 
 export interface CreateServerAuthOptions {
   secret: string;
@@ -170,6 +170,7 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
       accountRateLimit(),
       expo(),
       usernameCase(opts.db),
+      resetByUsername(opts.db),
       username({
         usernameNormalization: false,
         displayUsernameNormalization: false,
