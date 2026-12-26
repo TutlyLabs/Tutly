@@ -128,7 +128,15 @@ describe("answers that arrive after the end", () => {
       isCounted: true,
       answers: [{ given: right, markBefore: 0, markWith: 50 }],
     });
-    expect(kindsOf(sitting).slice(-2)).toEqual(["lateAnswers", "countedLate"]);
+    expect(kindsOf(sitting)).toEqual([
+      "started",
+      "timeOver",
+      "offline",
+      "lateAnswers",
+      "lateAnswers",
+      "countedLate",
+    ]);
+    expect(sitting.log[2]?.seconds).toBeGreaterThanOrEqual(8 * 60 - 5);
     await expectError(decide(teacher, false), "CONFLICT");
     // Nothing more is taken once it is decided.
     expect(

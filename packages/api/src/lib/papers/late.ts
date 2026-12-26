@@ -4,6 +4,8 @@ import { TRPCError } from "@trpc/server";
 import type { lateSchema } from "../../schemas/papers";
 import type { TRPCContext } from "../../trpc";
 import type { LateAnswer } from "./sitting";
+import { enqueueAndForget } from "../../jobs/enqueue";
+import { tellLate } from "../../jobs/tell-late";
 import { requireUser } from "../authorization";
 import { withLock } from "../idempotency";
 import { requireTestToManage } from "./access";
@@ -67,18 +69,21 @@ export async function sendLate(
     }
     const count = Object.keys(answers).length;
     if (count === 0) return { answers: 0, handedIn: end };
+    const lines = [entryOf(now, "lateAnswers", { answers: count })];
+    if (input.offlineSince && !late) {
+      const ms = now.getTime() - input.offlineSince.getTime();
+      const seconds = Math.max(0, Math.round(ms / 1000));
+      lines.unshift(entryOf(now, "offline", { seconds }));
+    }
     await tx.$executeRaw`
       update submission s
-      set sitting = ${withEntries(
-        [entryOf(now, "lateAnswers", { answers: count })],
-        {
-          late: {
-            at: now.toISOString(),
-            offlineSince: input.offlineSince && notAfterNow(input.offlineSince),
-            answers,
-          },
+      set sitting = ${withEntries(lines, {
+        late: {
+          at: now.toISOString(),
+          offlineSince: input.offlineSince && notAfterNow(input.offlineSince),
+          answers,
         },
-      )}
+      })}
       where s.id = ${known.id}`;
     return { answers: count, handedIn: end };
   });
@@ -96,7 +101,7 @@ export async function decideLate(
     where: { username },
     select: { id: true },
   });
-  const sittingId = await withLock(
+  const { sittingId, isNews } = await withLock(
     ctx.db,
     lockOf(testId, student?.id ?? ""),
     async (tx) => {
@@ -107,7 +112,8 @@ export async function decideLate(
           code: "NOT_FOUND",
           message: "No late answers found",
         });
-      if (late.isCounted === isCounted) return known.id;
+      if (late.isCounted === isCounted)
+        return { sittingId: known.id, isNews: false };
       if (late.isCounted) throw refuse("These answers are counted already");
       const line = entryOf(
         new Date(),
@@ -140,8 +146,10 @@ export async function decideLate(
           set data = s.data || jsonb_build_object('answers',
             (s.data->'answers') || ${sqlJson(given)})
           where s.id = ${known.id}`;
-      return known.id;
+      return { sittingId: known.id, isNews: true };
     },
   );
+  if (!isNews || !student) return;
   if (isCounted) await markSittings(ctx.db, testId, [sittingId]);
+  await enqueueAndForget(tellLate, { testId, userId: student.id, isCounted });
 }
