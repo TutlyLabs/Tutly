@@ -17,6 +17,7 @@ import {
 
 import type { Tx } from "./ledger";
 import { activeDaysOf } from "./activity";
+import { COUNTED_VIDEOS } from "./counted-video";
 import { withStudents } from "./ledger";
 
 export type Protection = "HOLIDAY" | "NO_CLASSES" | "NOT_ENROLLED";
@@ -198,7 +199,7 @@ export async function calendarOf(
 
 type StreakDb = Pick<
   Tx,
-  "studyDay" | "enrolledUsers" | "holidays" | "profile" | "$queryRaw"
+  "studyDay" | "enrolledUsers" | "holidays" | "profile" | "class" | "$queryRaw"
 >;
 
 /** Oldest first. A week keeps the pace it was judged by. */
@@ -220,7 +221,7 @@ export async function loadStreak(
 ) {
   const today = dayKeyOf(now);
   const thisWeek = weekKeyOfDay(today);
-  const [active, { calendar, hasClassesNow }, paces, stored] =
+  const [active, { calendar, hasClassesNow }, paces, stored, countedClass] =
     await Promise.all([
       activeDaysOf(db, student.id, today),
       calendarOf(db, student, today),
@@ -232,6 +233,13 @@ export async function loadStreak(
           writtenSec: true,
           openSec: true,
         },
+      }),
+      db.class.findFirst({
+        where: {
+          course: { enrolledUsers: { some: { username: student.username } } },
+          video: { videoType: { in: [...COUNTED_VIDEOS] } },
+        },
+        select: { id: true },
       }),
     ]);
   const pace = paceOf(paces, thisWeek);
@@ -260,6 +268,9 @@ export async function loadStreak(
     nextPace: nextPace === pace ? null : nextPace,
     hasChosenPace: paces.length > 0,
     week: { ...week, days, hasClasses: hasClassesNow },
+    doClassesCount:
+      countedClass !== null ||
+      active.some(({ kinds }) => kinds.includes("CLASS_ATTENDED")),
     studyGoal: {
       activeSec: POINT_LIMITS.studyActiveSec,
       paidDaysPerWeek: POINT_LIMITS.studyPaidDaysPerWeek,

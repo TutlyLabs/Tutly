@@ -146,6 +146,7 @@ describe("the home of a student", () => {
         tag: "NEW",
         isLive: false,
         hasRecording: true,
+        countsForDay: true,
       },
       expect.objectContaining({ id: missed.id, number: 49, tag: "MISSED" }),
       expect.objectContaining({

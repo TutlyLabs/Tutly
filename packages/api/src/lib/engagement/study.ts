@@ -14,8 +14,9 @@ import type { Earned } from "./awards";
 import type { Tx } from "./ledger";
 import type { RecordedAct } from "./record-act";
 import { settleComeback } from "./comeback";
+import { isCountedVideo } from "./counted-video";
 import { settle, withStudents } from "./ledger";
-import { isInReach, reachOf } from "./reach";
+import { isInReach, reachOf, studyReachOf } from "./reach";
 
 /** Players that can report what they play. Other embeds tell us nothing. */
 export const MEASURABLE = ["HLS", "YOUTUBE"] as const satisfies VideoType[];
@@ -71,11 +72,13 @@ interface Learner {
   id: string;
   username: string;
   organizationId: string | null;
+  /** Off where only the streak is on: then a day counts and earns nothing. */
+  paysStudy: boolean;
   /** Whether an open class may earn points in this course. */
   paysOpenClass: boolean;
 }
 
-/** The student, if they are in the course and points are on for it. */
+/** The student, if they are in the course and study counts in it. */
 async function learnerIn(
   db: Db,
   userId: string,
@@ -90,19 +93,23 @@ async function learnerIn(
     select: { id: true, username: true, organizationId: true },
   });
   if (!student) return null;
-  const reach = await reachOf(db, student.organizationId, [
-    "engagement.points",
-    "engagement.classOpenPoints",
+  const [counted, reach] = await Promise.all([
+    studyReachOf(db, student.organizationId),
+    reachOf(db, student.organizationId, [
+      "engagement.points",
+      "engagement.classOpenPoints",
+    ]),
   ]);
-  if (!isInReach(reach["engagement.points"], courseId)) return null;
+  if (!isInReach(counted, courseId)) return null;
+  const paysStudy = isInReach(reach["engagement.points"], courseId);
   const paysOpenClass = isInReach(
     reach["engagement.classOpenPoints"],
     courseId,
   );
-  return { ...student, paysOpenClass };
+  return { ...student, paysStudy, paysOpenClass };
 }
 
-/** Free practice counts for the newest course that has points on. */
+/** Free practice counts for the newest course in which study counts. */
 async function courseForPractice(
   db: Db,
   userId: string,
@@ -118,11 +125,7 @@ async function courseForPractice(
     },
   });
   if (!student) return null;
-  const { "engagement.points": reach } = await reachOf(
-    db,
-    student.organizationId,
-    ["engagement.points"],
-  );
+  const reach = await studyReachOf(db, student.organizationId);
   const found = student.enrolledUsers.find(
     ({ courseId }) => courseId && isInReach(reach, courseId),
   );
@@ -172,8 +175,9 @@ export async function settleSavedWork(
 }
 
 /**
- * A class page that is open and in use. It counts for the day and earns nothing
- * by itself. Where the player can be measured, the time is not kept per class.
+ * The page of a class with a video of the college, open and in use. It counts
+ * for the day and earns nothing by itself. Where the player can be measured,
+ * the time is not kept per class.
  */
 export async function settleOpenClass(
   db: Db,
@@ -182,7 +186,7 @@ export async function settleOpenClass(
 ): Promise<Earned[]> {
   const { userId, classId } = act;
   const cls = await classWithVideo(db, classId);
-  if (!cls?.courseId) return [];
+  if (!cls?.courseId || !isCountedVideo(cls.video.videoType)) return [];
   const student = await learnerIn(db, userId, cls.courseId);
   if (!student) return [];
   const unmeasured = isMeasurable(cls.video.videoType) ? null : cls;
@@ -194,7 +198,7 @@ const COLUMNS = { written: "writtenSec", open: "openSec" } as const;
 
 async function study(
   db: Db,
-  { id: userId, username, organizationId, paysOpenClass }: Learner,
+  { id: userId, username, organizationId, paysStudy, paysOpenClass }: Learner,
   courseId: string,
   /** Set for a class whose video cannot be measured. */
   cls: UnmeasuredClass | null,
@@ -233,8 +237,9 @@ async function study(
         isClassStudied(
           await addToClass(tx, userId, cls.videoId, report, added),
         );
-      const paid =
-        time.writtenSec >= POINT_LIMITS.typedSecPerDay
+      const paid = !paysStudy
+        ? null
+        : time.writtenSec >= POINT_LIMITS.typedSecPerDay
           ? "WRITTEN"
           : isStudied && paysOpenClass
             ? "CLASS_OPEN"
