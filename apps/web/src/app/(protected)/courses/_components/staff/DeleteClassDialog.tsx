@@ -103,7 +103,7 @@ function Question({
         >
           Delete {short}
         </Button>
-        <Button variant="secondary" onClick={onClose}>
+        <Button autoFocus variant="secondary" onClick={onClose}>
           Keep it
         </Button>
       </div>
