@@ -254,6 +254,36 @@ describe("everything that is saved", () => {
   });
 });
 
+describe("a note that is saved without its tags", () => {
+  const write = (descriptionJson: object | null, tags?: string[]) =>
+    student.notes.updateNote({
+      category: "CLASS",
+      objectId: room.cls.id,
+      description: null,
+      descriptionJson,
+      tags,
+    });
+  const doc = { type: "doc", content: [{ type: "text", text: "Waves" }] };
+  const saved = async () => (await student.saved.list({ tab: "notes" })).items;
+
+  it("keeps the ones that were added meanwhile", async () => {
+    await write(doc);
+    await student.saved.setTags({ objectId: room.cls.id, tags: ["exam"] });
+    await write({ ...doc, content: [{ type: "text", text: "Sound" }] });
+    expect(await saved()).toMatchObject([{ note: { tags: ["exam"] } }]);
+    await write(null);
+    expect(await saved()).toMatchObject([
+      { note: { tags: ["exam"], descriptionJson: null } },
+    ]);
+  });
+
+  it("goes when it is emptied and has none", async () => {
+    await write(doc);
+    await write(null);
+    expect(await saved()).toEqual([]);
+  });
+});
+
 describe("coding profiles", () => {
   const link = (user: TestUser, handles: Record<string, string>) =>
     db.user.update({

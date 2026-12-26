@@ -34,16 +34,26 @@ export function UploadChip({
           className="text-muted-foreground size-4.75 shrink-0"
           aria-hidden
         />
-        <span className="min-w-0 truncate text-[0.90625rem] font-[550]">
-          {name}
-        </span>
         <span
           className={cn(
-            "text-muted-foreground ml-auto shrink-0 text-[0.84375rem] tabular-nums",
-            state === "FAILED" && "text-danger",
+            "flex min-w-0 flex-1 gap-2.75",
+            // Beside a button there is no room for both in one line.
+            state === "FAILED" && "flex-col gap-0 leading-[1.2]",
           )}
         >
-          {words}
+          <span className="min-w-0 truncate text-[0.90625rem] font-[550]">
+            {name}
+          </span>
+          <span
+            className={cn(
+              "shrink-0 text-[0.84375rem] tabular-nums",
+              state === "FAILED"
+                ? "text-danger"
+                : "text-muted-foreground ml-auto",
+            )}
+          >
+            {words}
+          </span>
         </span>
         {state === "FAILED" && (
           <button
