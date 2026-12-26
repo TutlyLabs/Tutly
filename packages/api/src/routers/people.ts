@@ -73,7 +73,7 @@ export const peopleRouter = createTRPCRouter({
         message: "Somebody else has to change your own role",
       });
     }
-    return savePerson(ctx.db, input);
+    return savePerson(ctx.db, person, input);
   }),
 
   /** Shown once. The old password stops working. */

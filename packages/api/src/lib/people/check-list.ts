@@ -16,6 +16,10 @@ export interface KnownPerson {
   isHere: boolean;
 }
 
+/** What a new roll number may look like. Older ones stay as they are. */
+export const isUsername = (username: string) => USERNAME.test(username);
+export const USERNAME_RULE =
+  "A roll number has 3 to 30 letters, digits or dashes";
 const USERNAME = /^[\p{L}\p{N}](?:[\p{L}\p{N}._-]{1,28})[\p{L}\p{N}]$/u;
 const problem = (text: string): Checked => ({ kind: "problem", text });
 
@@ -82,8 +86,7 @@ export function checkRows(
         person: { id, name, image, username: holder.username },
       };
     }
-    if (!USERNAME.test(username))
-      return problem("A roll number has 3 to 30 letters, digits or dashes");
+    if (!isUsername(username)) return problem(USERNAME_RULE);
     if (!row.name) return problem(`Only a roll number, ${username}`);
     if (!email) return { kind: "new" };
     if (!z.email().safeParse(email).success)

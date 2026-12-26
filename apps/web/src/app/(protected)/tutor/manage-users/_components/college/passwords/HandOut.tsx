@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, Download, Printer } from "lucide-react";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
@@ -30,15 +30,30 @@ export function HandOut({
 }) {
   const { user } = useAuthSession();
   const [all, setAll] = useState(false);
-  const [isPrinting, setPrinting] = useState(false);
+  /** Counts up, so that the same list can be printed again. */
+  const [print, setPrint] = useState(0);
   const [isSafe, setSafe] = useState(people.length === 0);
   const [isSure, setSure] = useState(false);
+  const question = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isSafe) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    // The menu and "back" lead away as well.
+    const stay = (event: MouseEvent) => {
+      const { target } = event;
+      if (!(target instanceof Element) || !target.closest("a[href]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSure(true);
+      question.current?.scrollIntoView({ block: "center" });
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", stay, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", stay, true);
+    };
   }, [isSafe]);
 
   const copy = async () => {
@@ -110,7 +125,7 @@ export function HandOut({
         {people.length > 0 && (
           <Panel title="Hand them out">
             <div className="mt-3 grid gap-2">
-              <Button onClick={() => setPrinting(true)}>
+              <Button onClick={() => setPrint(print + 1)}>
                 <Printer />
                 Print slips
               </Button>
@@ -128,7 +143,7 @@ export function HandOut({
             </p>
           </Panel>
         )}
-        <div className="mt-4">
+        <div ref={question} className="mt-4">
           {!isSafe && isSure ? (
             <div className="px-1">
               <p className="mb-2.5 text-[0.9375rem]">
@@ -152,14 +167,12 @@ export function HandOut({
           )}
         </div>
       </aside>
-      {isPrinting && (
+      {print > 0 && (
         <Slips
+          key={print}
           people={people}
           college={user?.organization?.name ?? ""}
-          onPrinted={() => {
-            setPrinting(false);
-            setSafe(true);
-          }}
+          onPrinted={() => setSafe(true)}
         />
       )}
     </div>

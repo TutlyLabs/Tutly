@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import type { FirstPassword } from "./use-make-passwords";
@@ -15,15 +15,17 @@ export function Slips({
   college: string;
   onPrinted: () => void;
 }) {
+  const done = useRef(onPrinted);
   useEffect(() => {
-    window.addEventListener("afterprint", onPrinted, { once: true });
+    const printed = () => done.current();
+    window.addEventListener("afterprint", printed, { once: true });
     // The names need a moment to be laid out.
     const frame = requestAnimationFrame(() => window.print());
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("afterprint", onPrinted);
+      window.removeEventListener("afterprint", printed);
     };
-  }, [onPrinted]);
+  }, []);
   return createPortal(
     <ol data-print className="grid-cols-2 bg-white text-black">
       {people.map(({ name, username, oneTimePassword }) => (

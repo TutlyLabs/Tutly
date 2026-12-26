@@ -11,6 +11,7 @@ import {
   setTemporaryPassword,
   storingIdentity,
 } from "../user-management";
+import { isUsername, USERNAME_RULE } from "./check-list";
 
 /** Somebody else's college, or an admin: not there for the caller. */
 export async function findPerson(
@@ -121,8 +122,11 @@ export async function onePerson(
   };
 }
 
-export async function savePerson(db: Db, person: SavePerson) {
+export async function savePerson(db: Db, before: Found, person: SavePerson) {
   const [username] = await claimIdentities(db, [person]);
+  if (username !== before.username && !isUsername(username!)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: USERNAME_RULE });
+  }
   return storingIdentity(
     db.user.update({
       where: { id: person.id },

@@ -82,7 +82,7 @@ export function CheckList({
   );
   const hasNumbers = uses.includes("username");
   const isTooLong = rows.length > MOST;
-  const { checked, isError, again } = useChecked(
+  const { checked, isUpToDate, isError, again } = useChecked(
     hasNumbers && !isTooLong ? rows : NOBODY,
   );
 
@@ -186,7 +186,7 @@ export function CheckList({
           fresh={fresh.map(({ row }) => row)}
           known={known.map(({ username }) => username)}
           problems={problems.length}
-          isReady={checked !== undefined && checked.rows === rows}
+          isReady={isUpToDate}
           firstCourse={firstCourse}
           onAdded={onAdded}
           onFailed={again}
@@ -226,7 +226,7 @@ function useChecked(rows: ListRow[]) {
   const settled = useDebounce(rows, 250);
   const { client } = api.useUtils();
   // Too long for the address of a query, so it goes as a mutation.
-  const { data, isError, refetch } = useQuery({
+  const { data, isError, isPlaceholderData, isFetching, refetch } = useQuery({
     queryKey: ["people", "check-list", settled],
     queryFn: async () => ({
       rows: settled,
@@ -238,6 +238,12 @@ function useChecked(rows: ListRow[]) {
   });
   return {
     checked: rows.length > 0 ? data : undefined,
+    /** What is shown belongs to the rows as they are now. */
+    isUpToDate:
+      data !== undefined &&
+      !isPlaceholderData &&
+      !isFetching &&
+      settled === rows,
     isError,
     again: () => void refetch(),
   };
@@ -323,7 +329,7 @@ function Add({
       }
       onAdded({
         created: created.current,
-        known: total - fresh.length,
+        known: total - created.current.length,
         course: course?.title,
         perMentor,
       });
