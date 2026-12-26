@@ -6,12 +6,16 @@ import type { Role } from "@tutly/db/browser";
 import { activeLink, getNavigation, getTabs, pageTitle } from "./navigation";
 import { getDefaultSidebarItems } from "./sidebar";
 
+/** Their addresses lead to "Reports" now. */
+const PARTS_OF_REPORTS = ["/tutor/glimpse", "/tutor/statistics"];
+
 /** Every page today's menu leads to. Notifications open from the bell. */
 const reachable = (role: Role) =>
   getDefaultSidebarItems({ role })
     .flatMap((item) => item.items ?? [item])
     .map((item) => item.url)
-    .filter((url) => url !== "/notifications");
+    .filter((url) => url !== "/notifications")
+    .filter((url) => !PARTS_OF_REPORTS.includes(url));
 
 const urls = (role: Role) =>
   getNavigation(role).flatMap((group) => group.links.map((link) => link.url));
