@@ -25,14 +25,17 @@ const open = (...content: NoteNode[]) =>
     content: { type: "doc", content },
   });
 /** "Above | [sheet.pdf] | " */
-const shape = (editor: Editor) =>
-  (editor.getJSON().content ?? [])
-    .map((node) => {
-      if (node.type !== "noteFile")
-        return node.content?.map((part) => part.text).join("") ?? "";
-      return `[${node.attrs?.file?.name ?? "on its way"}]`;
+const shape = (editor: Editor) => {
+  const document: unknown = editor.getJSON();
+  return ((document as NoteNode).content ?? [])
+    .map(({ type, attrs, content }) => {
+      if (type !== "noteFile")
+        return content?.map((part) => part.text).join("") ?? "";
+      const file = attrs?.file as { name: string } | null;
+      return `[${file?.name ?? "on its way"}]`;
     })
     .join(" | ");
+};
 
 function setUp() {
   const network = { isOn: true };
