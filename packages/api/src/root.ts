@@ -6,6 +6,7 @@ import { attendanceRouter } from "./routers/attendance";
 import { bookmarksRouter } from "./routers/bookmarks";
 import { certificatesRouter } from "./routers/certificates";
 import { chatRouter } from "./routers/chat";
+import { collegeNoticesRouter } from "./routers/collegeNotices";
 import { classesRouter } from "./routers/classes";
 import { classPageRouter } from "./routers/classPage";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
@@ -32,6 +33,7 @@ import { notesRouter } from "./routers/notes";
 import { notificationsRouter } from "./routers/notifications";
 import { notificationSettingsRouter } from "./routers/notificationSettings";
 import { oauthRouter } from "./routers/oauth";
+import { peopleRouter } from "./routers/people";
 import { pointsRouter } from "./routers/points";
 import { portfolioRouter } from "./routers/portfolio";
 import { profileRouter } from "./routers/profile";
@@ -61,6 +63,7 @@ export const appRouter = createTRPCRouter({
   superAdmin: superAdminRouter,
   aiQuery: aiQueryRouter,
   chat: chatRouter,
+  collegeNotices: collegeNoticesRouter,
   assignments: assignmentsRouter,
   attachments: attachmentsRouter,
   attendances: attendanceRouter,
@@ -94,6 +97,7 @@ export const appRouter = createTRPCRouter({
   notifications: notificationsRouter,
   notificationSettings: notificationSettingsRouter,
   oauth: oauthRouter,
+  people: peopleRouter,
   points: pointsRouter,
   portfolio: portfolioRouter,
   profile: profileRouter,

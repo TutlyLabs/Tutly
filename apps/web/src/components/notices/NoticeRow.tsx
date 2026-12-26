@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell } from "lucide-react";
+import { Bell, Megaphone } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { Button } from "@tutly/ui/button";
@@ -154,7 +154,11 @@ function Lead({ notice: { content, person, course } }: { notice: Notice }) {
   if (course) return <SubjectLogo course={course.title} size={40} />;
   return (
     <RowMark>
-      <Bell aria-hidden />
+      {content.kind === "notice" ? (
+        <Megaphone aria-hidden />
+      ) : (
+        <Bell aria-hidden />
+      )}
     </RowMark>
   );
 }

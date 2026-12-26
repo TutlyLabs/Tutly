@@ -13,10 +13,11 @@ import {
 } from "./navigation";
 import { getDefaultSidebarItems } from "./sidebar";
 
-/** Their addresses lead to "Reports", the course and the own profile. */
+/** Their addresses lead to "Reports", "Everybody", the course and the profile. */
 const MOVED = [
   "/tutor/glimpse",
   "/tutor/statistics",
+  "/tutor/activity",
   "/statistics",
   "/coding-platforms/leaderboard",
 ];
@@ -27,7 +28,9 @@ const reachable = (role: Role) =>
     .flatMap((item) => item.items ?? [item])
     .map((item) => item.url)
     .filter((url) => url !== "/notifications")
-    .filter((url) => !MOVED.includes(url));
+    .filter((url) => !MOVED.includes(url))
+    // A mentor finds the own group in the reports.
+    .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR");
 
 const urls = (role: Role, flags: NavFlags = {}) =>
   getNavigation(role, { league: true, ...flags }).flatMap((group) =>
