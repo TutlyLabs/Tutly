@@ -174,9 +174,15 @@ function Tests({
   const byId = new Map(
     run?.result.results.map((result) => [result.id, result]),
   );
-  const failed = examples.find(
-    ({ id }) => byId.has(id) && byId.get(id)?.outcome !== "PASSED",
-  );
+  const failed = examples.find(({ id }) => {
+    const outcome = byId.get(id)?.outcome;
+    return outcome && outcome !== "PASSED" && outcome !== "RAN";
+  });
+  /** `null` while it has not run, or when nothing was compared. */
+  const isPassed = (id: string) => {
+    const outcome = byId.get(id)?.outcome;
+    return outcome && outcome !== "RAN" ? outcome === "PASSED" : null;
+  };
   const [chosen, setChosen] = useState((failed ?? examples[0])?.id);
   const example = examples.find(({ id }) => id === chosen);
   if (!example) return null;
@@ -199,7 +205,7 @@ function Tests({
           tests={examples.map(({ id }, index) => ({
             id,
             label: isSmall ? String(index + 1) : `Test ${index + 1}`,
-            isPassed: byId.has(id) ? byId.get(id)?.outcome === "PASSED" : null,
+            isPassed: isPassed(id),
           }))}
         />
       )}
@@ -441,6 +447,7 @@ function OwnInput({
 
 export function ExerciseResult({
   exercise,
+  isInTest,
   run,
   handIn,
   isHandIn,
@@ -452,6 +459,8 @@ export function ExerciseResult({
   onNext,
 }: {
   exercise: OpenedExercise;
+  /** What is saved at the end counts there, nobody hands in. */
+  isInTest: boolean;
   run: Run;
   handIn: Pick<
     ReturnType<typeof useHandIn>,
@@ -505,7 +514,8 @@ export function ExerciseResult({
   }
 
   const isOwn = side === "own";
-  const tabs = exercise.kind !== "SQL" && (
+  const total = exercise.examples.length;
+  const tabs = exercise.kind !== "SQL" && total > 0 && (
     <TabRow
       quiet
       label="What to run"
@@ -537,7 +547,7 @@ export function ExerciseResult({
     return (
       <>
         <Head title="It did not run">{tabs}</Head>
-        {isOwn ? (
+        {isOwn && exercise.kind !== "SQL" ? (
           <div className="grid gap-3">
             <Says title={run.message} />
             <OwnInput
@@ -578,10 +588,28 @@ export function ExerciseResult({
       ? "one was stopped"
       : secondsWords(slowest);
 
+  const hidden = `They run when ${isInTest ? "the test ends" : "you hand in"}.`;
+  const own = done?.result.results[0];
+  const itWords = own && `It ${OUTCOMES[own.outcome]}`;
+  if (exercise.kind === "SQL" && total === 0)
+    return (
+      <>
+        <Head title={itWords ?? "All tests are hidden"} aside={time} />
+        <TestDetails
+          exercise={exercise}
+          example={{ id: "own", input: "", expected: undefined }}
+          result={own}
+          language="sql"
+        />
+        <p className="text-muted-foreground mt-3">
+          The tables are empty here, because all tests are hidden. {hidden}
+        </p>
+      </>
+    );
   if (isOwn)
     return (
       <>
-        <Head title={done ? "It ran" : "Your own input"} aside={time}>
+        <Head title={itWords ?? "Your own input"} aside={time}>
           {tabs}
         </Head>
         <OwnInput
@@ -590,25 +618,58 @@ export function ExerciseResult({
           run={run}
           params={exercise.signature?.params}
         />
+        {total === 0 && exercise.hiddenTests > 0 && (
+          <p className="text-muted-foreground mt-3">
+            All tests are hidden. {hidden}
+          </p>
+        )}
       </>
     );
 
-  const total = exercise.examples.length;
+  const later = `${exercise.hiddenTests} more ${exercise.hiddenTests === 1 ? "test runs" : "tests run"}`;
+  if (done && exercise.results === "none") {
+    const at = done.result.results.findIndex(
+      ({ outcome }) => outcome !== "RAN",
+    );
+    const stopped = done.result.results[at];
+    return (
+      <>
+        <Head
+          title={
+            stopped
+              ? total === 1
+                ? `It ${OUTCOMES[stopped.outcome]}`
+                : `Test ${at + 1} ${OUTCOMES[stopped.outcome]}`
+              : "It ran"
+          }
+          aside="How many tests pass is shown after the test."
+        >
+          {tabs}
+        </Head>
+        <Tests key={at} exercise={exercise} run={done} />
+      </>
+    );
+  }
   const passed =
     done?.result.results.filter(({ outcome }) => outcome === "PASSED").length ??
     0;
-  if (done && passed === total && total > 0)
+  if (done && passed === total)
     return (
       <>
         <Head title={passWords(passed, total)} aside={time}>
           {tabs}
         </Head>
-        <Good of={done.result} title="Ready to hand in">
+        <Good
+          of={done.result}
+          title={isInTest ? "These tests pass" : "Ready to hand in"}
+        >
           {exercise.hiddenTests > 0 &&
-            `${exercise.hiddenTests} more ${exercise.hiddenTests === 1 ? "test runs" : "tests run"} then. `}
-          {exercise.maxAttempts === null
-            ? "You can hand in as often as you like."
-            : attemptsLeft(exercise)}
+            `${later} ${isInTest ? "when the test ends" : "then"}. `}
+          {isInTest
+            ? "What stands in the editor at the end counts."
+            : exercise.maxAttempts === null
+              ? "You can hand in as often as you like."
+              : attemptsLeft(exercise)}
         </Good>
       </>
     );
@@ -618,29 +679,19 @@ export function ExerciseResult({
         title={
           done
             ? passWords(passed, total)
-            : total === 0
-              ? "All tests are hidden"
-              : `${total} ${total === 1 ? "test" : "tests"} to try`
+            : `${total} ${total === 1 ? "test" : "tests"} to try`
         }
         aside={time}
       >
         {tabs}
       </Head>
-      {total === 0 ? (
-        <Says title="Try it with your own input">
-          Handing in runs the {exercise.hiddenTests} hidden tests.
-        </Says>
-      ) : (
-        <Tests
-          key={
-            done
-              ? JSON.stringify(done.result.results.map((r) => r.outcome))
-              : ""
-          }
-          exercise={exercise}
-          run={done}
-        />
-      )}
+      <Tests
+        key={
+          done ? JSON.stringify(done.result.results.map((r) => r.outcome)) : ""
+        }
+        exercise={exercise}
+        run={done}
+      />
     </>
   );
 }

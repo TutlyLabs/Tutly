@@ -121,6 +121,19 @@ describe("the start of the playgrounds", () => {
     });
   });
 
+  it("opens a coding exercise on its own page", async () => {
+    const assignment = {
+      id: "a1",
+      title: "Longest climb",
+      courseId: "c1",
+      course: "Programming",
+      submissionMode: "CODE",
+    };
+    server.drafts = [draft({ assignmentId: "a1" }, { assignment })];
+    await open();
+    expect(links()[0]).toMatchObject({ href: "/exercises/solve?id=a1" });
+  });
+
   it("begins a new one under a new name and without waiting", async () => {
     await open();
     expect(document.body.textContent).not.toContain("Your drafts");

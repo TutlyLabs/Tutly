@@ -168,6 +168,7 @@ export async function howItWent(
     classId: exercise.classId,
     classNumber: (exercise.classId && numbers.get(exercise.classId)) || null,
     dueDate: exercise.dueDate,
+    isOnlyPractice: exercise.isOnlyPractice,
     tests: exercise.tests.length,
     points: exercise.tests.reduce((sum, { points }) => sum + points, 0),
     canEdit,
@@ -184,16 +185,78 @@ export async function howItWent(
   };
 }
 
-/** Groups of students whose counted hand-ins are nearly the same. */
+/** So much older work is compared, the newest first. */
+const MOST_BATCHES = 6;
+
+/** The same exercise in other batches of this teacher. */
+const inOtherBatches = async (
+  db: Db,
+  { id, originId }: LoadedExercise,
+  userId: string,
+) => {
+  const own = {
+    OR: [{ createdById: userId }, { courseAdmins: { some: { id: userId } } }],
+  };
+  const rows = await db.attachment.findMany({
+    where: {
+      id: { not: id },
+      submissionMode: "CODE",
+      partOfId: null,
+      course: own,
+      OR: [
+        { id: originId },
+        {
+          workspaceConfig: {
+            exercise: { path: ["originId"], equals: originId },
+          },
+        },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    take: MOST_BATCHES,
+    select: { id: true, course: { select: { id: true, title: true } } },
+  });
+  return rows.flatMap(({ id, course }) => (course ? [{ id, course }] : []));
+};
+
+/**
+ * Groups of students whose counted hand-ins are nearly the same. Older batches
+ * only show where somebody of this one is in the group.
+ */
 export async function readSimilar(
   db: Db,
-  { id, exercise }: LoadedExercise,
-  scope: ReportScope,
+  exercise: LoadedExercise,
+  {
+    scope,
+    canEdit,
+    user,
+  }: { scope: ReportScope; canEdit: boolean; user: { id: string } },
 ) {
-  const students = await readStudents(db, id, scope);
+  const batches = canEdit ? await inOtherBatches(db, exercise, user.id) : [];
+  const lists = await Promise.all([
+    readStudents(db, exercise.id, scope).then((students) => ({
+      exerciseId: exercise.id,
+      batch: null,
+      students,
+    })),
+    ...batches.map(async ({ id, course }) => ({
+      exerciseId: id,
+      batch: course.title,
+      students: await readStudents(db, id, { courseId: course.id }),
+    })),
+  ]);
   const byRun = new Map(
-    students.flatMap((student) =>
-      student.runId ? [[student.runId, student] as const] : [],
+    lists.flatMap(({ students, ...place }) =>
+      students.flatMap(({ runId, id, username, name, image }) =>
+        runId
+          ? [
+              [
+                runId,
+                { id, username, name, image, attemptId: runId, ...place },
+              ] as const,
+            ]
+          : [],
+      ),
     ),
   );
   const written = await db.$queryRaw<
@@ -208,17 +271,16 @@ export async function readSimilar(
       isLanguage(language) ? [{ ...row, language }] : [],
     ),
     Object.fromEntries(
-      exercise.languages.map((language) => [
+      exercise.exercise.languages.map((language) => [
         language,
-        starterOf(exercise, language),
+        starterOf(exercise.exercise, language),
       ]),
     ),
   );
-  return groups.map(({ ids, ...group }) => ({
-    ...group,
-    students: ids.map((runId) => {
-      const { id, username, name, image } = byRun.get(runId)!;
-      return { id, username, name, image, attemptId: runId };
-    }),
-  }));
+  return groups
+    .map(({ ids, ...group }) => ({
+      ...group,
+      students: ids.map((runId) => byRun.get(runId)!),
+    }))
+    .filter(({ students }) => students.some(({ batch }) => batch === null));
 }

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSaver, type SaveStatus } from "./saver";
+import { createSaver, type Saver, type SaveStatus } from "./saver";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -82,4 +82,53 @@ it("saves at once when the page is left", async () => {
   type("a");
   await saver.flush();
   expect(sent).toHaveLength(1);
+});
+
+describe("waiting until everything has arrived", () => {
+  const settle = async (saver: Saver, ms: number) => {
+    let answer: boolean | undefined;
+    void saver.settle().then((arrived) => (answer = arrived));
+    await vi.advanceTimersByTimeAsync(ms);
+    return answer;
+  };
+
+  it("does not come too soon after the last save", async () => {
+    const { saver, sent, type } = setUp([]);
+    type("a");
+    await vi.advanceTimersByTimeAsync(1300);
+    type("ab");
+    expect(await settle(saver, 1000)).toBeUndefined();
+    expect(sent).toHaveLength(1);
+    expect(await settle(saver, 2000)).toBe(true);
+    expect(sent.at(-1)).toEqual({ code: "ab", basedOn: 1 });
+  });
+
+  it("tries again, and says when it did not work", async () => {
+    const { saver, type } = setUp([new Error("away")]);
+    type("a");
+    expect(await settle(saver, 1000)).toBe(true);
+
+    const away = setUp(Array.from({ length: 50 }, () => new Error("away")));
+    away.type("a");
+    expect(await settle(away.saver, 12_000)).toBe(false);
+  });
+
+  it("does not go on once the time is over", async () => {
+    const over = Object.assign(new Error("over"), {
+      data: { code: "FORBIDDEN" },
+    });
+    const { saver, sent, said, type } = setUp([over]);
+    type("a");
+    expect(await settle(saver, 100)).toBe(false);
+    type("ab");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(sent).toHaveLength(1);
+    expect(said).not.toContain("failed");
+  });
+
+  it("is quick when there is nothing to save", async () => {
+    const { saver, sent } = setUp([]);
+    expect(await settle(saver, 0)).toBe(true);
+    expect(sent).toEqual([]);
+  });
 });

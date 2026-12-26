@@ -395,3 +395,20 @@ export function splitStatements(sql: string): SqlStatement[] {
   close(sql.length);
   return statements;
 }
+
+/** Only the tables of a script, without what stands in them. */
+export const withoutRows = (sql: string) =>
+  splitStatements(sql)
+    .map(({ text }) =>
+      text.replace(
+        /('(?:[^']|'')*'?|"(?:[^"]|"")*"?)|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,
+        (_, quoted: string | undefined) => quoted ?? " ",
+      ),
+    )
+    .filter(
+      (text) =>
+        /^create\s+(?:temp(?:orary)?\s+)?table\b/i.test(text) &&
+        !/\bas\s*\(?\s*(?:select|values|with)\b/i.test(text),
+    )
+    .map((text) => `${text};`)
+    .join("\n");

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { CodeResult, SqlTable } from "@tutly/utils/code-run";
 
-import { compareLines } from "./compare-lines";
+import { compareLines, foldSame } from "./compare-lines";
 import { crashWords, explain, marksOf } from "./explain";
 import {
+  cellsThatDiffer,
   inSentence,
   nearMiss,
   passWords,
@@ -12,6 +13,35 @@ import {
   tableDifference,
   waitWords,
 } from "./words";
+
+it("shows only what changed in long code, with three lines around it", () => {
+  const code = Array.from({ length: 30 }, (_, index) => `line ${index}`);
+  const changed = code.map((line, index) => (index === 15 ? "new" : line));
+  const folded = foldSame(compareLines(code.join("\n"), changed.join("\n")));
+  expect(folded.map((line) => ("text" in line ? line.text : line))).toEqual([
+    { kind: "gap", count: 12 },
+    "line 12",
+    "line 13",
+    "line 14",
+    "line 15",
+    "new",
+    "line 16",
+    "line 17",
+    "line 18",
+    { kind: "gap", count: 11 },
+  ]);
+  const short = compareLines("a\nb\nc\nd\ne", "a\nb\nc\nd\nnew");
+  expect(foldSame(short)).toEqual(short);
+});
+
+it("finds the cells of a row that differ, unless it is another row", () => {
+  expect(cellsThatDiffer(["Asha", 3, null], ["Asha", "3", 0])).toEqual(
+    new Set([2]),
+  );
+  expect(cellsThatDiffer(["Asha", 3], ["Bilal", 4])).toBeNull();
+  expect(cellsThatDiffer(["Asha", 3], ["Asha"])).toBeNull();
+  expect(cellsThatDiffer(["Asha", 3], undefined)).toBeNull();
+});
 
 describe("what stands above a result", () => {
   it("counts tests in words", () => {

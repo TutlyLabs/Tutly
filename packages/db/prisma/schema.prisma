@@ -754,6 +754,8 @@ enum attachmentType {
   OTHERS
   /// A timed test. Lists of assignments leave it out unless they ask for it.
   TEST
+  /// A coding exercise without marks. It only stands in the list to practise.
+  PRACTICE
 }
 
 enum submissionMode {
