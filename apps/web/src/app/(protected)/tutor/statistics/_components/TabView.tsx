@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -45,7 +46,7 @@ export default function TabView({
     api.statistics.listMentors.useQuery(
       { courseId, search, page: mentorPage, limit },
       {
-        enabled: userRole === "INSTRUCTOR",
+        enabled: runsCourses(userRole),
         placeholderData: keepPreviousData,
       },
     );
@@ -109,7 +110,7 @@ export default function TabView({
   return (
     <div className="mt-8 space-y-6 md:pb-14">
       <div className="flex items-center justify-between">
-        {userRole === "INSTRUCTOR" ? (
+        {runsCourses(userRole) ? (
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}

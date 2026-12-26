@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import {
   AlertCircle,
   Check,
@@ -310,7 +311,7 @@ const UserPage = ({
     });
   };
 
-  const shouldAllowActions = userRole === "INSTRUCTOR" && !isAdmin;
+  const shouldAllowActions = runsCourses(userRole) && !isAdmin;
 
   return (
     <>

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Db } from "@tutly/db";
 import type { Prisma, Role } from "@tutly/db/browser";
 import { hashPassword, verifyPassword } from "@tutly/auth/password";
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import { createLogger } from "@tutly/logger";
 
 import type { AuthedSessionContext } from "../trpc";
@@ -778,7 +779,7 @@ export const usersRouter = createTRPCRouter({
       const currentUser = ctx.session.user;
       const { search, filter, page, limit } = input;
 
-      if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+      if (!worksWithStudents(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "You do not have access to this data",
@@ -891,14 +892,14 @@ export const usersRouter = createTRPCRouter({
       const currentUser = ctx.session.user;
       const { search, sort, direction, filter, page, limit } = input;
 
-      if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+      if (!worksWithStudents(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "You do not have access to this data",
         });
       }
 
-      const isInstructor = currentUser.role === "INSTRUCTOR";
+      const isInstructor = runsCourses(currentUser.role);
       // Instructors see everyone in the organisation, enrolled or not.
       const where = {
         AND: userTableFilters(filter),

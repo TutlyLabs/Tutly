@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -46,7 +47,7 @@ export default function ClassAttendance({ classId }: { classId: string }) {
     ) : (
       <ClassSkeleton />
     );
-  return <Loaded head={data} canChange={user?.role === "INSTRUCTOR"} />;
+  return <Loaded head={data} canChange={runsCourses(user?.role)} />;
 }
 
 function Loaded({ head, canChange }: { head: Head; canChange: boolean }) {

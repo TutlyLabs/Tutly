@@ -13,16 +13,14 @@ import type { History, HistoryScope } from "./attendance-history";
 import { toPage } from "../schemas/common";
 import { attendanceHistory, IS_EARLY } from "./attendance-history";
 import { classNumbers } from "./class-numbers";
+import { ofTheCollege } from "./seen-courses";
 
 const NO_NAMES = { names: 0, classes: 0, first: [] };
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
-function coursesSeenBy({
-  id,
-  username,
-  role,
-}: Viewer): Prisma.CourseWhereInput {
+function coursesSeenBy(viewer: Viewer): Prisma.CourseWhereInput {
+  const { id, username, role } = viewer;
   return role === "MENTOR"
     ? {
         isPublished: true,
@@ -33,6 +31,7 @@ function coursesSeenBy({
           { createdById: id },
           { courseAdmins: { some: { id } } },
           { enrolledUsers: { some: { username } } },
+          ...ofTheCollege(viewer),
         ],
       };
 }

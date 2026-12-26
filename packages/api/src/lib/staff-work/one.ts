@@ -21,7 +21,7 @@ import { isHiddenPath } from "../template-policy";
 import { readTestNames } from "../test-names";
 import { studentsOf } from "./list";
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 const REASONS = 5;
 const MOST_PEOPLE = 60;

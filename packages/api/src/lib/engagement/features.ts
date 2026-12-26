@@ -4,6 +4,7 @@ import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
 import type { TRPCContext } from "../../trpc";
 import { requireUser } from "../authorization";
+import { ofTheCollege } from "../seen-courses";
 
 interface Flag {
   enabled: boolean;
@@ -86,9 +87,7 @@ export async function featuresOfMyCourses(
         OR: [
           { createdById: id },
           { courseAdmins: { some: { id } } },
-          ...(role === "ADMIN" && organizationId
-            ? [{ createdBy: { organizationId } }]
-            : []),
+          ...ofTheCollege({ role, organizationId }),
           {
             enrolledUsers: {
               some: { OR: [{ username }, { mentorUsername: username }] },

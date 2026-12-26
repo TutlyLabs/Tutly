@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 
 import type { Prisma } from "@tutly/db/client";
+import { runsCourses } from "@tutly/auth/roles";
 
 import type { TRPCContext } from "../trpc";
 
@@ -203,7 +204,7 @@ export async function requireCourseManageAccess(
 
 export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can create courses",
@@ -212,20 +213,23 @@ export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   return user;
 }
 
-/** Stricter than manage: only the instructor who created the course. */
+/** Stricter than manage: whoever created the course, or runs the college. */
 export async function requireCourseDeleteAccess(
   ctx: TRPCContext,
   courseId: string,
 ) {
   const user = requireUser(ctx);
-  if (user.role !== "INSTRUCTOR") {
+  if (!runsCourses(user.role)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only instructors can delete courses",
     });
   }
   const course = await loadCourse(ctx, courseId);
-  if (!isCourseOwner(user, course)) {
+  const runsCollege =
+    user.role === "ADMIN" &&
+    isStaffOfOrganization(user, course.createdBy?.organizationId);
+  if (!isCourseOwner(user, course) && !runsCollege) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
   }
   return { user, course };

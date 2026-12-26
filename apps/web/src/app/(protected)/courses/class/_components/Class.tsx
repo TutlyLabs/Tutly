@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { FileType } from "@tutly/db/browser";
 import dayjs from "dayjs";
 import { useEffect, useState, useRef } from "react";
@@ -321,7 +322,7 @@ export default function Class({
   const isCourseAdmin = currentUser?.adminForCourses?.some(
     (course: { id: string }) => course.id === courseId,
   );
-  const haveAdminAccess = currentUser.role == "INSTRUCTOR" || isCourseAdmin;
+  const haveAdminAccess = runsCourses(currentUser.role) || isCourseAdmin;
 
   const getVideoId = () => {
     if (!videoLink || !videoType) return null;

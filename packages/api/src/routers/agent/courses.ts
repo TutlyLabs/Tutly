@@ -6,6 +6,7 @@ import {
   requireCourseDeleteAccess,
   requireCourseManageAccess,
 } from "../../lib/authorization";
+import { ofTheCollege } from "../../lib/seen-courses";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import { dryRunSchema, requireGrant, titleSchema } from "./shared";
 
@@ -19,6 +20,7 @@ export const agentCoursesRouter = createTRPCRouter({
         OR: [
           { createdById: user.id },
           { courseAdmins: { some: { id: user.id } } },
+          ...ofTheCollege(user),
         ],
       },
       orderBy: { createdAt: "desc" },
@@ -181,7 +183,10 @@ export const agentCoursesRouter = createTRPCRouter({
       if (input.dryRun) return { dryRun: true as const, impact };
 
       const { count } = await ctx.db.course.deleteMany({
-        where: { id: input.courseId, createdById: user.id },
+        where: {
+          id: input.courseId,
+          OR: [{ createdById: user.id }, ...ofTheCollege(user)],
+        },
       });
       if (count === 0) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });

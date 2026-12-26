@@ -1,3 +1,4 @@
+import { runsCourses } from "@tutly/auth/roles";
 import { NextRequest, NextResponse } from "next/server";
 import { env } from "process";
 import { ServiceUnavailableError } from "@tutly/api/lib/outbound";
@@ -185,11 +186,7 @@ async function handlePost(req: NextRequest) {
         },
       });
 
-      if (
-        !enrollment ||
-        (enrollment.user.role !== "INSTRUCTOR" &&
-          enrollment.user.role !== "ADMIN")
-      ) {
+      if (!enrollment || !runsCourses(enrollment.user.role)) {
         return NextResponse.json(
           {
             error: "Only enrolled instructors can create template repositories",

@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { LayoutGrid, List, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -68,7 +69,7 @@ export default function AttendanceClient({
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [editingRecord, setEditingRecord] =
     useState<EditableAttendanceRecord | null>(null);
-  const canEditRecords = role === "INSTRUCTOR";
+  const canEditRecords = runsCourses(role);
   const [showOverallAttendance, setShowOverallAttendance] = useState(true);
 
   useEffect(() => {
@@ -103,7 +104,7 @@ export default function AttendanceClient({
 
   const getAllEnrolledUsers = api.users.getAllEnrolledUsers.useQuery(
     { courseId: currentCourse?.id },
-    { enabled: needsUsers && role === "INSTRUCTOR" },
+    { enabled: needsUsers && runsCourses(role) },
   );
 
   useEffect(() => {
@@ -121,7 +122,7 @@ export default function AttendanceClient({
       );
     }
 
-    if (role === "INSTRUCTOR" && getAllEnrolledUsers.data) {
+    if (runsCourses(role) && getAllEnrolledUsers.data) {
       setUsers(getAllEnrolledUsers.data);
     }
   }, [currentCourse, role, getMentorStudents.data, getAllEnrolledUsers.data]);
@@ -212,7 +213,7 @@ export default function AttendanceClient({
   // The file is read here, so that email addresses never leave the browser.
   const { data: context } = api.attendances.uploadContext.useQuery(
     { courseId: currentCourse?.id },
-    { enabled: !!currentCourse && !!selectedFile && role === "INSTRUCTOR" },
+    { enabled: !!currentCourse && !!selectedFile && runsCourses(role) },
   );
   const report = useMemo(
     () =>
