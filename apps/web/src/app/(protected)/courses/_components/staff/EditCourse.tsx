@@ -6,6 +6,7 @@ import { Archive, Eye } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { useRefresh } from "@/hooks/use-refresh";
 import { plural } from "@/lib/plural";
 import { LOGO_CHOICES, logoImage, subjectOf } from "@/lib/subject";
@@ -22,7 +23,7 @@ import {
   AlertDialogTrigger,
 } from "@tutly/ui/alert-dialog";
 import { Button } from "@tutly/ui/button";
-import { EmptyState, LoadError } from "@tutly/ui/empty-state";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
 import { Label } from "@tutly/ui/label";
 import { Facts, Panel } from "@tutly/ui/panel";
@@ -36,12 +37,12 @@ import type { CoursePage } from "./StaffCourse";
 
 export function EditCourse({ courseId }: { courseId: string }) {
   useHeading("Edit course", `/courses/detail?id=${courseId}`);
-  const { data, isError, refetch } = api.staffCourses.page.useQuery({
+  const { data, error, refetch } = api.staffCourses.page.useQuery({
     courseId,
   });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <CourseSkeleton />
     );

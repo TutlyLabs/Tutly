@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { ChoiceRow } from "@/components/teach/ChoiceRow";
 import { Chosen, CHOSEN_GRID } from "@/components/teach/Chosen";
 import { useRefresh } from "@/hooks/use-refresh";
@@ -12,7 +13,7 @@ import { nextWeekTitle, toWeeks } from "@/lib/weeks";
 import { capital, dayName } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { EmptyState, LoadError } from "@tutly/ui/empty-state";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Input } from "@tutly/ui/input";
 import { Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
@@ -43,12 +44,12 @@ export function MoveClasses({
   first: string | null;
 }) {
   useHeading("Move classes", `/courses/detail?id=${courseId}`);
-  const { data, isError, refetch } = api.staffCourses.page.useQuery({
+  const { data, error, refetch } = api.staffCourses.page.useQuery({
     courseId,
   });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <CourseSkeleton />
     );

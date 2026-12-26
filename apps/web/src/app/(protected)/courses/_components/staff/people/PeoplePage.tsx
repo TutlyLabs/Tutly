@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 
 import { Navigate } from "@/components/auth/Navigate";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { SearchBox } from "@/components/teach/SearchBox";
 import type { RouterInputs, RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
@@ -43,12 +44,12 @@ type ListName = (typeof LISTS)[number]["name"] | "mentors";
 
 export default function PeoplePage({ courseId }: { courseId: string }) {
   useHeading("Courses", "/courses");
-  const { data, isError, refetch } = api.staffCourses.page.useQuery({
+  const { data, error, refetch } = api.staffCourses.page.useQuery({
     courseId,
   });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <CourseSkeleton />
     );

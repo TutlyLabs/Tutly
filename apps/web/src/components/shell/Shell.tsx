@@ -19,6 +19,7 @@ import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
 import { HeadingProvider, useHeadingOverride } from "./heading";
+import { OfflineLine } from "./OfflineLine";
 import { Sidebar } from "./Sidebar";
 import { TabBar } from "./TabBar";
 import { TopBar } from "./TopBar";
@@ -159,6 +160,7 @@ function Frame({
             onSearch={() => setSearch("open")}
           />
         )}
+        <OfflineLine />
         <LayoutContent>{children}</LayoutContent>
       </div>
       {!hideSidebar && (

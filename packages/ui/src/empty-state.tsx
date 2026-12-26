@@ -4,6 +4,8 @@ import { cn } from "@tutly/utils";
 
 import { Button } from "./button";
 
+export { EmptyPage } from "./empty-page";
+
 export type EmptyThing =
   | "books"
   | "calendar"
@@ -56,39 +58,6 @@ export function EmptyState({
           {action}
         </div>
       )}
-    </div>
-  );
-}
-
-/** A page without any content yet. */
-export function EmptyPage({
-  thing,
-  title,
-  children,
-  action,
-}: {
-  thing: EmptyThing;
-  title: string;
-  children?: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-h-110 flex-col items-center justify-center px-4 text-center">
-      <img
-        src={`/figures/things/${thing}.webp`}
-        alt=""
-        width={112}
-        height={112}
-        decoding="async"
-        className="size-28"
-      />
-      <h2 className="text-title mt-5">{title}</h2>
-      {children && (
-        <p className="text-muted-foreground mt-2 max-w-[26rem] text-balance">
-          {children}
-        </p>
-      )}
-      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
