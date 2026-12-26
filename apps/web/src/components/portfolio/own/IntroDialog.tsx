@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 
 import { useRefresh } from "@/hooks/use-refresh";
 import { useFileUpload } from "@/components/useFileUpload";
+import { useClientSession } from "@/lib/auth/client";
 import { api } from "@/trpc/react";
 import { FileType } from "@tutly/db/browser";
 import { Button } from "@tutly/ui/button";
@@ -81,6 +82,8 @@ export function IntroDialog({
   const [place, setPlace] = useState(page.place ?? "");
   const [openTo, setOpenTo] = useState(page.openTo ?? "");
   const switchId = useId();
+  const { data: session } = useClientSession();
+  const hasEmail = Boolean(session?.user?.email);
   const metadata = page.profile?.metadata as {
     takesMessages?: unknown;
   } | null;
@@ -152,14 +155,19 @@ export function IntroDialog({
         <Switch
           id={switchId}
           className="mt-0.75"
-          checked={takesMessages}
+          checked={takesMessages && hasEmail}
+          disabled={!hasEmail}
           onCheckedChange={setTakesMessages}
         />
         <label htmlFor={switchId} className="flex-1 cursor-pointer">
           Visitors can write to me
           <span className="text-muted-foreground text-small block text-pretty">
-            Tutly sends it to your email. They do not see your address.
-            {!page.isOpen && " Starts when anyone can open your page."}
+            {hasEmail
+              ? "Tutly sends it to your email. They do not see your address."
+              : "Your account has no email address yet."}
+            {hasEmail &&
+              !page.isOpen &&
+              " Starts when anyone can open your page."}
           </span>
         </label>
       </div>

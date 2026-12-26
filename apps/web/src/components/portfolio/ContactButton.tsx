@@ -56,7 +56,7 @@ function ContactForm({
       <DialogHeader>
         <DialogTitle>Write to {person}</DialogTitle>
         <DialogDescription>
-          Tutly passes it on by email, with your name and address.
+          Tutly sends it on, with your name and email address.
         </DialogDescription>
       </DialogHeader>
       <div className="mt-5 grid gap-4.5">
