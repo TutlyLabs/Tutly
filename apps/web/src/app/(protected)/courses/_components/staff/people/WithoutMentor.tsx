@@ -1,12 +1,13 @@
 import { useId, useState } from "react";
 
 import { ChoiceRow } from "@/components/teach/ChoiceRow";
+import { Chosen, CHOSEN_GRID } from "@/components/teach/Chosen";
 import { useRefresh } from "@/hooks/use-refresh";
 import { plural } from "@/lib/plural";
 import { splitEvenly } from "@/lib/split-evenly";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { Facts, Panel } from "@tutly/ui/panel";
+import { Facts } from "@tutly/ui/panel";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Rows } from "@tutly/ui/row";
 import {
@@ -86,7 +87,7 @@ export function WithoutMentor({
     );
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
+    <div className={CHOSEN_GRID}>
       <div>
         <Rows>
           {students.map(
@@ -118,9 +119,10 @@ export function WithoutMentor({
           </p>
         )}
       </div>
-      <Panel
-        title={`${chosen.length} chosen`}
-        className="self-start max-lg:order-first max-lg:mb-3 lg:sticky lg:top-0"
+      <Chosen
+        count={chosen.length}
+        nothing="Choose students"
+        action="Give a mentor"
       >
         {mentorList.length === 0 ? (
           <>
@@ -176,7 +178,7 @@ export function WithoutMentor({
             </Button>
           </>
         )}
-      </Panel>
+      </Chosen>
     </div>
   );
 }

@@ -27,7 +27,7 @@ export function RecentClasses({
   classes: TaughtClass[];
   /** Batch or course by its id, when more than one is shown. */
   labels: Map<string, string> | null;
-  onNewWork: (classId: string) => void;
+  onNewWork: (item: TaughtClass) => void;
 }) {
   const [all, setAll] = useState(false);
   return (
@@ -44,7 +44,7 @@ export function RecentClasses({
             key={item.id}
             item={item}
             label={labels?.get(item.courseId)}
-            onNewWork={() => onNewWork(item.id)}
+            onNewWork={() => onNewWork(item)}
           />
         ))}
       </Rows>

@@ -30,7 +30,7 @@ const SECTIONS: { value: Section; label: string; adultsOnly?: boolean }[] = [
   { value: "certificates", label: "Certificates" },
   { value: "college", label: "College and courses" },
   { value: "links", label: "Social and coding links", adultsOnly: true },
-  { value: "activity", label: "Activity calendar", adultsOnly: true },
+  { value: "activity", label: "Activity and badges", adultsOnly: true },
 ];
 
 export function AudienceCard() {

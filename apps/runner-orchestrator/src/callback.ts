@@ -98,8 +98,15 @@ export type RunFetchResult = {
   };
 };
 
-export async function claimRun(testRunId: string): Promise<RunFetchResult> {
-  const res = await postWithRetry("/api/test-runner/claim", { testRunId });
+/** `peek` only reads an earlier run and changes nothing. */
+export async function claimRun(
+  testRunId: string,
+  { peek = false } = {},
+): Promise<RunFetchResult> {
+  const res = await postWithRetry("/api/test-runner/claim", {
+    testRunId,
+    peek,
+  });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`claim failed: ${res.status} ${text}`);

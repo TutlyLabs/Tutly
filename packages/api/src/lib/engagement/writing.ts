@@ -1,7 +1,7 @@
 import type { Db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 
-import { isInReach, isNowhere, reachOf } from "./reach";
+import { isInReach, isNowhere, studyReachOf } from "./reach";
 import { recordAct } from "./record-act";
 
 const logger = createLogger("api:engagement");
@@ -123,7 +123,7 @@ interface Student {
 
 /**
  * The course in which these notes count, or `null`. Ask before reading what a
- * text was before, so that a save costs nothing more while points are off.
+ * text was before, so that a save costs nothing more while nobody counts it.
  */
 export async function countedCourseOf(
   db: Db,
@@ -131,9 +131,7 @@ export async function countedCourseOf(
   classId: string,
 ): Promise<string | null> {
   if (role !== "STUDENT") return null;
-  const { "engagement.points": reach } = await reachOf(db, organizationId, [
-    "engagement.points",
-  ]);
+  const reach = await studyReachOf(db, organizationId);
   if (isNowhere(reach)) return null;
   const cls = await db.class.findUnique({
     where: { id: classId },
@@ -158,7 +156,7 @@ interface Save {
 
 /**
  * Call after a text is saved. Returns at once and never throws; the comparison
- * runs afterwards and only where points are on.
+ * runs afterwards and only where writing counts.
  */
 export function recordWriting(db: Db, save: Save): void {
   afterwards(() => compare(db, save));
@@ -174,11 +172,7 @@ function afterwards(work: () => Promise<void>): void {
 
 async function compare(db: Db, { sources, student, ...save }: Save) {
   const { courseId, classId } = save;
-  const { "engagement.points": reach } = await reachOf(
-    db,
-    student.organizationId,
-    ["engagement.points"],
-  );
+  const reach = await studyReachOf(db, student.organizationId);
   if (courseId ? !isInReach(reach, courseId) : isNowhere(reach)) return;
   if (insertedCharacters(save.before, save.after) === 0) return;
   const changed = ownCharacters({ ...save, sources: await sources() });

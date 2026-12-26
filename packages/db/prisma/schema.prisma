@@ -113,6 +113,10 @@ model User {
 
   oneTimePassword String @default(dbgenerated("substring(md5(random()::text), 1, 8)"))
 
+  // When set, the credential is a temporary password valid until this moment;
+  // empty means the account has its own password.
+  oneTimePasswordUntil DateTime?
+
   pushSubscriptions PushSubscription[]
   deviceTokens      DeviceToken[]
 

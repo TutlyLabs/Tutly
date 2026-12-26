@@ -9,6 +9,7 @@ import {
 } from "@tutly/api/lib/authorization";
 import type { SessionWithUser } from "@tutly/auth/session";
 import { auth } from "@/server/auth";
+import { temporaryPasswordBlock } from "@/lib/auth/temporary-password-gate";
 import { withRequestContext } from "@/lib/request-context";
 
 const logger = createLogger("web:api:config");
@@ -41,6 +42,9 @@ async function handleGet(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const passwordBlock = temporaryPasswordBlock(session);
+    if (passwordBlock) return passwordBlock;
 
     const { searchParams } = new URL(req.url);
     const assignmentId = searchParams.get("assignmentId");

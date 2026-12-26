@@ -5,6 +5,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   UserX,
   X,
@@ -134,15 +135,6 @@ const columns: Column[] = [
     },
   },
   {
-    key: "oneTimePassword",
-    name: "One Time Password",
-    label: "One Time Password",
-    type: "text",
-    sortable: false,
-    filterable: false,
-    hideInTable: true,
-  },
-  {
     key: "disabledAt",
     name: "Status",
     label: "Status",
@@ -162,6 +154,12 @@ const columns: Column[] = [
   },
 ];
 
+const SKIP_REASON = {
+  disabled: "This account is disabled.",
+  social: "This person signs in with another service.",
+  "own-password": "This person already has their own password.",
+} as const;
+
 const UserPage = ({
   data,
   totalItems,
@@ -169,6 +167,11 @@ const UserPage = ({
   isAdmin = false,
 }: UserPageProps) => {
   const [open, setOpen] = useState(false);
+  const [otpReveal, setOtpReveal] = useState<
+    | { name: string; username: string; password: string }
+    | { reason: "disabled" | "social" | "own-password" }
+    | null
+  >(null);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -198,6 +201,25 @@ const UserPage = ({
     },
     onError: (error) => {
       toast.failed("create the user", error);
+    },
+  });
+
+  const issueOtpMutation = api.users.issueOneTimePasswords.useMutation({
+    onSuccess: (result) => {
+      const made = result.issued[0];
+      if (made) {
+        setOtpReveal({
+          name: made.name,
+          username: made.username,
+          password: made.oneTimePassword,
+        });
+        void refreshUsers();
+      } else {
+        setOtpReveal({ reason: result.skipped[0]?.reason ?? "own-password" });
+      }
+    },
+    onError: (error) => {
+      toast.failed("make a one-time password", error);
     },
   });
 
@@ -327,6 +349,12 @@ const UserPage = ({
                     setSelectedUser(user);
                     setOpen(true);
                   },
+                },
+                {
+                  label: "New one-time password",
+                  icon: <KeyRound className="mr-2 h-5 w-5" />,
+                  onClick: (user: any) =>
+                    issueOtpMutation.mutate({ userIds: [user.id] }),
                 },
                 {
                   label: "Impersonate User",
@@ -482,6 +510,58 @@ const UserPage = ({
                 "Reset Password"
               )}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={otpReveal !== null}
+        onOpenChange={(isOpen) => !isOpen && setOtpReveal(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {otpReveal && "password" in otpReveal
+                ? "One-time password"
+                : "No password made"}
+            </DialogTitle>
+            <DialogDescription>
+              {otpReveal && "password" in otpReveal
+                ? "Shown once and not stored. Copy it and give it to the student — they set their own on the first sign-in."
+                : otpReveal
+                  ? SKIP_REASON[otpReveal.reason]
+                  : null}
+            </DialogDescription>
+          </DialogHeader>
+          {otpReveal && "password" in otpReveal && (
+            <div className="bg-muted flex items-center justify-between gap-3 rounded-lg p-3">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">
+                  {otpReveal.name}
+                </div>
+                <div className="text-muted-foreground truncate text-xs">
+                  {otpReveal.username}
+                </div>
+              </div>
+              <code className="font-mono text-base">{otpReveal.password}</code>
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:gap-0">
+            {otpReveal && "password" in otpReveal && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard.writeText(otpReveal.password).then(
+                    () => toast.copied("password"),
+                    (error: unknown) =>
+                      toast.failed("copy the password", error),
+                  );
+                }}
+              >
+                Copy
+              </Button>
+            )}
+            <Button onClick={() => setOtpReveal(null)}>Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

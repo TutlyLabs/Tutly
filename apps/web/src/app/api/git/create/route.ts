@@ -4,6 +4,7 @@ import { ServiceUnavailableError } from "@tutly/api/lib/outbound";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { auth } from "@/server/auth";
+import { temporaryPasswordBlock } from "@/lib/auth/temporary-password-gate";
 import { giteaClient } from "@/lib/gitea";
 import { withRequestContext } from "@/lib/request-context";
 
@@ -20,6 +21,9 @@ async function handleGet(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const passwordBlock = temporaryPasswordBlock(session);
+    if (passwordBlock) return passwordBlock;
 
     const { searchParams } = new URL(req.url);
     const assignmentId = searchParams.get("assignmentId");
@@ -138,6 +142,9 @@ async function handlePost(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const passwordBlock = temporaryPasswordBlock(session);
+    if (passwordBlock) return passwordBlock;
 
     const body = await req.json();
     const { type, assignmentId } = body;
