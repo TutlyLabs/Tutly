@@ -6,6 +6,7 @@ import { classTitle } from "@tutly/utils/titles";
 import type { Found } from "../schemas/search";
 import { classNumbers } from "./class-numbers";
 import { PERSON } from "./home/own-course";
+import { openWorkOf } from "./open-work";
 import { seenBy } from "./seen-courses";
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role">;
@@ -31,6 +32,34 @@ const classesOf = (db: Db, courseIds: string[]) => db.$queryRaw<ClassRow[]>`
   select id, "courseId", title, coalesce("startTime", "createdAt") as "heldAt"
   from "Class" where "courseId" = any(${courseIds}::text[])
   order by "heldAt", id`;
+
+const WORK = {
+  id: true,
+  title: true,
+  courseId: true,
+  classId: true,
+  class: { select: { courseId: true } },
+} as const;
+
+type Numbers = ReadonlyMap<string, number | null>;
+type Titles = ReadonlyMap<string, string>;
+
+const foundClass = (row: ClassRow, numbers: Numbers, titleOf: Titles) => ({
+  ...row,
+  number: numbers.get(row.id) ?? null,
+  courseTitle: titleOf.get(row.courseId) ?? "",
+});
+
+const foundWork = (
+  item: Prisma.AttachmentGetPayload<{ select: typeof WORK }>,
+  numbers: Numbers,
+  titleOf: Titles,
+) => ({
+  id: item.id,
+  title: item.title,
+  classNumber: numbers.get(item.classId ?? "") ?? null,
+  courseTitle: titleOf.get(item.courseId ?? item.class?.courseId ?? "") ?? "",
+});
 
 /** Students for those who teach them, a mentor only for those who run it. */
 async function peopleOf(
@@ -81,6 +110,45 @@ async function peopleOf(
   }));
 }
 
+const TO_FIND_AGAIN = 3;
+
+/** Before anything is typed: the classes opened last, and what is still open. */
+export async function toFindAgain(
+  db: Db,
+  viewer: Viewer,
+  now = new Date(),
+): Promise<Pick<Found, "classes" | "assignments">> {
+  const courses = await coursesOf(db, viewer);
+  const courseIds = courses.map(({ id }) => id);
+  const titleOf = new Map(courses.map(({ id, title }) => [id, title]));
+  const [classes, opened, open] = await Promise.all([
+    classesOf(db, courseIds),
+    db.$queryRaw<{ id: string }[]>`
+      select k.id from "VideoProgress" p
+      join "Class" k on k."videoId" = p."videoId"
+      where p."userId" = ${viewer.id} and k."courseId" = any(${courseIds}::text[])
+      group by k.id order by max(p."updatedAt") desc, k.id
+      limit ${TO_FIND_AGAIN}`,
+    viewer.role === "STUDENT"
+      ? db.attachment.findMany({
+          where: openWorkOf(viewer.username, now),
+          select: WORK,
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          take: TO_FIND_AGAIN,
+        })
+      : [],
+  ]);
+  const numbers = classNumbers(classes);
+  const classOf = new Map(classes.map((row) => [row.id, row]));
+  return {
+    classes: opened.flatMap(({ id }) => {
+      const row = classOf.get(id);
+      return row ? [foundClass(row, numbers, titleOf)] : [];
+    }),
+    assignments: open.map((item) => foundWork(item, numbers, titleOf)),
+  };
+}
+
 /** What the viewer may open and what has this name or number. */
 export async function find(
   db: Db,
@@ -101,13 +169,7 @@ export async function find(
           { courseId: null, class: { courseId: { in: courseIds } } },
         ],
       },
-      select: {
-        id: true,
-        title: true,
-        courseId: true,
-        classId: true,
-        class: { select: { courseId: true } },
-      },
+      select: WORK,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: SHOWN,
     }),
@@ -118,10 +180,9 @@ export async function find(
   const has = (title: string) => title.toLowerCase().includes(words);
   const asked = /^(?:class|session)?\s*(\d+)$/.exec(words)?.[1];
   const numbers = classNumbers(classes);
-  const numberOf = (id: string | null) => numbers.get(id ?? "") ?? null;
   // Those with this number come before a "5" somewhere in a title.
   const isAsked = ({ id }: ClassRow) =>
-    asked !== undefined && numberOf(id) === Number(asked);
+    asked !== undefined && numbers.get(id) === Number(asked);
   return {
     courses: courses.filter(({ title }) => has(title)).slice(0, SHOWN),
     classes: classes
@@ -131,18 +192,8 @@ export async function find(
       .reverse()
       .sort((a, b) => Number(isAsked(b)) - Number(isAsked(a)))
       .slice(0, SHOWN)
-      .map((row) => ({
-        ...row,
-        number: numberOf(row.id),
-        courseTitle: titleOf.get(row.courseId) ?? "",
-      })),
-    assignments: assignments.map((item) => ({
-      id: item.id,
-      title: item.title,
-      classNumber: numberOf(item.classId),
-      courseTitle:
-        titleOf.get(item.courseId ?? item.class?.courseId ?? "") ?? "",
-    })),
+      .map((row) => foundClass(row, numbers, titleOf)),
+    assignments: assignments.map((item) => foundWork(item, numbers, titleOf)),
     people,
   };
 }
