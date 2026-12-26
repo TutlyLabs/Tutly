@@ -138,6 +138,37 @@ describe("marking", () => {
     expect(await statusFor(room.student)).toEqual({ kind: "waiting" });
   });
 
+  it("puts one mark in place of points in several categories", async () => {
+    const submissionId = await handIn("enrollment", 3, FAILED);
+    await db.point.createMany({
+      data: [
+        { submissionId, category: "OTHER", score: 9 },
+        { submissionId, category: "STYLING", score: 7 },
+        { submissionId, category: "RESPOSIVENESS", score: 6 },
+      ],
+    });
+    const points = () =>
+      db.point.findMany({
+        where: { submissionId },
+        select: { category: true, score: true },
+        orderBy: { category: "asc" },
+      });
+    const [item] = (await mentor.marking.queue({ assignmentId: work.id }))
+      .items;
+    expect(item).toMatchObject({ own: 22, isMarked: true });
+
+    await mentor.marking.save({ submissionId, words: "Clean code" });
+    expect(await points()).toHaveLength(4);
+
+    await mentor.marking.save({ submissionId, score: 8, words: "" });
+    const tests = { category: "TESTS", score: 4 };
+    expect(await points()).toEqual([{ category: "OTHER", score: 8 }, tests]);
+
+    await mentor.marking.save({ submissionId, score: null, words: "" });
+    expect(await points()).toEqual([tests]);
+    expect(await mentor.menu.staff()).toMatchObject({ toMark: 1 });
+  });
+
   it("counts nothing that has waited for more than a month", async () => {
     await handIn("enrollment", 45);
     expect(await mentor.marking.overview()).toMatchObject({

@@ -12,6 +12,7 @@
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-track: var(--track);
+  --color-bubble: var(--bubble);
   --color-soft: var(--soft);
   --color-line: var(--line);
   --color-nav: var(--nav);
@@ -77,6 +78,7 @@
   --panel: #f6f6f5;
   --raised: #ffffff;
   --track: #ececea;
+  --bubble: #e4e4e0;
   --soft: #f3f2f0;
   --line: #e9e9e7;
   --nav: #4b4f57;
@@ -218,6 +220,7 @@
   --panel: #181818;
   --raised: #242424;
   --track: #2e2e2e;
+  --bubble: #393939;
   --soft: #1e1e1e;
   --line: #282828;
   --nav: #b4b4b4;

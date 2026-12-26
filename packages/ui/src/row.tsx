@@ -20,6 +20,7 @@ export function Row({
   lead,
   title,
   facts,
+  below,
   className,
   children,
 }: {
@@ -28,6 +29,8 @@ export function Row({
   title: React.ReactNode;
   /** A list, set apart by dots, or a sentence, which may take two lines. */
   facts?: React.ReactNode;
+  /** One more line, such as what has no room at the side of a phone. */
+  below?: React.ReactNode;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -38,7 +41,7 @@ export function Row({
     >
       {lead}
       <div className="min-w-0 flex-1">
-        <p className="text-item truncate">{title}</p>
+        <p className="text-item max-md:line-clamp-2 md:truncate">{title}</p>
         {typeof facts === "string" ? (
           <p className="text-muted-foreground text-small line-clamp-2">
             {facts}
@@ -48,6 +51,7 @@ export function Row({
             <Parts className="text-muted-foreground text-small">{facts}</Parts>
           )
         )}
+        {below}
       </div>
       {children}
     </li>
