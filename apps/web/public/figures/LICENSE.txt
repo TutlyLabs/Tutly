@@ -54,5 +54,5 @@ a skill.
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
 
-The pictures in badges/ come from 3dicons (https://github.com/realvjy/3dicons),
-CC0 1.0. They were resized.
+The pictures in badges/ and certificate-medal.webp come from 3dicons
+(https://github.com/realvjy/3dicons), CC0 1.0. They were resized or converted.
