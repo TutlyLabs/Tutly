@@ -37,8 +37,14 @@ const PAGE_ROWS = 25;
 const TABS: Record<FileType, string> = {
   OTHER: "Uploaded here",
   NOTES: "In notes",
-  ATTACHMENT: "In chats",
+  ATTACHMENT: "Attachments",
   AVATAR: "Profile pictures",
+};
+const PLACES: Record<FileType, string> = {
+  OTHER: "Uploaded here",
+  NOTES: "In a note",
+  ATTACHMENT: "Attachment",
+  AVATAR: "Profile picture",
 };
 const ICONS: Record<FileKind, typeof FileIcon> = {
   image: ImageIcon,
@@ -247,7 +253,7 @@ function FileRow({
         </button>
       }
       facts={[
-        ...(showsPlace ? [TABS[fileType]] : []),
+        ...(showsPlace ? [PLACES[fileType]] : []),
         `Added ${onDay(createdAt)}`,
       ]}
     >

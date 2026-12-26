@@ -8,6 +8,7 @@ import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref } from "@/components/learn/ClassRow";
 import { useHeading } from "@/components/shell/heading";
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
+import { plural } from "@/lib/plural";
 import { capital, dayName, timeOfDay } from "@/lib/when";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -107,7 +108,7 @@ export function UploadedVideos() {
           )}
         </div>
         <aside className="max-lg:mt-7">
-          <Panel title="Uploaded videos">
+          <Panel title={plural(counts.READY + counts.FAILED + inWork, "video")}>
             <Facts
               items={[
                 { name: "Ready", value: counts.READY },
@@ -213,7 +214,7 @@ function OpenRow({ video, onAgain }: { video: Video; onAgain: () => void }) {
       ]}
     >
       {hasFailed || isStuck ? (
-        <div className="relative flex shrink-0 gap-2">
+        <div className="relative flex shrink-0 gap-2 max-sm:w-full max-sm:pl-13">
           <Button
             variant="secondary"
             size="sm"
@@ -232,7 +233,7 @@ function OpenRow({ video, onAgain }: { video: Video; onAgain: () => void }) {
           )}
         </div>
       ) : (
-        <div role="status" className="w-44 shrink-0 max-sm:w-full">
+        <div role="status" className="w-44 shrink-0 max-sm:w-full max-sm:pl-13">
           <p className="text-muted-foreground mb-1.5 text-[0.84375rem]">
             {status === "UPLOADING"
               ? "Uploading"

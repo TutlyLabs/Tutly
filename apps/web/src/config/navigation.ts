@@ -172,7 +172,7 @@ const STAFF_NAV: GatedGroup[] = [
         all: [{ leaderboard: ["read"] }, { submission: ["list"] }],
       }),
       // Mentors can list videos, but this page exists to re-render them.
-      link("Video runs", "/tutor/video-runs", Film, {
+      link("Uploaded videos", "/tutor/video-runs", Film, {
         all: [{ video: ["retry"] }],
       }),
     ],
