@@ -20,7 +20,7 @@ export function countMarks(
   exerciseOf: (exerciseId: string) => ExerciseMark,
   now: Date,
 ): SittingMarks {
-  let isWaiting = false;
+  let isWaiting = false as boolean;
   const points = drawn.map((item, index): Mark => {
     const number = String(index + 1);
     const given = byHand[number];
