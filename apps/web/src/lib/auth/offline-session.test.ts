@@ -15,7 +15,8 @@ const state = (
   error: SessionState["error"] = null,
 ) => ({ data, error, isPending: false });
 
-const NO_CONNECTION: SessionState["error"] = new TypeError("Failed to fetch");
+/** The auth client gives a failed request the status 500. */
+const NO_CONNECTION: SessionState["error"] = { status: 500 };
 const offline = (now = NOW) => recallSession(state(null, NO_CONNECTION), now);
 
 beforeEach(() => {
