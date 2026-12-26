@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "4.14.3",
+  "version": "4.15.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -122,10 +122,9 @@
     "@uiw/react-markdown-preview": "^5.2.1",
     "@vidstack/react": "^1.15.7",
     "adm-zip": "^0.6.1",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "better-auth": "1.7.29",
     "browser-image-compression": "^2.0.2",
-    "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

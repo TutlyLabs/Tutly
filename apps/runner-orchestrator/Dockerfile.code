@@ -1,0 +1,53 @@
+# One small image for each language, all with the same first process.
+#   docker build --target python -t tutly-code-python -f apps/runner-orchestrator/Dockerfile.code .
+FROM alpine:3.25 AS box
+RUN apk add --no-cache gcc musl-dev linux-headers
+COPY apps/runner-orchestrator/runtime/code/box.c /
+RUN gcc -O2 -Wall -Wextra -Werror -static -o /box /box.c
+
+FROM alpine:3.25 AS base
+RUN addgroup -g 61000 runner && adduser -D -H -u 61000 -G runner runner \
+  && addgroup -g 61001 builder && adduser -D -H -u 61001 -G builder builder \
+  && mkdir /work /box && chown builder:builder /work && chown runner:runner /box
+COPY --from=box /box /usr/local/bin/box
+ENTRYPOINT ["/usr/local/bin/box"]
+
+FROM base AS c
+# The two headers that take longest to read are read once, here. They are only
+# used by programs that include them, see src/code/toolchains.ts.
+RUN apk add --no-cache g++ && mkdir /opt/headers && cd /opt/headers \
+  && echo '#include <iostream>' > iostream.h \
+  && echo '#include <bits/stdc++.h>' > all.h \
+  && for header in iostream all; do \
+    g++ -O2 -std=gnu++17 -Wall -x c++-header $header.h -o $header.h.gch || exit 1; \
+  done
+
+FROM base AS python
+RUN apk add --no-cache python3 python3-pyc
+COPY apps/runner-orchestrator/runtime/code/check.py /opt/
+
+# Only the compiler and the basic library, a third of the whole kit.
+FROM alpine:3.25 AS java-kit
+RUN apk add --no-cache binutils openjdk25-jdk openjdk25-jmods
+RUN jlink --add-modules java.base,java.logging,java.sql,jdk.compiler \
+  --strip-debug --no-man-pages --no-header-files --output /java
+
+FROM base AS java
+COPY --from=java-kit /java /opt/java
+ENV PATH=/opt/java/bin:$PATH
+# What the compiler loads and learns in a usual program is kept, so that it
+# starts three times as fast.
+COPY apps/runner-orchestrator/runtime/code/Usual.java /opt/
+RUN cd /tmp && javac -J-XX:+UseSerialGC -J-XX:TieredStopAtLevel=1 \
+  -J-XX:AOTCacheOutput=/opt/javac.aot -d /tmp/out /opt/Usual.java \
+  && rm -r /tmp/out
+
+FROM base AS node
+RUN apk add --no-cache nodejs
+COPY apps/runner-orchestrator/runtime/code/check.mjs \
+  apps/runner-orchestrator/runtime/code/query.mjs /opt/
+COPY packages/utils/src/code-sql/index.ts /tmp/code-sql.ts
+# Without its types, so that Node does not take them out for every test.
+RUN node --no-warnings -e 'const fs = require("node:fs"); \
+  const text = fs.readFileSync("/tmp/code-sql.ts", "utf8"); \
+  fs.writeFileSync("/opt/code-sql.mjs", require("node:module").stripTypeScriptTypes(text))'

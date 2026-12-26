@@ -1,3 +1,4 @@
+import type { TraceCarrier } from "@tutly/telemetry/job";
 import {
   getRequestContext,
   resolveRequestId,
@@ -7,14 +8,13 @@ import {
   captureTrace,
   observeQueue,
   withJobTelemetry,
-  type TraceCarrier,
 } from "@tutly/telemetry/job";
 
+import { ensureRunnerImage, exitForRestart } from "./containers.js";
 import { env } from "./env.js";
 import { processJob } from "./job.js";
 import { logger } from "./logger.js";
 import { requeueOrFail } from "./recovery.js";
-import { ensureRunnerImage, exitForRestart } from "./workdir.js";
 
 type Job = {
   testRunId: string;

@@ -1,15 +1,14 @@
-import { runBrowser } from "./browser-runner.js";
+import { containerNameOf, runBrowser } from "./browser-runner.js";
 import { claimRun, postResults } from "./callback.js";
 import { logger } from "./logger.js";
+import { projectsOf } from "./projects.js";
 import { requeueOrFail } from "./recovery.js";
-import { assembleWorkspace, cleanupWorkspace } from "./sandbox.js";
 
 /** Resolves to a reason when the run could not be graded. */
 export async function processJob(
   testRunId: string,
 ): Promise<string | undefined> {
   const log = logger.child({ testRunId });
-  let cwd: string | undefined;
 
   try {
     const claim = await claimRun(testRunId);
@@ -19,17 +18,11 @@ export async function processJob(
     }
     const { run } = claim;
 
-    log.info("claimed; assembling workspace");
-    const workspace = await assembleWorkspace({
-      testRunId,
-      submissionData: run.submission.data,
-      sandboxTemplate: run.assignment.sandboxTemplate,
-      hiddenTestFiles: run.assignment.hiddenTestFiles,
-    });
-    cwd = workspace.cwd;
-
-    log.info("running tests");
-    const outcome = await runBrowser(workspace.cwd);
+    log.info("claimed; running tests");
+    const outcome = await runBrowser(
+      projectsOf(run),
+      containerNameOf(testRunId),
+    );
 
     if (outcome.kind === "spawn-failed") {
       log.error({ error: outcome.error }, "spawn failed");
@@ -90,9 +83,5 @@ export async function processJob(
       errorMessage: err instanceof Error ? err.message : String(err),
     }).catch(() => undefined);
     return "error";
-  } finally {
-    if (cwd) {
-      await cleanupWorkspace(cwd);
-    }
   }
 }

@@ -1,5 +1,17 @@
 # web
 
+## 4.15.0
+
+### Minor Changes
+
+- [#393](https://github.com/TutlyLabs/Tutly/pull/393) [`fc3c6fe`](https://github.com/TutlyLabs/Tutly/commit/fc3c6fe6dc8ce6489a229369005a998d55b5ac94) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Hidden tests run on their own now, after the visible ones and without a network. Only assignments with hidden tests take longer for it. The runner no longer needs a folder on the server: `WORK_DIR` and `WORK_DIR_HOST` can go. Update the orchestrator and the browser image together.
+
+### Patch Changes
+
+- [#508](https://github.com/TutlyLabs/Tutly/pull/508) [`5c0d3a2`](https://github.com/TutlyLabs/Tutly/commit/5c0d3a20507a48900b035a4b09f51f53fdf1a207) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Newer versions of packages that Tutly is built with.
+
+- [#476](https://github.com/TutlyLabs/Tutly/pull/476) [`fe97e17`](https://github.com/TutlyLabs/Tutly/commit/fe97e178060b9d6385ee6717912e9feece624155) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Files can be removed for good 90 days after their owner deleted them, unless a note, a message or anything else still uses them. Off until `REMOVE_DELETED_FILES` is set.
+
 ## 4.14.3
 
 ### Patch Changes

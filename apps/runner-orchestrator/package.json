@@ -1,6 +1,6 @@
 {
   "name": "runner-orchestrator",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
@@ -9,6 +9,7 @@
     "dev": "tsx watch --env-file=.env src/index.ts | pino-pretty",
     "start": "node --import tsx --env-file=.env src/index.ts",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
+    "test:code": "sh runtime/code/test.sh",
     "test:runtime": "sh runtime/browser/test.sh",
     "typecheck": "tsc --noEmit"
   },
@@ -17,6 +18,7 @@
     "@tutly/db": "workspace:*",
     "@tutly/logger": "workspace:*",
     "@tutly/telemetry": "workspace:*",
+    "@tutly/utils": "workspace:*",
     "express": "^5.3.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
