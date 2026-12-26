@@ -30,8 +30,9 @@ export function useHandIn(exerciseId: string) {
     { attemptId: attemptId ?? "" },
     {
       enabled: attemptId !== null,
-      refetchInterval: (query) =>
-        isOpen(query.state.data?.state) ? ASK_MS : false,
+      // Also after a look that failed, otherwise the page would wait forever.
+      refetchInterval: ({ state: { data } }) =>
+        !data || isOpen(data.state) ? ASK_MS : false,
     },
   );
 
