@@ -8,6 +8,7 @@
     "build": "tsc",
     "dev": "tsx watch --env-file=.env src/index.ts | pino-pretty",
     "start": "node --import tsx --env-file=.env dist/index.js",
+    "measure": "node --import tsx dist/measure.js",
     "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
     "typecheck": "tsc --noEmit"
   },

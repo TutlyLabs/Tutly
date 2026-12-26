@@ -1,161 +1,167 @@
 import { spawn } from "node:child_process";
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { constants, setPriority } from "node:os";
 import path from "node:path";
-
 import ffmpeg from "fluent-ffmpeg";
 
-import { env } from "./env.js";
+import type { Plan, Source } from "./plan.js";
 import { logger } from "./logger.js";
 
-if (env.FFMPEG_PATH) ffmpeg.setFfmpegPath(env.FFMPEG_PATH);
-if (env.FFPROBE_PATH) ffmpeg.setFfprobePath(env.FFPROBE_PATH);
+const { FFMPEG_PATH, FFPROBE_PATH } = process.env;
+if (FFPROBE_PATH) ffmpeg.setFfprobePath(FFPROBE_PATH);
 
-export interface Rendition {
-  name: "480p" | "720p" | "1080p";
-  width: number;
-  height: number;
-  videoBitrate: string; // e.g. "800k"
-  audioBitrate: string;
-  bandwidth: number; // for master playlist
+/** Everything else on the server goes first. */
+const THREADS = process.env.ENCODE_THREADS ?? "1";
+const SEGMENT_SEC = 6;
+const LAST_WORDS = 600;
+/** What ffmpeg calls KiB are bytes on a Mac. */
+const TO_MB = process.platform === "darwin" ? 1024 ** 2 : 1024;
+
+export async function probeSource(filePath: string): Promise<Source> {
+  const data = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
+    ffmpeg.ffprobe(filePath, (error: unknown, found) => {
+      if (error) reject(error instanceof Error ? error : new Error("ffprobe"));
+      else resolve(found);
+    });
+  });
+  const { duration } = data.format;
+  // A cover picture in the file is a "video" as well.
+  const video = data.streams.find(
+    ({ codec_type, disposition }) =>
+      codec_type === "video" && !disposition?.attached_pic,
+  );
+  const audio = data.streams.find(({ codec_type }) => codec_type === "audio");
+  if (!duration || !video?.width || !video.height || !video.codec_name)
+    throw new Error("There is no video in this file");
+
+  const tags = video.tags as { rotate?: string } | undefined;
+  const rotation = Number(video.rotation ?? tags?.rotate ?? 0) || 0;
+  const isTurned = Math.abs(rotation) % 180 === 90;
+  const [width, height] = isTurned
+    ? [video.height, video.width]
+    : [video.width, video.height];
+  const order = video.field_order;
+  return {
+    duration: Math.round(duration),
+    size: data.format.size ?? 0,
+    width,
+    height,
+    videoCodec: video.codec_name,
+    profile: video.profile === undefined ? null : String(video.profile),
+    pixelFormat: video.pix_fmt ?? null,
+    rotation,
+    isInterlaced: /^(tt|bb|tb|bt)$/.test(order ?? ""),
+    audioCodec: audio?.codec_name ?? null,
+  };
 }
 
-export const RENDITIONS: Rendition[] = [
-  {
-    name: "480p",
-    width: 854,
-    height: 480,
-    videoBitrate: "800k",
-    audioBitrate: "96k",
-    bandwidth: 900_000,
-  },
-  {
-    name: "720p",
-    width: 1280,
-    height: 720,
-    videoBitrate: "2000k",
-    audioBitrate: "128k",
-    bandwidth: 2_200_000,
-  },
-  {
-    name: "1080p",
-    width: 1920,
-    height: 1080,
-    videoBitrate: "4000k",
-    audioBitrate: "192k",
-    bandwidth: 4_300_000,
-  },
-];
-
-export interface ProbeResult {
-  duration: number;
-  width: number | null;
-  height: number | null;
+export interface Cost {
+  cpuSec: number;
+  memoryMb: number;
 }
 
-export async function probeSource(filePath: string): Promise<ProbeResult> {
+function run(
+  args: string[],
+  onSecond?: (_second: number) => void,
+): Promise<Cost> {
   return new Promise((resolve, reject) => {
-    ffmpeg.ffprobe(filePath, (err, data) => {
-      if (err) return reject(err);
-      const dur = data?.format?.duration;
-      if (!dur) return reject(new Error("Could not probe duration"));
-      const videoStream = data.streams?.find((s) => s.codec_type === "video");
+    const child = spawn(
+      FFMPEG_PATH ?? "ffmpeg",
+      ["-nostdin", "-hide_banner", "-benchmark", "-y", ...args],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    try {
+      if (child.pid) setPriority(child.pid, constants.priority.PRIORITY_LOW);
+    } catch {
+      // It only runs a little less politely.
+    }
+
+    let line = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      line += chunk.toString();
+      const lines = line.split("\n");
+      line = lines.pop() ?? "";
+      for (const one of lines) {
+        const micros = /^out_time_us=(\d+)/.exec(one)?.[1];
+        if (micros) onSecond?.(Number(micros) / 1e6);
+      }
+    });
+    let said = "";
+    child.stderr.on("data", (chunk: Buffer) => {
+      said = (said + chunk.toString()).slice(-4 * LAST_WORDS);
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code !== 0) {
+        reject(
+          new Error(`ffmpeg ended with ${code}: ${said.slice(-LAST_WORDS)}`),
+        );
+        return;
+      }
+      const seconds = (name: string) =>
+        Number(new RegExp(`${name}=([\\d.]+)s`).exec(said)?.[1] ?? 0);
       resolve({
-        duration: Math.round(dur),
-        width: videoStream?.width ?? null,
-        height: videoStream?.height ?? null,
+        cpuSec: seconds("utime") + seconds("stime"),
+        memoryMb: Number(/maxrss=(\d+)KiB/.exec(said)?.[1] ?? 0) / TO_MB,
       });
     });
   });
 }
 
-export async function probeDuration(filePath: string): Promise<number> {
-  const r = await probeSource(filePath);
-  return r.duration;
-}
+const VIDEO_ARGS = {
+  COPY: () => ["-c:v", "copy"],
+  ENCODE: ({ width, height }: Plan) => [
+    ...["-vf", `scale=${width}:${height},setsar=1`],
+    ...["-fpsmax", "30"],
+    ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "23"],
+    ...["-maxrate", "2000k", "-bufsize", "4000k"],
+    ...["-profile:v", "main", "-pix_fmt", "yuv420p"],
+    // Every part can begin with a whole picture.
+    ...["-force_key_frames", `expr:gte(t,n_forced*${SEGMENT_SEC})`],
+    ...["-sc_threshold", "0", "-threads", THREADS, "-filter_threads", "1"],
+  ],
+};
 
-/**
- * Transcode a single rendition to HLS.
- * Outputs: <outDir>/<name>/index.m3u8 + segNNN.ts
- *
- * onProgress receives a 0–1 fraction representing how far through this
- * rendition's input we are, derived from ffmpeg's `out_time_us` divided
- * by the total `durationSeconds` we already probed.
- */
-export async function transcodeRendition(
-  inputPath: string,
-  outDir: string,
-  r: Rendition,
-  durationSeconds: number,
+const AUDIO_ARGS = {
+  COPY: ["-c:a", "copy"],
+  ENCODE: ["-c:a", "aac", "-b:a", "96k", "-ac", "2"],
+  NONE: ["-an"],
+};
+
+/** Writes `index.m3u8` and its parts into `outDir`. */
+export async function toHls(
+  {
+    input,
+    outDir,
+    plan,
+    duration,
+  }: {
+    input: string;
+    outDir: string;
+    plan: Plan;
+    duration: number;
+  },
   onProgress?: (_fraction: number) => void,
-): Promise<void> {
-  const renditionDir = path.join(outDir, r.name);
-  await mkdir(renditionDir, { recursive: true });
-
-  return new Promise((resolve, reject) => {
-    const args = [
-      "-nostdin",
-      "-i", inputPath,
-      "-vf", `scale=w=${r.width}:h=${r.height}:force_original_aspect_ratio=decrease,pad=${r.width}:${r.height}:(ow-iw)/2:(oh-ih)/2`,
-      "-c:v", "libx264",
-      "-preset", "veryfast",
-      "-profile:v", "main",
-      "-level", "4.0",
-      "-pix_fmt", "yuv420p",
-      "-b:v", r.videoBitrate,
-      "-maxrate", r.videoBitrate,
-      "-bufsize", `${parseInt(r.videoBitrate) * 2}k`,
-      "-g", "48",
-      "-keyint_min", "48",
-      "-sc_threshold", "0",
-      "-c:a", "aac",
-      "-b:a", r.audioBitrate,
-      "-ac", "2",
-      "-hls_time", "6",
-      "-hls_playlist_type", "vod",
-      "-hls_segment_filename", path.join(renditionDir, "seg%03d.ts"),
-      "-f", "hls",
-      "-progress", "pipe:1",
-      "-nostats",
-      "-y",
-      path.join(renditionDir, "index.m3u8"),
-    ];
-
-    const cmd = env.FFMPEG_PATH ?? "ffmpeg";
-    logger.info({ rendition: r.name }, "starting ffmpeg");
-    const proc = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
-
-    let stdoutBuf = "";
-    proc.stdout.on("data", (chunk: Buffer) => {
-      stdoutBuf += chunk.toString();
-      let nl: number;
-      while ((nl = stdoutBuf.indexOf("\n")) !== -1) {
-        const line = stdoutBuf.slice(0, nl).trim();
-        stdoutBuf = stdoutBuf.slice(nl + 1);
-        if (line.startsWith("out_time_us=") && onProgress) {
-          const us = Number(line.slice("out_time_us=".length));
-          if (Number.isFinite(us) && durationSeconds > 0) {
-            const frac = Math.max(0, Math.min(1, us / 1_000_000 / durationSeconds));
-            onProgress(frac);
-          }
-        }
-      }
-    });
-    proc.stderr.on("data", (chunk: Buffer) => {
-      const s = chunk.toString();
-      if (s.includes("Error") || s.includes("error")) {
-        logger.warn({ rendition: r.name, line: s.trim() }, "ffmpeg stderr");
-      }
-    });
-    proc.on("error", reject);
-    proc.on("close", (code) => {
-      if (code === 0) {
-        onProgress?.(1);
-        resolve();
-      } else {
-        reject(new Error(`ffmpeg ${r.name} exited with code ${code}`));
-      }
-    });
-  });
+): Promise<Cost> {
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  return run(
+    [
+      // Reading the old picture takes a processor as well.
+      ...(plan.video === "ENCODE" ? ["-threads", THREADS] : []),
+      ...["-i", input, "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn"],
+      ...VIDEO_ARGS[plan.video](plan),
+      ...AUDIO_ARGS[plan.audio],
+      ...["-f", "hls", "-hls_time", String(SEGMENT_SEC)],
+      ...["-hls_playlist_type", "vod", "-hls_flags", "independent_segments"],
+      ...["-hls_segment_filename", path.join(outDir, "seg%05d.ts")],
+      ...["-progress", "pipe:1", "-nostats"],
+      path.join(outDir, "index.m3u8"),
+    ],
+    (second) => {
+      if (duration > 0) onProgress?.(Math.min(1, second / duration));
+    },
+  );
 }
 
 export async function generateThumbnail(
@@ -163,37 +169,35 @@ export async function generateThumbnail(
   outPath: string,
   atSeconds = 5,
 ): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const cmd = env.FFMPEG_PATH ?? "ffmpeg";
-    const proc = spawn(cmd, [
-      "-ss", String(atSeconds),
-      "-i", inputPath,
-      "-frames:v", "1",
-      "-vf", "scale=1280:-2",
-      "-q:v", "3",
-      "-y",
-      outPath,
-    ]);
-    proc.on("error", reject);
-    proc.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`thumbnail ffmpeg exited with code ${code}`));
-    });
-  });
+  await run([
+    ...["-ss", String(atSeconds), "-i", inputPath, "-frames:v", "1"],
+    ...["-vf", "scale='min(1280,iw)':-2", "-q:v", "3", outPath],
+  ]);
 }
 
-export function masterPlaylist(renditions: Rendition[] = RENDITIONS): string {
-  const lines: string[] = ["#EXTM3U", "#EXT-X-VERSION:3"];
-  for (const r of renditions) {
-    lines.push(
-      `#EXT-X-STREAM-INF:BANDWIDTH=${r.bandwidth},RESOLUTION=${r.width}x${r.height},NAME="${r.name}"`,
-    );
-    lines.push(`${r.name}/index.m3u8`);
-  }
-  return lines.join("\n") + "\n";
+export interface Parts {
+  /** The playlist too. */
+  files: string[];
+  size: number;
+  /** Seconds. A cut is only possible where a whole picture begins. */
+  longest: number;
 }
 
-export async function listSegments(renditionDir: string): Promise<string[]> {
-  const entries = await readdir(renditionDir);
-  return entries.filter((e) => e.endsWith(".ts") || e.endsWith(".m3u8"));
+export async function readParts(outDir: string): Promise<Parts> {
+  const files = (await readdir(outDir)).filter((file) =>
+    /\.(ts|m3u8)$/.test(file),
+  );
+  const sizes = await Promise.all(
+    files.map(async (file) => (await stat(path.join(outDir, file))).size),
+  );
+  const playlist = await readFile(path.join(outDir, "index.m3u8"), "utf8");
+  const lengths = [...playlist.matchAll(/^#EXTINF:([\d.]+)/gm)].map(
+    ([, length]) => Number(length),
+  );
+  if (lengths.length === 0) logger.warn({ outDir }, "playlist without parts");
+  return {
+    files,
+    size: sizes.reduce((sum, size) => sum + size, 0),
+    longest: Math.max(0, ...lengths),
+  };
 }
