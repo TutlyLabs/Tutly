@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import type { Language } from "@tutly/utils/code-run";
 import { Button } from "@tutly/ui/button";
 import { celebrate } from "@tutly/ui/celebrate";
 import { TabRow } from "@tutly/ui/tab-row";

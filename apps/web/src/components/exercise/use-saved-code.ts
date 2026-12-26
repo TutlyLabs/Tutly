@@ -135,7 +135,8 @@ export function useSavedCode(
       change({ language: next, codes: latest.current.codes });
     },
     reset: () => {
-      const { [language]: _, ...others } = latest.current.codes;
+      const others = { ...latest.current.codes };
+      delete others[language];
       change({ language, codes: others });
     },
     /** Before handing in, so nothing newer is on the way. */
