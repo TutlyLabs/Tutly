@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import {
   Download,
   ExternalLink,
@@ -12,8 +11,10 @@ import {
 } from "lucide-react";
 
 import ContentPreview from "@/components/ContentPreview";
+import { RunProject } from "@/components/portfolio/RunProject";
 import { useCan } from "@/lib/permissions/client";
 import { api, type RouterOutputs } from "@/trpc/react";
+import type { SandpackTemplate } from "@tutly/api/lib/template-policy";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Skeleton } from "@tutly/ui/skeleton";
@@ -23,11 +24,8 @@ import { cn } from "@tutly/utils";
 
 import { CodeText } from "../CodeText";
 import { filesOf, type CodeFile } from "../code";
+import { projectFrom } from "./project";
 import { webPageOf } from "./web-page";
-
-const ProjectPreview = dynamic(() => import("./ProjectPreview"), {
-  loading: () => <Skeleton className="size-full rounded-xl" />,
-});
 
 type Queue = RouterOutputs["marking"]["queue"];
 export type QueueItem = Queue["items"][number];
@@ -213,6 +211,16 @@ function Files({
     () => (isWebPage(work.mode) ? webPageOf(stored) : null),
     [stored, work.mode],
   );
+  const template: unknown = (
+    data?.assignment as { sandboxTemplate?: unknown } | null | undefined
+  )?.sandboxTemplate;
+  const project = useMemo(
+    () =>
+      typeof template === "object" && template !== null
+        ? projectFrom(template as SandpackTemplate)
+        : null,
+    [template],
+  );
   if (isError) return <LoadError onRetry={() => void refetch()} />;
   if (!data) return <Skeleton className="size-full rounded-xl" />;
   if (view === "code") return <Code files={files} />;
@@ -222,9 +230,7 @@ function Files({
         {{ srcDoc: page }}
       </Frame>
     );
-  const template = (data.assignment as { sandboxTemplate?: unknown } | null)
-    ?.sandboxTemplate;
-  if (hasFiles(work) && typeof template === "object" && template !== null)
+  if (hasFiles(work) && project)
     return (
       <div
         className={cn(
@@ -232,7 +238,11 @@ function Files({
           isPhone && "w-97.5 max-w-full",
         )}
       >
-        <ProjectPreview template={template} />
+        <RunProject
+          project={project}
+          title={`the work of ${item.person.name}`}
+          withDialogs
+        />
       </div>
     );
   return <NoPage work={work} item={item} submission={data.submission} />;

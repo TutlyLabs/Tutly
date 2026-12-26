@@ -486,7 +486,7 @@ function Summary({
       const place = into.length > 1 ? label.toLowerCase() : label;
       toast.done(
         `${count === 1 ? "1 assignment is" : `${count} assignments are`} in ${place} now`,
-        { detail: "Students see them", undo },
+        { detail: count === 1 ? "Students see it" : "Students see them", undo },
       );
       reload();
       router.push(`${ALL_WORK}?course=${into[0]!.id}`);

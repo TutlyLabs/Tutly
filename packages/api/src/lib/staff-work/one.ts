@@ -79,7 +79,7 @@ const lastResults = (viewer: Viewer, courseId: string, workId: string) =>
     ) as r(title text, file text, visibility text, passed boolean, error text)
     where r.title is not null`;
 
-const lastPart = (title: string) => title.split(" > ").at(-1)!.trim();
+const lastPart = (title: string) => title.split(" > ").pop()!.trim();
 
 async function testsOf(
   db: Db,

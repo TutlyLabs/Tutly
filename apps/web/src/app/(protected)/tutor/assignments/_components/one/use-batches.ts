@@ -4,9 +4,11 @@ import { api } from "@/trpc/react";
 import { batchRows } from "../list/batch-rows";
 
 /** The same assignment in every batch of the course, this one included. */
-export function useBatches(workId: string, courseId: string) {
-  const { data } = api.staffWork.overview.useQuery();
-  if (!data) return [];
+export function useBatches(workId: string | undefined, courseId: string) {
+  const { data } = api.staffWork.overview.useQuery(undefined, {
+    enabled: workId !== undefined,
+  });
+  if (!data || !workId) return [];
   const running = data.courses.filter(({ isOver }) => !isOver);
   const courses =
     groupCourses(running).find((group) =>

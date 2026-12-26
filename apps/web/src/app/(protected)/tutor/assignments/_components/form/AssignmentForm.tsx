@@ -32,7 +32,9 @@ import { toast } from "@tutly/ui/toast";
 import { classTitle } from "@tutly/utils/titles";
 
 import type { StaffWorkPage } from "../one/StaffAssignment";
+import { useBatches } from "../one/use-batches";
 import { DeleteAssignment } from "./DeleteAssignment";
+import { changeFor } from "./other-batch";
 import { kindOf, namesIn, templateOf, type StarterFile } from "./starter";
 import { StarterFiles } from "./StarterFiles";
 
@@ -118,6 +120,10 @@ export function AssignmentForm({
         )?.courses ?? []
       ).filter((item) => item.id !== course.id);
   const together = others.filter((item) => !notIn.has(item.id));
+  const inBatches = useBatches(existing?.id, course.id).filter(
+    (item) => item.id !== existing?.id,
+  );
+  const toggles = existing ? inBatches : others;
 
   const create = api.attachments.createAttachment.useMutation();
   const update = api.attachments.updateAttachment.useMutation();
@@ -138,6 +144,21 @@ export function AssignmentForm({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [isTouched]);
+
+  const edited = { title: name, link: link.trim(), due, attempts, mode, text };
+  const changeOthers = async (before: StaffWorkPage) => {
+    for (const { id: assignmentId } of inBatches) {
+      if (notIn.has(assignmentId)) continue;
+      const other = await utils.client.staffWork.one.query({ assignmentId });
+      await update.mutateAsync({
+        ...changeFor(other, before, edited),
+        id: other.id,
+        attachmentType: "ASSIGNMENT",
+        courseId: other.course.id,
+        classId: other.class?.id,
+      });
+    }
+  };
 
   const copyIntoOthers = async (assignmentId: string) => {
     const into = together.map((item) => item.id);
@@ -184,6 +205,8 @@ export function AssignmentForm({
     try {
       if (existing) {
         await update.mutateAsync({ ...shared, id: existing.id });
+        doing = `change it in ${inBatches.map(({ label }) => label).join(", ")}`;
+        await changeOthers(existing);
         toast.saved("assignment");
         refresh();
         router.push(pageOf(existing.id));
@@ -401,7 +424,7 @@ export function AssignmentForm({
           )}
         </Panel>
         <Panel className="lg:sticky lg:top-0">
-          {others.map(({ id: other, label }) => (
+          {toggles.map(({ id: other, label }) => (
             <div
               key={other}
               className="flex min-h-11 items-center justify-between gap-3"
@@ -410,7 +433,7 @@ export function AssignmentForm({
                 htmlFor={`${id}-${other}`}
                 className="flex-1 cursor-pointer py-2 text-[0.90625rem] font-semibold"
               >
-                Also for {label}
+                {existing ? "Also in" : "Also for"} {label}
               </label>
               <Switch
                 id={`${id}-${other}`}

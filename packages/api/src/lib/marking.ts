@@ -357,7 +357,8 @@ export async function markingQueue(
       details: work.details?.trim() ? work.details : null,
       detailsJson: work.detailsJson,
       mode: work.submissionMode,
-      hasProject: withProject > 0,
+      // Projects are in the file storage. The column is from before that.
+      hasProject: work.submissionMode === "SANDBOX" || withProject > 0,
     },
     items: rows.map((row) => ({
       id: row.id,

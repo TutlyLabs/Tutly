@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ClipboardList, ExternalLink, Pencil } from "lucide-react";
 
 import ContentPreview from "@/components/ContentPreview";
@@ -64,7 +64,6 @@ export default function StaffAssignment({
 }
 
 function Loaded({ work }: { work: StaffWorkPage }) {
-  const router = useRouter();
   const wanted = useSearchParams().get("tab");
   const canEdit = useCan("assignment", "update");
   const batches = useBatches(work.id, work.course.id);
@@ -82,8 +81,9 @@ function Loaded({ work }: { work: StaffWorkPage }) {
     { name: "task" as const, label: "Task" },
   ];
   const tab = tabs.find(({ name }) => name === wanted)?.name ?? "results";
+  // Changes the address without asking the server for the page again.
   const open = (id: string, name: Tab) =>
-    router.replace(pageHref(id, name), { scroll: false });
+    window.history.replaceState(null, "", pageHref(id, name));
 
   return (
     <div className={PAGE}>
