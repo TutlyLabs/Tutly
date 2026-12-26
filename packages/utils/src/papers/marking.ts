@@ -89,7 +89,8 @@ export function shareRight(
       );
       const hits = right.filter((id) => chosen.has(id)).length;
       const misses = chosen.size - hits;
-      if (question.kind === "SINGLE_CHOICE" || severalRight === "all")
+      if (question.kind === "SINGLE_CHOICE") return hits > 0 ? 1 : 0;
+      if (severalRight === "all")
         return hits === right.length && misses === 0 ? 1 : 0;
       return Math.max(0, (hits - misses) / right.length);
     }

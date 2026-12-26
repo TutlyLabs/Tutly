@@ -37,6 +37,7 @@ import { papersRouter } from "./routers/papers";
 import { pointsRouter } from "./routers/points";
 import { portfolioRouter } from "./routers/portfolio";
 import { profileRouter } from "./routers/profile";
+import { questionsRouter } from "./routers/questions";
 import { reportRouter } from "./routers/report";
 import { reviewsRouter } from "./routers/reviews";
 import { sandboxRouter } from "./routers/sandbox";
@@ -99,6 +100,7 @@ export const appRouter = createTRPCRouter({
   points: pointsRouter,
   portfolio: portfolioRouter,
   profile: profileRouter,
+  questions: questionsRouter,
   report: reportRouter,
   reviews: reviewsRouter,
   sandbox: sandboxRouter,
