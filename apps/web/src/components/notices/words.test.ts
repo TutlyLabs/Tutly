@@ -124,6 +124,11 @@ describe("what a row says", () => {
     });
   });
 
+  it("has a capital only at its beginning", () => {
+    const missed = make({ kind: "missed", classes: [cls("Joins", 9)] });
+    expect(say(missed).about).toBe("Class 9, the recording is up");
+  });
+
   it("takes a numbered title apart", () => {
     const titled = (title: string) => {
       const status = { kind: "todo", started: false } as const;

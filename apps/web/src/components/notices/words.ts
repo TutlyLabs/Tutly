@@ -48,8 +48,14 @@ function splitTitle(title: string): [string, string | null] {
   return parts?.[1] && parts[2] ? [parts[1], parts[2]] : [title.trim(), null];
 }
 
+/** One sentence, so only its first word has a capital. */
 const join = (...parts: (string | null | false | undefined)[]) =>
-  parts.filter(Boolean).join(", ") || null;
+  parts
+    .filter((part) => typeof part === "string" && part !== "")
+    .map((part, index) =>
+      index === 0 ? part : `${part.charAt(0).toLowerCase()}${part.slice(1)}`,
+    )
+    .join(", ") || null;
 
 const courseHref = (course: Outline["course"] | Notice["course"]) =>
   course ? `/courses/detail?id=${course.id}` : "/courses";
