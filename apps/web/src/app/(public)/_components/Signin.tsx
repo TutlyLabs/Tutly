@@ -1,221 +1,127 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { toast } from "@tutly/ui/toast";
-import Image from "next/image";
 import Link from "next/link";
-
-import { Button } from "@tutly/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@tutly/ui/card";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@tutly/ui/form";
-import { Input } from "@tutly/ui/input";
 import { useRouter } from "next/navigation";
-import { setBearerToken } from "@/lib/bearer-token";
+
+import {
+  PasswordField,
+  SignInForm,
+  TextField,
+  typed,
+} from "@/components/auth/fields";
+import { CollegeMark, WayIn } from "@/components/auth/WayIn";
+import {
+  otherServiceProblem,
+  signInProblem,
+  signInWithPassword,
+} from "@/lib/auth/sign-in";
 import { authClient } from "@/server/auth/client";
 import { SocialSignin } from "./SocialSignin";
-import { useFeatureFlags } from "./FeatureFlagsProvider";
-
-const signInSchema = z.object({
-  email: z.string().min(1, "Username or email is required"),
-  password: z.string().min(1, "Password is required"),
-});
-
-type SignInInput = z.infer<typeof signInSchema>;
+import { useCollege } from "./useCollege";
 
 export function SignIn() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const { isGoogleSignInEnabled, isGithubSignInEnabled } = useFeatureFlags();
   const router = useRouter();
-
-  const form = useForm<SignInInput>({
-    resolver: zodResolver(signInSchema),
-    defaultValues: {
-      email: "",
-      password: "",
-    },
-  });
+  const college = useCollege();
+  const [isBusy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ name?: string; password?: string }>(
+    {},
+  );
+  const [refusal, setRefusal] = useState<string>();
 
   useEffect(() => {
     const url = new URL(window.location.href);
     const error = url.searchParams.get("error");
-
-    if (error) {
-      toast.failed("sign in", decodeURIComponent(error).replace(/\+/g, " "));
-
-      url.searchParams.delete("error");
-      window.history.replaceState({}, "", url.toString());
-    }
+    if (!error) return;
+    setRefusal(otherServiceProblem(error));
+    url.searchParams.delete("error");
+    window.history.replaceState({}, "", url.toString());
   }, []);
-  const handleSubmit = async (values: SignInInput) => {
+
+  const signIn = async (values: FormData) => {
+    const name = typed(values, "username");
+    const password = values.get("password") as string;
+    if (!name || !password) {
+      setProblem(
+        name
+          ? { password: "Type your password." }
+          : { name: "Type your roll number or your email address." },
+      );
+      return;
+    }
+    setProblem({});
+    setRefusal(undefined);
+    setBusy(true);
     try {
-      setIsLoading(true);
-
-      const isEmail = values.email.includes("@");
-
-      const result = isEmail
-        ? await authClient.signIn.email(
-            {
-              email: values.email,
-              password: values.password,
-              rememberMe: true,
-            },
-            {
-              onSuccess: (ctx) => {
-                const authToken = ctx.response.headers.get("set-auth-token");
-                if (authToken) {
-                  setBearerToken(authToken);
-                }
-              },
-            },
-          )
-        : await authClient.signIn.username(
-            {
-              username: values.email,
-              password: values.password,
-              rememberMe: true,
-            },
-            {
-              onSuccess: (ctx) => {
-                const authToken = ctx.response.headers.get("set-auth-token");
-                if (authToken) {
-                  setBearerToken(authToken);
-                }
-              },
-            },
-          );
-      // Mid OAuth authorization the response redirects back to the client.
-      if (result?.data && "redirect" in result.data && result.data.redirect) {
+      const { data, error } = await signInWithPassword(name, password);
+      if (!data) {
+        setProblem({ password: signInProblem(name, error) });
         return;
       }
-      if (result?.data?.user) {
-        router.push("/dashboard");
+      // In the middle of a request by another program the answer leads back there.
+      if ("redirect" in data && data.redirect) return;
+      const { data: session, error: noAnswer } = await authClient.getSession();
+      if (!session?.user && !noAnswer) {
+        setProblem({ password: "This account is closed. Ask your college." });
         return;
       }
-      toast.failed("sign in", result?.error);
-    } catch (error) {
-      toast.failed("sign in");
-      console.error("Error during sign in:", error);
+      router.push("/dashboard");
+    } catch {
+      setProblem({ password: signInProblem(name) });
     } finally {
-      setIsLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="bg-card/95 w-full max-w-[400px] border shadow-xl backdrop-blur-sm">
-        <CardHeader className="space-y-2 text-center">
-          <Image
-            src="/icon.png"
-            alt="Tutly"
-            width={56}
-            height={56}
-            priority
-            className="mx-auto h-14 w-14 rounded-2xl shadow-md"
-          />
-          <CardTitle className="text-foreground text-2xl font-semibold tracking-tight">
-            Welcome back
-          </CardTitle>
-          <p className="text-muted-foreground text-sm">
-            Sign in to continue your learning journey.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={form.handleSubmit(handleSubmit)}
+    <WayIn
+      sign={
+        college === undefined ? (
+          <span className="bg-panel rounded-box size-14" />
+        ) : (
+          <CollegeMark logo={college?.logo} />
+        )
+      }
+      title={
+        college === undefined ? (
+          <span className="bg-panel rounded-chip inline-block h-7 w-44 align-bottom" />
+        ) : (
+          (college?.name ?? "Sign in")
+        )
+      }
+      text={
+        college
+          ? "Sign in to Tutly"
+          : "Your courses, work and attendance in one place."
+      }
+      foot="First time here? Your first password is on the slip from your college."
+    >
+      <SignInForm button="Sign in" isBusy={isBusy} onSubmit={signIn}>
+        <TextField
+          label="Roll number or email"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          problem={problem.name}
+        />
+        <PasswordField
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          problem={problem.password}
+          aside={
+            <Link
+              href="/reset-password"
+              className="text-muted-foreground hover:text-foreground relative text-[0.90625rem] after:absolute after:-inset-3"
             >
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-foreground/80">
-                      Email or Username
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        disabled={isLoading}
-                        autoComplete="username"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-foreground/80">
-                      Password
-                    </FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Input
-                          type={showPassword ? "text" : "password"}
-                          {...field}
-                          disabled={isLoading}
-                          autoComplete="current-password"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="absolute top-0 right-0 h-full px-3 py-2 hover:bg-transparent"
-                          onClick={() => setShowPassword(!showPassword)}
-                        >
-                          {showPassword ? (
-                            <EyeOff className="text-muted-foreground h-4 w-4" />
-                          ) : (
-                            <Eye className="text-muted-foreground h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="mt-1 flex items-center justify-start">
-                <Link
-                  href="/reset-password"
-                  className="text-primary text-sm hover:underline"
-                >
-                  Forgot Password?
-                </Link>
-              </div>
-              <Button
-                type="submit"
-                className="mt-3 h-10 w-full text-sm font-medium"
-                disabled={isLoading}
-              >
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isLoading ? "Signing in…" : "Sign in"}
-              </Button>
-            </form>
-            <SocialSignin
-              isGoogleSignInEnabled={isGoogleSignInEnabled}
-              isGithubSignInEnabled={isGithubSignInEnabled}
-              isLoading={isLoading}
-            />
-          </Form>
-        </CardContent>
-      </Card>
-    </div>
+              Forgot it?
+            </Link>
+          }
+        />
+      </SignInForm>
+      <SocialSignin problem={refusal} onProblem={setRefusal} />
+    </WayIn>
   );
 }

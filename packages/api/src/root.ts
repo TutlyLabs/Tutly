@@ -10,6 +10,7 @@ import { collegeNoticesRouter } from "./routers/collegeNotices";
 import { classesRouter } from "./routers/classes";
 import { classPageRouter } from "./routers/classPage";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
+import { collegeRouter } from "./routers/college";
 import { coursesRouter } from "./routers/courses";
 import { dashboardRouter } from "./routers/dashboard";
 import { deviceTokensRouter } from "./routers/deviceTokens";
@@ -72,6 +73,7 @@ export const appRouter = createTRPCRouter({
   classes: classesRouter,
   classPage: classPageRouter,
   codingPlatforms: codingPlatformsRouter,
+  college: collegeRouter,
   courses: coursesRouter,
   dashboard: dashboardRouter,
   marking: markingRouter,
