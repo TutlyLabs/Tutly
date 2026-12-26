@@ -6,6 +6,9 @@
 const POLICY =
   "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:";
 
+/** An old phone needs a moment for a worker; that is not the code's fault. */
+const START_MS = 5000;
+
 const FRAME_SCRIPT = `
 onmessage = ({ ports: [port] }) => {
   let worker, timer;
@@ -18,8 +21,14 @@ onmessage = ({ ports: [port] }) => {
     const send = (message) => port.postMessage({ id, message });
     const end = (message) => { stop(); URL.revokeObjectURL(url); send(message); };
     try { worker = new Worker(url); } catch (error) { return end({ kind: "unavailable" }); }
-    timer = setTimeout(() => end({ kind: "timeout" }), data.timeoutMs);
-    worker.onmessage = (event) => event.data && event.data.kind === "done" ? end(event.data) : send(event.data);
+    const wait = (ms) => { clearTimeout(timer); timer = setTimeout(() => end({ kind: "timeout" }), ms); };
+    wait(data.timeoutMs + ${START_MS});
+    worker.onmessage = (event) => {
+      const kind = event.data && event.data.kind;
+      if (kind === "started") wait(data.timeoutMs);
+      else if (kind === "done") end(event.data);
+      else send(event.data);
+    };
     worker.onerror = (event) => { event.preventDefault(); end({ kind: "broken", message: event.message || "", line: event.lineno || 0 }); };
     worker.postMessage(data.input);
   };
@@ -39,6 +48,7 @@ export type WorkerMessage =
 export interface WorkerJob {
   source: string;
   input: unknown;
+  /** From when the worker says "started". */
   timeoutMs: number;
   onSaid?: (value: unknown) => void;
 }
