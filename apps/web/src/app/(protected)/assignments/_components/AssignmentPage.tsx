@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import day from "dayjs";
 import * as React from "react";
 import { useState, useEffect, useRef } from "react";
@@ -118,7 +119,7 @@ export default function AssignmentPage({
   isSandboxSubmissionEnabled,
 }: Props) {
   const haveAdminAccess =
-    currentUser && (currentUser.role === "INSTRUCTOR" || isCourseAdmin);
+    currentUser && (runsCourses(currentUser.role) || isCourseAdmin);
   const isSandboxConfigured =
     isSandboxSubmissionEnabled && assignment.sandboxTemplate !== null;
   const refresh = useRefresh();
@@ -797,7 +798,7 @@ const AdminAssignmentTable = ({
   const [reportSubmissionId, setReportSubmissionId] = useState<string | null>(
     null,
   );
-  const canRerun = currentUser?.role === "INSTRUCTOR";
+  const canRerun = runsCourses(currentUser?.role);
   const rerunMutation = api.testRuns.enqueueOfficial.useMutation({
     onSuccess: () => toast.done("Tests start again soon"),
     onError: (err) => toast.failed("start the tests", err),

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { runsCourses } from "@tutly/auth/roles";
+
 import type { RankingScope } from "../lib/leaderboard";
 import type { TRPCContext } from "../trpc";
 import { requireCourseReadAccess, requireUser } from "../lib/authorization";
@@ -48,13 +50,13 @@ async function getEnrolledCourses(ctx: TRPCContext) {
     else known.mentorUsername ??= mentorUsername;
   }
   return [...courses.values()].filter(
-    (course) => currentUser.role === "INSTRUCTOR" || course.isPublished,
+    (course) => runsCourses(currentUser.role) || course.isPublished,
   );
 }
 
 async function getCourseMentors(ctx: TRPCContext, courseIds: Array<string>) {
   const currentUser = requireUser(ctx);
-  if (currentUser.role !== "INSTRUCTOR") return [];
+  if (!runsCourses(currentUser.role)) return [];
   const mentors = await ctx.db.enrolledUsers.findMany({
     where: {
       courseId: { in: courseIds },

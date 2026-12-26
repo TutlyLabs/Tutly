@@ -20,7 +20,7 @@ import { HAS_OWN_POINTS, IS_MARKED } from "./marked";
 import { SELF_REPORTED_TEST_TRIGGER } from "./submission-rules";
 import { feedbackChange } from "./submission-writes";
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 const SENTENCES = 6;
 const MAX_SENTENCE = 80;

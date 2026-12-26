@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { Prisma } from "@tutly/db/client";
 
 import type { RosterRow, RosterScope } from "../lib/attendance";
@@ -515,7 +516,7 @@ export const attendanceRouter = createTRPCRouter({
             username: currentUser.username || "",
           },
         },
-        ...(currentUser.role === "INSTRUCTOR" ? {} : { isPublished: true }),
+        ...(runsCourses(currentUser.role) ? {} : { isPublished: true }),
       },
       select: {
         id: true,

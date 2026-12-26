@@ -1,3 +1,4 @@
+import { runsCourses } from "@tutly/auth/roles";
 import type { Role } from "@tutly/db/browser";
 import {
   hasAllPermissions,
@@ -141,13 +142,13 @@ export function isCourseAdmin(
  */
 
 /**
- * The RESTRICTING reading, used by the UI: an INSTRUCTOR flagged `isAdmin` is
+ * The RESTRICTING reading, used by the UI: whoever runs courses, flagged `isAdmin`, is
  * treated as a read-only observer and loses write affordances.
  *
- * Preserves the existing `role === "INSTRUCTOR" && !isAdmin` behaviour exactly.
+ * Not the role ADMIN, which runs a college.
  */
 export function canActAsInstructor(ctx: PermissionContext): boolean {
-  return ctx.role === "INSTRUCTOR" && !ctx.isAdmin;
+  return runsCourses(ctx.role) && !ctx.isAdmin;
 }
 
 /**

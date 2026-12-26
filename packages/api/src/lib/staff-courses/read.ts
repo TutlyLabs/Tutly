@@ -2,17 +2,19 @@ import type { SessionUser } from "@tutly/auth/session";
 import type { Db } from "@tutly/db";
 
 import type { StaffCourse, StaffCoursePage } from "../../schemas/staff-courses";
+import { ofTheCollege } from "../seen-courses";
 import { taughtClasses } from "../taught-classes";
 import { bySection } from "./sections";
 
-type Viewer = Pick<SessionUser, "id" | "username" | "role">;
+type Viewer = Pick<SessionUser, "id" | "username" | "role" | "organizationId">;
 
 interface CourseRow extends StaffCourse {
   createdById: string | null;
 }
 
 /** Courses the viewer runs, teaches in or mentors in. */
-const coursesOf = async (db: Db, { id, username, role }: Viewer) => {
+const coursesOf = async (db: Db, viewer: Viewer) => {
+  const { id, username, role } = viewer;
   const isMentor = role === "MENTOR";
   const courses = await db.course.findMany({
     where: {
@@ -22,6 +24,7 @@ const coursesOf = async (db: Db, { id, username, role }: Viewer) => {
         { courseAdmins: { some: { id } } },
         { enrolledUsers: { some: { username } } },
         { enrolledUsers: { some: { mentorUsername: username } } },
+        ...ofTheCollege(viewer),
       ],
     },
     select: { id: true },

@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import dynamic from "next/dynamic";
 
 import { Navigate } from "@/components/auth/Navigate";
@@ -21,7 +22,7 @@ export default function AIPage() {
 
   if (!user || aiQ.isLoading) return isNew ? null : <PageLoader />;
   const isAllowed = moduleEnabled(user.organization, "assistant");
-  if (user.role !== "INSTRUCTOR" || !aiQ.data || !isAllowed) {
+  if (!runsCourses(user.role) || !aiQ.data || !isAllowed) {
     return <Navigate to="/404" />;
   }
   if (isNew) return <Assistant />;

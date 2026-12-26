@@ -13,7 +13,7 @@ const Header = ({
   username: _username,
 }: {
   courseId: string;
-  userRole: "INSTRUCTOR" | "MENTOR";
+  userRole: "INSTRUCTOR" | "MENTOR" | "ADMIN";
   username: string;
 }) => {
   const { data: courses } = api.courses.getAllCourses.useQuery();

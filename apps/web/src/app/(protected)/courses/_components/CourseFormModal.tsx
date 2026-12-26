@@ -36,6 +36,7 @@ interface CourseFormModalProps {
     isPublished: boolean;
     image?: string;
   };
+  canDelete?: boolean;
 }
 
 export default function CourseFormModal({
@@ -43,6 +44,7 @@ export default function CourseFormModal({
   onOpenChange,
   mode,
   defaultValues,
+  canDelete,
 }: CourseFormModalProps) {
   const [courseTitle, setCourseTitle] = useState(defaultValues?.title ?? "");
   const [isPublished, setIsPublished] = useState(
@@ -164,7 +166,7 @@ export default function CourseFormModal({
                     : "Save"}
               </Button>
 
-              {mode === "edit" && (
+              {mode === "edit" && canDelete && (
                 <Button
                   variant="destructive"
                   onClick={() => setShowDeleteAlert(true)}
