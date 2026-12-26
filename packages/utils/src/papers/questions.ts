@@ -25,17 +25,20 @@ interface Explained {
   explanation?: string;
 }
 
+interface Choice<K> {
+  kind: K;
+  body: { options: Option[] };
+  /** Of a single choice with several, each one alone is right. */
+  answer: Explained & { right: string[] };
+}
+
 /**
  * `text` is Markdown. A blank is written as three underscores or more, and the
  * code of an `OUTPUT` question stands in a code block.
  */
 export type QuestionContent = { text: string } & (
-  | {
-      kind: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
-      body: { options: Option[] };
-      /** Of a single choice with several, each one alone is right. */
-      answer: Explained & { right: string[] };
-    }
+  | Choice<"SINGLE_CHOICE">
+  | Choice<"MULTIPLE_CHOICE">
   | {
       kind: "BLANKS";
       body: Record<string, never>;

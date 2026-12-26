@@ -12,7 +12,7 @@ function readNumbering(xml: string): Numbering {
   const root = child(readXml(xml), "numbering");
   const kinds = new Map(
     childrenOf(root, "abstractNum").map((kind) => [
-      kind.attributes.abstractNumId,
+      kind.attributes.abstractNumId ?? "",
       new Map(
         childrenOf(kind, "lvl").map((level) => [
           Number(level.attributes.ilvl),
@@ -26,7 +26,7 @@ function readNumbering(xml: string): Numbering {
   );
   return new Map(
     childrenOf(root, "num").flatMap((num) => {
-      const kind = kinds.get(child(num, "abstractNumId")?.attributes.val);
+      const kind = kinds.get(child(num, "abstractNumId")?.attributes.val ?? "");
       return kind && num.attributes.numId
         ? [[num.attributes.numId, kind] as const]
         : [];
