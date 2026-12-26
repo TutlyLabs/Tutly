@@ -6,9 +6,11 @@ import { ImageResponse } from "next/og";
 
 import { AWS_S3_URL } from "@/lib/constants";
 
+import type { Outline } from "./outline";
 import type { Page, Work } from "./types";
 import { drawable } from "./drawable";
 import { lineOf } from "./line";
+import { outline } from "./outline";
 
 export const SHARE_SIZE = { width: 1200, height: 630 };
 
@@ -60,17 +62,60 @@ function proofWords({ reviewedAt, testsPassed }: Work) {
   return testsPassed ? "All tests passed" : "";
 }
 
-/** Only works with a title our font can draw. */
-const drawableWorks = (works: Work[]) =>
-  works.flatMap((work) => {
-    const title = drawable(work.title);
-    return title
-      ? { ...work, title, sentence: drawable(work.sentence) ?? "" }
-      : [];
-  });
+/** Set by the renderer, or a picture of the text where it cannot do that. */
+type Words = string | Outline | null;
+
+const words = async (
+  text: string | null | undefined,
+  style: Parameters<typeof outline>[1],
+): Promise<Words> => drawable(text) ?? (await outline(text, style));
+
+const written = (text: Words, style: React.CSSProperties) =>
+  typeof text === "string" ? (
+    <div style={style}>{text}</div>
+  ) : (
+    text && (
+      <div style={{ ...style, display: "flex" }}>
+        <img src={text.src} width={text.width} height={text.height} alt="" />
+      </div>
+    )
+  );
+
+interface Listed {
+  id: string;
+  title: Words;
+  sentence: Words;
+  proof: string;
+}
+
+/** Only works with a title that our fonts can draw. */
+async function listOf(works: Work[]): Promise<Listed[]> {
+  const listed: Listed[] = [];
+  const width = 470;
+  for (const work of works) {
+    if (listed.length === 3) break;
+    const title = await words(work.title, {
+      sizes: works.length === 1 ? [44, 36] : [32, 28],
+      weight: 700,
+      color: INK,
+      width,
+      lines: 2,
+    });
+    if (!title) continue;
+    const sentence = await words(work.sentence, {
+      sizes: [works.length === 1 ? 26 : 22],
+      weight: 500,
+      color: QUIET,
+      width,
+      lines: 3,
+    });
+    listed.push({ id: work.id, title, sentence, proof: proofWords(work) });
+  }
+  return listed;
+}
 
 /** Stands on the right when no work has a picture. */
-function WorkList({ works }: { works: Work[] }) {
+function WorkList({ works }: { works: Listed[] }) {
   const isOne = works.length === 1;
   return (
     <div
@@ -91,25 +136,19 @@ function WorkList({ works }: { works: Work[] }) {
     >
       {works.map((work) => (
         <div key={work.id} style={{ display: "flex", flexDirection: "column" }}>
-          <div
-            style={{
-              fontSize: isOne ? 46 : 34,
-              fontWeight: 700,
-              letterSpacing: isOne ? -1.8 : -1.2,
-            }}
-          >
-            {work.title}
-          </div>
-          {work.sentence && (
-            <div
-              style={{ marginTop: 4, fontSize: isOne ? 28 : 24, color: QUIET }}
-            >
-              {work.sentence}
-            </div>
-          )}
-          {proofWords(work) && (
+          {written(work.title, {
+            fontSize: isOne ? 46 : 34,
+            fontWeight: 700,
+            letterSpacing: isOne ? -1.8 : -1.2,
+          })}
+          {written(work.sentence, {
+            marginTop: 4,
+            fontSize: isOne ? 28 : 24,
+            color: QUIET,
+          })}
+          {work.proof && (
             <div style={{ marginTop: 6, fontSize: 21, color: QUIET }}>
-              {proofWords(work)}
+              {work.proof}
             </div>
           )}
         </div>
@@ -126,12 +165,13 @@ async function draw({
   picture,
   works,
 }: {
-  title: string;
+  /** What stands there when our fonts cannot draw the title. */
+  title: { text: string; otherwise: string };
   line: string | null;
   foot?: string;
   photo: string | null;
   picture: string | null;
-  works: Work[];
+  works: Listed[];
 }) {
   loaded ??= assets().catch((error: unknown) => {
     loaded = undefined;
@@ -139,7 +179,21 @@ async function draw({
   });
   const [medium, bold, crest] = await loaded;
   const isAlone = !picture && works.length === 0;
-  const size = title.length > 26 ? 44 : title.length > 16 ? 52 : 60;
+  const width = isAlone ? 1000 : 480;
+  const [heading, below, last] = await Promise.all([
+    words(title.text, {
+      sizes: [58, 50, 42, 34],
+      weight: 700,
+      color: INK,
+      width,
+      lines: 3,
+    }),
+    words(line, { sizes: [26], weight: 500, color: QUIET, width, lines: 3 }),
+    words(foot, { sizes: [24], weight: 700, color: INK, width, lines: 1 }),
+  ]);
+  const name = heading ?? title.otherwise;
+  const length = typeof name === "string" ? name.length : 0;
+  const size = length > 26 ? 44 : length > 16 ? 52 : 60;
   return new ImageResponse(
     (
       <div
@@ -190,36 +244,22 @@ async function draw({
               style={{ borderRadius: 66, objectFit: "cover" }}
             />
           )}
-          <div
-            style={{
-              marginTop: 22,
-              fontSize: size,
-              fontWeight: 700,
-              letterSpacing: -size / 22,
-              lineHeight: 1.08,
-            }}
-          >
-            {title}
-          </div>
-          {line && (
-            <div
-              style={{
-                display: "block",
-                marginTop: 12,
-                fontSize: 26,
-                lineHeight: 1.35,
-                color: QUIET,
-                lineClamp: 3,
-              }}
-            >
-              {line}
-            </div>
-          )}
-          {foot && (
-            <div style={{ marginTop: 18, fontSize: 24, fontWeight: 700 }}>
-              {foot}
-            </div>
-          )}
+          {written(name, {
+            marginTop: 22,
+            fontSize: size,
+            fontWeight: 700,
+            letterSpacing: -size / 22,
+            lineHeight: 1.08,
+          })}
+          {written(below, {
+            display: "block",
+            marginTop: 12,
+            fontSize: 26,
+            lineHeight: 1.35,
+            color: QUIET,
+            lineClamp: 3,
+          })}
+          {written(last, { marginTop: 18, fontSize: 24, fontWeight: 700 })}
         </div>
         {picture ? (
           <div
@@ -267,24 +307,23 @@ export async function drawProfile(page: Page) {
     loadPicture(page.work.find((work) => work.picture)?.picture ?? null),
   ]);
   return draw({
-    title: drawable(page.name) ?? "A profile on Tutly",
-    line: drawable(lineOf(page)),
+    title: { text: page.name, otherwise: "A profile on Tutly" },
+    line: lineOf(page),
     photo,
     picture,
-    works: drawableWorks(page.work).slice(0, 3),
+    works: picture ? [] : await listOf(page.work),
   });
 }
 
 export async function drawWork(page: Page, work: Work) {
-  const name = drawable(page.name);
   const [photo, picture] = await Promise.all([
     loadPicture(ownPhoto(page.image)),
     loadPicture(work.picture),
   ]);
   return draw({
-    title: drawable(work.title) ?? "A piece of work",
-    line: drawable(work.sentence),
-    foot: name ? `By ${name}` : undefined,
+    title: { text: work.title, otherwise: "A piece of work" },
+    line: work.sentence,
+    foot: `By ${page.name}`,
     photo,
     picture,
     works: [],
