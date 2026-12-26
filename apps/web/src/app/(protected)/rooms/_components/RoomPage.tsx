@@ -33,10 +33,13 @@ import { RoundClock } from "@/components/rooms/RoundClock";
 import type { SeatAtTable } from "@/components/rooms/Table";
 import { Table } from "@/components/rooms/Table";
 import { ChatLater, Work } from "@/components/rooms/Work";
+import { AnswerButtons, useSubject } from "@/components/focus/Answer";
 import { RoomSounds } from "@/components/focus/Sounds";
+import { doneWords, questionWords } from "@/components/focus/words";
 import { useHeading } from "@/components/shell/heading";
 import { changeFocusSettings, useFocusSettings } from "@/lib/focus/settings";
 import { unlockSound } from "@/lib/focus/sound";
+import type { Timer } from "@/lib/focus/timer";
 import { useFocusActions, useTimer } from "@/lib/focus/use-focus";
 import { ROOMS } from "@/lib/rooms/hrefs";
 import { leaveSeat, takeSeat } from "@/lib/rooms/seat";
@@ -71,7 +74,8 @@ import { useOffline } from "@tutly/ui/use-offline";
 import { cn } from "@tutly/utils";
 
 const MOST_PEOPLE = 8;
-const TOP = "grid gap-4 lg:grid-cols-[minmax(0,1fr)_21.75rem]";
+const TOP =
+  "grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_21.75rem]";
 
 export default function RoomPage() {
   const roomId = useSearchParams().get("id") ?? "";
@@ -292,7 +296,7 @@ function Room({ room }: { room: OpenRoom }) {
   };
 
   const FOOT =
-    "max-md:bg-soft max-md:h-11.5 max-md:flex-1 max-md:px-2 max-md:text-sm";
+    "max-md:bg-soft max-md:h-11.5 max-md:flex-auto max-md:px-2 max-md:text-sm";
   const restsUntil =
     room.timer && phase === "REST"
       ? new Date(room.timer.endsAt.getTime() + room.timer.restSec * 1000)
@@ -391,6 +395,7 @@ function Room({ room }: { room: OpenRoom }) {
             </>
           ) : (
             <>
+              {own?.session.roomId === roomId && <Finished timer={own} />}
               <Chat
                 room={room}
                 meId={meId}
@@ -450,6 +455,23 @@ function Room({ room }: { room: OpenRoom }) {
           setOutId(null);
         }}
       />
+    </div>
+  );
+}
+
+/** The question of the own timer. Elsewhere it hangs below the small one. */
+function Finished({ timer }: { timer: Timer }) {
+  const { subject, asks } = useSubject(timer);
+  if (!asks) return null;
+  return (
+    <div className="border-track mb-4.5 border-b pb-4.5">
+      <p role="status" className="leading-[1.45]">
+        <b className="block font-semibold">{doneWords(timer)}</b>
+        <span className="text-muted-foreground text-[0.90625rem]">
+          {questionWords(subject)}
+        </span>
+      </p>
+      <AnswerButtons subject={subject} className="mt-3 *:flex-1" />
     </div>
   );
 }

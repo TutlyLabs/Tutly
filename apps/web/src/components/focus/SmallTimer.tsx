@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useTimer } from "@/lib/focus/use-focus";
 import { FOCUS } from "@/lib/planner/hrefs";
 import { useHasPlan } from "@/lib/planner/PlannerProvider";
+import { ROOM } from "@/lib/rooms/hrefs";
+import { useSeat } from "@/lib/rooms/seat";
 import { cn } from "@tutly/utils";
 
 import { AnswerCard } from "./Answer";
@@ -15,6 +17,16 @@ import { clockFace, shortName, smallWords } from "./words";
 
 const HOME = "/dashboard";
 
+/** Where the page itself shows it. */
+function useIsShown(roomId: string | null | undefined): boolean {
+  const pathname = usePathname();
+  const seat = useSeat();
+  return (
+    pathname === FOCUS ||
+    (pathname === ROOM && Boolean(roomId) && seat?.roomId === roomId)
+  );
+}
+
 /** In the top bar of every page that does not show the timer itself. */
 export function TopTimer() {
   return useHasPlan() ? <Pill /> : null;
@@ -22,9 +34,10 @@ export function TopTimer() {
 
 function Pill() {
   const timer = useTimer();
-  const pathname = usePathname();
+  const isShown = useIsShown(timer?.session.roomId);
   // The home has a panel for it.
-  if (!timer || pathname === FOCUS || pathname === HOME) return null;
+  const isHome = usePathname() === HOME;
+  if (!timer || isShown || isHome) return null;
   const { phase, leftSec, share, session } = timer;
   return (
     <div className="relative mr-0.5 hidden md:block">
@@ -70,8 +83,8 @@ export function PhoneTimer() {
 
 function Strip() {
   const timer = useTimer();
-  const pathname = usePathname();
-  if (!timer || pathname === FOCUS) return null;
+  const isShown = useIsShown(timer?.session.roomId);
+  if (!timer || isShown) return null;
   const { phase, leftSec, share, session } = timer;
   return (
     <div

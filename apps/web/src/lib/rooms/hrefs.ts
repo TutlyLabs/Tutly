@@ -1,6 +1,6 @@
 export const ROOMS = "/rooms";
-export const roomHref = (id: string) =>
-  `/rooms/room?id=${encodeURIComponent(id)}`;
+export const ROOM = "/rooms/room";
+export const roomHref = (id: string) => `${ROOM}?id=${encodeURIComponent(id)}`;
 /** What is sent to a friend. */
 export const roomPath = (key: string) => `/r/${key}`;
 /** The same invitation inside the app. */

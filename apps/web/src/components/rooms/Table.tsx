@@ -19,10 +19,10 @@ export interface SeatAtTable {
 
 const SIZES = {
   usual:
-    "[--rx:128px] [--ry:156px] [--top:196px] min-h-[30rem] md:[--rx:224px] md:[--ry:180px] md:[--top:272px] md:min-h-[32.5rem]",
+    "[--rx:128px] [--ry:156px] [--top:196px] min-h-[31.5rem] md:[--rx:224px] md:[--ry:180px] md:[--top:272px] md:min-h-[32.5rem]",
   three:
     "[--cy:calc(50%-22px)] md:[--cy:calc(50%-32px)] max-md:min-h-[28.5rem]",
-  many: "[--rx:134px] [--ry:176px] [--top:184px] min-h-[31.25rem] md:[--rx:278px] md:[--ry:194px] md:[--top:256px] md:min-h-[32.5rem]",
+  many: "[--rx:134px] [--ry:176px] [--top:184px] min-h-[31.25rem] md:[--rx:278px] md:[--ry:194px] md:[--top:256px] md:min-h-[36.25rem]",
   small:
     "[--rx:118px] [--ry:118px] [--top:152px] min-h-[23.75rem] w-full max-w-[26.25rem]",
 };
@@ -75,7 +75,7 @@ export function Table({
               seat={seat}
               isUp={y < -0.3}
               isMany={isMany && !isSmall}
-              isWide={seats.length === 3}
+              isWide={seats.length <= 3}
               isSmall={isSmall}
               onFree={onFree}
               menuOf={menuOf}
