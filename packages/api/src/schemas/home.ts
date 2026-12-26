@@ -168,6 +168,9 @@ export const studentHomeSchema = z.object({
   }),
 });
 
+/** How much of what happened lately a page gets. */
+export const LATELY_SHOWN = { home: 5, all: 12 };
+
 const at = z.date();
 export const latelySchema = z
   .array(
@@ -212,7 +215,7 @@ export const latelySchema = z
       }),
     ]),
   )
-  .max(5);
+  .max(LATELY_SHOWN.all);
 
 /** Monday to Sunday. */
 export const weekSchema = z

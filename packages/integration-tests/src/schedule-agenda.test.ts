@@ -152,6 +152,15 @@ describe("what happened lately", () => {
     expect(titles).not.toContain("Now");
   });
 
+  it("gives the schedule more of it than the home page", async () => {
+    for (let index = 0; index < 13; index++) await createClass(room.course);
+    const { home } = await as(room.student);
+    const count = async (all?: boolean) =>
+      (await home.lately({ courseId: room.course.id, all })).length;
+    expect(await count()).toBe(5);
+    expect(await count(true)).toBe(12);
+  });
+
   it("names the newest class as well when all is asked for", async () => {
     const { home } = await as(room.student);
     const kinds = async (all?: boolean) =>
