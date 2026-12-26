@@ -31,15 +31,13 @@ import { Switch } from "@tutly/ui/switch";
 import { toast } from "@tutly/ui/toast";
 import { classTitle } from "@tutly/utils/titles";
 
-import type { StaffWorkPage } from "../one/StaffAssignment";
 import { useBatches } from "../one/use-batches";
 import { DeleteAssignment } from "./DeleteAssignment";
-import { changeFor } from "./other-batch";
+import { changeFor, type FormMode as Mode, type FormWork } from "./other-batch";
 import { kindOf, namesIn, templateOf, type StarterFile } from "./starter";
 import { StarterFiles } from "./StarterFiles";
 
 type CoursePage = RouterOutputs["staffCourses"]["page"];
-type Mode = StaffWorkPage["mode"];
 
 const NO_CLASS = "none";
 const MOST_ATTEMPTS = 20;
@@ -67,7 +65,7 @@ export function AssignmentForm({
 }: {
   course: CoursePage;
   classId: string | null;
-  existing?: StaffWorkPage;
+  existing?: FormWork;
 }) {
   const id = useId();
   const router = useRouter();
@@ -146,12 +144,13 @@ export function AssignmentForm({
   }, [isTouched]);
 
   const edited = { title: name, link: link.trim(), due, attempts, mode, text };
-  const changeOthers = async (before: StaffWorkPage) => {
+  const changeOthers = async (before: FormWork) => {
     for (const { id: assignmentId } of inBatches) {
       if (notIn.has(assignmentId)) continue;
       const other = await utils.client.staffWork.one.query({ assignmentId });
+      if (other.mode === "CODE") continue;
       await update.mutateAsync({
-        ...changeFor(other, before, edited),
+        ...changeFor({ ...other, mode: other.mode }, before, edited),
         id: other.id,
         attachmentType: "ASSIGNMENT",
         courseId: other.course.id,

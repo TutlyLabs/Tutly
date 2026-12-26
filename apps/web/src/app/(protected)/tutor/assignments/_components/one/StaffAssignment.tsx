@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ClipboardList, ExternalLink, Pencil } from "lucide-react";
 
 import ContentPreview from "@/components/ContentPreview";
+import { Navigate } from "@/components/auth/Navigate";
 import { useHeading } from "@/components/shell/heading";
 import { ALL_WORK, editWorkHref } from "@/components/teach/work-links";
 import { useCan } from "@/lib/permissions/client";
@@ -47,7 +48,12 @@ export default function StaffAssignment({
     "Assignments",
     data ? `${ALL_WORK}?course=${data.course.id}` : ALL_WORK,
   );
-  if (data) return <Loaded work={data} />;
+  if (data)
+    return data.mode === "CODE" ? (
+      <Navigate to={`/exercises/results?id=${assignmentId}`} />
+    ) : (
+      <Loaded work={data} />
+    );
   if (!isError) return <OneSkeleton />;
   return error.data?.code === "NOT_FOUND" ? (
     <div className={PAGE}>

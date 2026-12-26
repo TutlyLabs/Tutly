@@ -2,6 +2,10 @@ import { indiaDay } from "@/lib/due-date";
 
 import type { StaffWorkPage } from "../one/StaffAssignment";
 
+/** Exercises have a form of their own. */
+export type FormMode = Exclude<StaffWorkPage["mode"], "CODE">;
+export type FormWork = Omit<StaffWorkPage, "mode"> & { mode: FormMode };
+
 /** What the form holds when it is saved. */
 export interface Edited {
   title: string;
@@ -9,13 +13,13 @@ export interface Edited {
   /** "2026-12-30", or nothing. */
   due: string;
   attempts: number;
-  mode: StaffWorkPage["mode"];
+  mode: FormMode;
   /** `undefined` while nobody has changed it. */
   text: unknown;
 }
 
 type Work = Pick<
-  StaffWorkPage,
+  FormWork,
   "title" | "link" | "dueDate" | "attempts" | "mode" | "details" | "detailsJson"
 >;
 
