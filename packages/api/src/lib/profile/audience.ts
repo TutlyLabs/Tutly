@@ -5,6 +5,7 @@ export const PROFILE_SECTIONS = [
   "college",
   "projects",
   "skills",
+  "certificates",
   "activity",
   "links",
   "about",

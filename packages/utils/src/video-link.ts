@@ -74,7 +74,7 @@ function onYouTube(url: URL, host: string): FoundLink {
 
 function onDrive(url: URL): FoundLink {
   const id =
-    /\/file\/(?:u\/\d+\/)?d\/([\w-]{10,})/.exec(url.pathname)?.[1] ??
+    /\/file\/(?:u\/\d+\/)?d\/([\w-]+)/.exec(url.pathname)?.[1] ??
     (/^\/(?:open|uc)\b/.test(url.pathname) ? url.searchParams.get("id") : null);
   if (id) {
     const resourceKey = url.searchParams.get("resourcekey");

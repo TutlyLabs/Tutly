@@ -124,6 +124,7 @@
   --field-h: 2.25rem;
   --field-h-sm: 2rem;
   --field-radius: calc(var(--radius) - 2px);
+  --field-line: var(--input);
   --field-bg: transparent;
   --field-hover: transparent;
   --field-text: 0.875rem;
@@ -290,6 +291,10 @@
   --field-h: 2.5rem;
   --field-h-sm: 2.125rem;
   --field-radius: 0.75rem;
+  --field-line: transparent;
+  /* A veil, so that a field shows on every ground. */
+  --field-bg: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --field-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
   --field-text: 0.9375rem;
 
   --menu-radius: 1rem;
@@ -387,8 +392,6 @@
   --ghost-hover: var(--soft);
   --destructive-fill: #c4272c;
   --destructive-hover: color-mix(in srgb, var(--destructive-fill) 88%, #fff);
-  --field-bg: transparent;
-  --field-hover: transparent;
   --dialog-bg: #1b1b1b;
 }
 
@@ -409,7 +412,8 @@
     [data-slot="panel"],
     [data-slot="dialog-content"],
     [data-slot="alert-dialog-content"],
-    [data-slot="sheet-content"]
+    [data-slot="sheet-content"],
+    [data-slot="popover-content"]
   ) {
   --secondary: var(--track);
   --quiet-hover: color-mix(in srgb, var(--track) 92%, var(--foreground));
@@ -422,6 +426,10 @@
   --badge-danger-bg: var(--track);
   --badge-danger-hover: var(--quiet-hover);
   --skeleton: var(--track);
+}
+[data-look="new"] [data-slot="panel"] {
+  --field-bg: var(--raised);
+  --field-hover: var(--raised);
 }
 
 :root[data-look="new"] body {

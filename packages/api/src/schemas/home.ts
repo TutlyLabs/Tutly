@@ -106,6 +106,8 @@ export const studentHomeSchema = z.object({
   mentor: personSchema.nullable(),
   /** Has not opened, attended or handed in anything in this course. */
   isNew: z.boolean(),
+  /** Has a profile on a platform for coding. */
+  hasCodingProfile: z.boolean(),
   classCount: z.number().int(),
   watch: z
     .array(
@@ -158,6 +160,10 @@ export const latelySchema = z
         at,
         work: refSchema,
         tests: testsSchema.nullable(),
+        /** `null` while it is with the mentor. */
+        mark: z
+          .object({ score: z.number(), maxScore: z.number().nullable() })
+          .nullable(),
       }),
       z.object({
         kind: z.literal("CLASS"),

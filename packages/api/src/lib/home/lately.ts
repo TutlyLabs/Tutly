@@ -130,10 +130,17 @@ export async function latelyFor(
     }),
     ...work.flatMap((item) => {
       const handIn = lastHandIn(item);
-      const shown = { id: item.id, title: item.title };
-      return handIn
-        ? [{ kind: "HANDED_IN" as const, work: shown, tests: null, ...handIn }]
-        : [];
+      if (!handIn) return [];
+      const mark = lastMark(item);
+      return [
+        {
+          kind: "HANDED_IN" as const,
+          work: { id: item.id, title: item.title },
+          tests: null,
+          mark: mark ? { score: mark.score, maxScore: mark.maxScore } : null,
+          ...handIn,
+        },
+      ];
     }),
     ...classes
       .filter(({ id }) => !isWatched.has(id))

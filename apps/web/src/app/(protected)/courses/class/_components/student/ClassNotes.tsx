@@ -1,15 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Editor as TextEditor } from "@tiptap/react";
 import { FileType } from "@tutly/db/browser";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Clock, Plus, X } from "lucide-react";
 
 import RichTextEditor from "@/components/editor/RichTextEditor";
+import { usePlayer, usePlayerState } from "@/components/player/context";
+import { clickedSecond } from "@/components/tiptap-node/video-time-node/video-time-node-extension";
 import type { SessionUser } from "@/lib/auth";
 import { createAutosave } from "@/lib/autosave";
 import { api } from "@/trpc/react";
+import { Button } from "@tutly/ui/button";
 import { Input } from "@tutly/ui/input";
 import { Skeleton } from "@tutly/ui/skeleton";
+import { formatDurationSeconds } from "@tutly/utils";
 
 interface Draft {
   text: unknown;
@@ -26,10 +31,13 @@ export default function ClassNotes({
   user,
   classId,
   courseId,
+  knowsTime,
 }: {
   user: SessionUser;
   classId: string;
   courseId: string;
+  /** The player says where it is, so a note can carry the time. */
+  knowsTime: boolean;
 }) {
   // The editor reads its text once, so an old copy would overwrite the note.
   const {
@@ -59,6 +67,7 @@ export default function ClassNotes({
     <Editor
       classId={classId}
       courseId={courseId}
+      knowsTime={knowsTime}
       saved={{
         text: note?.descriptionJson ?? note?.description ?? "",
         tags: note?.tags ?? [],
@@ -70,12 +79,16 @@ export default function ClassNotes({
 function Editor({
   classId,
   courseId,
+  knowsTime,
   saved,
 }: {
   classId: string;
   courseId: string;
+  knowsTime: boolean;
   saved: Draft;
 }) {
+  const player = usePlayer();
+  const [editor, setEditor] = useState<TextEditor | null>(null);
   const [initial] = useState(saved.text);
   const [tags, setTags] = useState(saved.tags);
   const [adding, setAdding] = useState(false);
@@ -117,8 +130,15 @@ function Editor({
   };
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div
+      className="flex min-h-full flex-col"
+      onClick={(event) => {
+        const second = clickedSecond(event.target);
+        if (second !== null) player.jumpTo(second);
+      }}
+    >
       <RichTextEditor
+        onEditor={setEditor}
         initialValue={initial as string}
         onChange={(json) => change({ text: json ? JSON.parse(json) : null })}
         height="min-h-[180px]"
@@ -194,7 +214,34 @@ function Editor({
             </button>
           )}
         </span>
+        {knowsTime && <AddTime editor={editor} />}
       </div>
     </div>
+  );
+}
+
+/** Puts the moment that plays now into the note, and goes on writing there. */
+function AddTime({ editor }: { editor: TextEditor | null }) {
+  const second = usePlayerState((state) => Math.floor(state.positionSec));
+  if (!editor || second === 0) return null;
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="tabular-nums"
+      onClick={() =>
+        editor
+          .chain()
+          .focus()
+          .insertContent([
+            { type: "videoTime", attrs: { second } },
+            { type: "text", text: " " },
+          ])
+          .run()
+      }
+    >
+      <Clock aria-hidden />
+      Add {formatDurationSeconds(second)}
+    </Button>
   );
 }
