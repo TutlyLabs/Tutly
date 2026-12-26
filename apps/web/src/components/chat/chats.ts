@@ -135,3 +135,19 @@ export function countReactions(
   }
   return [...found.values()];
 }
+
+/** How it looks once the server knows: one more of mine, or one less. */
+export function toggleMine(reactions: Reaction[], emoji: string): Reaction[] {
+  const known = reactions.find((reaction) => reaction.emoji === emoji);
+  if (!known) {
+    return [...reactions, { emoji, count: 1, isMine: true, names: "You" }];
+  }
+  const count = known.count + (known.isMine ? -1 : 1);
+  return count === 0
+    ? reactions.filter((reaction) => reaction !== known)
+    : reactions.map((reaction) =>
+        reaction === known
+          ? { ...known, count, isMine: !known.isMine }
+          : reaction,
+      );
+}
