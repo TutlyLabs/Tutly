@@ -260,6 +260,8 @@ export async function saveWork(
     tab: string;
     changes: Changes;
     handIn?: boolean;
+    /** The page hands in by itself, because the time is over. */
+    isTimeOver?: boolean;
   },
 ): Promise<Saved> {
   const { username } = ctx.session.user;
@@ -281,7 +283,8 @@ export async function saveWork(
       ({ kind }) => watchesLeaving || (kind !== "left" && kind !== "returned"),
     )
     .map(({ kind, ...more }) => entry(now, kind, more));
-  if (handIn) entries.push(entry(now, "handedIn"));
+  if (handIn)
+    entries.push(entry(now, input.isTimeOver ? "timeOver" : "handedIn"));
 
   const saved = await write(ctx.db, {
     sittingId,

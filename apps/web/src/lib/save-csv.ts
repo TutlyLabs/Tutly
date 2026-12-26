@@ -1,7 +1,9 @@
+import { dayKeyOf } from "@tutly/utils/engagement";
+
 import { toCsv } from "./csv";
 
 export const fileName = (title: string, ending: string) =>
-  `${title.replace(/[^\p{L}\p{N}]+/gu, "-")}-${new Date().toISOString().slice(0, 10)}.${ending}`;
+  `${title.replace(/[^\p{L}\p{N}]+/gu, "-")}-${dayKeyOf(new Date())}.${ending}`;
 
 /** Gives the rows to the person as a file for a spreadsheet. */
 export function saveCsvFile(title: string, rows: Parameters<typeof toCsv>[0]) {

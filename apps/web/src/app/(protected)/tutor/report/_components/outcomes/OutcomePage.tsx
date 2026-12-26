@@ -1,8 +1,8 @@
 "use client";
 
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { api } from "@/trpc/react";
-import { LoadError } from "@tutly/ui/empty-state";
 
 import { reportHref } from "../hrefs";
 import { ReportSkeleton } from "../ReportSkeleton";
@@ -24,10 +24,10 @@ export function OutcomePage({
   show: string;
 }) {
   useHeading(TITLES[show] ?? "Outcomes", reportHref(courseId, "outcomes"));
-  const { data, isError, refetch } = api.outcomes.get.useQuery({ courseId });
+  const { data, error, refetch } = api.outcomes.get.useQuery({ courseId });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <ReportSkeleton onlyBody />
     );

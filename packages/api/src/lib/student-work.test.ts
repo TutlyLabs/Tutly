@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { averageMark, orderClasses, workStatus } from "./student-work";
 
 const now = new Date("2026-12-17T14:00:00Z");
-const video = { videoLink: "x", hlsPlaylistUrl: null, status: "READY" };
+const video = {
+  videoLink: "x",
+  hlsPlaylistUrl: null,
+  status: "READY",
+  videoType: "DRIVE",
+} as const;
 const recorded = (id: string, day: string, courseId = "a") => ({
   id,
   title: id,

@@ -1,5 +1,5 @@
+import { NothingHere } from "@/components/states/PageError";
 import { plural } from "@/lib/plural";
-import { EmptyPage } from "@tutly/ui/empty-page";
 import { Panel } from "@tutly/ui/panel";
 import { Progress } from "@tutly/ui/progress";
 import { Rows } from "@tutly/ui/row";
@@ -18,13 +18,7 @@ export function OneOutcome({
   number: number;
 }) {
   const row = countOutcomes(course).rows.find((it) => it.number === number);
-  if (!row) {
-    return (
-      <EmptyPage thing="books" title="There is nothing here">
-        This outcome was deleted.
-      </EmptyPage>
-    );
-  }
+  if (!row) return <NothingHere />;
   const { questions, tests, level, percent, counted } = row;
   const next = level === null ? undefined : course.rules.levels[level];
   return (

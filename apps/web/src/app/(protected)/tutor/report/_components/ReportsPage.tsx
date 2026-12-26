@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, Download } from "lucide-react";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
+import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { groupCourses } from "@/lib/batches";
 import { useCan } from "@/lib/permissions/client";
 import { api } from "@/trpc/react";
@@ -61,6 +62,7 @@ export function ReportsPage({
   if (!course) {
     return (
       <div className="mx-auto max-w-[73.5rem]">
+        <PhoneTitle>Reports</PhoneTitle>
         <EmptyState thing="books" title="Nothing to report yet">
           Numbers show up here with the first course and its students.
         </EmptyState>
@@ -69,6 +71,7 @@ export function ReportsPage({
   }
   return (
     <div className="mx-auto max-w-[73.5rem]">
+      <PhoneTitle>Reports</PhoneTitle>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <TabRow<ReportTab>
           label="Parts of the report"

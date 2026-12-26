@@ -27,9 +27,9 @@ async function handlePost(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  let body: { testRunId?: unknown };
+  let body: { testRunId?: unknown; peek?: unknown };
   try {
-    body = (await req.json()) as { testRunId?: unknown };
+    body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
@@ -37,13 +37,14 @@ async function handlePost(req: NextRequest) {
     return NextResponse.json({ error: "testRunId required" }, { status: 400 });
   }
 
-  const claim = await db.submissionTestRun.updateMany({
-    where: { id: body.testRunId, status: "QUEUED" },
-    data: { status: "RUNNING", startedAt: new Date() },
-  });
-
-  if (claim.count === 0) {
-    return NextResponse.json({ claimed: false });
+  // A look at an earlier run, to compare runner versions. Changes nothing.
+  const isPeek = body.peek === true;
+  if (!isPeek) {
+    const claim = await db.submissionTestRun.updateMany({
+      where: { id: body.testRunId, status: "QUEUED" },
+      data: { status: "RUNNING", startedAt: new Date() },
+    });
+    if (claim.count === 0) return NextResponse.json({ claimed: false });
   }
 
   const run = await db.submissionTestRun.findUnique({
@@ -80,7 +81,7 @@ async function handlePost(req: NextRequest) {
   const mergedFiles = mergedTemplate?.files ?? submissionFiles ?? {};
 
   return NextResponse.json({
-    claimed: true,
+    claimed: !isPeek,
     run: {
       id: run.id,
       submissionId: run.submissionId,

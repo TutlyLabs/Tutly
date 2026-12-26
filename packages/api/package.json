@@ -52,6 +52,10 @@
       "types": "./src/lib/storage-locator.ts",
       "default": "./src/lib/storage-locator.ts"
     },
+    "./lib/test-names": {
+      "types": "./src/lib/test-names.ts",
+      "default": "./src/lib/test-names.ts"
+    },
     "./lib/template-policy": {
       "types": "./src/lib/template-policy.ts",
       "default": "./src/lib/template-policy.ts"
