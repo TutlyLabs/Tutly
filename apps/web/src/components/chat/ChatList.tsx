@@ -153,26 +153,25 @@ function Item({
       >
         {face}
         <span className="min-w-0 flex-1 leading-[1.4]">
-          <span className="flex items-center gap-2.5">
-            <span
-              className={cn(
-                "text-item min-w-0 flex-1 truncate",
-                unread > 0 ? "font-[650]" : "font-[550]",
-              )}
-            >
-              {name}
-            </span>
-            {time && (
-              <time
-                dateTime={time.toISOString()}
-                className="text-muted-foreground shrink-0 text-[0.78125rem]"
-              >
-                {chatTime(time)}
-              </time>
+          <span
+            className={cn(
+              "text-item block truncate",
+              unread > 0 ? "font-[650]" : "font-[550]",
             )}
+          >
+            {name}
           </span>
           <span className="flex min-h-5.25 items-center gap-2.5">
             <span className="text-muted-foreground text-small min-w-0 flex-1 truncate">
+              {/* First, so that it is never cut off. */}
+              {time && (
+                <>
+                  <time dateTime={time.toISOString()}>{chatTime(time)}</time>
+                  <span className="mx-1.5" aria-hidden>
+                    ·
+                  </span>
+                </>
+              )}
               {text}
             </span>
             {unread > 0 && (
