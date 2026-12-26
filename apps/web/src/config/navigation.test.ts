@@ -13,28 +13,33 @@ import {
 } from "./navigation";
 import { getDefaultSidebarItems } from "./sidebar";
 
-/** Their addresses lead to "Reports", "Everybody", or for students the course. */
+/** Their addresses lead to "Reports", "Everybody", the course and the profile. */
 const MOVED = [
   "/tutor/glimpse",
   "/tutor/statistics",
   "/tutor/activity",
   "/statistics",
+  "/coding-platforms/leaderboard",
 ];
+
+/** Both addresses lead to "Saved". */
+const SAVED = ["/notes", "/bookmarks"];
 
 /** Every page today's menu leads to. Notifications open from the bell. */
 const reachable = (role: Role) => [
-  ...today(role),
+  ...new Set(
+    getDefaultSidebarItems({ role })
+      .flatMap((item) => item.items ?? [item])
+      .map((item) => item.url)
+      .filter((url) => url !== "/notifications")
+      .filter((url) => !MOVED.includes(url))
+      // A mentor finds the own group in the reports.
+      .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR")
+      .map((url) => (SAVED.includes(url) ? "/saved" : url)),
+  ),
   // New, for whoever runs a college.
   ...(role === "ADMIN" ? ["/college"] : []),
 ];
-const today = (role: Role) =>
-  getDefaultSidebarItems({ role })
-    .flatMap((item) => item.items ?? [item])
-    .map((item) => item.url)
-    .filter((url) => url !== "/notifications")
-    .filter((url) => !MOVED.includes(url))
-    // A mentor finds the own group in the reports.
-    .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR");
 
 const urls = (role: Role, flags: NavFlags = {}) =>
   getNavigation(role, { league: true, ...flags }).flatMap((group) =>
@@ -68,10 +73,7 @@ describe("getNavigation", () => {
 
   it("leaves out what is only for code in another subject", () => {
     expect(urls("STUDENT", { code: false })).toEqual(
-      urls("STUDENT").filter(
-        (url) =>
-          !["/playgrounds", "/coding-platforms/leaderboard"].includes(url),
-      ),
+      urls("STUDENT").filter((url) => url !== "/playgrounds"),
     );
   });
 
@@ -100,7 +102,7 @@ describe("getNavigation", () => {
       "Reports",
       "League",
       "Community",
-      "Notes",
+      "Saved",
       "Files",
       "Downloads",
     ]);
@@ -177,7 +179,6 @@ describe("pageTitle", () => {
   it.each([
     ["/courses", { title: "Courses" }],
     ["/courses/detail", { title: "Courses", back: "/courses" }],
-    ["/coding-platforms/leaderboard", { title: "Coding profiles" }],
     ["/sessions", { title: "Sign-in" }],
     ["/profile", { title: "Profile" }],
   ])("names %s", (pathname, expected) => {

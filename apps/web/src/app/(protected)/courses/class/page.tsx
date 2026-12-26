@@ -21,6 +21,9 @@ const StudentClass = dynamic(
   () => import("./_components/student/StudentClass"),
   { loading: () => <ClassSkeleton /> },
 );
+const StaffClass = dynamic(() => import("./_components/staff/StaffClass"), {
+  loading: () => <ClassSkeleton />,
+});
 
 export default function ClassPage() {
   const { user } = useAuthSession();
@@ -40,10 +43,9 @@ export default function ClassPage() {
   if (!user) return <FullPageSpinnerSkeleton />;
   if (!id || !classId) return <Navigate to="/courses" />;
 
-  if (look === "new" && user.role === "STUDENT") {
-    return (
-      <StudentClass key={classId} user={user} courseId={id} classId={classId} />
-    );
+  if (look === "new") {
+    const Page = user.role === "STUDENT" ? StudentClass : StaffClass;
+    return <Page key={classId} user={user} courseId={id} classId={classId} />;
   }
 
   const isCourseAdmin = user.role === "INSTRUCTOR";

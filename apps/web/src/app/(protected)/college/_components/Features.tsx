@@ -22,7 +22,7 @@ const FEATURES: {
   {
     name: "code",
     icon: CodeXml,
-    title: "Playgrounds and coding profiles",
+    title: "Playgrounds",
     text: "For programming courses. Assignments with code work without it",
   },
   {

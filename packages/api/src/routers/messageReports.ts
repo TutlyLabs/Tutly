@@ -10,6 +10,7 @@ import { idSchema } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
 const EVENT = "CUSTOM_MESSAGE" as const;
+const REPORTED_HREF = "/community/reported";
 
 /** What somebody else wrote in a chat this person is in. */
 async function requireReportable(ctx: TRPCContext, messageId: string) {
@@ -93,7 +94,7 @@ export const messageReportsRouter = createTRPCRouter({
               "Somebody reported a message",
               "Have a look and decide what happens with it.",
             ),
-            customLink: "/community/reported",
+            customLink: REPORTED_HREF,
             causedObjects: { reportedMessageId: messageId },
           })),
         skipDuplicates: true,
@@ -145,6 +146,15 @@ export const messageReportsRouter = createTRPCRouter({
             message: "Somebody else has decided this already.",
           });
         }
+        await tx.notification.updateMany({
+          where: {
+            eventType: EVENT,
+            customLink: REPORTED_HREF,
+            readAt: null,
+            causedObjects: { path: ["reportedMessageId"], equals: messageId },
+          },
+          data: { readAt: decidedAt },
+        });
         const message = await tx.message.findUniqueOrThrow({
           where: { id: messageId },
           select: { groupId: true, metadata: true, deletedAt: true },

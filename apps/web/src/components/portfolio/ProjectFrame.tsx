@@ -35,14 +35,13 @@ export default function ProjectFrame({
   onReady: () => void;
   withDialogs: boolean;
 }) {
-  const bundlerUrl = useBundlerUrl();
+  const bundlerUrl = useBundlerUrl({ isClosed: !withDialogs });
   const options = useMemo(
     () => ({
-      bundlerURL:
-        bundlerUrl && !withDialogs ? withoutWindows(bundlerUrl) : bundlerUrl,
+      bundlerURL: bundlerUrl,
       externalResources: project.externalResources,
     }),
-    [bundlerUrl, withDialogs, project.externalResources],
+    [bundlerUrl, project.externalResources],
   );
   // The address of the bundler is only known in the browser.
   const [isMounted, setMounted] = useState(false);
@@ -68,7 +67,3 @@ export default function ProjectFrame({
     </SandpackProvider>
   );
 }
-
-/** For visitors: no new windows, dialogs or downloads, see `relay.html`. */
-const withoutWindows = (url: string) =>
-  `${url}${url.includes("?") ? "&" : "?"}closed=1`;

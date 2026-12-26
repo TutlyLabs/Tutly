@@ -8,8 +8,6 @@ import { EmptyPage } from "@tutly/ui/empty-page";
 /** The pages themselves. An assignment still opens its own playground. */
 const PAGES: Partial<Record<string, ModuleName>> = {
   "/playgrounds": "code",
-  "/coding-platforms": "code",
-  "/coding-platforms/leaderboard": "code",
   "/drive": "files",
 };
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@tutly/db";
 
@@ -136,6 +136,53 @@ describe("looking up a link", () => {
     expect(new URL(calls[0]!.url).searchParams.get("url")).toBe(YOUTUBE);
   });
 
+  it("reads the chapters from the description, once there is a key", async () => {
+    fakeService("https://www.youtube.com", () =>
+      Response.json({ title: "The event loop" }),
+    );
+    const calls = fakeService("https://www.googleapis.com", () =>
+      Response.json({
+        items: [
+          {
+            snippet: {
+              description:
+                "What runs first?\n\n0:00 Intro\n6:40 The stack\n\nSubscribe!",
+            },
+            contentDetails: { duration: "PT1H2M3S" },
+          },
+        ],
+      }),
+    );
+    expect(await lookUp(YOUTUBE)).toMatchObject({ chapters: [] });
+    expect(calls).toHaveLength(0);
+
+    vi.stubEnv("YOUTUBE_API_KEY", "a-key");
+    try {
+      expect(await lookUp(YOUTUBE)).toMatchObject({
+        title: "The event loop",
+        lengthSec: 3723,
+        chapters: [
+          { at: 0, title: "Intro" },
+          { at: 400, title: "The stack" },
+        ],
+      });
+      expect(calls[0]?.headers.get("x-goog-api-key")).toBe("a-key");
+      expect(calls[0]?.url).not.toContain("a-key");
+
+      fakeService(
+        "https://www.googleapis.com",
+        () => new Response("quota", { status: 403 }),
+      );
+      expect(await lookUp(YOUTUBE)).toMatchObject({
+        title: "The event loop",
+        access: "OPEN",
+        chapters: [],
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each([
     [200, "OPEN", "Class & 52"],
     [302, "PRIVATE", null],
@@ -158,6 +205,8 @@ describe("looking up a link", () => {
       link: { kind: "OTHER", url: "https://example.edu/a.mp4" },
       title: null,
       access: "UNKNOWN",
+      chapters: [],
+      lengthSec: null,
     });
     expect(await lookUp("not a link")).toMatchObject({ link: null });
     fakeService("https://www.youtube.com", () => {

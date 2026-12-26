@@ -2,6 +2,7 @@
 
 import { VideoUpload } from "@/components/VideoUpload";
 import type { VideoSource } from "@/lib/class-recording";
+import { useCanUpload } from "@/lib/video-upload/use-can-upload";
 import { Input } from "@tutly/ui/input";
 import {
   Select,
@@ -32,6 +33,7 @@ export function RecordingFields({
   hasUpload?: boolean;
   isLive?: boolean;
 }) {
+  const canUpload = useCanUpload();
   return (
     <>
       <Select
@@ -45,7 +47,9 @@ export function RecordingFields({
           <SelectValue placeholder="Video type" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="HLS">Upload video (HLS)</SelectItem>
+          {(canUpload || source === "HLS") && (
+            <SelectItem value="HLS">Upload video (HLS)</SelectItem>
+          )}
           <SelectItem value="DRIVE">Drive</SelectItem>
           <SelectItem value="YOUTUBE">YouTube</SelectItem>
           {/* Tutly cannot play these, so a live class only keeps an old one. */}
@@ -58,15 +62,18 @@ export function RecordingFields({
         <>
           {hasUpload && !uploadedId && (
             <p className="text-muted-foreground rounded-md border border-dashed px-3 py-2 text-xs">
-              HLS video already uploaded. To replace it, pick a new file:
+              HLS video already uploaded.
+              {canUpload && " To replace it, pick a new file:"}
             </p>
           )}
-          <VideoUpload
-            videoId={uploadedId}
-            onUploaded={onUploadedChange}
-            onCleared={() => onUploadedChange(null)}
-            onActiveChange={onUploadActiveChange}
-          />
+          {(canUpload || uploadedId) && (
+            <VideoUpload
+              videoId={uploadedId}
+              onUploaded={onUploadedChange}
+              onCleared={() => onUploadedChange(null)}
+              onActiveChange={onUploadActiveChange}
+            />
+          )}
         </>
       ) : (
         <Input

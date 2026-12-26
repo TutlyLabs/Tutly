@@ -9,7 +9,7 @@ export const MODULE_DEFAULTS = {
   assistant: false,
   /** Course-outcomes tab in Reports. */
   course_outcomes: false,
-  /** Playgrounds and coding profiles in the menu. */
+  /** Playgrounds in the menu. */
   code: true,
   /** A place for everybody's own files. */
   files: true,

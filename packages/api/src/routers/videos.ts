@@ -40,6 +40,12 @@ const fetch = createOutboundFetch({
   timeoutMs: 10_000,
 });
 
+/** Somebody looks at a form meanwhile. */
+const askWorker = createOutboundFetch({
+  service: "Video processing",
+  timeoutMs: 2_000,
+});
+
 const VIDEO_WORKER_URL = process.env.VIDEO_WORKER_URL;
 const VIDEO_WORKER_SECRET = process.env.VIDEO_WORKER_SECRET;
 
@@ -128,7 +134,23 @@ async function enqueueWorker(videoId: string, rawObjectKey: string) {
   }
 }
 
+/** Nobody should upload a gigabyte that nothing can turn into a video. */
+async function isWorkerReady() {
+  if (!VIDEO_WORKER_URL || !VIDEO_WORKER_SECRET) return false;
+  try {
+    const response = await askWorker(`${VIDEO_WORKER_URL}/health/ready`);
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export const videosRouter = createTRPCRouter({
+  /** Ask it before offering an upload. */
+  canUpload: permissionProcedure("class", "create").query(async () => ({
+    isReady: await isWorkerReady(),
+  })),
+
   requestUpload: protectedProcedure
     .input(
       z.object({

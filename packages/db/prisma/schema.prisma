@@ -520,6 +520,10 @@ model Course {
   startDate DateTime  @default(now())
   endDate   DateTime?
 
+  /// As staff write it, "Nursing". An admin of its courses is the head.
+  department String?
+  semester   Int?
+
   isPublished  Boolean @default(false)
   courseAdmins User[]  @relation("CourseAdmins")
 
@@ -1719,6 +1723,8 @@ model PlaygroundDraft {
   // What the page calls itself, so that a list needs no files.
   title     String?
   files     Json
+  // In the link, for people of the same college; null while it is private.
+  shareId   String?  @unique
   // Goes up with every change, so an old tab cannot overwrite newer work.
   version   Int      @default(1)
   updatedAt DateTime @updatedAt

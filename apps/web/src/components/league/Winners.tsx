@@ -18,13 +18,7 @@ const TILES = {
 const HEIGHTS = ["h-47 md:h-59", "h-42 md:h-51.5", "h-38 md:h-46"];
 
 /** The first three, second on the left. Only for a list of at least three. */
-export function Winners({
-  people,
-  unit = "points",
-}: {
-  people: readonly Ranked[];
-  unit?: string;
-}) {
+export function Winners({ people }: { people: readonly Ranked[] }) {
   const [first, second, third] = people;
   if (!first || !second || !third) return null;
   return (
@@ -33,7 +27,6 @@ export function Winners({
         <Winner
           key={person.key}
           person={person}
-          unit={unit}
           height={HEIGHTS[people.indexOf(person)]!}
         />
       ))}
@@ -41,15 +34,7 @@ export function Winners({
   );
 }
 
-function Winner({
-  person,
-  height,
-  unit,
-}: {
-  person: Ranked;
-  height: string;
-  unit: string;
-}) {
+function Winner({ person, height }: { person: Ranked; height: string }) {
   const [hasFailed, setFailed] = useState(false);
   const tile = tileFor(person.key);
   const photo = hasFailed ? null : person.image;
@@ -89,7 +74,7 @@ function Winner({
         <span className="text-lg font-semibold tracking-[-0.035em] md:text-[1.625rem]">
           {person.points}
         </span>
-        <span className="text-xs opacity-75 md:text-[0.84375rem]"> {unit}</span>
+        <span className="text-xs opacity-75 md:text-[0.84375rem]"> points</span>
       </p>
     </li>
   );

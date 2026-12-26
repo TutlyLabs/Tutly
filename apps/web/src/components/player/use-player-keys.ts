@@ -12,7 +12,7 @@ const isInside = (target: EventTarget | null, selector: string) =>
   Boolean((target as Target | null)?.closest?.(selector));
 
 /** Nobody wants to pause the video while they write. */
-const isTyping = (target: EventTarget | null) =>
+export const isTyping = (target: EventTarget | null) =>
   (target as Target | null)?.isContentEditable === true ||
   isInside(target, "input, textarea, select, [role=dialog]");
 

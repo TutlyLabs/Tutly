@@ -12,15 +12,20 @@ import { buildStaticPage } from "@/lib/static-page";
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
-import { STATIC_PREVIEW_SANDBOX } from "./staticPreview";
+import {
+  CLOSED_PREVIEW_SANDBOX,
+  STATIC_PREVIEW_SANDBOX,
+} from "./staticPreview";
 
 type StaticPreviewProps = {
+  isClosed: boolean;
   onConsoleLog?: (log: { type: string; args: unknown[] }) => void;
   onClear?: () => void;
   reloadToken: number;
 };
 
 function StaticPreview({
+  isClosed,
   onConsoleLog,
   onClear,
   reloadToken,
@@ -107,18 +112,27 @@ function StaticPreview({
     <iframe
       ref={iframeRef}
       className="bg-background h-full w-full"
-      sandbox={STATIC_PREVIEW_SANDBOX}
+      sandbox={isClosed ? CLOSED_PREVIEW_SANDBOX : STATIC_PREVIEW_SANDBOX}
     />
   );
 }
 
+/** Sent to start the page again from outside. */
+export const RELOAD_PREVIEW = "tutly:reload-preview";
+
 type PreviewPaneProps = {
+  /** Only the page, for places with a bar of their own. */
+  isBare?: boolean;
+  /** Somebody else has written it, so it opens no windows or dialogs. */
+  isClosed?: boolean;
   template?: SandpackPredefinedTemplate;
   onStaticLog?: (log: { type: string; args: unknown[] }) => void;
   onClearStaticLogs?: () => void;
 };
 
 export default function PreviewPane({
+  isBare = false,
+  isClosed = false,
   template,
   onStaticLog,
   onClearStaticLogs,
@@ -141,6 +155,11 @@ export default function PreviewPane({
       console.warn("[tutly] preview refresh failed", e);
     }
   }, [isStatic, dispatch]);
+
+  useEffect(() => {
+    window.addEventListener(RELOAD_PREVIEW, handleReload);
+    return () => window.removeEventListener(RELOAD_PREVIEW, handleReload);
+  }, [handleReload]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -172,34 +191,36 @@ export default function PreviewPane({
         fullscreen && "fixed inset-0 z-[60] h-screen w-screen shadow-2xl",
       )}
     >
-      <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between gap-2 border-b px-2.5 text-xs">
-        <div className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" />
-          <span className="text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
-            Preview
-          </span>
-          {fullscreen && (
-            <span className="text-muted-foreground/70 ml-1 text-[10px]">
-              · fullscreen
+      {!isBare && (
+        <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between gap-2 border-b px-2.5 text-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="look:hidden h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" />
+            <span className="look:text-small look:font-medium look:tracking-normal look:normal-case text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
+              Preview
             </span>
-          )}
-        </div>
-        <div className="flex items-center gap-0.5">
-          <IconButton tooltip="Reload Preview" onClick={handleReload}>
-            <RotateCw className="h-3.5 w-3.5" />
-          </IconButton>
-          <IconButton
-            tooltip={fullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen"}
-            onClick={() => setFullscreen((v) => !v)}
-          >
-            {fullscreen ? (
-              <Minimize className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize className="h-3.5 w-3.5" />
+            {fullscreen && (
+              <span className="text-muted-foreground/70 ml-1 text-[10px]">
+                · fullscreen
+              </span>
             )}
-          </IconButton>
+          </div>
+          <div className="flex items-center gap-0.5">
+            <IconButton tooltip="Reload Preview" onClick={handleReload}>
+              <RotateCw className="h-3.5 w-3.5" />
+            </IconButton>
+            <IconButton
+              tooltip={fullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen"}
+              onClick={() => setFullscreen((v) => !v)}
+            >
+              {fullscreen ? (
+                <Minimize className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize className="h-3.5 w-3.5" />
+              )}
+            </IconButton>
+          </div>
         </div>
-      </div>
+      )}
       <div className="bg-background relative flex-1 overflow-hidden">
         <div
           className="h-full w-full origin-top-left"
@@ -211,6 +232,7 @@ export default function PreviewPane({
         >
           {isStatic ? (
             <StaticPreview
+              isClosed={isClosed}
               onConsoleLog={onStaticLog}
               onClear={onClearStaticLogs}
               reloadToken={reloadToken}
@@ -221,7 +243,7 @@ export default function PreviewPane({
               showOpenInCodeSandbox={false}
               showRefreshButton={false}
               showSandpackErrorOverlay
-              showOpenNewtab
+              showOpenNewtab={!isClosed}
               style={{ height: "100%", width: "100%", border: "none" }}
               className="ide-sandpack-preview"
             />

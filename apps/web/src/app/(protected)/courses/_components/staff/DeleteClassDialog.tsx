@@ -20,16 +20,21 @@ import type { StaffClass } from "./StaffWeeks";
 /** Shows what goes with a class before it is deleted. */
 export function DeleteClassDialog({
   item,
+  onDeleted,
   onClose,
 }: {
   /** Closed without one. */
   item: StaffClass | undefined;
+  /** Where to go from the page of the class. */
+  onDeleted?: () => void;
   onClose: () => void;
 }) {
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
-        {item && <Question item={item} onClose={onClose} />}
+        {item && (
+          <Question item={item} onDeleted={onDeleted} onClose={onClose} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -37,18 +42,28 @@ export function DeleteClassDialog({
 
 function Question({
   item,
+  onDeleted,
   onClose,
 }: {
   item: StaffClass;
+  onDeleted?: () => void;
   onClose: () => void;
 }) {
   const refresh = useRefresh();
+  const utils = api.useUtils();
   const { data } = api.classes.getClassDeletionInfo.useQuery({
     classId: item.id,
   });
   const remove = api.classes.deleteClass.useMutation({
     onSuccess: () => {
       toast.deleted("class");
+      if (onDeleted) {
+        // The rest of this page belongs to the class that is gone.
+        void utils.staffCourses.invalidate();
+        void utils.home.invalidate();
+        onDeleted();
+        return;
+      }
       refresh();
       onClose();
     },
@@ -56,14 +71,6 @@ function Question({
   });
   const short = item.number === null ? "this class" : `class ${item.number}`;
   const facts = data && [
-    data.totalSubmissions > 0 && {
-      name: "Work handed in",
-      value: data.totalSubmissions,
-    },
-    data.attachmentsCount > 0 && {
-      name: "Assignments and files",
-      value: data.attachmentsCount,
-    },
     item.hasRecording && {
       name: "Recording",
       value: capital(dayName(item.heldAt)),
@@ -71,10 +78,6 @@ function Question({
     data.attendanceCount > 0 && {
       name: "Attendance",
       value: plural(data.attendanceCount, "student"),
-    },
-    data.notesCount > 0 && {
-      name: "Notes of students",
-      value: data.notesCount,
     },
   ];
   const known = facts ? facts.filter((fact) => fact !== false) : [];
@@ -95,6 +98,13 @@ function Question({
         <Facts items={known} />
       ) : (
         <Skeleton className="h-24 rounded-xl" />
+      )}
+      {!!data?.attachmentsCount && (
+        <p className="text-muted-foreground text-[0.90625rem]">
+          {data.totalSubmissions > 0
+            ? "Its assignments stay in the course, with the work students handed in."
+            : "Its assignments and files stay in the course, without a class."}
+        </p>
       )}
       <div className="flex gap-2 max-sm:*:flex-1">
         <Button

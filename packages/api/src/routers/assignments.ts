@@ -214,6 +214,7 @@ export const assignmentsRouter = createTRPCRouter({
             return { id: submission.id };
           }),
           maxSubmissions: assignment.maxSubmissions,
+          dueDate: assignment.dueDate,
         },
         mentorDetails,
       };

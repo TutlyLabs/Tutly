@@ -27,6 +27,11 @@ beforeAll(async () => {
     as(room.instructor),
     as(await createUser(null, { role: "SUPER_ADMIN" })),
   ]);
+  // The league cannot be switched on without it.
+  await superAdmin.features.release({
+    feature: "engagement.points",
+    enabled: true,
+  });
 });
 
 const isOn = async (api: Api, courseId: string) =>
@@ -58,13 +63,77 @@ describe("switching a feature on", () => {
     expect(await isOn(student, courseId)).toBe(false);
   });
 
+  it("takes points along, and lets them go with the last that needs them", async () => {
+    const course = await createCourse(room.instructor);
+    const { id: courseId } = course;
+    const all = [
+      "engagement.points",
+      "engagement.league",
+      "engagement.streak",
+      "engagement.badges",
+    ] as const;
+    const set = (feature: (typeof all)[number], on: boolean) =>
+      instructor.features.set({ feature, courseId, on });
+    const areOn = async () =>
+      (await instructor.features.mine()).find(
+        (one) => one.courseId === courseId,
+      )?.features;
+    const switches = async () =>
+      (await instructor.features.ofCourse({ courseId })).map(
+        ({ feature, isOn }) => `${feature.split(".")[1]} ${isOn}`,
+      );
+    await db.featureFlag.deleteMany({ where: { key: { in: [...all] } } });
+    await superAdmin.features.release({ feature, enabled: true });
+    // The league is there, but not the points it needs.
+    await expect(set("engagement.league", true)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(await switches()).toEqual([]);
+    expect(await instructor.features.canSwitch()).toBe(false);
+    for (const one of all)
+      await superAdmin.features.release({ feature: one, enabled: true });
+    expect(await switches()).toEqual([
+      "league false",
+      "streak false",
+      "badges false",
+    ]);
+    expect(await instructor.features.canSwitch()).toBe(true);
+    await expectDenied((await as(room.mentor)).features.canSwitch());
+
+    await set("engagement.league", true);
+    await set("engagement.badges", true);
+    expect(await areOn()).toEqual([
+      "engagement.points",
+      "engagement.league",
+      "engagement.badges",
+    ]);
+    await set("engagement.league", false);
+    expect(await areOn()).toEqual(["engagement.points", "engagement.badges"]);
+    await set("engagement.streak", true);
+    await set("engagement.badges", false);
+    expect(await areOn()).toEqual(["engagement.streak"]);
+    expect(await switches()).toEqual([
+      "league false",
+      "streak true",
+      "badges false",
+    ]);
+
+    const outsiders = [student, await as(elsewhere.instructor)];
+    for (const other of outsiders)
+      await expectDenied(other.features.ofCourse({ courseId }));
+  });
+
   it("works for a whole organisation, and stops everywhere at once", async () => {
     const admin = await as(
       await createUser(room.organization, { role: "ADMIN" }),
     );
     await superAdmin.features.release({ feature, enabled: true });
+    expect(await isOn(admin, room.course.id)).toBe(false);
     await admin.features.set({ feature, on: true });
     expect(await isOn(student, room.course.id)).toBe(true);
+    // An admin has every course of the college, and no other.
+    expect(await isOn(admin, room.course.id)).toBe(true);
+    expect(await isOn(admin, elsewhere.course.id)).toBe(false);
     expect(await isOn(await as(elsewhere.student), elsewhere.course.id)).toBe(
       false,
     );
