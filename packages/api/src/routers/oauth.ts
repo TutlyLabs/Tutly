@@ -37,6 +37,35 @@ export const oauthRouter = createTRPCRouter({
     };
   }),
 
+  /** Other programs that may use Tutly in the name of this person. */
+  programs: protectedProcedure.query(async ({ ctx }) => {
+    const consents = await ctx.db.oauthUserConsent.findMany({
+      where: { userId: ctx.session.user.id },
+      select: {
+        clientId: true,
+        createdAt: true,
+        oauthclient: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return consents.map(({ oauthclient, ...consent }) => ({
+      ...consent,
+      name: oauthclient.name,
+    }));
+  }),
+
+  /** Takes the permission back, and everything the program got with it. */
+  removeProgram: protectedProcedure
+    .input(z.object({ clientId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const where = { clientId: input.clientId, userId: ctx.session.user.id };
+      await ctx.db.$transaction([
+        ctx.db.oauthUserConsent.deleteMany({ where }),
+        ctx.db.oauthOpaqueAccessToken.deleteMany({ where }),
+        ctx.db.oauthRefreshToken.deleteMany({ where }),
+      ]);
+    }),
+
   getFlagPayload: protectedProcedure
     .input(z.object({ key: z.string() }))
     .query(async ({ input }) => {

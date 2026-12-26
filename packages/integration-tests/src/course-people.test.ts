@@ -125,9 +125,11 @@ describe("adding people", () => {
     const usernames = [outsider.username, student.username];
     expect(await instructor.addPeople({ courseId, usernames })).toEqual({
       added: 1,
+      usernames: [outsider.username],
     });
     expect(await instructor.addPeople({ courseId, usernames })).toEqual({
       added: 0,
+      usernames: [],
     });
     expect(
       await db.enrolledUsers.count({

@@ -1,10 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Db } from "@tutly/db";
 import type { Prisma, Role } from "@tutly/db/browser";
 import { hashPassword, verifyPassword } from "@tutly/auth/password";
 import { createLogger } from "@tutly/logger";
 
+import type { AuthedSessionContext } from "../trpc";
 import { requireCourseReadAccess } from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
 import {
@@ -96,6 +98,20 @@ function lastSeenFilters(filters: string[] = []) {
 const onlineSince = () => new Date(Date.now() - 2 * 60 * 1000);
 
 const logger = createLogger("api:users");
+
+/** Signs the person out everywhere but here. */
+async function endOtherSessions({
+  db,
+  session,
+}: {
+  db: Db;
+  session: AuthedSessionContext;
+}) {
+  const here = session.session?.id;
+  await db.session.deleteMany({
+    where: { userId: session.user.id, ...(here && { id: { not: here } }) },
+  });
+}
 
 export const usersRouter = createTRPCRouter({
   hasCredentialAccount: protectedProcedure.query(async ({ ctx }) => {
@@ -542,11 +558,7 @@ export const usersRouter = createTRPCRouter({
         });
       }
 
-      await ctx.db.session.deleteMany({
-        where: {
-          userId: user.id,
-        },
-      });
+      await endOtherSessions(ctx);
 
       return { message: "Password changed successfully" };
     }),
@@ -579,7 +591,7 @@ export const usersRouter = createTRPCRouter({
       ) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Choose a password different from the temporary one.",
+          message: "Choose a password different from the first one.",
         });
       }
 
@@ -726,6 +738,10 @@ export const usersRouter = createTRPCRouter({
       accounts,
       currentSessionId: ctx.session.session?.id ?? null,
     };
+  }),
+
+  deleteOtherSessions: protectedProcedure.mutation(async ({ ctx }) => {
+    await endOtherSessions(ctx);
   }),
 
   deleteSession: protectedProcedure

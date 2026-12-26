@@ -4,11 +4,17 @@ import { z } from "zod";
 import { latelyFor } from "../lib/home/lately";
 import { groupsOf, presentIn, workToMark } from "../lib/home/mentor";
 import { mentorNeeds } from "../lib/home/mentor-needs";
-import { openQuestions, peopleOf } from "../lib/home/people";
+import {
+  allQuestions,
+  countQuestions,
+  openQuestions,
+  peopleOf,
+} from "../lib/home/people";
 import { studentHome, weekOf } from "../lib/home/student-home";
 import { runningCourses, teachingOf } from "../lib/home/teaching";
-import { courseIdSchema } from "../schemas/common";
+import { courseIdSchema, idSchema } from "../schemas/common";
 import {
+  allQuestionsSchema,
   chosenCoursesSchema,
   groupsSchema,
   latelySchema,
@@ -69,6 +75,28 @@ export const homeRouter = createTRPCRouter({
   questions: teacher
     .output(questionsSchema)
     .query(({ ctx }) => openQuestions(ctx.db, ctx.courseIds)),
+
+  /** All of them, without `mates` those that nobody has answered. */
+  allQuestions: teacher
+    .input(
+      z.object({
+        mates: z.boolean().default(false),
+        cursor: idSchema.nullish(),
+        limit: z.number().int().min(1).max(100).default(30),
+      }),
+    )
+    .output(allQuestionsSchema)
+    .query(({ ctx, input: { mates, limit, cursor } }) =>
+      allQuestions(ctx.db, ctx.courseIds, {
+        mates,
+        limit,
+        cursor: cursor ?? undefined,
+      }),
+    ),
+
+  questionCounts: teacher.query(({ ctx }) =>
+    countQuestions(ctx.db, ctx.courseIds),
+  ),
 
   /** One course of a student. Without `courseId`, the newest running one. */
   student: student

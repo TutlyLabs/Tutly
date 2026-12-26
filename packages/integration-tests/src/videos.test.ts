@@ -1,4 +1,6 @@
+import type { Job } from "bullmq";
 import { processVideoJob } from "@video-worker/job";
+import { dropOldUploads } from "@video-worker/watchdog";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@tutly/db";
@@ -10,6 +12,11 @@ import { createClassroom } from "./harness/factories";
 import { storedObjects, uploadTo } from "./harness/object-store";
 import { fakeService, SERVICE_SECRET, VIDEO_WORKER } from "./harness/services";
 import { as } from "./harness/session";
+import { cuts } from "./harness/stubs/ffmpeg";
+
+type Fake = Partial<
+  Record<"width" | "height" | "rotation" | "longest", number>
+>;
 
 let room: Classroom;
 let instructor: Api;
@@ -127,6 +134,52 @@ describe("uploading a class video", () => {
 });
 
 describe("processing a class video", () => {
+  it.each([
+    ["repackages what plays everywhere", { height: 720 }, "COPY 1280x720"],
+    [
+      "encodes a phone video that was filmed upright",
+      { width: 1080, height: 1920, rotation: 90 },
+      "ENCODE 720x1280",
+    ],
+    [
+      "encodes once more when the file can hardly be cut",
+      { longest: 90 },
+      "ENCODE 1280x720",
+    ],
+  ])("%s", async (_name, { longest = 6, ...source }: Fake, how) => {
+    cuts.longest = longest;
+    try {
+      const job = await upload(source);
+      await processVideoJob(job);
+      const playlist = storedObjects.get(
+        `videos/hls/${job.videoId}/video/index.m3u8`,
+      );
+      expect(playlist?.toString()).toContain(how);
+      expect(await findVideo(job.videoId)).toMatchObject({ status: "READY" });
+    } finally {
+      cuts.longest = 6;
+    }
+  });
+
+  it("tries again before it says that something failed", async () => {
+    const { videoId, rawObjectKey } = await upload();
+    const body = storedObjects.get(rawObjectKey)!;
+    storedObjects.delete(rawObjectKey);
+    const attempt = (attemptsMade: number) =>
+      processVideoJob({ videoId, rawObjectKey }, {
+        attemptsMade,
+        opts: { attempts: 2 },
+        updateProgress: () => Promise.resolve(),
+      } as unknown as Job);
+    await expect(attempt(0)).rejects.toThrow();
+    expect((await findVideo(videoId)).status).not.toBe("FAILED");
+    expect(await notificationsFor(room.instructor)).toHaveLength(0);
+
+    storedObjects.set(rawObjectKey, body);
+    await attempt(1);
+    expect((await findVideo(videoId)).status).toBe("READY");
+  });
+
   it("publishes it, tells the uploader and removes the original", async () => {
     const job = await upload({ duration: 90, height: 720 });
     const { videoId, rawObjectKey } = job;
@@ -147,14 +200,13 @@ describe("processing a class video", () => {
       .map((key) => key.replace(`videos/hls/${videoId}/`, ""))
       .sort();
     expect(published).toEqual([
-      "480p/index.m3u8",
-      "480p/segment_000.ts",
-      "720p/index.m3u8",
-      "720p/segment_000.ts",
       "master.m3u8",
       "thumbnail.jpg",
+      "video/index.m3u8",
+      "video/seg00000.ts",
     ]);
     expect(storedObjects.has(rawObjectKey)).toBe(false);
+    expect(video.rawObjectKey).toBeNull();
 
     const [notification] = await notificationsFor(room.instructor);
     expect(notification?.message).toContain("Recorded class");
@@ -164,10 +216,16 @@ describe("processing a class video", () => {
     });
   });
 
-  it("reports a file that cannot be read", async () => {
+  it("reports a file that cannot be read, and keeps it for a while", async () => {
     const { videoId, rawObjectKey, uploadUrl } = await upload();
     await uploadTo(uploadUrl, "not a video");
     await expect(processVideoJob({ videoId, rawObjectKey })).rejects.toThrow();
+    expect(storedObjects.has(rawObjectKey)).toBe(true);
+    await dropOldUploads();
+    expect(storedObjects.has(rawObjectKey)).toBe(true);
+    await dropOldUploads(new Date(Date.now() + 8 * 86_400_000));
+    expect(storedObjects.has(rawObjectKey)).toBe(false);
+    expect((await findVideo(videoId)).rawObjectKey).toBeNull();
 
     const video = await findVideo(videoId);
     expect(video.status).toBe("FAILED");

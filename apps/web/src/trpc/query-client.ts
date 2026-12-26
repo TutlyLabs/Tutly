@@ -1,3 +1,4 @@
+import type { NetworkMode } from "@tanstack/react-query";
 import {
   defaultShouldDehydrateQuery,
   MutationCache,
@@ -16,15 +17,24 @@ function httpStatusOf(error: unknown): number | undefined {
     : undefined;
 }
 
+/** The session check shows the page for it, so it never needs a message. */
+const isPasswordMissing = (error: unknown) =>
+  error instanceof Error && error.message === "PASSWORD_CHANGE_REQUIRED";
+
 // Queries render their own empty/error states, so only mutations toast by
 // default. Both caches still stop the silent-failure case where a call site
 // forgets `onError`.
 function reportError(error: unknown) {
-  if (typeof window !== "undefined") toast.report(error);
+  if (typeof window === "undefined" || isPasswordMissing(error)) return;
+  toast.report(error);
 }
 
+/** Everything else waits for the network by itself. */
+const wasNotSent = ({ networkMode }: { networkMode?: NetworkMode }) =>
+  networkMode === "always" && navigator.onLine === false;
+
 export interface CreateQueryClientOptions {
-  /** Called on any 401 so the app can re-check the session. */
+  /** Re-checks the session: after a 401, or when a new password is due. */
   onUnauthorized?: () => void;
 }
 
@@ -32,7 +42,9 @@ export const createQueryClient = ({
   onUnauthorized,
 }: CreateQueryClientOptions = {}) => {
   const checkUnauthorized = (error: unknown) => {
-    if (httpStatusOf(error) === 401) onUnauthorized?.();
+    if (httpStatusOf(error) === 401 || isPasswordMissing(error)) {
+      onUnauthorized?.();
+    }
   };
 
   return new QueryClient({
@@ -49,7 +61,11 @@ export const createQueryClient = ({
       onError: (error, _vars, _ctx, mutation) => {
         checkUnauthorized(error);
         if (mutation.options.onError) return;
-        reportError(error);
+        reportError(
+          wasNotSent(mutation.options)
+            ? "Not changed, you are offline."
+            : error,
+        );
       },
     }),
     defaultOptions: {
@@ -70,6 +86,8 @@ export const createQueryClient = ({
       },
       dehydrate: {
         serializeData: SuperJSON.serialize,
+        // The app saves this on the device, and a waiting change holds form input.
+        shouldDehydrateMutation: () => false,
         shouldDehydrateQuery: (query) =>
           defaultShouldDehydrateQuery(query) ||
           query.state.status === "pending",
