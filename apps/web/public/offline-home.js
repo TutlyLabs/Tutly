@@ -9,7 +9,7 @@ const CACHE = "tutly-home-1";
 const HOME = "/dashboard";
 /** The page of the last visit, until its scripts are known as well. */
 const LATEST = "/dashboard?latest";
-const PATIENCE_MS = 4000;
+const PATIENCE_MS = 2500;
 
 self.addEventListener("install", () => self.skipWaiting());
 
