@@ -31,9 +31,13 @@ export function chatName({
 export const peopleWords = (count: number) =>
   `${count} ${count === 1 ? "person" : "people"}`;
 
+const BEGINNING = /^Mentor cohort created with (.+)\.$/;
+
 /** Events are stored with a picture sign in front. */
 export function eventWords(content: string) {
   const text = content.replace(/^[^\p{L}\p{N}]+/u, "");
+  const mentor = BEGINNING.exec(text)?.[1];
+  if (mentor) return `${firstName(mentor)}’s group began`;
   const added = /^New class added: (.+)$/.exec(text)?.[1];
   return added ? `New class: ${classTitle(added)}` : text;
 }
