@@ -21,15 +21,22 @@ const MOVED = [
   "/statistics",
 ];
 
+/** Both addresses lead to "Saved". */
+const SAVED = ["/notes", "/bookmarks"];
+
 /** Every page today's menu leads to. Notifications open from the bell. */
-const reachable = (role: Role) =>
-  getDefaultSidebarItems({ role })
-    .flatMap((item) => item.items ?? [item])
-    .map((item) => item.url)
-    .filter((url) => url !== "/notifications")
-    .filter((url) => !MOVED.includes(url))
-    // A mentor finds the own group in the reports.
-    .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR");
+const reachable = (role: Role) => [
+  ...new Set(
+    getDefaultSidebarItems({ role })
+      .flatMap((item) => item.items ?? [item])
+      .map((item) => item.url)
+      .filter((url) => url !== "/notifications")
+      .filter((url) => !MOVED.includes(url))
+      // A mentor finds the own group in the reports.
+      .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR")
+      .map((url) => (SAVED.includes(url) ? "/saved" : url)),
+  ),
+];
 
 const urls = (role: Role, flags: NavFlags = {}) =>
   getNavigation(role, { league: true, ...flags }).flatMap((group) =>
@@ -88,7 +95,7 @@ describe("getNavigation", () => {
       "Reports",
       "League",
       "Community",
-      "Notes",
+      "Saved",
       "Files",
       "Downloads",
     ]);

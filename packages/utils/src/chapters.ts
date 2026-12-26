@@ -47,6 +47,14 @@ const MAX_LINE = 300;
 const toSeconds = (h = "0", m = "0", s = "0") =>
   Number(h) * 3600 + Number(m) * 60 + Number(s);
 
+const ONLY_TIME = new RegExp(String.raw`^\s*${TIME}\s*$`, "i");
+
+/** "23:10" or "1:02:03" in seconds. `null` when it is not a time. */
+export function parseTime(text: string) {
+  const [, h, m, s] = ONLY_TIME.exec(text) ?? [];
+  return m ? toSeconds(h, m, s) : null;
+}
+
 /**
  * Reads lines such as "0:00 Title". A whole video description works as well:
  * lines without a time are left out and counted in `without`.

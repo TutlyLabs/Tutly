@@ -19,7 +19,7 @@ const WORDS: Partial<Record<string, string>> = {
   "/leaderboard": "ranking points league",
   "/coding-platforms/leaderboard": "leetcode codechef codeforces hackerrank",
   "/community": "chat messages questions doubts",
-  "/bookmarks": "saved",
+  "/saved": "notes bookmarks tags",
   "/drive": "drive storage uploads",
   "/tutor/assignments/submissions": "evaluation marking review hand-ins",
   "/tutor/attendance": "present absent zoom",
