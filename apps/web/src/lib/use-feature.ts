@@ -2,20 +2,22 @@ import type { EngagementFeature } from "@tutly/utils/engagement";
 
 import { api } from "@/trpc/react";
 
-/** Whether a feature is on in this course, or without one in any of mine. */
-export function useFeature(
-  feature: EngagementFeature,
-  { courseId, isAsked = true }: { courseId?: string; isAsked?: boolean } = {},
-): boolean {
-  const { data } = api.features.mine.useQuery(undefined, {
+/** What is switched on in my courses. `courseIn` names the first one with it. */
+export function useFeatures({ isAsked = true }: { isAsked?: boolean } = {}) {
+  const { data, isPending } = api.features.mine.useQuery(undefined, {
     enabled: isAsked,
     staleTime: 10 * 60_000,
   });
-  return (
-    data?.some(
-      (course) =>
-        (!courseId || course.courseId === courseId) &&
-        course.features.includes(feature),
-    ) ?? false
-  );
+  const courseIn = (feature: EngagementFeature) =>
+    data?.find((course) => course.features.includes(feature))?.courseId ?? null;
+  return {
+    isPending: isAsked && isPending,
+    courseIn,
+    has: (feature: EngagementFeature) => courseIn(feature) !== null,
+    hasIn: (courseId: string, feature: EngagementFeature) =>
+      data?.some(
+        (course) =>
+          course.courseId === courseId && course.features.includes(feature),
+      ) ?? false,
+  };
 }

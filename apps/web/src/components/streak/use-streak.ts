@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { useFeature } from "@/lib/use-feature";
+import { useFeatures } from "@/lib/use-feature";
 import { api } from "@/trpc/react";
 import { toast } from "@tutly/ui/toast";
 import { dayKeyOf } from "@tutly/utils/engagement";
@@ -34,7 +34,7 @@ export const isTodayDone = (streak: Streak) => !!todayIn(streak)?.isActive;
 
 /** The streak of the student, or `null` where it is off or not known yet. */
 export function useStreak({ isStudent }: { isStudent: boolean }) {
-  const isOn = useFeature("engagement.streak", { isAsked: isStudent });
+  const isOn = useFeatures({ isAsked: isStudent }).has("engagement.streak");
   const { data } = api.engagement.streak.useQuery(undefined, {
     enabled: isStudent && isOn,
     staleTime: 60_000,

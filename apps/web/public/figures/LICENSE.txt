@@ -1,6 +1,8 @@
-The pictures in neutral/ and things/ come from Fluent Emoji
-(https://github.com/microsoft/fluentui-emoji). They were resized, and the
-figures in neutral/ were recoloured.
+The pictures in league/, medals/, neutral/, neutral-large/ and things/ come from
+Fluent Emoji
+(https://github.com/microsoft/fluentui-emoji). They were resized, and the cups in
+league/ and the
+figures were recoloured.
 
     MIT License
 

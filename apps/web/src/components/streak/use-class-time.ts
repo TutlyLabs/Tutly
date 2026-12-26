@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { useFeature } from "@/lib/use-feature";
+import { useFeatures } from "@/lib/use-feature";
 import { api } from "@/trpc/react";
 
 const EVERY_MS = 60_000;
@@ -18,7 +18,7 @@ export function useClassTime({
   courseId: string;
   classId: string;
 }) {
-  const isOn = useFeature("engagement.points", { courseId });
+  const isOn = useFeatures().hasIn(courseId, "engagement.points");
   const { mutate } = api.engagement.classOpen.useMutation({
     // The next minute tries again.
     onError: () => undefined,

@@ -245,7 +245,11 @@ export interface NavFlags {
   schedule?: boolean;
   /** Off for a student who has nothing to do with code. */
   code?: boolean;
+  /** Weekly leagues are on in a course of this person. */
+  league?: boolean;
 }
+
+const RANKINGS = new Set(["/leaderboard", "/tutor/leaderboard"]);
 
 export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
   const ctx: PermissionContext = {
@@ -265,7 +269,11 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
       .filter((link) => can(ctx, link.permission))
       .filter((link) => link !== SCHEDULE || (flags.schedule ?? true))
       .filter((link) => !ABOUT_CODE.includes(link) || (flags.code ?? true))
-      .map(({ permission: _permission, ...link }) => link),
+      .map(({ permission: _permission, ...link }) =>
+        flags.league && RANKINGS.has(link.url)
+          ? { ...link, title: "League" }
+          : link,
+      ),
   }));
 
   const extras: NavLink[] = [

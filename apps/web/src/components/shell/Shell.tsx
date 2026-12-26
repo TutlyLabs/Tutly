@@ -13,6 +13,7 @@ import {
   type NavFlags,
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
+import { useFeatures } from "@/lib/use-feature";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
@@ -25,7 +26,8 @@ const CommandPalette = dynamic(() =>
   import("@/components/CommandPalette").then((m) => m.CommandPalette),
 );
 
-export interface ShellProps extends Omit<NavFlags, "schedule" | "code"> {
+export interface ShellProps
+  extends Omit<NavFlags, "schedule" | "code" | "league"> {
   user: SessionUser;
   impersonating?: boolean;
   children: React.ReactNode;
@@ -64,9 +66,18 @@ function Frame({
   // Most students learn to code, so these links do not wait for the answer.
   const code = !isStudent || (menu?.usesCode ?? true);
 
+  const league = useFeatures().has("engagement.league");
+
   const groups = useMemo(
-    () => getNavigation(user.role, { integrations, assistant, schedule, code }),
-    [user.role, integrations, assistant, schedule, code],
+    () =>
+      getNavigation(user.role, {
+        integrations,
+        assistant,
+        schedule,
+        code,
+        league,
+      }),
+    [user.role, integrations, assistant, schedule, code, league],
   );
   const onDesktop = useMemo(
     () =>
