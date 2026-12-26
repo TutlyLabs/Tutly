@@ -1,5 +1,31 @@
 # web
 
+## 4.14.0
+
+### Minor Changes
+
+- [#330](https://github.com/TutlyLabs/Tutly/pull/330) [`7ff735d`](https://github.com/TutlyLabs/Tutly/commit/7ff735d15c17649773d1578fa7971598b987299d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Assignments can be copied into another course of the same college, many in one step and each into a class of its own. Text, starter code, tests and settings come along; hand-ins, marks and test runs do not. A copy can be taken back until a student has started. The pages for it follow.
+
+### Patch Changes
+
+- [#280](https://github.com/TutlyLabs/Tutly/pull/280) [`6303bbe`](https://github.com/TutlyLabs/Tutly/commit/6303bbe4bf767898cb6b126372da560cdb5318ea) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - New passwords are stored with Argon2id, and an account still on the older format is upgraded in place at its next successful sign-in. Everyone keeps their current password; nobody is signed out or asked to reset.
+
+- [#337](https://github.com/TutlyLabs/Tutly/pull/337) [`da548db`](https://github.com/TutlyLabs/Tutly/commit/da548db5c580fcf65938299fe2c933d932372d8b) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Prepare coding exercises: one description of a run for the app and the runner, and one way to compare an output. Nothing changes for anyone yet.
+
+- [#348](https://github.com/TutlyLabs/Tutly/pull/348) [`9ab550b`](https://github.com/TutlyLabs/Tutly/commit/9ab550bc68f8905bda2bdb7a9aa81db62f3fa757) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Assignments that belong to no class can be handed in from the playground, also by students without a mentor or an email address.
+
+- [#332](https://github.com/TutlyLabs/Tutly/pull/332) [`8e46cd6`](https://github.com/TutlyLabs/Tutly/commit/8e46cd63bdd440d5477f1a99fc55c78bdbd151ee) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Files that are hidden from students stay in the file list for staff who edit the assignment, with a small mark. They used to disappear from it after saving. Renaming, moving or copying such a file keeps it hidden.
+
+## 4.13.1
+
+### Patch Changes
+
+- [#322](https://github.com/TutlyLabs/Tutly/pull/322) [`744915d`](https://github.com/TutlyLabs/Tutly/commit/744915d06b8d01c57aaf801235aaa05aa956eceb) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Tell students about a class they missed when its attendance report is uploaded or corrected, once a super admin turns this notice on.
+
+- [#336](https://github.com/TutlyLabs/Tutly/pull/336) [`03442b0`](https://github.com/TutlyLabs/Tutly/commit/03442b09ee1c617fe68096b4c610f9c6f04c7cc4) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Previews of code run on their own, apart from the rest of the app. Projects that use local storage or cookies keep working in them.
+
+- [#329](https://github.com/TutlyLabs/Tutly/pull/329) [`45d12c3`](https://github.com/TutlyLabs/Tutly/commit/45d12c3b5e59c2ee8424085bbb319cce1568b608) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Production now refuses to start without a real `BETTER_AUTH_SECRET` or `DATABASE_URL`, naming the variable at fault in the log. Object storage turns off with a clear error when its keys are missing, instead of falling back to a placeholder credential.
+
 ## 4.13.0
 
 ### Minor Changes

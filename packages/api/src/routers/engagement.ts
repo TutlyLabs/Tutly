@@ -118,6 +118,8 @@ export const engagementRouter = createTRPCRouter({
       z.object({
         /** Active days in the current unbroken run. */
         run: z.number().int(),
+        /** Weeks of that run with an active day; a free week is not counted. */
+        runWeeks: z.number().int(),
         bestRun: z.number().int(),
         pace: paceSchema,
         /** Set when a different pace starts next Monday. */

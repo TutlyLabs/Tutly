@@ -100,8 +100,8 @@ points belongs in `afterEarning`, which runs after every act that changed some.
 - No column grows faster than the server's own clock, so two tabs count once.
 - Ten minutes make the day active. Typed text counts for ten minutes a day and
   then earns `POINTS.studyDayWritten`, on at most five days a week.
-- Ten minutes with a class open also make the day active, but earn nothing. It is
-  not counted for a class whose player can be measured.
+- Ten minutes with a class open also make the day active, but earn nothing. This
+  holds for every kind of recording.
 - An open class can earn `POINTS.studyDayClassOpen`, once per class for good,
   when `VideoProgress` has enough open time and enough own notes. The basis is
   then `CLASS_OPEN:<class id>`. `engagement.classOpenPoints` switches this off.

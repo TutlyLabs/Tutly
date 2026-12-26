@@ -1,4 +1,5 @@
 import {
+  copyFiles,
   existsAtPrefix,
   readFilesMap,
   writeFilesMap,
@@ -25,6 +26,18 @@ export function readSandpackTemplate(
   loc: Locator,
 ): Promise<SandpackTemplateShape | null> {
   return readSandpack(Keys.template(loc));
+}
+
+/** Starter code, tests and their flags, for new assignments. */
+export function copySandpackTemplates(
+  copies: { from: Locator; to: Locator }[],
+): Promise<void> {
+  return copyFiles(
+    copies.map(({ from, to }) => ({
+      from: Keys.template(from),
+      to: Keys.template(to),
+    })),
+  );
 }
 
 export function writeHiddenTests(loc: Locator, files: FilesMap): Promise<void> {

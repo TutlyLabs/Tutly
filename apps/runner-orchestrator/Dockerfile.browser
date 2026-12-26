@@ -11,8 +11,10 @@ RUN npm install --omit=optional --no-audit --no-fund \
   && npm prune --omit=dev \
   && rm -rf /root/.npm
 
-COPY apps/runner-orchestrator/runtime/browser/driver.mjs ./driver.mjs
-COPY apps/runner-orchestrator/runtime/browser/index.html ./index.html
+COPY apps/runner-orchestrator/runtime/browser/driver.mjs \
+  apps/runner-orchestrator/runtime/browser/passes.mjs \
+  apps/runner-orchestrator/runtime/browser/guard.mjs \
+  apps/runner-orchestrator/runtime/browser/index.html ./
 COPY apps/web/public/sandpack ./sandpack
 
 ENV NODE_OPTIONS=--max-old-space-size=384

@@ -356,7 +356,7 @@ describe("points against a real database", () => {
       expect(perClass._sum.openSec).toBe(600);
     });
 
-    it("stops for an open class once its video can be measured", async () => {
+    it("counts only the day once the video of a class can be measured", async () => {
       await payOpenClasses();
       const student = await world.addStudent();
       const cls = await world.addClass(ist(MONDAY));
@@ -368,9 +368,19 @@ describe("points against a real database", () => {
         where: { id: cls.videoId },
         data: { videoType: "HLS" },
       });
-      await open(student, cls.id, TUESDAY, 0, 2);
-      expect(await secondsOf(student, TUESDAY)).toBeNull();
+      const before = await db.videoProgress.findFirst({
+        where: { userId: student.id },
+        select: { openSec: true },
+      });
+      await open(student, cls.id, TUESDAY, 0, 10);
+      expect(await world.activeDays(student)).toContain(`${TUESDAY} STUDY`);
       expect(await world.awards(student)).toHaveLength(1);
+      expect(
+        await db.videoProgress.findFirst({
+          where: { userId: student.id },
+          select: { openSec: true },
+        }),
+      ).toEqual(before);
     });
 
     it("needs a place in the course", async () => {

@@ -38,6 +38,8 @@ export function paceOf(choices: readonly PaceChoice[], week: WeekKey): Pace {
 
 export interface Streak {
   run: number;
+  /** Weeks of this run with an active day. A free week is not counted. */
+  runWeeks: number;
   bestRun: number;
   week: {
     weekKey: WeekKey;
@@ -79,6 +81,7 @@ export function streakOf({
   };
 
   let run = 0;
+  let runWeeks = 0;
   let bestRun = 0;
   let target = targetOf(thisWeek, today);
   const first = activeDays[0];
@@ -91,15 +94,17 @@ export function streakOf({
     const startedOn = run > 0 ? week : active[0];
     if (!startedOn) continue;
     run += active.length;
+    if (active.length > 0) runWeeks += 1;
     bestRun = Math.max(bestRun, run);
     const needed = targetOf(week, startedOn);
     if (week === thisWeek) target = needed;
-    else if (active.length < needed) run = 0;
+    else if (active.length < needed) run = runWeeks = 0;
   }
 
   const activeThisWeek = byWeek.get(thisWeek) ?? [];
   return {
     run,
+    runWeeks,
     bestRun,
     week: {
       weekKey: thisWeek,
@@ -227,7 +232,7 @@ export async function loadStreak(
     ]);
   const pace = paceOf(paces, thisWeek);
   const nextPace = paceOf(paces, addDays(thisWeek, 7));
-  const { run, bestRun, week } = streakOf({
+  const { run, runWeeks, bestRun, week } = streakOf({
     activeDays: active.map((one) => one.day),
     paces,
     calendar,
@@ -245,6 +250,7 @@ export async function loadStreak(
   });
   return {
     run,
+    runWeeks,
     bestRun,
     pace,
     nextPace: nextPace === pace ? null : nextPace,
