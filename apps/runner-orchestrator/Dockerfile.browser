@@ -13,6 +13,7 @@ RUN npm install --omit=optional --no-audit --no-fund \
 
 COPY apps/runner-orchestrator/runtime/browser/driver.mjs \
   apps/runner-orchestrator/runtime/browser/passes.mjs \
+  apps/runner-orchestrator/runtime/browser/controls.mjs \
   apps/runner-orchestrator/runtime/browser/guard.mjs \
   apps/runner-orchestrator/runtime/browser/index.html ./
 COPY apps/web/public/sandpack ./sandpack

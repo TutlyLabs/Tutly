@@ -28,11 +28,13 @@ A change that must break the old version needs a manual run of the deploy workfl
 
 ## Updating the test runner
 
+The orchestrator and the browser image belong together. Always update both to the same version.
+
 A new runner can judge the same hand-in differently, for example after an update of the browser. So compare it with the running one first. This runs the newest 50 hand-ins again with the new images and stores nothing. It waits while the runner has work of its own.
 
 ```bash
 docker run --rm \
-  --volumes-from runner-orchestrator --network container:runner-orchestrator \
+  -v /var/run/docker.sock:/var/run/docker.sock --network container:runner-orchestrator \
   --env-file <(docker exec runner-orchestrator env) \
   -e BROWSER_IMAGE=ghcr.io/tutlylabs/tutly-browser-runner:NEW \
   ghcr.io/tutlylabs/tutly-runner-orchestrator:NEW \

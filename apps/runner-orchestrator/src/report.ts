@@ -1,5 +1,3 @@
-// Shape both runners normalize to, so job.ts stays mode-agnostic.
-
 export type MappedTest = {
   testCaseId?: string;
   title: string;
