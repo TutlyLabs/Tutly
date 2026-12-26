@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Archive, EllipsisVertical, Pencil, Play, Trash2 } from "lucide-react";
 
+import { OfflineNote } from "@/components/plan/Notes";
 import { useHeading } from "@/components/shell/heading";
 import { ShareTracker } from "@/components/track/ShareTracker";
 import { TrackerHead } from "@/components/track/TrackerHead";
@@ -14,7 +15,7 @@ import { usePlan } from "@/lib/planner/PlannerProvider";
 import { useNow } from "@/lib/planner/use-now";
 import { removeTracker, restoreTracker } from "@/lib/planner/tracker-edits";
 import type { Tracked } from "@/lib/planner/trackers";
-import { trackedOf } from "@/lib/planner/trackers";
+import { isWhole, trackedOf } from "@/lib/planner/trackers";
 import { Button } from "@tutly/ui/button";
 import {
   DropdownMenu,
@@ -34,7 +35,7 @@ import { ListTracker } from "./ListTracker";
 export default function TrackerPage() {
   useHeading("Trackers", TRACKERS);
   const id = useSearchParams().get("id");
-  const { trackers, entries, isReady } = usePlan();
+  const { trackers, entries, isReady, isOffline } = usePlan();
   const now = useNow();
   const tracker = trackers.find((item) => item.id === id);
   if (!tracker) {
@@ -70,9 +71,10 @@ export default function TrackerPage() {
           kind !== "LIST" && `Since ${monthWords(dayKeyOf(createdAt))}`,
         ]}
       >
-        <ShareTracker id={tracker.id} title={title} />
+        {!isWhole(tracked) && <ShareTracker id={tracker.id} title={title} />}
         <MoreMenu tracked={tracked} />
       </TrackerHead>
+      {isOffline && <OfflineNote />}
       <Body key={tracker.id} tracked={tracked} now={now} />
     </div>
   );
@@ -81,8 +83,7 @@ export default function TrackerPage() {
 function MoreMenu({ tracked }: { tracked: Tracked }) {
   const router = useRouter();
   const { change } = usePlan();
-  const { id, title, finishedAt, items } = tracked.tracker;
-  const isWhole = items.length > 0 && tracked.next === null;
+  const { id, title, finishedAt } = tracked.tracker;
   const setAside = (at: Date | null) =>
     change({ trackers: [{ id, set: { finishedAt: at } }] });
   return (
@@ -104,7 +105,7 @@ function MoreMenu({ tracked }: { tracked: Tracked }) {
             Edit
           </Link>
         </DropdownMenuItem>
-        {!isWhole &&
+        {!isWhole(tracked) &&
           (finishedAt ? (
             <DropdownMenuItem onSelect={() => setAside(null)}>
               <Play />

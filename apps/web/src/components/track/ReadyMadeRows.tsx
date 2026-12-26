@@ -22,10 +22,14 @@ function factsOf({ kind, items, unit, perDay }: ReadyMade): string {
 }
 
 /** Lists for every learner. One press makes an own copy. */
-export function ReadyMadeRows({ taken }: { taken: ReadonlySet<string> }) {
+export function ReadyMadeRows({ most }: { most?: number }) {
   const router = useRouter();
   const { trackers, change } = usePlan();
-  const list = READY_MADE.filter(({ title }) => !taken.has(title));
+  const taken = new Set(trackers.map(({ title }) => title));
+  const list = READY_MADE.filter(({ title }) => !taken.has(title)).slice(
+    0,
+    most,
+  );
   const use = (made: ReadyMade) => {
     const { id, ...changes } = addTracker(trackers, copyOf(made, made.perDay));
     change(changes);

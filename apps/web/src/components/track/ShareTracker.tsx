@@ -23,7 +23,15 @@ const addressOf = (key: string) =>
   `${(getPreviewUrl() || window.location.origin).replace(/\/$/, "")}${sharedPath(key)}`;
 
 /** The button, and the dialog with the link. */
-export function ShareTracker({ id, title }: { id: string; title: string }) {
+export function ShareTracker({
+  id,
+  title,
+  label = "Share",
+}: {
+  id: string;
+  title: string;
+  label?: string;
+}) {
   const [isOpen, setOpen] = useState(false);
   const { unsent } = usePlan();
   const share = api.planner.share.useMutation({
@@ -75,7 +83,7 @@ export function ShareTracker({ id, title }: { id: string; title: string }) {
         }}
       >
         <Share2 />
-        Share
+        {label}
       </Button>
       <Dialog open={isOpen} onOpenChange={setOpen}>
         <DialogContent>

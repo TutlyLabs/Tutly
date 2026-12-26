@@ -4,6 +4,8 @@ import Link from "next/link";
 import { dayWords } from "@/components/plan/words";
 import { GroupRows } from "@/components/track/GroupRows";
 import { ItemRow } from "@/components/track/ItemRow";
+import { ReadyMadeRows } from "@/components/track/ReadyMadeRows";
+import { ShareTracker } from "@/components/track/ShareTracker";
 import { MonthPager } from "@/components/track/Squares";
 import { countWords, forecastWords, singular } from "@/components/track/words";
 import { TRACKERS } from "@/lib/planner/hrefs";
@@ -62,7 +64,14 @@ export function ListTracker({ tracked, now }: { tracked: Tracked; now: Date }) {
   return (
     <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
       <div className="max-lg:order-2">
-        {next === null && <Finished tracked={tracked} />}
+        {next === null && (
+          <>
+            <Finished tracked={tracked} />
+            <Section title="Ready-made">
+              <ReadyMadeRows most={4} />
+            </Section>
+          </>
+        )}
         {current && next !== null && (
           <CurrentGroup
             key={current.name}
@@ -219,9 +228,16 @@ function Finished({ tracked: { tracker, days } }: { tracked: Tracked }) {
           It took {took} days, and you were here on {all.length} of them.
         </p>
       )}
-      <Button asChild className="mt-5">
-        <Link href={TRACKERS}>Start the next one</Link>
-      </Button>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <ShareTracker
+          id={tracker.id}
+          title={tracker.title}
+          label="Share the list"
+        />
+        <Button asChild className="max-md:h-11.5">
+          <Link href={TRACKERS}>Start the next one</Link>
+        </Button>
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import type { RowContext } from "@/components/plan/EntryRow";
+import { OfflineNote, OnlyYou } from "@/components/plan/Notes";
 import { entriesOf, laterOf } from "@/lib/planner/entries";
 import { useCourseWork, usePlan } from "@/lib/planner/PlannerProvider";
 import { useNow } from "@/lib/planner/use-now";
@@ -17,7 +18,6 @@ import { cn } from "@tutly/utils";
 import { dayKeyOf } from "@tutly/utils/engagement";
 
 import { LaterView } from "./LaterView";
-import { OfflineNote, OnlyYou } from "./Notes";
 import type { Opened } from "./OpenEntry";
 import { OpenEntry } from "./OpenEntry";
 import { SidePanels } from "./SidePanels";

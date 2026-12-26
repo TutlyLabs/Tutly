@@ -44,10 +44,10 @@ export default function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="bg-destructive text-destructive-foreground fixed top-[env(safe-area-inset-top)] right-0 left-0 z-[60] flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-medium"
+      className="bg-destructive text-destructive-foreground look:top-auto look:right-auto look:bottom-(--toast-bottom) look:left-1/2 look:-translate-x-1/2 look:rounded-full look:bg-foreground look:text-background look:py-2 look:text-small fixed top-[env(safe-area-inset-top)] right-0 left-0 z-[60] flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-medium [:root:has([data-offline-note])_&]:hidden"
     >
       <WifiOff className="h-3.5 w-3.5" />
-      <span>You&apos;re offline. Changes will sync when you reconnect.</span>
+      <span>No connection</span>
     </div>
   );
 }

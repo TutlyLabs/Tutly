@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, Plus } from "lucide-react";
 
+import { OfflineNote } from "@/components/plan/Notes";
 import { iconOf } from "@/components/track/icons";
 import { KindCards } from "@/components/track/KindCards";
 import { ReadyMadeRows } from "@/components/track/ReadyMadeRows";
@@ -33,7 +34,7 @@ import { RowsSkeleton } from "../../courses/_components/student/CourseSkeleton";
 
 export default function TrackersPage() {
   const router = useRouter();
-  const { trackers, entries, isReady } = usePlan();
+  const { trackers, entries, isReady, isOffline } = usePlan();
   const tracked = useMemo(
     () => trackedOf(trackers, entries),
     [trackers, entries],
@@ -49,7 +50,6 @@ export default function TrackersPage() {
   const ended = tracked.filter(isEnded);
   const running = tracked.filter((item) => !isEnded(item));
   const shown = tab === "running" ? running : ended;
-  const taken = new Set(tracked.map(({ tracker }) => tracker.title));
 
   return (
     <div className="mx-auto max-w-[73.5rem]">
@@ -106,8 +106,9 @@ export default function TrackersPage() {
           )}
         </>
       )}
+      {isOffline && <OfflineNote />}
       <Section title="Ready-made">
-        <ReadyMadeRows taken={taken} />
+        <ReadyMadeRows />
       </Section>
       <p className="text-muted-foreground mt-6.5 flex items-start gap-1.75 text-[0.84375rem]">
         <Lock className="mt-0.5 size-3.75 shrink-0" aria-hidden />

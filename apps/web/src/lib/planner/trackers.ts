@@ -94,8 +94,12 @@ export const isDoneOn = ({ tracker, days }: Tracked, day: DayKey) => {
   return goal !== null && (days.get(day) ?? 0) >= goal;
 };
 
-export const isEnded = ({ tracker, next }: Tracked) =>
-  tracker.finishedAt !== null || (tracker.kind === "LIST" && next === null);
+/** Every item of the list is ticked. */
+export const isWhole = ({ tracker, next }: Tracked) =>
+  tracker.items.length > 0 && next === null;
+
+export const isEnded = (tracked: Tracked) =>
+  tracked.tracker.finishedAt !== null || isWhole(tracked);
 
 // ─── Forecast ───────────────────────────────────────────────────────────────
 
