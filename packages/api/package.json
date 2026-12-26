@@ -36,6 +36,10 @@
       "types": "./src/jobs/tell-marks.ts",
       "default": "./src/jobs/tell-marks.ts"
     },
+    "./jobs/tell-test": {
+      "types": "./src/jobs/tell-test.ts",
+      "default": "./src/jobs/tell-test.ts"
+    },
     "./jobs/start": {
       "types": "./src/jobs/start.ts",
       "default": "./src/jobs/start.ts"
