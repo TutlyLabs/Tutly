@@ -6,12 +6,14 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { Check, ChevronDown } from "lucide-react";
 
 import { useHeading } from "@/components/shell/heading";
+import { Chosen, CHOSEN_GRID } from "@/components/teach/Chosen";
 import { Tick } from "@/components/teach/Tick";
 import { ALL_WORK, copyWorkHref } from "@/components/teach/work-links";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { groupCourses, type CourseGroup } from "@/lib/batches";
 import { plural } from "@/lib/plural";
 import { api, type RouterOutputs } from "@/trpc/react";
+import { useIsMobile } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
 import {
   DropdownMenu,
@@ -21,7 +23,7 @@ import {
 } from "@tutly/ui/dropdown-menu";
 import { EmptyPage } from "@tutly/ui/empty-page";
 import { LoadError } from "@tutly/ui/empty-state";
-import { Facts, Panel } from "@tutly/ui/panel";
+import { Facts } from "@tutly/ui/panel";
 import { Parts } from "@tutly/ui/parts";
 import { Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
@@ -241,6 +243,7 @@ function Choose({
   });
   const [all, setAll] = useState(false);
   const [allThere, setAllThere] = useState(false);
+  const isPhone = useIsMobile();
   const set = (id: string, classId: string | null | undefined) =>
     setChosen((before) => {
       const next = new Map(before);
@@ -262,6 +265,12 @@ function Choose({
   const label =
     targets.find((target) => keyOf(target.courseIds) === keyOf(ids))?.label ??
     into.map(({ title }) => title).join(", ");
+  const place =
+    targets.length > 1 ? (
+      <IntoSelect value={keyOf(ids)} targets={targets} onTarget={onTarget} />
+    ) : (
+      label
+    );
   const isAll = open.length > 0 && open.every(({ id }) => chosen.has(id));
   // One that is chosen from the start must be in sight.
   const sorted = only
@@ -269,12 +278,15 @@ function Choose({
     : open;
   return (
     <div
-      className={cn(
-        "lg:grid lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:gap-10",
-        isStale && "pointer-events-none opacity-60",
-      )}
+      className={cn(CHOSEN_GRID, isStale && "pointer-events-none opacity-60")}
     >
       <div className="min-w-0">
+        {/* The panel is only there on a phone once something is chosen. */}
+        {isPhone && targets.length > 1 && (
+          <div className="mb-5">
+            <Facts items={[{ name: "Into", value: place }]} />
+          </div>
+        )}
         <Section
           title={into.length > 1 ? "Not there yet" : `Not in ${label} yet`}
           className="mt-0"
@@ -329,10 +341,40 @@ function Choose({
         chosen={chosen}
         fromName={fromName}
         label={label}
-        targets={targets}
-        onTarget={onTarget}
+        place={isPhone ? label : place}
       />
     </div>
+  );
+}
+
+function IntoSelect({
+  value,
+  targets,
+  onTarget,
+}: {
+  value: string;
+  targets: Target[];
+  onTarget: (courseIds: string[]) => void;
+}) {
+  return (
+    <Select value={value} onValueChange={(key) => onTarget(key.split(" "))}>
+      <SelectTrigger
+        aria-label="Copy into"
+        className="h-auto max-w-44 gap-1 border-0 bg-transparent p-0 font-semibold shadow-none data-[size=default]:h-auto dark:bg-transparent"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="end">
+        {targets.map((target) => (
+          <SelectItem
+            key={keyOf(target.courseIds)}
+            value={keyOf(target.courseIds)}
+          >
+            {target.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -443,22 +485,20 @@ function Summary({
   chosen,
   fromName,
   label,
-  targets,
-  onTarget,
+  place,
 }: {
   options: CopyOptions;
   chosen: Choice;
   fromName: string;
   label: string;
-  targets: Target[];
-  onTarget: (courseIds: string[]) => void;
+  /** The course the copies go to, or the choice of one. */
+  place: React.ReactNode;
 }) {
   const router = useRouter();
   const utils = api.useUtils();
   const keys = useIdempotencyKey();
   const copy = api.attachments.copyAssignments.useMutation();
   const { from, into } = options;
-  const current = keyOf(into.map(({ id }) => id));
   const copies = copiesOf(options, chosen);
   const withoutClass = [...chosen.values()].filter((id) => id === null).length;
   const many = chosen.size > MOST;
@@ -483,9 +523,9 @@ function Summary({
           toast.failed("take the copies back", error);
         }
       };
-      const place = into.length > 1 ? label.toLowerCase() : label;
+      const there = into.length > 1 ? label.toLowerCase() : label;
       toast.done(
-        `${count === 1 ? "1 assignment is" : `${count} assignments are`} in ${place} now`,
+        `${count === 1 ? "1 assignment is" : `${count} assignments are`} in ${there} now`,
         { detail: count === 1 ? "Students see it" : "Students see them", undo },
       );
       reload();
@@ -497,63 +537,30 @@ function Summary({
 
   const facts = [
     { name: "From", value: fromName },
-    {
-      name: "Into",
-      value:
-        targets.length > 1 ? (
-          <Select
-            value={current}
-            onValueChange={(key) => onTarget(key.split(" "))}
-          >
-            <SelectTrigger
-              aria-label="Copy into"
-              className="h-auto max-w-44 gap-1 border-0 bg-transparent p-0 font-semibold shadow-none data-[size=default]:h-auto dark:bg-transparent"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {targets.map((target) => (
-                <SelectItem
-                  key={keyOf(target.courseIds)}
-                  value={keyOf(target.courseIds)}
-                >
-                  {target.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          label
-        ),
-    },
+    { name: "Into", value: place },
     ...(withoutClass > 0
       ? [{ name: "Without a class", value: withoutClass }]
       : []),
   ];
   return (
-    <aside className="max-lg:mt-8">
-      <Panel
-        title={chosen.size > 0 ? `${chosen.size} chosen` : "Choose assignments"}
-        className="lg:sticky lg:top-0"
+    <Chosen count={chosen.size} nothing="Choose assignments" action="Copy">
+      <Facts items={facts} />
+      <Button
+        className="mt-3 w-full"
+        disabled={copies.length === 0 || many || copy.isPending}
+        onClick={() => void start()}
       >
-        <Facts items={facts} />
-        <Button
-          className="mt-3 w-full"
-          disabled={copies.length === 0 || many || copy.isPending}
-          onClick={() => void start()}
-        >
-          {copy.isPending
-            ? "Copying"
-            : chosen.size > 0
-              ? `Copy ${chosen.size}`
-              : "Copy"}
-        </Button>
-        <p className="text-muted-foreground text-small mt-3 text-center text-balance">
-          {many
-            ? `At most ${MOST} at once.`
-            : `Text, starter code and tests come along. Hand-ins and marks stay where they are. Students see the copies at once.`}
-        </p>
-      </Panel>
-    </aside>
+        {copy.isPending
+          ? "Copying"
+          : chosen.size > 0
+            ? `Copy ${chosen.size}`
+            : "Copy"}
+      </Button>
+      <p className="text-muted-foreground text-small mt-3 text-center text-balance">
+        {many
+          ? `At most ${MOST} at once.`
+          : `Text, starter code and tests come along. Hand-ins and marks stay where they are. Students see the copies at once.`}
+      </p>
+    </Chosen>
   );
 }
