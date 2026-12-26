@@ -139,25 +139,23 @@ describe("the numbers", () => {
         })),
       });
     await study(0, 59);
-    expect(await proofFor(classmate, student)).toMatchObject({
-      activeDays: null,
-      year: null,
-    });
+    expect((await proofFor(classmate, student)).year).toBeNull();
     expect((await proofFor(student.api, student)).year).toMatchObject({
       activeDays: 59,
+      isStrong: false,
     });
 
     await study(59, 61);
     await study(400, 402);
-    const { activeDays, year } = await proofFor(classmate, student);
-    expect(activeDays).toBe(61);
-    expect(year).toMatchObject({ from: addDays(today, -364), activeDays: 61 });
+    const { year } = await proofFor(classmate, student);
+    expect(year).toMatchObject({
+      from: addDays(today, -364),
+      activeDays: 61,
+      isStrong: true,
+    });
     expect(year?.days[0]).toEqual({ day: addDays(today, -60), amount: 1 });
 
     await student.api.profile.setHiddenSections({ sections: ["activity"] });
-    expect(await proofFor(classmate, student)).toMatchObject({
-      activeDays: null,
-      year: null,
-    });
+    expect((await proofFor(classmate, student)).year).toBeNull();
   });
 });

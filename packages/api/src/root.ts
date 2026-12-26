@@ -37,12 +37,14 @@ import { pointsRouter } from "./routers/points";
 import { portfolioRouter } from "./routers/portfolio";
 import { profileRouter } from "./routers/profile";
 import { reportRouter } from "./routers/report";
+import { reportsRouter } from "./routers/reports";
 import { reviewsRouter } from "./routers/reviews";
 import { sandboxRouter } from "./routers/sandbox";
 import { scheduleRouter } from "./routers/schedule";
 import { searchRouter } from "./routers/search";
 import { serviceConnectionsRouter } from "./routers/serviceConnections";
 import { staffCoursesRouter } from "./routers/staffCourses";
+import { staffWorkRouter } from "./routers/staffWork";
 import { statisticsRouter } from "./routers/statistics";
 import { studentCourseRouter } from "./routers/studentCourse";
 import { studentWorkRouter } from "./routers/studentWork";
@@ -98,12 +100,14 @@ export const appRouter = createTRPCRouter({
   portfolio: portfolioRouter,
   profile: profileRouter,
   report: reportRouter,
+  reports: reportsRouter,
   reviews: reviewsRouter,
   sandbox: sandboxRouter,
   schedule: scheduleRouter,
   search: searchRouter,
   serviceConnections: serviceConnectionsRouter,
   staffCourses: staffCoursesRouter,
+  staffWork: staffWorkRouter,
   statistics: statisticsRouter,
   submissions: submissionRouter,
   testRuns: testRunsRouter,

@@ -2,7 +2,12 @@
 
 import React, { useState } from "react";
 import { IoCloudUploadOutline } from "react-icons/io5";
+import { FolderOpen } from "lucide-react";
+
+import { useLook } from "@/lib/use-look";
+import { Button } from "@tutly/ui/button";
 import { Skeleton } from "@tutly/ui/skeleton";
+import { cn } from "@tutly/utils";
 
 interface FileData {
   path: string;
@@ -29,6 +34,7 @@ const FolderUpload = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const look = useLook();
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const items = e.target.files;
@@ -77,7 +83,7 @@ const FolderUpload = ({
     const filesObjWithoutFolderName: Record<string, string> = {};
 
     for (const key in filesObj) {
-      const newKey = key.split("/").slice(1).join("/");
+      const newKey = `/${key.split("/").slice(1).join("/")}`;
       filesObjWithoutFolderName[newKey] = filesObj[key]!;
     }
 
@@ -112,7 +118,7 @@ const FolderUpload = ({
     const filesObjWithoutFolderName: Record<string, string> = {};
 
     for (const key in filesObj) {
-      const newKey = key.split("/").slice(1).join("/");
+      const newKey = `/${key.split("/").slice(1).join("/")}`;
       filesObjWithoutFolderName[newKey] = filesObj[key]!;
     }
 
@@ -162,6 +168,37 @@ const FolderUpload = ({
       reader.readAsText(file);
     });
   };
+
+  if (look === "new") {
+    return (
+      <div
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        className={cn(
+          "bg-panel rounded-panel flex max-w-[52rem] flex-col items-center px-5 py-14 text-center transition-colors duration-150",
+          isDragging && "bg-track",
+        )}
+      >
+        <FolderOpen className="text-muted-foreground size-7" aria-hidden />
+        <p className="text-item mt-3.5">Put the folder of your project here</p>
+        <p className="text-muted-foreground mt-1 mb-5 max-w-md">
+          Pictures and installed packages are left out.
+        </p>
+        <Button disabled={isLoading} onClick={() => inputRef.current?.click()}>
+          {isLoading ? "Reading…" : "Choose a folder"}
+        </Button>
+        <input
+          type="file"
+          aria-label="Folder of your project"
+          {...{ webkitdirectory: "true" }}
+          className="hidden"
+          onChange={handleFileSelect}
+          ref={inputRef}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="p-10">
