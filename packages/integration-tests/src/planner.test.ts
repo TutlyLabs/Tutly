@@ -143,7 +143,7 @@ describe("todos on several devices", () => {
       devices.map((device, index) =>
         device.sync(
           device.change(`own-${index}`, { title: `Todo ${index}` }),
-          device.change("shared", { [index % 2 ? "title" : "note"]: "x" }),
+          device.change("shared", index % 2 ? { title: "x" } : { note: "x" }),
         ),
       ),
     );

@@ -80,10 +80,11 @@ function classOfTheDay(
   );
   if (begun) return begun;
   const unseen = toWatch.filter(({ progress }) => !progress);
-  if (isNew) return unseen.at(-1);
+  if (isNew) return unseen[unseen.length - 1];
   if (!isBack) return unseen[0];
   const last = classes.findIndex((item) => item.progress ?? item.attended);
-  return unseen.filter((item) => classes.indexOf(item) < last).at(-1);
+  const newer = unseen.filter((item) => classes.indexOf(item) < last);
+  return newer[newer.length - 1];
 }
 
 async function workOfCourse(
@@ -245,17 +246,17 @@ export async function courseWork(
     activeDaysOf(db, learner.id, today),
   ]);
   const courses = all.filter(({ isOver }) => !isOver);
-  const lastDay = active
-    .map(({ day }) => day)
-    .sort()
-    .at(-1);
+  const lastDay = active.reduce(
+    (last, { day }) => (day > last ? day : last),
+    "",
+  );
   const period: Period = {
     now,
     today,
     from: addDays(weekKeyOf(now), -7 * WEEKS),
     until: addDays(weekKeyOf(now), 7 * (WEEKS + 1)),
     isBack:
-      lastDay !== undefined &&
+      lastDay !== "" &&
       daysBetween(lastDay, today) > POINT_LIMITS.comebackAfterDays,
   };
   const [live, holidays, own] = await Promise.all([
