@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { Db } from "@tutly/db";
 import type { Prisma } from "@tutly/db/client";
 
+import type { Viewer } from "./audience";
 import { AWS_BUCKET_NAME, s3Client } from "../s3";
 import { TEST_RUNNER_SOURCE } from "../test-run-scoring";
 import { RUNS_IN_BROWSER } from "./project";
@@ -18,6 +19,8 @@ export const WORK_LIMITS = {
   title: 80,
   sentence: 160,
   learned: 600,
+  text: 5000,
+  reason: 300,
   pictureBytes: 600 * 1024,
 } as const;
 
@@ -34,10 +37,17 @@ const itemSchema = z.object({
   /** Work that is opened instead of run: elsewhere, or a file of the owner. */
   link: z.string().nullable(),
   fileId: z.string().nullable(),
+  /** Work that is a text itself, read on its own page. */
+  text: z.string().nullable().default(null),
   /** What the code of a project needs to run, such as `static` or `react`. */
   template: z.string().nullable().default(null),
   picture: z.string().nullable(),
   showsFeedback: z.boolean(),
+  /** Staff of the college do not want it to be shown. */
+  takenDown: z
+    .object({ at: z.iso.datetime(), reason: z.string() })
+    .nullable()
+    .default(null),
 });
 export type WorkItem = z.infer<typeof itemSchema>;
 
@@ -155,10 +165,14 @@ interface Owner {
 export async function getWork(
   db: Db,
   { id: ownerId, username, profile }: Owner,
-  { isSelf, showsCollege }: { isSelf: boolean; showsCollege: boolean },
+  { viewer, showsCollege }: { viewer: Viewer; showsCollege: boolean },
   now = new Date(),
 ) {
-  const items = parseWork(profile?.work);
+  const isSelf = viewer === "SELF";
+  const seesAll = isSelf || viewer === "STAFF";
+  const items = parseWork(profile?.work).filter(
+    (item) => seesAll || !item.takenDown,
+  );
   if (items.length === 0) return [];
   const [handIns, files] = await Promise.all([
     db.submission.findMany({
@@ -215,8 +229,12 @@ export async function getWork(
       learned: item.learned,
       codeLink: item.codeLink,
       /** `RUN` for code, otherwise what `link` opens. */
-      kind:
-        fileKind?.kind ?? (item.link ? ("LINK" as const) : ("RUN" as const)),
+      kind: kindOfItem(item, fileKind?.kind),
+      text: item.text,
+      takenDown: item.takenDown && {
+        at: new Date(item.takenDown.at),
+        reason: item.takenDown.reason,
+      },
       link: opened,
       /** A plain web page. It starts at once, so it can stand in for a picture. */
       isPage: item.template === "static",
@@ -240,6 +258,12 @@ export async function getWork(
     };
   });
   return (await Promise.all(shown)).filter((item) => item !== null);
+}
+
+function kindOfItem(item: WorkItem, fileKind: FileKind | undefined) {
+  if (fileKind) return fileKind;
+  if (item.link) return "LINK";
+  return item.text ? "TEXT" : "RUN";
 }
 
 const HOUR = 60 * 60;
