@@ -6,9 +6,10 @@ import { cn } from "@tutly/utils";
 import { TableView } from "./boxes";
 
 const GROUND = "bg-panel md:bg-background";
+const GAP = 16;
 
 /**
- * Two tables that scroll as one, and open at the first row that differs. Their
+ * Two tables that scroll as one, and open at the first cell that differs. Their
  * first columns stay, so a row never loses its name.
  */
 export function TwoTables({
@@ -25,10 +26,13 @@ export function TwoTables({
       const row = box?.querySelector<HTMLElement>("[data-differs]");
       const head = box?.querySelector("thead");
       if (!box || !row || !head) continue;
-      // One row before it stays in sight.
-      const top = row.offsetTop - head.offsetHeight - row.offsetHeight;
+      // One row before it stays in sight, and the first column at the side.
       if (row.offsetTop + row.offsetHeight > box.clientHeight)
-        box.scrollTop = top;
+        box.scrollTop = row.offsetTop - head.offsetHeight - row.offsetHeight;
+      const cell = row.querySelector<HTMLElement>("[data-cell]");
+      const name = row.querySelector<HTMLElement>("td");
+      if (cell && name && cell.offsetLeft + cell.offsetWidth > box.clientWidth)
+        box.scrollLeft = cell.offsetLeft - name.offsetWidth - GAP;
     }
   }, []);
 
@@ -47,6 +51,7 @@ export function TwoTables({
             isWide
             ground={GROUND}
             table={table}
+            other={tables[1 - side]?.table}
             marked={marked}
             ref={(box) => {
               boxes.current[side] = box;

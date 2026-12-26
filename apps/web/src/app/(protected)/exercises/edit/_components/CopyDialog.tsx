@@ -45,6 +45,7 @@ export function CopyDialog({
       const copied = fromStored(stored);
       onCopy({
         ...copied,
+        copyOf: id,
         courseId,
         classId,
         dueDay: "",

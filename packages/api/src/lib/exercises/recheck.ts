@@ -11,6 +11,10 @@ import { HAND_IN } from "./results";
 
 const day = z.coerce.date().nullable().catch(null).default(null);
 
+/** The first of a family of copies, so that batches can be compared later. */
+export const originOf = (exercise: unknown, id: string): string =>
+  z.object({ originId: z.string() }).safeParse(exercise).data?.originId ?? id;
+
 /** Kept beside the exercise, and never sent by the page that edits it. */
 const recheckSchema = z.object({
   /** Since then older results may be wrong. */

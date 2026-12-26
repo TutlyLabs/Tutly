@@ -1,7 +1,13 @@
 "use client";
 
 import { ChevronDown, Database, Play, RotateCcw, Type, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 
 import { lazy } from "@/lib/lazy";
 import { api } from "@/trpc/react";
@@ -36,7 +42,8 @@ import { HandIns } from "./HandIns";
 import type { SaveStatus } from "./saver";
 import { type OpenedExercise, type Preview, useCodeRun } from "./use-code-run";
 import { useHandIn, usePreviewHandIn } from "./use-hand-in";
-import { useSavedCode, type SavedCode } from "./use-saved-code";
+import { useSavedCode, whereCodeIs, type SavedCode } from "./use-saved-code";
+import { HOW_TO_BEGIN } from "./words";
 
 const CodeEditor = lazy(
   () => import("./CodeEditor"),
@@ -57,14 +64,23 @@ export type ExerciseEvent =
   | { kind: "handedIn"; attempt: number }
   | { kind: "saved" | "notSaved" };
 
+export interface ExerciseHandle {
+  /** Resolves when everything typed is on the server, `false` if it is not. */
+  flush: () => Promise<boolean>;
+}
+
 export interface ExerciseProps {
   id: string;
-  /** Inside a test: nothing can be handed in after this. */
+  ref?: React.Ref<ExerciseHandle>;
+  /**
+   * Inside a test. There is no hand-in then: what is saved when the test ends
+   * counts, and nothing can be written after this.
+   */
   endsAt?: Date;
+  /** In a test: above the title, instead of the facts below it. */
+  intro?: React.ReactNode;
   /** Only text from the clipboard; what was copied here stays allowed. */
   noPaste?: boolean;
-  /** Above the title, instead of the facts. */
-  where?: React.ReactNode;
   onEvent?: (event: ExerciseEvent) => void;
   onNext?: () => void;
 }
@@ -79,12 +95,17 @@ export function Exercise(props: ExerciseProps) {
   const installed = api.exercises.languages.useQuery(undefined, {
     staleTime: 5 * 60_000,
   });
-  if (exercise.isError)
+  // Later a failed look at the server changes nothing: people are writing here.
+  if (!exercise.data && exercise.isError)
     return (
-      <LoadError
-        onRetry={() => void exercise.refetch()}
-        className="mx-4 md:mx-6"
-      />
+      <div className="px-4 py-6 md:px-10">
+        <LoadError
+          onRetry={() => void exercise.refetch()}
+          className="mx-auto max-w-[46rem]"
+        >
+          The exercise could not be loaded. {whereCodeIs(props.id)}
+        </LoadError>
+      </div>
     );
   if (!exercise.data || installed.isLoading) return <ExerciseSkeleton />;
 
@@ -308,9 +329,10 @@ export function Workbench({
   exercise,
   languages,
   preview,
-  endsAt,
+  ref,
+  endsAt: givenEnd,
+  intro,
   noPaste,
-  where,
   onEvent,
   onNext,
 }: Omit<ExerciseProps, "id"> & {
@@ -319,6 +341,8 @@ export function Workbench({
   preview?: Preview;
 }) {
   const isPhone = useIsMobile();
+  const endsAt = givenEnd ?? exercise.endsAt;
+  const isInTest = endsAt !== null;
   const editor = useRef<CodeEditorHandle>(null);
   const say = useRef(onEvent);
   useEffect(() => {
@@ -331,6 +355,8 @@ export function Workbench({
       say.current?.({ kind: "notSaved" });
   }, []);
   const code = useSavedCode(exercise, languages, onStatus, !preview);
+  const { settle } = code;
+  useImperativeHandle(ref, () => ({ flush: () => settle() }), [settle]);
   const { run, execute, stop } = useCodeRun(exercise, preview);
   const handedIn = useHandIn(exercise.id);
   const triedOut = usePreviewHandIn(preview);
@@ -357,8 +383,12 @@ export function Workbench({
   const { language } = code;
   const isRunning = last === "run" && run.state === "waiting";
   const used = exercise.attempts.length;
+  const hasHandIn = exercise.canHandIn && !isInTest;
+  // After a test its final run can be looked at, once the teacher allows it.
+  const hasList =
+    !isInTest || (isOver && exercise.results === "all" && used > 0);
   const mayHandIn =
-    exercise.canHandIn &&
+    hasHandIn &&
     !isOver &&
     !handIn.isBusy &&
     (exercise.maxAttempts === null || used < exercise.maxAttempts);
@@ -427,7 +457,7 @@ export function Workbench({
         {isRunning ? <X /> : <Play className="fill-current" />}
         {isRunning ? "Stop" : "Run"}
       </Button>
-      {exercise.canHandIn && (
+      {hasHandIn && (
         <Button
           disabled={!mayHandIn}
           onClick={press.handIn}
@@ -442,7 +472,7 @@ export function Workbench({
 
   const text = (
     <section className="flex h-full min-h-0 flex-col md:pl-3.5">
-      {(!isPhone || used > 0) && !endsAt && (
+      {hasList && (!isPhone || used > 0) && (
         <TabRow
           quiet
           label="Exercise and hand-ins"
@@ -456,8 +486,12 @@ export function Workbench({
         />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto pb-6 max-md:px-4 md:pr-7">
-        {textTab === "exercise" ? (
-          <ExerciseText exercise={exercise} language={language} where={where} />
+        {textTab === "exercise" || !hasList ? (
+          <ExerciseText
+            exercise={exercise}
+            language={language}
+            intro={isInTest ? (intro ?? null) : undefined}
+          />
         ) : (
           <HandIns
             exercise={exercise}
@@ -490,12 +524,15 @@ export function Workbench({
           onChange={code.write}
           label={`Your code in ${LANGUAGES[language].name}`}
           marks={stableMarks}
+          hint={
+            exercise.kind === "FUNCTION" ? undefined : HOW_TO_BEGIN[language]
+          }
           size={SIZES[size] - (isPhone ? 1 : 0)}
           readOnly={isOver}
           noPaste={noPaste}
           onPaste={(paste) => onEvent?.({ kind: "paste", ...paste })}
           onRun={press.run}
-          onHandIn={press.handIn}
+          onHandIn={hasHandIn ? press.handIn : undefined}
         />
       </div>
       {isPhone && (
@@ -514,6 +551,7 @@ export function Workbench({
     >
       <ExerciseResult
         exercise={exercise}
+        isInTest={isInTest}
         run={run}
         handIn={handIn}
         isHandIn={last === "handIn"}

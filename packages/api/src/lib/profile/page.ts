@@ -246,7 +246,7 @@ async function getTeaching(ctx: TRPCContext, person: Person, stats: boolean) {
   const [totalStudents, totalAssignments] = await Promise.all([
     ctx.db.enrolledUsers.count({ where: inCourses }),
     ctx.db.attachment.count({
-      where: { ...inCourses, attachmentType: { not: "TEST" } },
+      where: { ...inCourses, attachmentType: { notIn: ["TEST", "PRACTICE"] } },
     }),
   ]);
   return {

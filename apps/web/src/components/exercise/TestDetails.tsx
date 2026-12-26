@@ -111,6 +111,32 @@ export function TestDetails({
           <Printed result={result} />
         </div>
       );
+    // Nothing was compared, so nothing is said about right or wrong.
+    case "RAN":
+      return result.table ? (
+        <div className="bg-panel md:bg-background min-w-0 rounded-xl px-3.5 pt-2.25 pb-3">
+          <p className="text-muted-foreground mb-0.5 text-[0.8125rem]">
+            Your rows
+          </p>
+          <TableView
+            isWide
+            ground="bg-panel md:bg-background"
+            table={result.table}
+          />
+        </div>
+      ) : (
+        <div className="grid content-start gap-2.5">
+          <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-2">
+            {inputBox(BOX)}
+            <TextBox
+              title="Your output"
+              text={result.stdout ?? ""}
+              className={BOX}
+            />
+          </div>
+          <Printed result={result} />
+        </div>
+      );
     case "NOT_RUN":
       return (
         <Says title="Did not run">

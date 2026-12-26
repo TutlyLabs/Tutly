@@ -24,6 +24,10 @@ import { ResultsSkeleton } from "./ResultsSkeleton";
 
 type SimilarGroup = RouterOutputs["exercises"]["similar"][number];
 
+/** Where somebody of an older batch was. */
+const withBatch = ({ name, batch }: SimilarGroup["students"][number]) =>
+  batch ? `${name}, ${batch}` : name;
+
 function likeness({ share, sameNames, students }: SimilarGroup) {
   const isWhole = share > 0.995;
   const those = students.length === 2 ? "Both" : "The two most alike";
@@ -90,12 +94,12 @@ export default function SimilarPage({ id }: { id: string }) {
           </nav>
         )}
       </header>
-      <SideBySide key={at} id={id} group={group} />
+      <SideBySide key={at} group={group} />
     </div>
   );
 }
 
-function SideBySide({ id, group }: { id: string; group: SimilarGroup }) {
+function SideBySide({ group }: { group: SimilarGroup }) {
   const { students, language } = group;
   const [chosen, setChosen] = useState<[string, string]>([
     students[0]!.attemptId,
@@ -150,16 +154,20 @@ function SideBySide({ id, group }: { id: string; group: SimilarGroup }) {
                         .filter((one) => one.attemptId !== chosen[1 - side])
                         .map((one) => (
                           <SelectItem key={one.attemptId} value={one.attemptId}>
-                            {one.name}
+                            {withBatch(one)}
                           </SelectItem>
                         ))}
                     </SelectContent>
                   </Select>
                 ) : (
-                  <h2 className="text-section truncate">{student.name}</h2>
+                  <h2 className="text-section truncate">
+                    {withBatch(student)}
+                  </h2>
                 )}
                 <Link
-                  href={resultsHref(id, { student: student.username })}
+                  href={resultsHref(student.exerciseId, {
+                    student: student.username,
+                  })}
                   className="text-muted-foreground hover:text-foreground text-small shrink-0 font-medium"
                 >
                   All hand-ins
