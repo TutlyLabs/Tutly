@@ -4,6 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 import { db } from "@tutly/db";
 import { readSandpackTemplate, readSubmission } from "@tutly/storage";
 
+import { runOfHandIn } from "@tutly/api/lib/exercises/hand-in";
 import { locatorFrom, locatorSelect } from "@tutly/api/lib/storage-locator";
 import {
   mergeForAudience,
@@ -51,13 +52,19 @@ async function handlePost(req: NextRequest) {
       id: true,
       submissionId: true,
       assignmentId: true,
+      outputSummary: true,
       submission: { select: { id: true, attachmentId: true } },
-      assignment: { select: locatorSelect },
+      assignment: { select: { ...locatorSelect, submissionMode: true } },
     },
   });
 
   if (!run) {
     return NextResponse.json({ claimed: false });
+  }
+
+  if (run.assignment.submissionMode === "CODE") {
+    const codeRun = await runOfHandIn(db, run);
+    return NextResponse.json({ claimed: true, run: { id: run.id, codeRun } });
   }
 
   const locator = locatorFrom(run.assignment);

@@ -743,6 +743,8 @@ enum submissionMode {
   SANDBOX
   WORKSPACE
   GIT
+  /// A coding exercise that tests check, see `AssignmentConfig.exercise`.
+  CODE
 }
 
 enum SubmissionStatus {
@@ -930,6 +932,10 @@ model AssignmentConfig {
   grading            Json?                 @default("{}")
   publicTestMetadata Json?                 @default("{}")
   defaultProvider    WorkspaceProviderType @default(LOCAL)
+
+  /// Languages, starter code, limits and the solution of a coding exercise.
+  /// Left out by default, because of the solution.
+  exercise Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
