@@ -227,6 +227,23 @@ describe("the decision", () => {
     );
   });
 
+  it("is quiet in the bell of every admin once it is decided", async () => {
+    const second = await createUser(room.organization, { role: "ADMIN" });
+    const [bad, other] = [
+      await write(group, room.classmate, "Bad words"),
+      await write(group, room.classmate, "More of them"),
+    ];
+    await reporter.messageReports.report({ messageId: bad });
+    await reporter.messageReports.report({ messageId: other });
+    const unread = ({ id }: TestUser) =>
+      db.notification.count({ where: { intendedForId: id, readAt: null } });
+    expect([await unread(admin), await unread(second)]).toEqual([2, 2]);
+
+    await office.messageReports.decide({ messageId: bad, decision: "KEPT" });
+    expect([await unread(admin), await unread(second)]).toEqual([1, 1]);
+    expect(await unread(room.student)).toBe(1);
+  });
+
   it("can leave the message as it is", async () => {
     const fine = await write(group, room.classmate, "Quite normal");
     await reporter.messageReports.report({ messageId: fine });

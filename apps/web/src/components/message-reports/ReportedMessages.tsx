@@ -199,7 +199,7 @@ function Decided({ report }: { report: Report }) {
       >
         <PersonAvatar accountId={sender.id} src={sender.image} size={40} />
         <span className="min-w-0 flex-1">
-          <span className="text-item block truncate">
+          <span className="text-item block truncate max-md:whitespace-normal">
             {sender.name} in{" "}
             {where.isDirect ? "a conversation of two" : where.name}
           </span>
