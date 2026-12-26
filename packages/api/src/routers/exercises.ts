@@ -398,6 +398,7 @@ export const exercisesRouter = createTRPCRouter({
           courseId,
           classId: null,
           isOnlyPractice: false,
+          originId: "preview",
           tests: tests.map((test, index) => ({ ...test, id: String(index) })),
         }),
         canEdit: true,
