@@ -19,6 +19,7 @@ import { PlayerProvider } from "@/components/player/context";
 import { createPlayer } from "@/components/player/player-store";
 import { useHeading } from "@/components/shell/heading";
 import { ROUND } from "@/components/shell/TopBar";
+import { useClassTime } from "@/components/streak/use-class-time";
 import type { SessionUser } from "@/lib/auth";
 import { showsLiveBanner } from "@/lib/live-class";
 import { embeddedVideo, recordingPage } from "@/lib/video-link";
@@ -61,6 +62,7 @@ export default function StudentClass({
     outline.data?.course.title ?? "Courses",
     `/courses/detail?id=${courseId}`,
   );
+  useClassTime({ courseId, classId });
 
   if (details.isError || outline.isError) {
     return (

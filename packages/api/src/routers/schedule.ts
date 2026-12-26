@@ -3,7 +3,12 @@ import { z } from "zod";
 import type { Prisma } from "@tutly/db/client";
 
 import { isStaff } from "../lib/authorization";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import { scheduleIn } from "../lib/schedule";
+import {
+  createTRPCRouter,
+  permissionProcedure,
+  protectedProcedure,
+} from "../trpc";
 
 const HOUR = 60 * 60 * 1000;
 /** Used when a class has no end time. */
@@ -21,6 +26,11 @@ const oldestFirst = [
 ] satisfies Prisma.ClassOrderByWithRelationInput[];
 
 export const scheduleRouter = createTRPCRouter({
+  /** Classes, due dates and holidays of the viewer in some days. */
+  between: permissionProcedure("schedule", "list")
+    .input(rangeSchema)
+    .query(({ ctx, input }) => scheduleIn(ctx.db, ctx.session.user, input)),
+
   /**
    * Events marked `allDay` belong to the day of their dates in the viewer's
    * time zone, which only the client knows. Installed apps send no range.

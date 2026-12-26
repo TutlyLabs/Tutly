@@ -5,6 +5,7 @@ import { dayKeyOf, daysOfWeek, weekKeyOfDay } from "@tutly/utils/engagement";
 
 import type { StudentHome, Week } from "../../schemas/home";
 import type { Learner } from "./own-course";
+import { usesCode } from "../coding";
 import { activeDaysOf } from "../engagement/activity";
 import { averageMark } from "../student-work";
 import { chooseCourse, latestTests, readCourse } from "./own-course";
@@ -15,7 +16,7 @@ const NO_COURSE: StudentHome = {
   teacher: null,
   mentor: null,
   isNew: true,
-  hasCodingProfile: false,
+  usesCode: false,
   classCount: 0,
   watch: [],
   todo: [],
@@ -36,9 +37,8 @@ export async function studentHome(
     courseId,
     now,
   );
-  const hasCodingProfile = await hasPlatform(db, learner.id);
   if (!chosen) {
-    if (!courseId) return { ...NO_COURSE, hasCodingProfile };
+    if (!courseId) return NO_COURSE;
     throw new TRPCError({ code: "FORBIDDEN", message: "Not in this course" });
   }
   const { classes, work, toDo, ...own } = await readCourse(
@@ -47,11 +47,14 @@ export async function studentHome(
     chosen,
     now,
   );
-  const tests = await latestTests(
-    db,
-    learner.username,
-    toDo.map(({ id }) => id),
-  );
+  const [tests, isForCode] = await Promise.all([
+    latestTests(
+      db,
+      learner.username,
+      toDo.map(({ id }) => id),
+    ),
+    usesCode(db, learner, chosen.id),
+  ]);
   const held = classes.filter(({ counts }) => counts);
   return {
     courses: courses.map(({ id, title }) => ({ id, title })),
@@ -59,7 +62,7 @@ export async function studentHome(
     teacher: chosen.teacher,
     mentor: chosen.mentor,
     isNew: own.isNew,
-    hasCodingProfile,
+    usesCode: isForCode,
     classCount: classes.length,
     watch: own.watch.map((item) => ({
       id: item.id,
@@ -88,15 +91,6 @@ export async function studentHome(
       average: averageMark(work.map(({ status }) => status)),
     },
   };
-}
-
-async function hasPlatform(db: Db, userId: string) {
-  const profile = await db.profile.findUnique({
-    where: { userId },
-    select: { professionalProfiles: true },
-  });
-  const links = profile?.professionalProfiles ?? {};
-  return typeof links === "object" && Object.values(links).some(Boolean);
 }
 
 /** This week, from Monday, with the days the student did something. */
