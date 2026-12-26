@@ -15,6 +15,7 @@ import StudentStats from "../_components/studentStats";
 import TabView from "../_components/TabView";
 import { EvaluationStats } from "../_components/evaluationStats";
 import { Skeleton } from "@tutly/ui/skeleton";
+import ClassCount from "../_components/ClassCount";
 import MenteeCount from "../_components/MenteeCount";
 
 export default function StatisticsDetailPage() {
@@ -59,7 +60,9 @@ export default function StatisticsDetailPage() {
               <MetricCard label="Total Students">
                 <MenteeCount courseId={id} mentorUsername={mentor} />
               </MetricCard>
-              <MetricCard label="Total Sessions">13</MetricCard>
+              <MetricCard label="Total Sessions">
+                <ClassCount courseId={id} />
+              </MetricCard>
             </div>
             <div className="lg:col-span-6">
               <Suspense fallback={<LinechartLoadingSkeleton />}>

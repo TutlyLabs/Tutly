@@ -5,6 +5,7 @@ import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
 import { toast } from "sonner";
+import { downloadCsv } from "@/lib/csv";
 import { loadWithRetry } from "@/lib/load-with-retry";
 import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
@@ -155,23 +156,12 @@ const Report = ({
         if (key === "attendance") {
           return formatAttendance(value);
         }
-        return value.toString();
+        return value;
       }),
     );
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((e) => e.join(",")),
-    ].join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
     const formattedDate = day().format("ddd DD MMM, YYYY hh:mm A");
-    link.setAttribute("download", `${formattedDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`${formattedDate}.csv`, [headers, ...rows]);
   };
 
   const downloadPDF = async (rowsToExport: DataItem[]) => {
