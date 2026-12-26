@@ -22,7 +22,8 @@ import IDEHeader from "./ide/IDEHeader";
 import IDEShell from "./ide/IDEShell";
 import { IDEProvider, useIDE } from "./ide/ideStore";
 import { kindOf } from "./start/kinds";
-import { StudioFrame } from "./studio/StudioBar";
+import { CopyButton, SharedBy } from "./studio/CopyButton";
+import { type Studio, StudioFrame } from "./studio/StudioBar";
 import SubmitAssignment from "./SubmitAssignment";
 
 const titleForTemplate: Partial<Record<SandpackPredefinedTemplate, string>> = {
@@ -45,6 +46,8 @@ type PlaygroundProps = {
   currentUser: SessionUser;
   /** Where unfinished code is kept; left out where nothing should be saved. */
   draftPlace?: DraftPlace | null;
+  /** Somebody else's, opened by link. */
+  shared?: { template: string; title: string | null; by: string };
 };
 
 const canWriteAll = () => true;
@@ -55,6 +58,7 @@ const Playground = ({
   template = "static",
   currentUser,
   draftPlace = null,
+  shared,
 }: PlaygroundProps) => {
   const bundlerUrl = useBundlerUrl();
   const { resolvedTheme } = useTheme();
@@ -65,7 +69,7 @@ const Playground = ({
     [initialFiles],
   );
   const title = titleForTemplate[template] ?? "Studio";
-  const isNew = useLook() === "new";
+  const isNew = useLook() === "new" || shared !== undefined;
   const sandpackTheme = resolvedTheme === "dark" ? "dark" : "light";
 
   if (!mounted) return null;
@@ -94,6 +98,7 @@ const Playground = ({
               <NewStudio
                 template={template}
                 assignmentId={assignmentId}
+                studio={shared && studioOfShared(shared, startingFiles)}
                 handIn={currentUser.role === "STUDENT" ? handIn : null}
               />
             ) : (
@@ -121,12 +126,34 @@ const Playground = ({
   );
 };
 
+function studioOfShared(
+  { template, title, by }: NonNullable<PlaygroundProps["shared"]>,
+  files: SandpackFiles,
+): Studio {
+  const given = Object.fromEntries(
+    Object.entries(files).map(([path, file]) => [
+      path,
+      typeof file === "string" ? file : file.code,
+    ]),
+  );
+  return {
+    title: title ?? kindOf(template).name,
+    isPractice: true,
+    back: "/playgrounds",
+    note: <SharedBy name={by} given={given} />,
+    action: <CopyButton template={template} given={given} />,
+    isResultFirst: true,
+  };
+}
+
 function NewStudio({
   template,
   assignmentId,
+  studio: known,
   handIn,
 }: Pick<PlaygroundProps, "assignmentId"> & {
   template: SandpackPredefinedTemplate;
+  studio?: Studio;
   handIn: React.ReactNode;
 }) {
   // The same answer the button for handing in waits for.
@@ -134,12 +161,12 @@ function NewStudio({
     { id: assignmentId ?? "" },
     { enabled: Boolean(assignmentId) },
   );
-  const studio = assignmentId
+  const own: Studio = assignmentId
     ? {
         title: data?.assignment.title ?? "",
         isPractice: false,
         back: `/assignments/detail?id=${assignmentId}`,
-        handIn,
+        action: handIn,
       }
     : {
         title: kindOf(template).name,
@@ -151,7 +178,7 @@ function NewStudio({
       <IDEShell
         template={template}
         assignment={data?.assignment}
-        studio={studio}
+        studio={known ?? own}
       />
     </StudioFrame>
   );

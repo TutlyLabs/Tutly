@@ -52,6 +52,7 @@ const draft = (
   place,
   title: null,
   assignment: null,
+  isShared: false,
   savedAt: new Date("2026-12-25T10:00:00Z"),
   ...rest,
 });

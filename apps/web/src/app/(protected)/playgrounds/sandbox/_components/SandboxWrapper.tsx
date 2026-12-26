@@ -148,7 +148,7 @@ export function SandboxWrapper({
           back: assignmentId
             ? `/assignments/detail?id=${assignmentId}`
             : "/playgrounds",
-          handIn: ownWork ? (
+          action: ownWork ? (
             <SubmitAssignment
               currentUser={currentUser}
               assignmentId={ownWork.assignmentId}

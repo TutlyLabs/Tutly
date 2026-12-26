@@ -65,7 +65,8 @@ export default function PhoneStudio({
   onClearLogs,
 }: Props) {
   const [chosen, setChosen] = useState<Part | null>(null);
-  const part = chosen ?? (assignment ? "text" : "code");
+  const start = studio.isResultFirst ? "result" : "code";
+  const part = chosen ?? (assignment ? "text" : start);
   const { top, height, hasKeyboard } = useVisible();
   const parts: Part[] = [
     ...(assignment ? (["text"] as const) : []),
@@ -113,11 +114,11 @@ export default function PhoneStudio({
         <footer
           className={cn(
             "shrink-0 px-4 pb-[env(safe-area-inset-bottom)]",
-            studio.handIn &&
+            studio.action &&
               "border-line border-t pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)] *:h-11.5 *:w-full",
           )}
         >
-          {studio.handIn}
+          {studio.action}
         </footer>
       )}
     </div>

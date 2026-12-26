@@ -40,7 +40,7 @@ export function DesktopBar({ studio }: { studio: Studio }) {
           <Icon className="size-4.5" />
         </Button>
       ))}
-      {studio.handIn && <div className="ml-2">{studio.handIn}</div>}
+      {studio.action && <div className="ml-2">{studio.action}</div>}
     </StudioBar>
   );
 }

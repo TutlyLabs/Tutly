@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { titleOfCode } from "@tutly/utils/title-of-code";
 
 import { DraftStatus } from "../drafts/DraftStatus";
+import { ShareButton } from "./ShareButton";
 
 export interface Studio {
   /** Of the assignment, or of the template while the code has no name yet. */
@@ -15,8 +16,12 @@ export interface Studio {
   /** Practice is called what its own page is called. */
   isPractice: boolean;
   back: string;
-  /** The button that hands it in, where there is something to hand in. */
-  handIn?: React.ReactNode;
+  /** The one filled button: to hand it in, or to make a copy. */
+  action?: React.ReactNode;
+  /** Below the title. */
+  note?: React.ReactNode;
+  /** For somebody who came to look, not to write. */
+  isResultFirst?: boolean;
 }
 
 /** Over the menu of the app, below its dialogs. */
@@ -53,10 +58,18 @@ export function StudioBar({
       >
         <ChevronLeft className="size-5.5" />
       </Link>
-      <h1 className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-[-0.015em]">
-        {title}
-      </h1>
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-[1.0625rem] leading-snug font-semibold tracking-[-0.015em]">
+          {title}
+        </h1>
+        {studio.note && (
+          <p className="text-muted-foreground truncate text-[0.8125rem] leading-tight">
+            {studio.note}
+          </p>
+        )}
+      </div>
       <DraftStatus projectName={title} isQuiet />
+      <ShareButton title={title} />
       {children}
     </header>
   );
