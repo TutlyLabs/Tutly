@@ -39,6 +39,7 @@ import { ExerciseSkeleton } from "./ExerciseSkeleton";
 import { ExerciseText } from "./ExerciseText";
 import { marksOf, ownFile } from "./explain";
 import { HandIns } from "./HandIns";
+import { PhoneTabs } from "./PhoneTabs";
 import type { SaveStatus } from "./saver";
 import { type OpenedExercise, type Preview, useCodeRun } from "./use-code-run";
 import { useHandIn, usePreviewHandIn } from "./use-hand-in";
@@ -319,6 +320,11 @@ function SaveProblem({ code }: { code: SavedCode }) {
 }
 
 type PhoneTab = "text" | "code" | "result";
+const PHONE_TABS = [
+  { name: "text", label: "Exercise" },
+  { name: "code", label: "Code" },
+  { name: "result", label: "Result" },
+] as const;
 type TextTab = "exercise" | "hand-ins";
 
 const isTyping = (event: KeyboardEvent) =>
@@ -568,7 +574,13 @@ export function Workbench({
   if (isPhone)
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PhoneTabs value={phoneTab} onChange={setPhoneTab} />
+        <PhoneTabs
+          label="Parts of the exercise"
+          tabs={PHONE_TABS}
+          value={phoneTab}
+          onChange={setPhoneTab}
+          className="shrink-0 px-4 pb-2.5"
+        />
         {/* All three stay, so the editor keeps its place and its history. */}
         <div className="min-h-0 flex-1">
           <div className={cn("h-full", phoneTab !== "text" && "hidden")}>
@@ -615,46 +627,6 @@ export function Workbench({
 /** Only the space between two parts, with a line while it is moved. */
 const GAP =
   "w-2.5 bg-transparent after:w-0.75 after:rounded-full after:transition-colors after:duration-150 hover:after:bg-track data-[resize-handle-state=drag]:after:bg-input data-[panel-group-direction=vertical]:h-2.5 data-[panel-group-direction=vertical]:after:h-0.75";
-
-function PhoneTabs({
-  value,
-  onChange,
-}: {
-  value: PhoneTab;
-  onChange: (tab: PhoneTab) => void;
-}) {
-  const tabs: [PhoneTab, string][] = [
-    ["text", "Exercise"],
-    ["code", "Code"],
-    ["result", "Result"],
-  ];
-  return (
-    <div className="shrink-0 px-4 pb-2.5">
-      <div
-        role="tablist"
-        aria-label="Parts of the exercise"
-        className="bg-soft flex rounded-full p-0.75"
-      >
-        {tabs.map(([name, label]) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={name === value}
-            onClick={() => onChange(name)}
-            className={cn(
-              "text-muted-foreground text-small h-9 flex-1 cursor-pointer rounded-full font-medium",
-              name === value &&
-                "bg-raised text-foreground dark:bg-track shadow-[0_1px_2px_#00000014]",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** The same object as long as it says the same. */
 function useStable<T>(value: T): T {

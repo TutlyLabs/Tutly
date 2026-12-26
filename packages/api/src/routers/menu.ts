@@ -18,12 +18,11 @@ export const menuRouter = createTRPCRouter({
   staff: permissionProcedure("submission", "evaluate").query(
     async ({ ctx }) => {
       const { user } = ctx.session;
-      const [toMark, withoutAttendance, practice] = await Promise.all([
+      const [toMark, withoutAttendance] = await Promise.all([
         countToMark(ctx.db, user),
         user.role === "INSTRUCTOR" ? countWithoutAttendance(ctx.db, user) : 0,
-        hasPractice(ctx.db, user),
       ]);
-      return { toMark, withoutAttendance, practice };
+      return { toMark, withoutAttendance };
     },
   ),
 
@@ -53,7 +52,7 @@ export const menuRouter = createTRPCRouter({
     const [codes, practice, openWork, liveClass, dueDate, holiday] =
       await Promise.all([
         usesCode(ctx.db, ctx.session.user),
-        hasPractice(ctx.db, ctx.session.user),
+        hasPractice(ctx.db, username),
         ctx.db.attachment.count({ where: openWorkOf(username, new Date()) }),
         ctx.db.class.findFirst({
           where: { course, classType: "LIVE", endTime: coming },
