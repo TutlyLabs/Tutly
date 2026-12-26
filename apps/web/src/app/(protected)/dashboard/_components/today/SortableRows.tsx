@@ -103,6 +103,10 @@ export function SortableRows({
           entry={sheet}
           todo={sheet.todo}
           onToggle={context.toggle}
+          onMove={() => {
+            setMovingId(sheet.id);
+            setOpenId(null);
+          }}
           onClose={() => setOpenId(null)}
         />
       )}

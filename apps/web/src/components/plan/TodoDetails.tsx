@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronUp, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronUp, Trash2 } from "lucide-react";
 
 import type { Entry } from "@/lib/planner/entries";
 import type { Todo } from "@/lib/planner/types";
@@ -147,7 +147,10 @@ export function TodoDialog(props: DetailsProps) {
 }
 
 /** The same from the bottom of a phone. */
-export function TodoSheet(props: DetailsProps) {
+export function TodoSheet({
+  onMove,
+  ...props
+}: DetailsProps & { onMove: () => void }) {
   const { entry, todo, onClose } = props;
   const parts = useDetails(props);
   const inset = useKeyboardInset();
@@ -162,25 +165,35 @@ export function TodoSheet(props: DetailsProps) {
         className="rounded-t-dialog max-h-[85dvh] gap-0 overflow-y-auto border-0 px-4 pt-4.5 pb-[max(1.125rem,env(safe-area-inset-bottom))]"
       >
         <SheetTitle className="sr-only">{todo.title}</SheetTitle>
-        <div className="-ml-1.75 flex items-start gap-1.5 pr-9">
+        <div className="-ml-1.75 flex items-start gap-1.5 pr-18">
           {parts.tick}
           {parts.title(
             "py-1.5 text-[1.375rem] leading-[1.2] font-[650] tracking-[-0.03em]",
           )}
         </div>
+        <button
+          type="button"
+          aria-label="Delete"
+          onClick={parts.remove}
+          className={cn(ICON_BUTTON, "absolute top-3.25 right-12.5")}
+        >
+          <Trash2 />
+        </button>
         <Steps entry={entry} className="mt-2.5 pl-0.75" />
         {parts.note("mt-3 mb-4 pl-0.75 text-base")}
         <div className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4">
           <TodoChips entry={entry} todo={todo} onMoved={onClose} />
         </div>
-        <Button
-          variant="secondary"
-          className="mt-5 h-12 w-full"
-          onClick={parts.remove}
-        >
-          <Trash2 />
-          Delete
-        </Button>
+        {!entry.doneAt && (
+          <Button
+            variant="secondary"
+            className="mt-5 h-12 w-full"
+            onClick={onMove}
+          >
+            <CalendarDays />
+            Move
+          </Button>
+        )}
       </SheetContent>
     </Sheet>
   );
