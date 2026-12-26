@@ -13,21 +13,51 @@ const placeSchema = z.union([
   z.object({ assignmentId: assignmentIdSchema }),
   z.object({
     template: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, "Unknown template"),
+    /** Tells several drafts of one template apart. */
+    name: z
+      .string()
+      .regex(/^[a-z0-9]{1,24}$/)
+      .optional(),
   }),
 ]);
+type Place = z.infer<typeof placeSchema>;
 
-const keyOf = (place: z.infer<typeof placeSchema>) =>
-  "assignmentId" in place
-    ? `${ASSIGNMENT_DRAFT}${place.assignmentId}`
-    : `free:${place.template}`;
+const FREE_DRAFT = "free:";
+
+function keyOf(place: Place): string {
+  if ("assignmentId" in place)
+    return `${ASSIGNMENT_DRAFT}${place.assignmentId}`;
+  const { template, name } = place;
+  return `${FREE_DRAFT}${template}${name ? `:${name}` : ""}`;
+}
+
+function placeOf(key: string): Place {
+  if (key.startsWith(ASSIGNMENT_DRAFT))
+    return { assignmentId: key.slice(ASSIGNMENT_DRAFT.length) };
+  const [template = "", name] = key.slice(FREE_DRAFT.length).split(":");
+  return { template, name };
+}
+
+/** When the student last handed in each of these assignments. */
+async function lastHandedIn(ctx: TRPCContext, assignmentIds: string[]) {
+  const rows = await ctx.db.submission.groupBy({
+    by: ["attachmentId"],
+    where: {
+      attachmentId: { in: assignmentIds },
+      status: "SUBMITTED",
+      enrolledUser: { username: requireUser(ctx).username },
+    },
+    _max: { submissionDate: true },
+  });
+  return new Map(
+    rows.map((row) => [row.attachmentId, row._max.submissionDate]),
+  );
+}
 
 const FEATURE = "engagement.playgroundDrafts";
 
 /** For an assignment its own course decides, for free practice any course. */
-async function hasDrafts(
-  ctx: TRPCContext,
-  place: z.infer<typeof placeSchema>,
-): Promise<boolean> {
+async function hasDrafts(ctx: TRPCContext, place: Place): Promise<boolean> {
   if (!("assignmentId" in place)) {
     const courses = await featuresOfMyCourses(ctx, [FEATURE]);
     return courses.some((course) => course.features.length > 0);
@@ -78,17 +108,25 @@ export const draftsRouter = createTRPCRouter({
       return { isOn, draft };
     }),
 
-  /** Newest first, to continue where one stopped. */
+  /**
+   * To go on where one stopped, newest first. What has been handed in since is
+   * finished, so it is left out.
+   */
   list: protectedProcedure
     .output(
       z.array(
         z.object({
           key: z.string(),
+          place: placeSchema,
+          /** From the code itself, `null` while it still has none. */
+          title: z.string().nullable(),
           assignment: z
             .object({
               id: z.string(),
               title: z.string(),
               courseId: z.string().nullable(),
+              course: z.string().nullable(),
+              submissionMode: z.string(),
             })
             .nullable(),
           savedAt: z.date(),
@@ -96,29 +134,58 @@ export const draftsRouter = createTRPCRouter({
       ),
     )
     .query(async ({ ctx }) => {
-      const drafts = await ctx.db.playgroundDraft.findMany({
+      const rows = await ctx.db.playgroundDraft.findMany({
         where: { userId: ctx.session.user.id },
         orderBy: { updatedAt: "desc" },
         take: 50,
-        select: { key: true, updatedAt: true },
+        select: { key: true, title: true, updatedAt: true },
       });
-      const assignmentIdOf = (key: string) =>
-        key.startsWith(ASSIGNMENT_DRAFT)
-          ? key.slice(ASSIGNMENT_DRAFT.length)
-          : null;
-      const assignments = await ctx.db.attachment.findMany({
-        where: {
-          id: { in: drafts.flatMap(({ key }) => assignmentIdOf(key) ?? []) },
-        },
-        select: { id: true, title: true, courseId: true },
-      });
-      return drafts.map(({ key, updatedAt }) => ({
-        key,
-        savedAt: updatedAt,
-        // `null` for free practice, or when the assignment is gone.
-        assignment:
-          assignments.find(({ id }) => id === assignmentIdOf(key)) ?? null,
-      }));
+      const drafts = rows.map((row) => ({ ...row, place: placeOf(row.key) }));
+      const ids = drafts.flatMap(({ place }) =>
+        "assignmentId" in place ? [place.assignmentId] : [],
+      );
+      const course = { select: { id: true, title: true } };
+      const [assignments, handedIn] = await Promise.all([
+        ctx.db.attachment.findMany({
+          where: { id: { in: ids } },
+          select: {
+            id: true,
+            title: true,
+            submissionMode: true,
+            course,
+            class: { select: { course } },
+          },
+        }),
+        lastHandedIn(ctx, ids),
+      ]);
+      const assignmentOf = (assignmentId: string) => {
+        const found = assignments.find(({ id }) => id === assignmentId);
+        if (!found) return null;
+        const { id, title, submissionMode, class: cls } = found;
+        const from = found.course ?? cls?.course;
+        return {
+          id,
+          title,
+          submissionMode,
+          courseId: from?.id ?? null,
+          course: from?.title ?? null,
+        };
+      };
+      return drafts
+        .filter(({ place, updatedAt }) => {
+          if (!("assignmentId" in place)) return true;
+          const finishedAt = handedIn.get(place.assignmentId);
+          return !finishedAt || finishedAt < updatedAt;
+        })
+        .map(({ key, place, title, updatedAt }) => ({
+          key,
+          place,
+          title,
+          // `null` for practice, or when the assignment is gone.
+          assignment:
+            "assignmentId" in place ? assignmentOf(place.assignmentId) : null,
+          savedAt: updatedAt,
+        }));
     }),
 
   /**

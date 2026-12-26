@@ -35,6 +35,8 @@ interface SandboxWrapperProps {
   isEditingTemplate: boolean;
   assignmentId?: string | null;
   assignment: SandboxAssignment;
+  /** For practice, where one template can have several drafts. */
+  draftName?: string;
   currentUser?: any;
 }
 
@@ -45,6 +47,7 @@ export function SandboxWrapper({
   isEditingTemplate,
   assignmentId,
   assignment,
+  draftName,
   currentUser,
 }: SandboxWrapperProps) {
   const bundlerUrl = useBundlerUrl();
@@ -127,7 +130,7 @@ export function SandboxWrapper({
   );
   const isStudent = currentUser?.role === "STUDENT";
   const ownWork = assignmentId && isStudent ? { assignmentId } : null;
-  const draftPlace = assignmentId ? ownWork : { template };
+  const draftPlace = assignmentId ? ownWork : { template, name: draftName };
 
   if (!mounted) return null;
 

@@ -25,7 +25,13 @@ import {
 const FIRST_SKILLS = 6;
 const FIRST_ON_PHONE = 3;
 
-export function Skills({ page }: { page: Page }) {
+/** `action` stands beside the title on the owner's own page. */
+interface Part {
+  page: Page;
+  action?: React.ReactNode;
+}
+
+export function Skills({ page, action }: Part) {
   const proven = page.proof?.skills ?? [];
   const typed = (page.profile?.skills ?? []).filter(
     (skill) =>
@@ -60,7 +66,7 @@ export function Skills({ page }: { page: Page }) {
     </Rows>
   );
   return (
-    <Section title="Skills">
+    <Section title="Skills" aside={action}>
       {skills.length > FIRST_ON_PHONE ? (
         <Expandable
           total={skills.length}
@@ -75,13 +81,13 @@ export function Skills({ page }: { page: Page }) {
   );
 }
 
-export function Experience({ page }: { page: Page }) {
+export function Experience({ page, action }: Part) {
   const jobs = rowsOf(page.profile?.experiences).filter(
     (job) => textOf(job, "role") || textOf(job, "company"),
   );
   if (jobs.length === 0) return null;
   return (
-    <Section title="Experience">
+    <Section title="Experience" aside={action}>
       <Rows>
         {jobs.map((job, index) => (
           <li key={index} className="flex items-start gap-3.5 py-3.25">
@@ -165,12 +171,12 @@ export function Courses({ page }: { page: Page }) {
   );
 }
 
-export function About({ page, className }: { page: Page; className?: string }) {
+export function About({ page, action }: Part) {
   const about = page.profile?.aboutMe?.trim();
   const hobbies = (page.profile?.hobbies ?? []).filter(Boolean).join(", ");
   if (!about && !hobbies) return null;
   return (
-    <Section title="About" className={cn("text-pretty", className)}>
+    <Section title="About" aside={action} className="text-pretty">
       {about && (
         <p className="text-muted-foreground whitespace-pre-line">{about}</p>
       )}
