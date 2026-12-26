@@ -26,6 +26,8 @@ const WORDS: Partial<Record<string, string>> = {
   "/tutor/report": "statistics glimpse download students",
   "/tutor/leaderboard": "ranking points league",
   "/tutor/manage-users": "students mentors users enrol",
+  "/tutor/video-runs": "video runs uploads",
+  "/tutor/api-keys": "tokens integrations",
   "/notifications": "bell alerts settings",
   "/profile": "account settings photo portfolio",
   "/change-password": "security sign in",

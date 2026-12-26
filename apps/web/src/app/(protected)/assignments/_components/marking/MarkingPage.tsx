@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { keepPreviousData } from "@tanstack/react-query";
-import { Archive, Play } from "lucide-react";
+import { Play } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
@@ -59,7 +59,6 @@ export default function MarkingPage() {
 }
 
 function Loaded({ overview }: { overview: Overview }) {
-  const router = useRouter();
   const wanted = useSearchParams().get("tab");
   const [courseId, setCourseId] = useState(ALL);
   const { courses, toMark, marked, older } = overview;
@@ -72,7 +71,7 @@ function Loaded({ overview }: { overview: Overview }) {
   ];
   const tab: Tab = tabs.find(({ name }) => name === wanted)?.name ?? "toMark";
   const open = (name: Tab) =>
-    router.replace(`${HOME}?tab=${name}`, { scroll: false });
+    window.history.replaceState(null, "", `${HOME}?tab=${name}`);
   const chosen = courseId === ALL ? undefined : courseId;
 
   return (
@@ -118,7 +117,7 @@ function Loaded({ overview }: { overview: Overview }) {
 }
 
 function ToMark({
-  overview: { piles: all, older, olderThan, marked },
+  overview: { piles: all, marked },
   courseId,
   open,
 }: {
@@ -133,25 +132,6 @@ function ToMark({
     { tab: "toMark", courseId, limit: isFew ? FEW : LONGEST },
     { enabled: total > 0, placeholderData: keepPreviousData },
   );
-  const olderLine = older > 0 && !courseId && (
-    <section className="border-line rounded-panel mt-9 flex flex-wrap items-center gap-x-4 gap-y-3 border px-4 py-3.5 md:px-5">
-      <Archive aria-hidden className="text-muted-foreground size-4.75" />
-      <div className="min-w-0 flex-1 leading-[1.4]">
-        <h2 className="text-item">
-          {older === 1
-            ? "One older hand-in has no mark"
-            : `${older} older hand-ins have no mark`}
-        </h2>
-        <p className="text-muted-foreground text-small">
-          From before {dayName(olderThan)}
-        </p>
-      </div>
-      <Button variant="secondary" size="sm" onClick={() => open("older")}>
-        Look at them
-      </Button>
-    </section>
-  );
-
   if (total === 0)
     return (
       <>
@@ -170,7 +150,6 @@ function ToMark({
         >
           Work shows here as soon as one of your students hands something in.
         </EmptyPage>
-        {olderLine}
       </>
     );
   if (!data)
@@ -213,7 +192,6 @@ function ToMark({
             </Rows>
           </section>
         ))}
-        {olderLine}
       </>
     );
 
@@ -224,7 +202,7 @@ function ToMark({
           {piles.map((pile, index) => (
             <Row
               key={pile.id}
-              className="flex-wrap md:flex-nowrap"
+              className="flex-wrap md:flex-nowrap max-md:[&_.text-item]:whitespace-normal"
               lead={<SubjectLogo course={pile.courseTitle} />}
               title={pile.title}
               facts={workWords(pile)}
@@ -265,7 +243,6 @@ function ToMark({
           ))}
         </Rows>
       </Section>
-      {olderLine}
     </>
   );
 }
@@ -305,6 +282,11 @@ function Listed({
         onChange={setText}
         className="mb-1.5 md:w-72"
       />
+      {tab === "older" && (
+        <p className="text-muted-foreground pt-1 pb-2 text-[0.9375rem]">
+          Handed in more than a month ago, so nobody waits for them any more.
+        </p>
+      )}
       {data.items.length === 0 && (
         <p className="text-muted-foreground py-6">
           {search

@@ -47,6 +47,22 @@ export const isInReach = (reach: Reach, courseId: string | null): boolean =>
 export const isNowhere = (reach: Reach) =>
   !reach.everywhere && reach.courseIds.length === 0;
 
+/** Writing and time in class count for both, so either one keeps them. */
+export async function studyReachOf(
+  db: Pick<Tx, "featureFlag">,
+  organizationId: string | null,
+): Promise<Reach> {
+  const reach = await reachOf(db, organizationId, [
+    "engagement.points",
+    "engagement.streak",
+  ]);
+  const both = Object.values(reach);
+  return {
+    everywhere: both.some((one) => one.everywhere),
+    courseIds: both.flatMap((one) => one.courseIds),
+  };
+}
+
 /** `isInReach` for a column holding a course id. */
 export const inReachSql = (column: Prisma.Sql, reach: Reach): Prisma.Sql =>
   reach.everywhere

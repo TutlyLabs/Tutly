@@ -86,7 +86,7 @@ export default function StudentHome() {
           )}
         </div>
         <aside className="flex flex-col gap-4 max-lg:mt-7">
-          <ThisWeek explain={data.isNew} />
+          <ThisWeek explain={data.isNew} codes={codes} />
           <YourProgress totals={data.totals} />
           {codes && <CodingPlatforms />}
         </aside>

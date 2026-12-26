@@ -2,11 +2,16 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, Copy } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ChevronRight, Copy, Plus } from "lucide-react";
 
 import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
+import {
+  ALL_WORK,
+  copyWorkHref,
+  newWorkHref,
+} from "@/components/teach/work-links";
 import { groupCourses, type CourseGroup } from "@/lib/batches";
 import { useCan } from "@/lib/permissions/client";
 import { plural } from "@/lib/plural";
@@ -17,7 +22,14 @@ import { LoadError } from "@tutly/ui/empty-state";
 import { Facts, Panel } from "@tutly/ui/panel";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section, SectionAction } from "@tutly/ui/section";
-import { TabRow } from "@tutly/ui/tab-row";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@tutly/ui/select";
+import { TabCount, TabRow } from "@tutly/ui/tab-row";
 import { cn } from "@tutly/utils";
 
 import { batchRows, type BatchRow, type StaffWork } from "./batch-rows";
@@ -28,18 +40,12 @@ type Overview = RouterOutputs["staffWork"]["overview"];
 type Course = Overview["courses"][number];
 type Group = CourseGroup<Course>;
 
-export const HOME = "/tutor/assignments";
 const OLDER = "older";
 const FIRST = 10;
+/** From here on the names of the courses no longer fit side by side. */
+const MANY = 4;
 /** As wide as a list with a panel beside it. */
 const NARROW = "lg:mr-88";
-
-export const copyHref = (into: string, from?: string, only?: string) =>
-  `${HOME}/copy?${new URLSearchParams({
-    into,
-    ...(from && { from }),
-    ...(only && { only }),
-  }).toString()}`;
 
 const sum = (
   courses: Course[],
@@ -61,7 +67,6 @@ export default function StaffAssignments() {
 }
 
 function Loaded({ overview: { courses, work } }: { overview: Overview }) {
-  const router = useRouter();
   const params = useSearchParams();
   const canCopy = useCan("assignment", "create");
   const { groups, older } = useMemo(
@@ -109,7 +114,11 @@ function Loaded({ overview: { courses, work } }: { overview: Overview }) {
       : []),
   ];
   const open = (query: string) =>
-    router.replace(`${HOME}?${query}`, { scroll: false });
+    window.history.replaceState(null, "", `${ALL_WORK}?${query}`);
+  const current = group?.courses[0]!.id ?? OLDER;
+  const change = (name: string) =>
+    open(name === OLDER ? `tab=${OLDER}` : `course=${name}`);
+  const total = sum(courses, "assignments");
   // The batch that misses the most is the one to copy into.
   const emptiest = group?.courses.reduce((least, course) =>
     course.assignments < least.assignments ? course : least,
@@ -119,21 +128,48 @@ function Loaded({ overview: { courses, work } }: { overview: Overview }) {
     <div className="mx-auto max-w-[73.5rem]">
       <PhoneTitle>Assignments</PhoneTitle>
       <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <TabRow
-          label="Courses"
-          tabs={tabs}
-          value={group?.courses[0]!.id ?? OLDER}
-          onChange={(name) =>
-            open(name === OLDER ? `tab=${OLDER}` : `course=${name}`)
-          }
-        />
-        {canCopy && emptiest && rows.length > 0 && (
-          <Button asChild className="max-md:w-full">
-            <Link href={copyHref(emptiest.id)}>
-              <Copy />
-              Copy
-            </Link>
-          </Button>
+        {tabs.length > MANY ? (
+          <Select value={current} onValueChange={change}>
+            <SelectTrigger
+              aria-label="Course"
+              className="bg-soft dark:bg-soft w-auto max-w-full rounded-full border-transparent px-4.5 font-semibold"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {tabs.map(({ name, label, count }) => (
+                <SelectItem key={name} value={name}>
+                  <span className="truncate">{label}</span>
+                  {count !== undefined && <TabCount>{count}</TabCount>}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <TabRow
+            label="Courses"
+            tabs={tabs}
+            value={current}
+            onChange={change}
+          />
+        )}
+        {canCopy && emptiest && group && rows.length > 0 && (
+          <div className="flex gap-2 max-md:w-full max-md:*:flex-1">
+            <Button asChild variant="secondary">
+              <Link href={newWorkHref(group.courses[0]!.id)}>
+                <Plus />
+                New assignment
+              </Link>
+            </Button>
+            {total > rows.length || group.courses.length > 1 ? (
+              <Button asChild>
+                <Link href={copyWorkHref(emptiest.id)}>
+                  <Copy />
+                  Copy
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         )}
       </div>
       {group ? (
@@ -142,9 +178,7 @@ function Loaded({ overview: { courses, work } }: { overview: Overview }) {
           group={group}
           rows={rows}
           canCopy={canCopy}
-          elsewhere={
-            sum(courses, "assignments") - sum(group.courses, "assignments")
-          }
+          elsewhere={total - sum(group.courses, "assignments")}
         />
       ) : old ? (
         <Older key={old.id} course={old} />
@@ -157,7 +191,7 @@ function Loaded({ overview: { courses, work } }: { overview: Overview }) {
               lead={<SubjectLogo course={title} size={40} />}
               title={
                 <Link
-                  href={`${HOME}?course=${id}`}
+                  href={`${ALL_WORK}?course=${id}`}
                   className="after:absolute after:inset-0"
                 >
                   {title}
@@ -211,18 +245,15 @@ function Running({
   const quiet =
     "hover:text-foreground cursor-pointer underline-offset-4 hover:underline";
   const facts = [
-    ...batches.flatMap(({ id, label }, column) => {
+    ...(canCopy ? batches : []).flatMap(({ id, label }, column) => {
       const missing = rows.filter(({ inBatch }) => !inBatch[column]).length;
-      const words = `Not in ${label} yet`;
       return missing > 0
         ? [
             {
-              name: canCopy ? (
-                <Link href={copyHref(id)} className={quiet}>
-                  {words}
+              name: (
+                <Link href={copyWorkHref(id)} className={quiet}>
+                  Not in {label} yet
                 </Link>
-              ) : (
-                words
               ),
               value: missing,
             },
@@ -250,7 +281,7 @@ function Running({
       ? [
           {
             name: (
-              <Link href={`${HOME}/submissions`} className={quiet}>
+              <Link href={`${ALL_WORK}/submissions`} className={quiet}>
                 To mark
               </Link>
             ),
@@ -281,7 +312,7 @@ function Running({
           canCopy
             ? (row, { id }) => {
                 const source = row.inBatch.find(Boolean);
-                return copyHref(id, source?.courseId, source?.id);
+                return copyWorkHref(id, source?.courseId, source?.id);
               }
             : undefined
         }
@@ -314,7 +345,7 @@ function Older({ course: { id, title, students } }: { course: Course }) {
       title={title}
       aside={
         <SectionAction asChild>
-          <Link href={`${HOME}?tab=${OLDER}`}>All older courses</Link>
+          <Link href={`${ALL_WORK}?tab=${OLDER}`}>All older courses</Link>
         </SectionAction>
       }
       batches={[{ id, students }]}
@@ -334,31 +365,53 @@ function Nothing({
   canCopy: boolean;
   elsewhere: number;
 }) {
-  if (!canCopy || elsewhere === 0)
+  if (!canCopy)
     return (
       <EmptyPage thing="memo" title="No assignments yet">
-        {canCopy
-          ? "Add the first one on the page of a class. Your students see it at once."
-          : "They show here as soon as somebody who runs the course adds one."}
+        They show here as soon as somebody who runs the course adds one.
       </EmptyPage>
     );
+  const steps = [
+    ...(elsewhere > 0
+      ? [
+          {
+            icon: Copy,
+            title: "Copy from another course",
+            facts: `${plural(elsewhere, "assignment")} with text, starter code and tests`,
+            action: "Choose",
+            href: copyWorkHref(into),
+          },
+        ]
+      : []),
+    {
+      icon: Plus,
+      title: "Write a new one",
+      facts: "With your own tests, or handed in as a link",
+      action: "Write",
+      href: newWorkHref(into),
+    },
+  ];
   return (
     <Section title="First steps" className={cn("mt-0", NARROW)}>
       <Rows>
-        <Row
-          className="max-md:flex-wrap"
-          lead={
-            <RowMark>
-              <Copy />
-            </RowMark>
-          }
-          title="Copy from another course"
-          facts={`${plural(elsewhere, "assignment")} with text, starter code and tests`}
-        >
-          <Button asChild className="max-md:w-full">
-            <Link href={copyHref(into)}>Choose</Link>
-          </Button>
-        </Row>
+        {steps.map(({ icon: Icon, title, facts, action, href }, index) => (
+          <Row
+            key={title}
+            lead={
+              <RowMark>
+                <Icon aria-hidden />
+              </RowMark>
+            }
+            title={title}
+            facts={facts}
+          >
+            <Button asChild variant={index === 0 ? "default" : "secondary"}>
+              <Link href={href} aria-label={`${action}: ${title}`}>
+                {action}
+              </Link>
+            </Button>
+          </Row>
+        ))}
       </Rows>
     </Section>
   );

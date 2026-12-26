@@ -22,14 +22,23 @@ export function Field({
   rows?: number;
 } & Pick<
   React.ComponentProps<"input">,
-  "placeholder" | "maxLength" | "required" | "type" | "inputMode" | "autoFocus"
+  | "placeholder"
+  | "minLength"
+  | "maxLength"
+  | "required"
+  | "type"
+  | "inputMode"
+  | "autoComplete"
+  | "autoFocus"
 >) {
   const id = useId();
   const shared = {
     id,
     value,
     placeholder: props.placeholder,
+    minLength: props.minLength,
     maxLength: props.maxLength,
+    autoComplete: props.autoComplete,
     required: props.required,
     autoFocus: props.autoFocus,
     "aria-describedby": hint ? `${id}-hint` : undefined,

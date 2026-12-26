@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   EllipsisVertical,
@@ -12,6 +13,7 @@ import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref } from "@/components/learn/ClassRow";
 import { FoldedWeek } from "@/components/learn/FoldedWeek";
 import { ClassNeeds, NeedNames } from "@/components/teach/ClassNeeds";
+import { newWorkHref } from "@/components/teach/work-links";
 import { areWeeks, toWeeks } from "@/lib/weeks";
 import { capital, dayName, timeOfDay } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
@@ -26,7 +28,6 @@ import { Progress } from "@tutly/ui/progress";
 import { Rows } from "@tutly/ui/row";
 import { classTitle } from "@tutly/utils/titles";
 
-import { NewWorkDialog } from "../../../dashboard/_components/home/NewWorkDialog";
 import { DeleteClassDialog } from "./DeleteClassDialog";
 import { WeekTitle } from "./WeekTitle";
 import type { CoursePage } from "./StaffCourse";
@@ -39,10 +40,10 @@ const GRID =
   "grid grid-cols-[2.5rem_minmax(0,1fr)_2.25rem] items-center gap-x-3 gap-y-1.5 md:grid-cols-[2.5rem_minmax(0,1fr)_repeat(3,5.25rem)_2.25rem] md:gap-x-3.5";
 
 export function StaffWeeks({ course }: { course: CoursePage }) {
-  const { id: courseId, title, canManage, classList } = course;
+  const { id: courseId, canManage, classList } = course;
   const weeks = useMemo(() => toWeeks(classList), [classList]);
   const [all, setAll] = useState(false);
-  const [workFor, setWorkFor] = useState<string>();
+  const router = useRouter();
   const [toDelete, setToDelete] = useState<StaffClass>();
 
   const closed = weeks.slice(OPEN_WEEKS);
@@ -56,7 +57,7 @@ export function StaffWeeks({ course }: { course: CoursePage }) {
         key={item.id}
         courseId={courseId}
         item={item}
-        onNewWork={() => setWorkFor(item.id)}
+        onNewWork={() => router.push(newWorkHref(courseId, item.id))}
         onDelete={() => setToDelete(item)}
       />
     ) : (
@@ -106,14 +107,6 @@ export function StaffWeeks({ course }: { course: CoursePage }) {
           {areWeeks(weeks) && " weeks"}
         </Button>
       )}
-      <NewWorkDialog
-        item={classList
-          .map((item) => ({ ...item, courseId }))
-          .find(({ id }) => id === workFor)}
-        classes={classList.map((item) => ({ ...item, courseId }))}
-        place={title}
-        onClose={() => setWorkFor(undefined)}
-      />
       <DeleteClassDialog
         item={toDelete}
         onClose={() => setToDelete(undefined)}
