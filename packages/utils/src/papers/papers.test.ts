@@ -7,6 +7,7 @@ import {
   drawPaper,
   EMPTY_PAPER,
   endFor,
+  fingerprintOf,
   fitsBlank,
   formatMark,
   fullMarks,
@@ -16,7 +17,6 @@ import {
   paperProblems,
   questionCount,
   questionProblems,
-  questionSignature,
   questionStats,
   roundedMark,
   splitAtBlanks,
@@ -116,7 +116,6 @@ describe("a question", () => {
 
   it.each<[string, QuestionContent, string]>([
     ["no right answer", choice(["a", "b"], []), "No right answer is given"],
-    ["two right", choice(["a", "b"], [0, 1]), "Only one option can be right"],
     ["doubles", choice(["a", "a "], [0]), "Two options are the same"],
     ["one option", choice(["a"], [0]), "At least two options are needed"],
     [
@@ -155,9 +154,9 @@ describe("a question", () => {
   });
 
   it("is found again when only its order or spaces differ", () => {
-    const one = questionSignature(choice(["Yes", "No"], [0]));
-    expect(questionSignature(choice(["no ", "yes"], [1]))).toBe(one);
-    expect(questionSignature(choice(["Yes", "Maybe"], [0]))).not.toBe(one);
+    const one = fingerprintOf(choice(["Yes", "No"], [0]));
+    expect(fingerprintOf(choice(["no ", "yes"], [1]))).toBe(one);
+    expect(fingerprintOf(choice(["Yes", "Maybe"], [0]))).not.toBe(one);
   });
 });
 
@@ -169,6 +168,15 @@ describe("marking", () => {
     expect(markAnswer(question, drawn({ order }), [1])).toBe(100);
     expect(markAnswer(question, drawn({ order }), [0])).toBe(0);
     expect(markAnswer(question, drawn({ order }), [7])).toBe(0);
+  });
+
+  it("takes each of several right answers when one is to be chosen", () => {
+    const question = choice(["a", "b", "c"], [0, 1]);
+    expect(questionProblems(question)).toEqual([]);
+    const item = drawn({ order: ["o0", "o1", "o2"] });
+    expect(markAnswer(question, item, [0])).toBe(100);
+    expect(markAnswer(question, item, [1])).toBe(100);
+    expect(markAnswer(question, item, [2])).toBe(0);
   });
 
   it("gives nothing for an answer in the wrong form", () => {
@@ -396,7 +404,10 @@ describe("how a question went", () => {
 
   it("asks to check the answer when the best chose another one", () => {
     const outcomes = outcomesOf([..."bbbbabaacac"], "a");
-    expect(questionStats(outcomes, ["a"]).note).toBe("CHECK_ANSWER");
+    expect(questionStats(outcomes, ["a"])).toMatchObject({
+      note: "CHECK_ANSWER",
+      preferred: "b",
+    });
   });
 
   it("says nothing about a good question or a small class", () => {
