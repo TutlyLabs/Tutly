@@ -1,19 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { Page } from "./types";
+import type { Page, Work } from "./types";
 import { drawResume } from "./resume";
 import { resumeWaitsFor } from "./ResumeLink";
 
 vi.mock("server-only", () => ({}));
 
-const work = (title: string) => ({
-  id: "abc",
-  title,
-  sentence: "What it is and who it is for, in one long sentence. ".repeat(4),
-  skills: ["React", "TypeScript"],
-  reviewedAt: new Date("2026-12-18"),
-  testsPassed: true,
-});
+const work = (title: string) =>
+  ({
+    id: "abc",
+    title,
+    sentence: "What it is and who it is for, in one long sentence. ".repeat(4),
+    skills: ["React", "TypeScript"],
+    reviewedAt: new Date("2026-12-18"),
+    testsPassed: true,
+  }) as unknown as Work;
 
 const page = {
   name: "Ananya Rao",
