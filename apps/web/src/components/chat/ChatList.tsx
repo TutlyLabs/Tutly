@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Megaphone, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
 import { Button } from "@tutly/ui/button";
+import { NoticesFace } from "@/components/college-notices/NoticesFace";
 import { NOTICES, NOTICES_NAME } from "@/components/college-notices/words";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
-import { RowMark } from "@tutly/ui/row";
 import { cn } from "@tutly/utils";
 
 import type { Chat, ChatList as List, ChatPerson } from "./chats";
@@ -71,11 +71,7 @@ export function ChatList({
         {before.map(toRow)}
         {notices && (
           <Item
-            face={
-              <RowMark className="size-11">
-                <Megaphone aria-hidden />
-              </RowMark>
-            }
+            face={<NoticesFace />}
             name={NOTICES_NAME}
             text={notices.last?.title ?? "No notices yet"}
             time={notices.last?.at}

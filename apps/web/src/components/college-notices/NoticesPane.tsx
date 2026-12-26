@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData } from "@tanstack/react-query";
-import { Megaphone, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
 import { More } from "@/components/More";
 import { peopleWords } from "@/components/chat/chats";
@@ -17,9 +17,9 @@ import { api } from "@/trpc/react";
 import { useDebounce } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
-import { RowMark } from "@tutly/ui/row";
 
 import { NoticeCard } from "./NoticeCard";
+import { NoticesFace } from "./NoticesFace";
 import { NOTICES_NAME } from "./words";
 
 const AGAIN_MS = 60_000;
@@ -62,11 +62,7 @@ export function NoticesPane({
       <PaneHeader
         isPhone={isPhone}
         onBack={onBack}
-        face={
-          <RowMark className="bg-track">
-            <Megaphone aria-hidden />
-          </RowMark>
-        }
+        face={<NoticesFace size={40} />}
         title={NOTICES_NAME}
         sub={first ? peopleWords(first.people) : null}
       >
