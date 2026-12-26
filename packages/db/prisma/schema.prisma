@@ -136,6 +136,8 @@ model User {
   notificationsOff NotificationEvent[] @default([])
   /// Events that are shown in the app but stay off the phone.
   phoneOff         NotificationEvent[] @default([])
+  /// The phone of this person may ring at night as well.
+  quietHoursOff    Boolean             @default(false)
   bookMarks           BookMarks[]
   notes               Notes[]
 

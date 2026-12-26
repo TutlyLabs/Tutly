@@ -5,8 +5,12 @@ import type { PushMessage, PushSenders } from "../push";
 import type { SendableEvent } from "./settings";
 import { getPushSenders, sendToUsers } from "../push";
 import { splitMessage } from "./message";
-import { nextPushTime } from "./quiet-hours";
-import { isActive, recipientSelect, wantsOnPhone } from "./recipients";
+import {
+  isActive,
+  recipientSelect,
+  wakeTimeFor,
+  wantsOnPhone,
+} from "./recipients";
 import { getSendingSettings, isInAudience } from "./settings";
 
 const MINUTE_MS = 60_000;
@@ -53,9 +57,9 @@ async function findWanted(db: Db, pushes: DuePush[], now: Date) {
     }),
   ]);
   const byId = new Map(users.map((user) => [user.id, user]));
-  return pushes.filter((push) => {
+  return pushes.flatMap((push) => {
     const user = byId.get(push.userId);
-    return (
+    const isWanted =
       enabled &&
       events[push.eventType as SendableEvent] &&
       isInAudience(audience, push.userId) &&
@@ -63,8 +67,8 @@ async function findWanted(db: Db, pushes: DuePush[], now: Date) {
       now.getTime() - push.createdAt.getTime() <= MAX_AGE_MS &&
       user !== undefined &&
       isActive(user, now) &&
-      wantsOnPhone(user, push.eventType)
-    );
+      wantsOnPhone(user, push.eventType);
+    return isWanted ? [{ push, wakeAt: wakeTimeFor(user, now) }] : [];
   });
 }
 
@@ -113,18 +117,26 @@ export async function sendDuePushes(
       });
     };
 
-    const wanted = await findWanted(db, claimed, at);
+    const found = await findWanted(db, claimed, at);
+    const known = new Set(found.map(({ push }) => push));
     await setNext(
-      claimed.filter((push) => !wanted.includes(push)),
+      claimed.filter((push) => !known.has(push)),
       null,
     );
 
-    // A late job must not wake anyone up.
-    const resumeAt = nextPushTime(at);
-    if (resumeAt > at) {
-      await setNext(wanted, resumeAt);
-      continue;
+    // A late job must not wake anyone up who wants a quiet night.
+    const asleep = found.filter(({ wakeAt }) => wakeAt > at);
+    const [first] = asleep;
+    if (first) {
+      await setNext(
+        asleep.map(({ push }) => push),
+        first.wakeAt,
+      );
     }
+    const wanted = found.flatMap(({ push, wakeAt }) =>
+      wakeAt > at ? [] : [push],
+    );
+    if (wanted.length === 0) continue;
 
     const byUser = new Map<string, DuePush[]>();
     for (const push of wanted) {
