@@ -117,7 +117,7 @@ export function AdvancedCrudDialog({
       await onSubmit(formData);
       onClose();
     } catch (error) {
-      toast.failed(mode === "delete" ? "delete it" : "save it");
+      toast.failed("save it");
     }
   };
 
