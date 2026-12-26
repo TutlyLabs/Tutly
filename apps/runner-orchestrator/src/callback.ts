@@ -79,24 +79,29 @@ export async function postResults(body: CallbackBody): Promise<boolean> {
   }
 }
 
-export type RunFetchResult = {
-  claimed: boolean;
-  run?: {
+interface SentProject {
+  template?: string;
+  options?: Record<string, unknown>;
+  files?: Record<string, string | { code?: string }>;
+}
+
+export interface ClaimedRun {
+  id: string;
+  submissionId: string;
+  assignmentId: string;
+  projects?: { visible: SentProject; hidden: SentProject | null };
+  submission: {
     id: string;
-    submissionId: string;
-    assignmentId: string;
-    submission: {
-      id: string;
-      data: unknown;
-      attachmentId: string;
-    };
-    assignment: {
-      id: string;
-      sandboxTemplate: string | null;
-      hiddenTestFiles: Record<string, string> | null;
-    };
+    data: Record<string, string | { code?: string }>;
+    attachmentId: string;
   };
-};
+  assignment: { id: string; sandboxTemplate: string | null };
+}
+
+export interface RunFetchResult {
+  claimed: boolean;
+  run?: ClaimedRun;
+}
 
 /** `peek` only reads an earlier run and changes nothing. */
 export async function claimRun(

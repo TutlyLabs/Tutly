@@ -1,18 +1,7 @@
 import { spawn } from "node:child_process";
-import { stat } from "node:fs/promises";
 
 import { env } from "./env.js";
 import { logger } from "./logger.js";
-
-// nlink 0 means the directory was deleted while still mounted.
-export async function workDirHealthy(): Promise<boolean> {
-  try {
-    const s = await stat(env.WORK_DIR);
-    return s.isDirectory() && s.nlink > 0;
-  } catch {
-    return false;
-  }
-}
 
 export function exitForRestart(reason: string): never {
   logger.fatal({ reason }, "exiting so the container restarts");

@@ -28,11 +28,15 @@ A change that must break the old version needs a manual run of the deploy workfl
 
 ## Updating the test runner
 
+The orchestrator and the browser image belong together. Always change both to the same version in one step, also when going back. From the version with hidden tests on their own, they talk to each other in a new way: an old one with a new one gives an error on every run.
+
+Set `BROWSER_IMAGE` of the orchestrator to an exact version, never to `:latest`. The orchestrator pulls that image at every start, and it can also restart itself, so `:latest` can change what grades the students without anyone deploying.
+
 A new runner can judge the same hand-in differently, for example after an update of the browser. So compare it with the running one first. This runs the newest 50 hand-ins again with the new images and stores nothing. It waits while the runner has work of its own.
 
 ```bash
 docker run --rm \
-  --volumes-from runner-orchestrator --network container:runner-orchestrator \
+  -v /var/run/docker.sock:/var/run/docker.sock --network container:runner-orchestrator \
   --env-file <(docker exec runner-orchestrator env) \
   -e BROWSER_IMAGE=ghcr.io/tutlylabs/tutly-browser-runner:NEW \
   ghcr.io/tutlylabs/tutly-runner-orchestrator:NEW \
@@ -51,4 +55,4 @@ After the update, hand in one solution that passes and one that fails, and look 
 
 ## Going back by hand
 
-Run **Roll Back Production** with the service and the version to return to.
+Run **Roll Back Production** with the service and the version to return to. For the runner, set `BROWSER_IMAGE` to the same version first.

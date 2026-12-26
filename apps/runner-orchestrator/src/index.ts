@@ -2,7 +2,6 @@ import { flushTelemetry } from "./telemetry.js";
 
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
 import express from "express";
 
 import {
@@ -17,12 +16,7 @@ import { env } from "./env.js";
 import { logger } from "./logger.js";
 import { drainQueue, enqueue, getQueueSnapshot, isDraining } from "./queue.js";
 import { requeueOrFail, sweepQueued } from "./recovery.js";
-import {
-  ensureRunnerImage,
-  exitForRestart,
-  killOrphanRunners,
-  workDirHealthy,
-} from "./workdir.js";
+import { ensureRunnerImage, killOrphanRunners } from "./containers.js";
 import { createHealth, pingDatabase } from "@tutly/db/health";
 import { withCallerTrace } from "@tutly/telemetry/job";
 
@@ -61,23 +55,10 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ab, bb);
 }
 
-await rm(env.WORK_DIR, { recursive: true, force: true }).catch(() => undefined);
-await mkdir(env.WORK_DIR, { recursive: true }).catch(() => undefined);
-if (!(await workDirHealthy())) {
-  exitForRestart("work dir unusable at boot");
-}
-logger.info("work dir reset");
-
 if (env.USE_DOCKER) {
   await killOrphanRunners();
   await pullRunnerImage();
 }
-
-const workDirWatchdog = setInterval(() => {
-  void workDirHealthy().then((ok) => {
-    if (!ok) exitForRestart("work dir disappeared");
-  });
-}, 60 * 1000);
 
 const imageWatchdog = env.USE_DOCKER
   ? setInterval(() => void ensureRunnerImage(), 10 * 60 * 1000)
@@ -117,12 +98,7 @@ function checkSecret(
 }
 
 const health = createHealth({
-  checks: {
-    database: () => pingDatabase(db),
-    workDir: async () => {
-      if (!(await workDirHealthy())) throw new Error("work dir unusable");
-    },
-  },
+  checks: { database: () => pingDatabase(db) },
   isDraining,
   onFailure: (check, err) =>
     logger.error({ check, err }, "readiness check failed"),
@@ -137,11 +113,8 @@ app.get("/health/ready", async (_req, res) => {
   res.status(ok ? 200 : 503).json({ status, checks });
 });
 
-app.get("/health", async (_req, res) => {
-  const ok = await workDirHealthy();
-  res
-    .status(ok ? 200 : 503)
-    .json({ ok, mode: env.RUNNER_MODE, ...getQueueSnapshot() });
+app.get("/health", (_req, res) => {
+  res.json({ ok: true, mode: env.RUNNER_MODE, ...getQueueSnapshot() });
 });
 
 app.post("/enqueue", checkSecret, (req, res) => {
@@ -209,7 +182,6 @@ async function shutdown() {
   logger.info("shutting down…");
   clearInterval(reaperInterval);
   clearInterval(sweeper);
-  clearInterval(workDirWatchdog);
   clearInterval(imageWatchdog);
   // If the container is killed first, boot recovery requeues what was running.
   await drainQueue();

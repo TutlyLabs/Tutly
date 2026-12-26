@@ -11,9 +11,6 @@ const schema = z.object({
 
   WEB_BASE_URL: z.string().url(),
 
-  // Keep out of /tmp: systemd-tmpfiles can delete it under a live bind mount.
-  WORK_DIR: z.string().default("/var/lib/tutly-runner"),
-
   RUNNER_MODE: z
     .literal("browser", {
       error: "RUNNER_MODE can only be browser. Remove it from the settings",
@@ -58,8 +55,6 @@ const schema = z.object({
   BROWSER_IMAGE: z
     .string()
     .default("ghcr.io/tutlylabs/tutly-browser-runner:latest"),
-  // Host path the Docker daemon sees when bind-mounting WORK_DIR. Defaults to WORK_DIR.
-  WORK_DIR_HOST: z.string().optional(),
 
   DATABASE_URL: z.string(),
 

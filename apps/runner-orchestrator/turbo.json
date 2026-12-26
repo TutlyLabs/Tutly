@@ -8,7 +8,7 @@
       "outputs": []
     },
     "test:runtime": {
-      "inputs": ["runtime/browser/**", "package.json"],
+      "inputs": ["runtime/browser/**", "src/**", "package.json"],
       "outputs": [],
       "passThroughEnv": ["BROWSER_RUNTIME_DIR", "BROWSER_PATH", "CI", "TMPDIR"]
     }

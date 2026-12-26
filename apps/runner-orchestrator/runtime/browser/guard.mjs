@@ -4,7 +4,7 @@
  * - what the bundler reports is marked with a key that only this closure knows,
  * - test files get the tools as parameters; no other code can reach them.
  */
-export function guard({ key, bundlerUrl, tools, testFiles, ownFiles }) {
+export function guard({ key, bundlerUrl, tools }) {
   if (window === window.top || !location.href.startsWith(bundlerUrl)) return;
 
   // Taken now, because later any of these could have been replaced.
@@ -12,7 +12,7 @@ export function guard({ key, bundlerUrl, tools, testFiles, ownFiles }) {
   const { captureStackTrace } = Error;
   const { startsWith, slice, lastIndexOf } = String.prototype;
   const { exec, test: isMatch } = RegExp.prototype;
-  const { includes, join, map } = Array.prototype;
+  const { join, map } = Array.prototype;
   const { getOwnPropertyNames, getPrototypeOf } = Object;
   const objectPrototype = Object.prototype;
   const parent = window.parent;
@@ -131,10 +131,10 @@ export function guard({ key, bundlerUrl, tools, testFiles, ownFiles }) {
     const path = apply(slice, code, [at + mark.length]);
     return at < 0 ? "" : apply(exec, /^[^?\n]*/, [path])[0];
   };
-  const mayUseTools = (path) =>
-    apply(includes, testFiles, [path]) ||
-    (apply(startsWith, path, ["/node_modules/"]) &&
-      !apply(includes, ownFiles, [path]));
+  /** Neither can come from a submission: the web app leaves them out. */
+  const toolUsers =
+    /^\/node_modules\/|\.(test|spec)\.[tj]sx?$|\/setupTests\.[tj]sx?$/;
+  const mayUseTools = (path) => apply(isMatch, toolUsers, [path]);
 
   const testLibrary =
     /(^|\/)(@testing-library|@jest|jest[\w-]*|vitest|expect|chai|sinon|enzyme)(\/|$)/;
