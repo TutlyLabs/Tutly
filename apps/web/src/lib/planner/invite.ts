@@ -5,7 +5,11 @@ import { sharedHref } from "./hrefs";
 
 const KEY = "tutly:invite";
 const VALID_MS = 24 * 60 * 60_000;
-const HREFS = { tracker: sharedHref, course: sharedCourseHref, room: roomInviteHref };
+const HREFS = {
+  tracker: sharedHref,
+  course: sharedCourseHref,
+  room: roomInviteHref,
+};
 
 type Thing = keyof typeof HREFS;
 interface Invite {
