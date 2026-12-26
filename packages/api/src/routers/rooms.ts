@@ -83,7 +83,7 @@ export const roomsRouter = createTRPCRouter({
 
   make: roomProcedure
     .input(makeRoomSchema.extend({ idempotencyKey: idempotencyKeySchema }))
-    .output(madeSchema)
+    .output(madeSchema.extend({ key: z.string() }))
     .mutation(({ ctx, input: { idempotencyKey: key, ...input } }) => {
       const { user } = ctx.session;
       const id = key && idempotentId(user.id, "rooms.make", key);

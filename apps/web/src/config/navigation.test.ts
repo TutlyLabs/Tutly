@@ -78,6 +78,16 @@ describe("getNavigation", () => {
     expect(hasTrackers("INSTRUCTOR", true)).toBe(false);
   });
 
+  it("has rooms only where they are switched on", () => {
+    const hasRooms = (role: Role, rooms: boolean) =>
+      getNavigation(role, { plan: true, rooms })
+        .flatMap((group) => group.links)
+        .some(({ url }) => url === "/rooms");
+    expect(hasRooms("STUDENT", true)).toBe(true);
+    expect(hasRooms("STUDENT", false)).toBe(false);
+    expect(hasRooms("MENTOR", true)).toBe(false);
+  });
+
   it("puts trackers in the place of assignments without a course", () => {
     const tabs = (course: boolean) =>
       getTabs(getNavigation("STUDENT", { course, plan: true }))

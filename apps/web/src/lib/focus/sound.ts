@@ -20,7 +20,13 @@ interface Loop {
   stop: () => void;
 }
 let loop: Loop | null = null;
-let wanted: { name: SoundName; volume: number } | null = null;
+interface Wanted {
+  name: SoundName;
+  volume: number;
+  /** When it began for everybody in a room, so all hear the same second. */
+  since?: number;
+}
+let wanted: Wanted | null = null;
 
 let endsAt: number | null = null;
 let chime: OscillatorNode[] = [];
@@ -71,6 +77,8 @@ async function startLoop(audio: AudioContext, name: SoundName) {
   const gain = audio.createGain();
   gain.gain.value = 0;
   gain.connect(audio.destination);
+  const { since } = wanted;
+  const played = since ? Math.max(0, (Date.now() - since) / 1000) : 0;
   // The same loop twice, half a round apart, makes it wide.
   const sources = [-0.7, 0.7].map((side, index) => {
     const source = audio.createBufferSource();
@@ -79,7 +87,7 @@ async function startLoop(audio: AudioContext, name: SoundName) {
     const place = audio.createStereoPanner();
     place.pan.value = side;
     source.connect(place).connect(gain);
-    source.start(0, (index * buffer.duration) / 2);
+    source.start(0, (played + (index * buffer.duration) / 2) % buffer.duration);
     return source;
   });
   loop = {
@@ -152,7 +160,7 @@ export function unlockSound() {
 }
 
 /** What should be heard now. It begins as soon as the browser allows it. */
-export function setSound(next: typeof wanted, end: Date | null) {
+export function setSound(next: Wanted | null, end: Date | null) {
   clearTimeout(preview);
   wanted = next;
   endsAt = end?.getTime() ?? null;

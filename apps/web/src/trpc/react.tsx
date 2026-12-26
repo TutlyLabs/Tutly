@@ -32,7 +32,8 @@ export const api: ReturnType<typeof createTRPCReact<AppRouter>> =
 export type RouterInputs = inferRouterInputs<AppRouter>;
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
-const apiUrl = () => `${getPreviewUrl().replace(/\/$/, "")}/api/trpc`;
+const serverUrl = () => getPreviewUrl().replace(/\/$/, "");
+const apiUrl = () => `${serverUrl()}/api/trpc`;
 
 function requestHeaders() {
   const headers = new Headers();
@@ -41,6 +42,14 @@ function requestHeaders() {
   if (token) headers.set("authorization", `Bearer ${token}`);
   return headers;
 }
+
+/** Asks a route of the server that is no procedure. */
+export const askServer = (path: string, init: RequestInit) =>
+  fetch(`${serverUrl()}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: requestHeaders(),
+  });
 
 /** Outlives the page, which an ordinary mutation does not. */
 export async function saveWhileLeaving(

@@ -8,6 +8,7 @@ import {
   ChartColumn,
   ClipboardList,
   CodeXml,
+  DoorOpen,
   Download,
   Film,
   Folder,
@@ -104,6 +105,11 @@ const TRACKERS = link("Trackers", "/trackers", Target, {
   none: STAFF,
 });
 
+const ROOMS = link("Rooms", "/rooms", DoorOpen, {
+  all: [{ dashboard: ["read"] }],
+  none: STAFF,
+});
+
 const LEARNER_NAV: GatedGroup[] = [
   {
     id: "main",
@@ -124,7 +130,7 @@ const LEARNER_NAV: GatedGroup[] = [
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, SAVED, FILES, DOWNLOADS],
+    links: [COMMUNITY, ROOMS, SAVED, FILES, DOWNLOADS],
   },
 ];
 
@@ -220,6 +226,8 @@ export interface NavFlags {
   course?: boolean;
   /** On for a student who is signed in themselves: a plan is private. */
   plan?: boolean;
+  /** On with a plan, unless the college has switched rooms off. */
+  rooms?: boolean;
   /** On in a course of this person, or theirs to switch on. */
   league?: boolean;
 }
@@ -256,6 +264,7 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
       .filter((link) => link !== SCHEDULE || (flags.schedule ?? true))
       .filter((link) => link !== ASSIGNMENTS || (flags.course ?? true))
       .filter((link) => link !== TRACKERS || (flags.plan ?? false))
+      .filter((link) => link !== ROOMS || (flags.rooms ?? false))
       .filter((link) => !ABOUT_CODE.includes(link) || (flags.code ?? true))
       .filter((link) => !LEAGUE.has(link.url) || flags.league)
       .map(({ permission: _permission, ...link }) => link),

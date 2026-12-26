@@ -45,16 +45,16 @@ export async function makeRoom(
   { id: userId, organizationId }: Me,
   { id, name, purpose, startsAt }: MakeRoom & { id?: string },
   now = new Date(),
-): Promise<{ id: string }> {
+): Promise<{ id: string; key: string }> {
   if (id) {
     const made = await db.groupMember.findFirst({
       where: { userId, groupId: id },
-      select: { groupId: true },
+      select: { group: { select: { room: { select: { shareKey: true } } } } },
     });
-    if (made) return { id };
+    if (made?.group.room) return { id, key: made.group.room.shareKey };
   }
   let roomId = "";
-  await keepNewKey(name, (shareKey) =>
+  const key = await keepNewKey(name, (shareKey) =>
     db.$transaction(async (tx) => {
       await requireSpace(tx, userId);
       const group = await tx.chatGroup.create({
@@ -79,7 +79,7 @@ export async function makeRoom(
       roomId = group.id;
     }),
   );
-  return { id: roomId };
+  return { id: roomId, key };
 }
 
 /** The next time they meet. Everybody is asked again. */

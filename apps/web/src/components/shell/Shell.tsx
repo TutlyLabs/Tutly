@@ -1,5 +1,6 @@
 "use client";
 
+import { moduleEnabled } from "@tutly/auth/modules";
 import { worksWithStudents } from "@tutly/auth/roles";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -11,6 +12,7 @@ import { PhoneTimer } from "@/components/focus/SmallTimer";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
 import { AddTodoProvider } from "@/components/plan/AddTodo";
+import { RoomProvider } from "@/components/rooms/RoomProvider";
 import {
   activeLink,
   getAccountLinks,
@@ -55,8 +57,10 @@ export function Shell(props: ShellProps) {
   if (user.role !== "STUDENT" || impersonating) return frame;
   return (
     <PlannerProvider key={user.id} userId={user.id}>
-      <AddTodoProvider>{frame}</AddTodoProvider>
-      <FocusEngine />
+      <RoomProvider>
+        <AddTodoProvider>{frame}</AddTodoProvider>
+        <FocusEngine />
+      </RoomProvider>
     </PlannerProvider>
   );
 }
@@ -89,6 +93,7 @@ function Frame({
 
   const course = !isStudent || (menu?.hasCourse ?? true);
   const plan = useHasPlan();
+  const rooms = plan && moduleEnabled(user.organization, "rooms");
 
   const { isPending, hasPage } = useLeague(user);
   const league = useLastKnown("menuHasLeague", isPending ? undefined : hasPage);
@@ -102,17 +107,34 @@ function Frame({
         code,
         course,
         plan,
+        rooms,
         league,
       }),
-    [user.role, integrations, assistant, schedule, code, course, plan, league],
+    [
+      user.role,
+      integrations,
+      assistant,
+      schedule,
+      code,
+      course,
+      plan,
+      rooms,
+      league,
+    ],
   );
   // Nothing is left out here, so that every page can be found.
   const everything = useMemo(
     () => [
-      ...getNavigation(user.role, { integrations, assistant, plan, league }),
+      ...getNavigation(user.role, {
+        integrations,
+        assistant,
+        plan,
+        rooms,
+        league,
+      }),
       { id: "account", links: getAccountLinks(user.role) },
     ],
-    [user.role, integrations, assistant, plan, league],
+    [user.role, integrations, assistant, plan, rooms, league],
   );
   const onDesktop = useMemo(
     () =>

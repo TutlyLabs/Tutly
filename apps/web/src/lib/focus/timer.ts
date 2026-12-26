@@ -143,13 +143,12 @@ export interface Lengths {
 }
 
 /** Ends the one that runs, because there is only one. */
-export function start(
+function begin(
   current: Timer | null,
   { forId, title, trackerId }: Task,
-  { minutes, rest }: Lengths,
+  lengths: Pick<FocusSession, "lengthSec" | "restSec" | "roomId">,
   now: Date,
 ): Changes {
-  const lengthSec = minutes * 60;
   const session: SessionChange = {
     id: randomKey(),
     set: {
@@ -157,13 +156,59 @@ export function start(
       title,
       trackerId,
       startedAt: now,
-      endsAt: plusSec(now, lengthSec),
-      lengthSec,
-      restSec: rest * 60,
+      endsAt: plusSec(now, lengths.lengthSec),
+      ...lengths,
     },
   };
   return {
     sessions: [...(current ? [endOf(current.session, now)] : []), session],
+  };
+}
+
+export const start = (
+  current: Timer | null,
+  task: Task,
+  { minutes, rest }: Lengths,
+  now: Date,
+): Changes =>
+  begin(
+    current,
+    task,
+    { lengthSec: minutes * 60, restSec: rest * 60, roomId: null },
+    now,
+  );
+
+/** The round of everybody in a room. */
+export interface Round {
+  roomId: string;
+  endsAt: Date;
+  restSec: number;
+}
+
+/** What is left of a round. Less than a minute is not worth it. */
+export function joinRound(
+  current: Timer | null,
+  task: Task,
+  { roomId, endsAt, restSec }: Round,
+  now: Date,
+): Changes {
+  const lengthSec = Math.round(secondsBetween(now, endsAt));
+  if (lengthSec < 60) return {};
+  return begin(current, task, { lengthSec, restSec, roomId }, now);
+}
+
+/** The round is over earlier than planned. The break begins for all. */
+export function cutRound(
+  { session }: Timer,
+  restSec: number,
+  now: Date,
+): Changes {
+  const lengthSec = Math.round(workedSec(session, now));
+  if (lengthSec < 60) return { sessions: [endOf(session, now)] };
+  return {
+    sessions: [
+      change(session, { lengthSec, restSec, endsAt: now, pausedAt: null }),
+    ],
   };
 }
 

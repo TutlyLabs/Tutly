@@ -11,6 +11,7 @@ import {
 
 import { api } from "@/trpc/react";
 
+import { leaveSeat } from "../rooms/seat";
 import type { PlannerStorage } from "./storage";
 import type { Plan, PlannerStore } from "./store";
 import type { Changes, CourseWork } from "./types";
@@ -36,6 +37,7 @@ export async function leavePlan() {
   current?.stop();
   current = null;
   forgetPlans();
+  leaveSeat();
 }
 
 /** Give it the user's id as `key`: another person has another plan. */

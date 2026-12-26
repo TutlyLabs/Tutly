@@ -11,6 +11,8 @@ import { useTimer } from "@/lib/focus/use-focus";
 import { usePlan, usePlanStore } from "@/lib/planner/PlannerProvider";
 import { api } from "@/trpc/react";
 
+import { useHere, useServerNow } from "@/components/rooms/RoomProvider";
+
 import { WindowTimer } from "./WindowTimer";
 
 const PROVE_EVERY_MS = 60_000;
@@ -64,11 +66,20 @@ function useSettle(phase: Phase | null) {
 export function FocusEngine() {
   const timer = useTimer();
   const { offset } = usePlan();
-  const { sound, volume } = useFocusSettings();
+  const { sound: ownSound, volume } = useFocusSettings();
+  const here = useHere();
   const phase = timer?.phase ?? null;
   const isRunning = phase === "RUNS";
   useProof(isRunning);
-  useUnlock(timer !== null);
+  useUnlock(timer !== null || here !== null);
+
+  // In a room everybody hears the same, also without an own timer.
+  const room = here?.room ?? null;
+  const roomEnd = room?.timer?.endsAt.getTime() ?? 0;
+  const now = useServerNow(room !== null).getTime();
+  const isRound = now < roomEnd;
+  const sound = here ? (room?.sound?.name ?? null) : ownSound;
+  const since = room?.sound ? room.sound.at.getTime() - offset : undefined;
 
   useSettle(phase);
   useEffect(() => {
@@ -76,14 +87,16 @@ export function FocusEngine() {
   }, [timer === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Asked again each second, because the timer moves each second.
-  const isQuiet = !isRunning || sound === null || isOtherSoundOn();
-  const end = isRunning && timer?.until ? timer.until.getTime() - offset : null;
+  const isOn = here ? isRound : isRunning;
+  const isQuiet = !isOn || sound === null || isOtherSoundOn();
+  const until = isRunning ? timer?.until?.getTime() : isRound ? roomEnd : null;
+  const end = until ? until - offset : null;
   useEffect(() => {
     setSound(
-      isQuiet || !sound ? null : { name: sound, volume },
+      isQuiet || !sound ? null : { name: sound, volume, since },
       end === null ? null : new Date(end),
     );
-  }, [isQuiet, sound, volume, end]);
+  }, [isQuiet, sound, volume, since, end]);
 
   return <WindowTimer timer={timer} />;
 }
