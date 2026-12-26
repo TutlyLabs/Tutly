@@ -14,6 +14,9 @@ function first(code: string) {
 it.each([
   ["<h1>Hello</h1>", "<h1", "tag"],
   ["</Card>", "</Card", "tag"],
+  ["><h1>", ">", "delimiter"],
+  ["/></p>", "/>", "delimiter"],
+  ["=><li>", "=>", "delimiter"],
   ["onClick={add}", "onClick", "attribute.name"],
   ["useState(0)", "useState", "attribute.name"],
   [".log(1)", ".log", "attribute.name"],
@@ -27,7 +30,14 @@ it.each([
 });
 
 it("leaves the rest to the editor", () => {
-  for (const code of ["< b", "count + 1", "truely", "=> x", "const a"])
+  for (const code of [
+    "< b",
+    "count + 1",
+    "truely",
+    "=> x",
+    "const a",
+    "// <p>",
+  ])
     expect(first(code)).toBeNull();
   expect(first("if (a)")![1]).toContain("@keywords");
 });

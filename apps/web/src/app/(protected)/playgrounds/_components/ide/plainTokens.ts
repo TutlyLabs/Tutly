@@ -16,6 +16,8 @@ export const RULES: Rule[] = [
     new RegExp(`(${NAME})(<)(?=[\\w$])`),
     [unlessKeyword("identifier"), "delimiter"],
   ],
+  // `><` would otherwise be one sign, and hide the tag after it.
+  [/(?:[=>!?:&|]|<?\/>|<>)+(?=<\/?[a-zA-Z])/, "delimiter"],
   [/(<\/?)([a-zA-Z][\w.:-]*)/, ["delimiter", "tag"]],
   [/[a-zA-Z_][\w-]*(?==["'{])/, "attribute.name"],
   [/\.\.\./, "delimiter"],
