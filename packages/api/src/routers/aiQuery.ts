@@ -1,5 +1,7 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { moduleEnabled } from "@tutly/auth/modules";
 import { createLogger } from "@tutly/logger";
 
 import type { QueryResults } from "../lib/aiQueryDsl";
@@ -17,8 +19,6 @@ import { linkNames } from "../lib/assistant-links";
 import { geminiFetch as fetch } from "../lib/gemini-client";
 import { ServiceUnavailableError } from "../lib/outbound";
 import { createTRPCRouter, staffProcedure } from "../trpc";
-import { moduleEnabled } from "@tutly/auth/modules";
-import { TRPCError } from "@trpc/server";
 
 const logger = createLogger("api:aiQuery");
 
