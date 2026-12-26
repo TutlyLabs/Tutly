@@ -12,6 +12,7 @@ export const recipientSelect = {
   banExpires: true,
   notificationsOff: true,
   phoneOff: true,
+  quietHoursOff: true,
   deviceTokens: { select: { id: true }, take: 1 },
 } satisfies Prisma.UserSelect;
 
@@ -29,6 +30,12 @@ export const wantsEvent = (user: Choices, event: NotificationEvent) =>
 export const wantsOnPhone = (user: Choices, event: NotificationEvent) =>
   wantsEvent(user, event) && !user.phoneOff.includes(event);
 
+/** Now, or the morning for those who want a quiet night. */
+export const wakeTimeFor = (
+  { quietHoursOff }: Pick<Recipient, "quietHoursOff">,
+  now: Date,
+) => (quietHoursOff ? now : nextPushTime(now));
+
 /** When this person's phone may be told, or null when it should not be. */
 export const pushTimeFor = (
   user: Recipient,
@@ -36,5 +43,5 @@ export const pushTimeFor = (
   now: Date,
 ): Date | null =>
   user.deviceTokens.length > 0 && wantsOnPhone(user, event)
-    ? nextPushTime(now)
+    ? wakeTimeFor(user, now)
     : null;

@@ -49,7 +49,7 @@ export function ReplyField({
         submit();
       }}
     >
-      <div className="bg-soft dark:bg-track flex items-end rounded-xl focus-within:outline-2 focus-within:outline-(--ring)">
+      <div className="bg-soft dark:bg-track focus-within:bg-background flex items-end rounded-[0.8125rem] focus-within:outline-2 focus-within:outline-(--ring)">
         <textarea
           autoFocus
           rows={1}
@@ -81,9 +81,9 @@ export function ReplyField({
           type="submit"
           aria-label="Send"
           disabled={!text.trim() || send.isPending}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl disabled:cursor-default disabled:opacity-40"
+          className="bg-primary text-primary-foreground m-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full disabled:cursor-default disabled:opacity-35"
         >
-          <SendHorizontal className="size-4.5" aria-hidden />
+          <SendHorizontal className="size-4.25" aria-hidden />
         </button>
       </div>
       {send.isError && (
