@@ -5,6 +5,9 @@ import { useEffect } from "react";
 import { isLoadError } from "@/lib/load-with-retry";
 import { Button } from "@tutly/ui/button";
 import { EmptyPage } from "@tutly/ui/empty-page";
+import { useOffline } from "@tutly/ui/use-offline";
+
+import { Brand } from "@/components/shell/Brand";
 
 const RELOADED_AT = "tutly-reloaded-at";
 
@@ -37,6 +40,15 @@ export function BrokenPage({
   error: PageCrash["error"];
   onRetry: () => void;
 }) {
+  const isLoading = isLoadError(error);
+  const isOffline = useOffline(isLoading ? onRetry : undefined);
+  if (isOffline && isLoading) {
+    return (
+      <EmptyPage thing="hourglass" title="You are offline">
+        This page loads when you are back.
+      </EmptyPage>
+    );
+  }
   return (
     <EmptyPage
       thing="hourglass"
@@ -67,6 +79,9 @@ export function BrokenPage({
 /** Around a page that stands alone, without the menu. */
 export const AlonePage = ({ children }: { children: React.ReactNode }) => (
   <main className="bg-background grid min-h-dvh place-items-center p-4">
-    <div className="w-full max-w-2xl">{children}</div>
+    <div className="grid w-full max-w-2xl gap-5">
+      <Brand href="/" className="justify-self-center" />
+      {children}
+    </div>
   </main>
 );

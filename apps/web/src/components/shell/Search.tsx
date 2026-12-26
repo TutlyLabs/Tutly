@@ -302,7 +302,7 @@ function Item({
     >
       {lead}
       <span className="min-w-0 flex-1">
-        <span className="text-item block truncate">{title}</span>
+        <span className="text-item line-clamp-2 break-words">{title}</span>
         {facts && (
           <Parts className="text-muted-foreground text-small">{facts}</Parts>
         )}
