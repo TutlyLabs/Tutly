@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { useNewBadges } from "@/components/badges/use-new-badges";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
-import { CourseMarksProvider } from "@/components/learn/course-marks";
 import {
   activeLink,
   getNavigation,
@@ -19,6 +18,7 @@ import { useFeatures } from "@/lib/use-feature";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
+import { CourseMarksProvider } from "./CourseMarksProvider";
 import { HeadingProvider, useHeadingOverride } from "./heading";
 import { OfflineLine } from "./OfflineLine";
 import { Sidebar } from "./Sidebar";

@@ -1,11 +1,7 @@
-import { createContext, useContext, useMemo } from "react";
+import { useMemo } from "react";
 
+import { CourseMarks } from "@/components/learn/course-marks";
 import { api } from "@/trpc/react";
-
-/** Empty outside of the shell, such as on a public profile. */
-const CourseMarks = createContext<ReadonlyMap<string, string | null>>(
-  new Map(),
-);
 
 /** Loaded once, so that a list of courses needs only their titles. */
 export function CourseMarksProvider({
@@ -20,6 +16,3 @@ export function CourseMarksProvider({
   );
   return <CourseMarks value={marks}>{children}</CourseMarks>;
 }
-
-export const useCourseMark = (title: string) =>
-  useContext(CourseMarks).get(title);

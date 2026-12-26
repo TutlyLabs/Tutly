@@ -1,3 +1,5 @@
+"use client";
+
 import { useCourseMark } from "@/components/learn/course-marks";
 import { subjectOf } from "@/lib/subject";
 import { cn } from "@tutly/utils";
