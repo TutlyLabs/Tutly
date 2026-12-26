@@ -16,7 +16,7 @@ import { draftFilesSchema, saveDraft } from "../lib/drafts";
 import { recordAct } from "../lib/engagement/record-act";
 import { openExercise, requireTimeLeft } from "../lib/exercises/access";
 import { buildRun } from "../lib/exercises/build-run";
-import { HAND_IN, handIn } from "../lib/exercises/hand-in";
+import { handIn } from "../lib/exercises/hand-in";
 import { handInsOf } from "../lib/exercises/hand-ins-of";
 import {
   howItWent,
@@ -29,6 +29,7 @@ import {
   readRecheck,
   setRunAgain,
 } from "../lib/exercises/recheck";
+import { HAND_IN } from "../lib/exercises/results";
 import {
   draftKey,
   readSavedCode,

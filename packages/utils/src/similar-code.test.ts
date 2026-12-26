@@ -128,7 +128,7 @@ describe("similar solutions", () => {
     const usual = Array.from({ length: 30 }, (_, index) =>
       climb([`list${index}`, `best${index}`, `now${index}`, `i${index}`]),
     );
-    const pair = [THIRD, THIRD.replaceAll("before", "last")];
+    const pair = [THIRD, THIRD.split("before").join("last")];
     const groups = findSimilarCode(all([...usual, ...pair, ...crowd(20)]));
     expect(groups.map(({ ids }) => ids.sort())).toEqual([["30", "31"]]);
   });

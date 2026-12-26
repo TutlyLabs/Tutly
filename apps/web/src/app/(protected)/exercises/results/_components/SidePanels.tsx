@@ -34,11 +34,14 @@ export function ChangedTests({ results }: { results: Results }) {
   const { count, neverRan, isRunning } = results.outdated;
   const again = api.exercises.runAgain.useMutation({
     onSuccess: () => utils.exercises.howItWent.invalidate({ id: results.id }),
-    onError: (error) =>
-      toast.failed("run the hand-ins again", error, () =>
-        again.mutate({ id: results.id }),
-      ),
   });
+  const run = (): void =>
+    again.mutate(
+      { id: results.id },
+      {
+        onError: (error) => toast.failed("run the hand-ins again", error, run),
+      },
+    );
   if (isRunning)
     return (
       <Panel title="The hand-ins run again">
@@ -67,7 +70,7 @@ export function ChangedTests({ results }: { results: Results }) {
       <Button
         className={WIDE}
         disabled={again.isPending}
-        onClick={() => again.mutate({ id: results.id })}
+        onClick={run}
       >
         <RotateCw />
         {isOnlyBroken ? "Run them again" : "Run all hand-ins again"}

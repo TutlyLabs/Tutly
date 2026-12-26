@@ -293,9 +293,8 @@ describe("after the tests have changed", () => {
     });
     expect(await outdated(id)).toMatchObject({ count: 0, isRunning: false });
     // Saving once more does not bring it back.
-    await instructor.exercises.save(
-      write({ ...(await instructor.exercises.forEditing({ id })), id }),
-    );
+    const { tests: now } = await instructor.exercises.forEditing({ id });
+    await instructor.exercises.save(write({ id, tests: now }));
     expect(await outdated(id)).toMatchObject({ count: 0, isRunning: false });
   });
 
