@@ -229,7 +229,7 @@ describe("videos", () => {
         ).getStatus({ videoId: "v1" }),
       );
     expect(await read(user("INSTRUCTOR", "org-a"))).toBe("OK");
-    expect(await read(user("INSTRUCTOR", "org-b"))).toBe("FORBIDDEN");
+    expect(await read(user("INSTRUCTOR", "org-b"))).toBe("NOT_FOUND");
     expect(await read(user("STUDENT", "org-a", "uploader"))).toBe("OK");
   });
 
@@ -260,20 +260,24 @@ describe("videos", () => {
   });
 
   it("only the uploader can abandon an upload", async () => {
-    const db = {
-      video: {
-        ...one(video({ uploadedById: null, class: [] })),
-        delete: vi.fn(),
-      },
-    };
-    expect(
-      await codeOf(() =>
+    const abandon = async (uploadedById: string | null) => {
+      const db = {
+        video: {
+          ...one(video({ uploadedById, class: [] })),
+          delete: vi.fn(),
+        },
+      };
+      const code = await codeOf(() =>
         createCallerFactory(videosRouter)(
           makeCtx(user("STUDENT", "org-a"), db),
         ).abandon({ videoId: "v1" }),
-      ),
-    ).toBe("FORBIDDEN");
-    expect(db.video.delete).not.toHaveBeenCalled();
+      );
+      expect(db.video.delete).not.toHaveBeenCalled();
+      return code;
+    };
+    expect(await abandon("somebody")).toBe("FORBIDDEN");
+    // Never uploaded, so there is nothing to abandon.
+    expect(await abandon(null)).toBe("OK");
   });
 });
 
