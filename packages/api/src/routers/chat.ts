@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { createTRPCRouter, protectedProcedure } from "../trpc";
+import {
+  createTRPCRouter,
+  permissionProcedure,
+  protectedProcedure,
+} from "../trpc";
 import type { TRPCContext } from "../trpc";
 import { enqueueAndForget } from "../jobs/enqueue";
 import { notifyChatMessage } from "../jobs/notify-chat-message";
@@ -10,6 +14,7 @@ import {
   requireUserInOrganization,
 } from "../lib/authorization";
 import { notificationPreview } from "../lib/chat-notifications";
+import { chatsOf, mentorsToWrite } from "../lib/chat/list";
 import {
   idempotencyKeySchema,
   idempotentId,
@@ -71,7 +76,66 @@ const hideDeleted = <
   }),
 });
 
+const SENDER = {
+  id: true,
+  name: true,
+  username: true,
+  image: true,
+  role: true,
+} as const;
+const MAX_FOUND = 30;
+
+/** Membership is the only key to a chat, also for staff. */
+async function requireMember(ctx: TRPCContext, groupId: string) {
+  const userId = requireUser(ctx).id;
+  const member = await ctx.db.groupMember.findUnique({
+    where: { groupId_userId: { groupId, userId } },
+    select: { id: true, role: true },
+  });
+  if (!member) throw new TRPCError({ code: "FORBIDDEN" });
+  return member;
+}
+
 export const chatRouter = createTRPCRouter({
+  /** The chats, the latest first, and mentors nobody has written to yet. */
+  list: permissionProcedure("chat", "list").query(async ({ ctx }) => {
+    const { user } = ctx.session;
+    const chats = await chatsOf(ctx.db, user);
+    const written = new Set(
+      chats.flatMap(({ kind, person }) =>
+        kind === "DIRECT" && person ? person.id : [],
+      ),
+    );
+    const mentors =
+      user.role === "STUDENT"
+        ? await mentorsToWrite(ctx.db, user, written)
+        : [];
+    return { chats, mentors };
+  }),
+
+  /** Messages of one chat with these words, the latest first. */
+  search: permissionProcedure("chat", "list")
+    .input(z.object({ groupId: idSchema, query: z.string().trim().min(2) }))
+    .query(async ({ ctx, input: { groupId, query } }) => {
+      await requireMember(ctx, groupId);
+      return ctx.db.message.findMany({
+        where: {
+          groupId,
+          deletedAt: null,
+          type: "TEXT",
+          content: { contains: query, mode: "insensitive" },
+        },
+        select: {
+          id: true,
+          content: true,
+          createdAt: true,
+          sender: { select: SENDER },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: MAX_FOUND,
+      });
+    }),
+
   // List groups the current user belongs to. `compact` leaves members out of
   // everything but DMs; installed apps still expect the full list.
   getMyGroups: protectedProcedure
@@ -230,13 +294,13 @@ export const chatRouter = createTRPCRouter({
         take: MESSAGE_PAGE_SIZE + 1,
         cursor: input.cursor ? { id: input.cursor } : undefined,
         include: {
-          sender: { select: { id: true, name: true, username: true, image: true } },
+          sender: { select: SENDER },
           reactions: {
             include: { user: { select: { id: true, name: true } } },
           },
           replyTo: {
             include: {
-              sender: { select: { id: true, name: true, username: true, image: true } },
+              sender: { select: SENDER },
             },
           },
         },
@@ -273,11 +337,11 @@ export const chatRouter = createTRPCRouter({
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: MAX_NEW_MESSAGES,
         include: {
-          sender: { select: { id: true, name: true, username: true, image: true } },
+          sender: { select: SENDER },
           reactions: { include: { user: { select: { id: true, name: true } } } },
           replyTo: {
             include: {
-              sender: { select: { id: true, name: true, username: true, image: true } },
+              sender: { select: SENDER },
             },
           },
         },
@@ -334,11 +398,11 @@ export const chatRouter = createTRPCRouter({
         ? idempotentId(userId, `message:${input.groupId}`, input.idempotencyKey)
         : undefined;
       const include = {
-        sender: { select: { id: true, name: true, username: true, image: true } },
+        sender: { select: SENDER },
         reactions: { include: { user: { select: { id: true, name: true } } } },
         replyTo: {
           include: {
-            sender: { select: { id: true, name: true, username: true, image: true } },
+            sender: { select: SENDER },
           },
         },
       } as const;
