@@ -74,7 +74,11 @@ jobs:
       - name: Copy env
         run: cp .env.example .env
 
+      - name: Changesets
+        run: node tooling/github/check-changesets.mjs
+
       - name: Format
+        if: ${{ !cancelled() }}
         run: pnpm format
 
       - name: Lint and typecheck
