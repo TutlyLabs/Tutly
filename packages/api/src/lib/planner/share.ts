@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import type { Db } from "@tutly/db";
 
 import type { SharedTracker, TrackerItem } from "../../schemas/planner";
-import { firstNameOf, keepNewKey } from "../share-key";
+import { keepNewKey, SENDER, senderOf } from "../share-key";
 
 const notFound = () =>
   new TRPCError({ code: "NOT_FOUND", message: "This list is not shared" });
@@ -47,7 +47,7 @@ export async function sharedTracker(
       perDay: true,
       items: true,
       deletedAt: true,
-      user: { select: { name: true, disabledAt: true } },
+      user: { select: SENDER },
     },
   });
   if (!tracker || tracker.deletedAt || tracker.user.disabledAt)
@@ -60,6 +60,6 @@ export async function sharedTracker(
     unit,
     perDay,
     items: items as unknown as TrackerItem[],
-    sharedBy: firstNameOf(user.name),
+    sharedBy: senderOf(user),
   };
 }

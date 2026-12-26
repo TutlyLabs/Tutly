@@ -109,7 +109,7 @@ describe("an own course", () => {
     const learner = room.outsider;
     const api = await as(learner);
     const { classes } = await make({}, api);
-    const [{ id: classId }] = classes as [{ id: string }];
+    const classId = classes[0]!.id;
     const { video } = await api.classPage.get({ classId });
     await api.classPage.open({ classId });
     await api.videos.saveProgress({

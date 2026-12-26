@@ -23,7 +23,7 @@ export function ThisWeek({ explain }: { explain: boolean }) {
       <WeekDays days={data} />
       {explain && (
         <p className="text-muted-foreground text-small mt-3">
-          Watch a class or hand something in, and the day gets a tick.
+          Learn something today and it gets its first tick.
         </p>
       )}
     </Panel>

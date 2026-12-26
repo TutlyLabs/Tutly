@@ -57,6 +57,8 @@ const LISTS = ["courseIds", "intoCourseIds", "classIds"];
 
 const queries = procedures.filter(({ type }) => type === "query");
 const TITLE = "Zither from the beginning";
+const NEW_WITH_EVERY_CALL =
+  /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.]+Z/g;
 
 useFeatureSwitches("shared");
 
@@ -101,6 +103,7 @@ beforeAll(async () => {
     assignmentId: assignment.id,
     attachmentId: assignment.id,
     organizationId: organization.id,
+    orgId: organization.id,
     userId: student.id,
     studentId: student.id,
     username: student.username,
@@ -108,6 +111,7 @@ beforeAll(async () => {
     mentorUsername: mentor.username,
     from: new Date("2026-01-01"),
     to: new Date("2027-12-31"),
+    weekKey: "2026-12-14",
     // What somebody would look for.
     query: TITLE,
     search: TITLE,
@@ -119,6 +123,8 @@ beforeAll(async () => {
   }));
   // The group of a mentor is asked for by name.
   college.push({ ...known, id: course.id, username: mentor.username });
+  // Some ask for a name under "userId".
+  college.push({ ...known, id: course.id, userId: student.username });
 });
 
 const inputsOf = (procedure: Procedure) => {
@@ -226,12 +232,9 @@ describe("a personal course", () => {
       intoCourseIds: [ids.courseId],
       classIds: [ids.classId],
     });
-    /** The same words for both, so that only what is told apart differs. */
-    const told = (answer: Answer, ids: typeof real) =>
-      Object.values(ids).reduce(
-        (text, id) => text.replaceAll(id, "ID"),
-        JSON.stringify(answer),
-      );
+    /** The same words for both; a new row has its own id and time. */
+    const told = (answer: Answer) =>
+      JSON.stringify(answer).replace(NEW_WITH_EVERY_CALL, "NEW");
 
     const asked = procedures.filter((one) => asksFor(one, [...IDS, ...LISTS]));
     const tellsApart = await Promise.all(
@@ -242,10 +245,10 @@ describe("a personal course", () => {
             const answers = [];
             for (const ids of [real, none]) {
               const input = inputFor(procedure, knownOf(ids, ids[key]));
-              answers.push(told(await call(api, procedure, input), ids));
+              answers.push(told(await call(api, procedure, input)));
             }
             if (answers[0] !== answers[1])
-              found.push(`${name} ${procedure.path}`);
+              found.push(`${name} ${procedure.path} ${answers.join(" / ")}`);
             if (!asksFor(procedure, ["id"])) break;
           }
         return found;
