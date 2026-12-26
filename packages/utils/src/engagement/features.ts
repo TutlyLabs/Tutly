@@ -6,7 +6,6 @@ export const ENGAGEMENT_FEATURES = [
   "engagement.streak",
   "engagement.comeback",
   "engagement.league",
-  "engagement.groupBoards",
   "engagement.badges",
   "engagement.playgroundDrafts",
 ] as const;

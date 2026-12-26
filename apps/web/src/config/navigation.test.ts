@@ -13,12 +13,13 @@ import {
 } from "./navigation";
 import { getDefaultSidebarItems } from "./sidebar";
 
-/** Their addresses lead to "Reports", "Everybody", or for students the course. */
+/** Their addresses lead to "Reports", "Everybody", the course and the profile. */
 const MOVED = [
   "/tutor/glimpse",
   "/tutor/statistics",
   "/tutor/activity",
   "/statistics",
+  "/coding-platforms/leaderboard",
 ];
 
 /** Both addresses lead to "Saved". */
@@ -63,10 +64,7 @@ describe("getNavigation", () => {
 
   it("leaves out what is only for code in another subject", () => {
     expect(urls("STUDENT", { code: false })).toEqual(
-      urls("STUDENT").filter(
-        (url) =>
-          !["/playgrounds", "/coding-platforms/leaderboard"].includes(url),
-      ),
+      urls("STUDENT").filter((url) => url !== "/playgrounds"),
     );
   });
 
@@ -172,7 +170,6 @@ describe("pageTitle", () => {
   it.each([
     ["/courses", { title: "Courses" }],
     ["/courses/detail", { title: "Courses", back: "/courses" }],
-    ["/coding-platforms/leaderboard", { title: "Coding profiles" }],
     ["/change-password", { title: "Password" }],
     ["/profile", { title: "Profile" }],
   ])("names %s", (pathname, expected) => {

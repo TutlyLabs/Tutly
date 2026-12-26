@@ -21,7 +21,7 @@ import { RankTable } from "./RankTable";
 import { Winners } from "./Winners";
 
 type Filters = RouterOutputs["leaderboard"]["getFilters"];
-type Entry = RouterOutputs["leaderboard"]["getGroupRanking"]["items"][number];
+type Entry = RouterOutputs["leaderboard"]["getCourseRanking"]["items"][number];
 
 const PAGE = 50;
 

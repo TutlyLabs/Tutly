@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Ellipsis } from "lucide-react";
 
+import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { useFeatures } from "@/lib/use-feature";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
@@ -26,7 +27,7 @@ import { RankTable } from "./RankTable";
 import { TakePoints } from "./TakePoints";
 import { pointsText } from "./words";
 
-type BoardRow = RouterOutputs["league"]["courseTop"]["rows"][number];
+type BoardRow = RouterOutputs["league"]["courseTop"][number];
 type Unusual = RouterOutputs["league"]["audit"][number];
 
 /** Points where they are switched on, and always the marks. */
@@ -41,6 +42,9 @@ export function StaffLeague({
   if (isPending) return <Skeleton className="rounded-panel h-80" />;
   return (
     <div className="max-w-[52rem]">
+      <PhoneTitle>
+        {has("engagement.league") ? "League" : "Leaderboard"}
+      </PhoneTitle>
       {has("engagement.points") ? (
         <Tabs defaultValue="points">
           <TabsList className="mb-5">
@@ -67,13 +71,13 @@ function Points({ isMentor }: { isMentor: boolean }) {
     return <LoadError onRetry={() => void filters.refetch()} />;
   if (!filters.data) return <Skeleton className="rounded-panel h-80" />;
   if (!course) return null;
-  const isOn = hasIn(course.id, "engagement.groupBoards");
+  const isOn = hasIn(course.id, "engagement.league");
   return (
     <>
       {picker}
       {!isOn ? (
-        <EmptyState thing="hourglass" title="Boards are off in this course">
-          Students earn points, but nobody sees a ranking of the course.
+        <EmptyState thing="hourglass" title="The League is off in this course">
+          Students earn points for their level, and nobody is compared.
         </EmptyState>
       ) : isMentor ? (
         <OwnGroup courseId={course.id} />
@@ -110,8 +114,7 @@ function OwnGroup({ courseId }: { courseId: string }) {
   return (
     <>
       <p className="text-muted-foreground mb-2">
-        This week, {data.average} points per student. Last week{" "}
-        {data.lastWeekAverage}.
+        This week, {data.average} points per student. Last week {data.lastWeek}.
       </p>
       <Board rows={data.rows} courseId={courseId} />
     </>
@@ -124,13 +127,13 @@ function WholeCourse({ courseId }: { courseId: string }) {
   });
   if (isError) return <LoadError onRetry={() => void refetch()} />;
   if (!data) return <Skeleton className="rounded-panel h-80" />;
-  if (data.rows.length === 0) return <NobodyYet />;
+  if (data.length === 0) return <NobodyYet />;
   return (
     <>
       <p className="text-muted-foreground mb-2">
         The first ten, with all points since the course began.
       </p>
-      <Board rows={data.rows} courseId={courseId} canChange />
+      <Board rows={data} courseId={courseId} canChange />
     </>
   );
 }
@@ -159,7 +162,7 @@ function Board({
       <RankTable
         people={rows}
         detail={(row) => {
-          const isNickname = row.student && row.student.name !== row.name;
+          const isNickname = row.student?.name !== row.name;
           const open = row.classOpenPoints
             ? `${pointsText(row.classOpenPoints)} from open classes`
             : null;
@@ -168,7 +171,7 @@ function Board({
             .join(", ");
           return (
             text && (
-              <p className="text-muted-foreground text-small truncate">
+              <p className="text-muted-foreground text-small text-pretty">
                 {text}
               </p>
             )
@@ -248,7 +251,7 @@ function WorthALook({ courseId }: { courseId: string }) {
             key={`${when} ${student.username}`}
             lead={
               <PersonAvatar
-                accountId={student.username}
+                accountId={student.id}
                 src={student.image}
                 size={40}
               />
