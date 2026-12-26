@@ -99,10 +99,10 @@ export interface DrawnQuestion {
 const itemsShown = (part: PaperPart) =>
   Math.min(part.pick ?? part.items.length, part.items.length);
 
-export const questionCount = (paper: Paper) =>
+export const questionCount = (paper: Pick<Paper, "parts">) =>
   paper.parts.reduce((sum, part) => sum + itemsShown(part), 0);
 
-export const fullMarks = (paper: Paper) =>
+export const fullMarks = (paper: Pick<Paper, "parts">) =>
   paper.parts.reduce(
     (sum, part) =>
       sum +

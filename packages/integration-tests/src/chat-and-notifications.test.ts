@@ -149,6 +149,39 @@ describe("group chat", () => {
     expect(await texts(student, group.id)).toEqual([]);
   });
 
+  it("does not send what a deleted message said, nor in an answer to it", async () => {
+    const { id: groupId } = await createGroup(room.student);
+    const secret = await student.chat.sendMessage({
+      groupId,
+      content: "My password",
+      metadata: { fileName: "password.txt" },
+    });
+    const answer = await mentor.chat.sendMessage({
+      groupId,
+      content: "Delete that",
+      replyToId: secret.id,
+    });
+    await student.chat.deleteMessage({ messageId: secret.id });
+
+    const { messages } = await mentor.chat.getMessages({ groupId });
+    const polled = await mentor.chat.getNewMessages({
+      groupId,
+      since: new Date(0),
+    });
+    for (const list of [messages, polled]) {
+      expect(list.find(({ id }) => id === secret.id)).toMatchObject({
+        content: "",
+        metadata: null,
+        deletedAt: expect.any(Date) as Date,
+      });
+      expect(list.find(({ id }) => id === answer.id)).toMatchObject({
+        content: "Delete that",
+        replyTo: { content: "Deleted message" },
+      });
+      expect(JSON.stringify(list)).not.toMatch(/password/i);
+    }
+  });
+
   it("notifies a member who is mentioned", async () => {
     const group = await createGroup(room.student, room.classmate);
     await mentor.chat.sendMessage({

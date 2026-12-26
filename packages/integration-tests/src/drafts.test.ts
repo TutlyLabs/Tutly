@@ -13,7 +13,7 @@ import { deleteOldDrafts, DRAFT_LIMITS } from "@tutly/api/lib/drafts";
 import { db } from "@tutly/db";
 
 import type { Classroom } from "./harness/factories";
-import { createWorld, ist } from "./harness/engagement";
+import { callAs, createWorld, ist } from "./harness/engagement";
 import { createClassroom } from "./harness/factories";
 import { useFeatureSwitches } from "./harness/feature-switches";
 import { as } from "./harness/session";
@@ -128,6 +128,52 @@ describe("playground drafts", () => {
     expect([await isOn(assigned), await isOn(free)]).toEqual([true, true]);
     // Another course is on, but not the one this work belongs to.
     expect(await isOn({ assignmentId: room.assignment.id })).toBe(false);
+  });
+
+  it("can be several of one template, each named after its own heading", async () => {
+    const world = await createWorld();
+    const api = callAs(await world.addStudent()).drafts;
+    const react = { template: "react" };
+    const page = (heading: string) => ({ "/App.js": `<h1>${heading}</h1>` });
+    const places = [react, { ...react, name: "a1" }, { ...react, name: "b2" }];
+    for (const [at, place] of places.entries()) {
+      later(at * 10);
+      const files = page(at === 0 ? "Hello world" : `Shop ${at}`);
+      await api.save({ place, files, basedOn: null });
+    }
+    expect(await api.list()).toMatchObject([
+      { place: { ...react, name: "b2" }, title: "Shop 2", assignment: null },
+      { place: { ...react, name: "a1" }, title: "Shop 1" },
+      { place: react, title: null },
+    ]);
+    later(40);
+    await api.save({ place: places[1]!, files: page("Till"), basedOn: 1 });
+    expect((await api.list())[0]).toMatchObject({ title: "Till" });
+    expect(await read(api, places[2])).toMatchObject({ files: page("Shop 2") });
+  });
+
+  it("leave the list once the work is handed in", async () => {
+    const world = await createWorld();
+    const student = await world.addStudent();
+    const work = await world.addWork();
+    const place = { assignmentId: work.id };
+    const api = callAs(student).drafts;
+    const handIn = (seconds: number) =>
+      world.submit(
+        student,
+        work.id,
+        new Date(START.getTime() + seconds * 1000),
+      );
+    await handIn(-60);
+    await api.save({ place, files: code("next try"), basedOn: null });
+    expect(await api.list()).toMatchObject([
+      { place, assignment: { id: work.id, courseId: world.courseId } },
+    ]);
+    await handIn(60);
+    expect(await api.list()).toEqual([]);
+    later(120);
+    await api.save({ place, files: code("better"), basedOn: 1 });
+    expect(await api.list()).toHaveLength(1);
   });
 
   it("have limits on size and speed", async () => {

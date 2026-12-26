@@ -29,7 +29,7 @@ async function inRoom(ctx: TRPCContext, testId: string) {
   return { user, test, times, mentor };
 }
 
-/** Everything but letting somebody in with another device. */
+/** What is for everybody. A mentor helps the own students one by one. */
 async function asTeacher(ctx: TRPCContext, testId: string) {
   const room = await inRoom(ctx, testId);
   if (room.mentor)
@@ -83,7 +83,9 @@ export async function giveTime(
   input: { testId: string; username?: string; minutes: number },
 ): Promise<void> {
   const { testId, username, minutes } = input;
-  const { user, test, times, mentor } = await asTeacher(ctx, testId);
+  const { user, test, times, mentor } = username
+    ? await inRoom(ctx, testId)
+    : await asTeacher(ctx, testId);
   const now = new Date();
   const line = entryOf(now, "moreTime", { minutes, by: user.name });
 
@@ -137,8 +139,7 @@ export async function letIn(
   input: { testId: string; username: string; minutes: number },
 ): Promise<void> {
   const { testId, username, minutes } = input;
-  const { user, test, times, mentor } =
-    minutes > 0 ? await asTeacher(ctx, testId) : await inRoom(ctx, testId);
+  const { user, test, times, mentor } = await inRoom(ctx, testId);
   if (test.paper.marksShownAt)
     throw refuse("The marks are released already. Take them back first");
   const student = await requireStudent(ctx, test.courseId, username, mentor);
@@ -176,7 +177,9 @@ export async function endTest(
   input: { testId: string; username?: string },
 ): Promise<{ ended: number }> {
   const { testId, username } = input;
-  const { user, test, mentor } = await asTeacher(ctx, testId);
+  const { user, test, mentor } = username
+    ? await inRoom(ctx, testId)
+    : await asTeacher(ctx, testId);
   const now = new Date();
   if (username) await requireStudent(ctx, test.courseId, username, mentor);
 

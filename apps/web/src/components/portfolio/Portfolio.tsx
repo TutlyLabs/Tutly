@@ -7,27 +7,37 @@ import { Numbers } from "./Numbers";
 import { WorkSection } from "./WorkSection";
 import { Year } from "./Year";
 
+/** What the owner can press beside each part. Others get none of it. */
+export interface OwnActions {
+  head: React.ReactNode;
+  work: React.ReactNode;
+  skills: React.ReactNode;
+  experience: React.ReactNode;
+  coding: React.ReactNode;
+  about: React.ReactNode;
+}
+
 /** A person's page as others see it. A part without content is not there. */
-export function Portfolio({ page }: { page: Page }) {
+export function Portfolio({ page, own }: { page: Page; own?: OwnActions }) {
   const isChecked =
     page.certificates.length > 0 ||
     page.work.some((work) => work.reviewedAt ?? work.testsPassed);
   return (
     <>
-      <Head page={page} />
+      <Head page={page} actions={own?.head} />
       <Numbers page={page} />
-      <WorkSection page={page} />
+      <WorkSection page={page} action={own?.work} isOwn={Boolean(own)} />
       {/* On a phone the two columns become one list, in the order of `order`. */}
       <div className="flex flex-col md:grid md:grid-cols-[minmax(0,1fr)_21.5rem] md:gap-12">
         <div className="contents md:block">
           <div className="order-1">
-            <Skills page={page} />
+            <Skills page={page} action={own?.skills} />
           </div>
           <div className="order-4">
             <Year year={page.proof?.year ?? null} />
           </div>
           <div className="order-5">
-            <Experience page={page} />
+            <Experience page={page} action={own?.experience} />
           </div>
         </div>
         <aside className="contents md:block">
@@ -36,6 +46,7 @@ export function Portfolio({ page }: { page: Page }) {
           </div>
           <div className="order-3">
             <CodingProfiles
+              action={own?.coding}
               address={page.handle ?? page.username ?? page.id ?? ""}
               profile={
                 page.profile && {
@@ -45,7 +56,7 @@ export function Portfolio({ page }: { page: Page }) {
             />
           </div>
           <div className="order-6">
-            <About page={page} />
+            <About page={page} action={own?.about} />
           </div>
         </aside>
       </div>

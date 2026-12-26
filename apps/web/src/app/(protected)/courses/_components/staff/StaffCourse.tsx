@@ -5,14 +5,12 @@ import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   FolderInput,
-  Pencil,
   Plus,
   UserRoundPlus,
   Users,
 } from "lucide-react";
 
 import { PanelLink } from "@/components/learn/PanelLink";
-import { SubjectLogo } from "@/components/learn/SubjectLogo";
 import { useHeading } from "@/components/shell/heading";
 import { hasName } from "@/lib/class-names";
 import type { RouterOutputs } from "@/trpc/react";
@@ -25,7 +23,7 @@ import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 
 import { CourseSkeleton } from "../student/CourseSkeleton";
-import { CourseNumbers } from "./StaffCourses";
+import { CourseTabs, CourseTop } from "./CourseTop";
 import { StaffWeeks } from "./StaffWeeks";
 
 export type CoursePage = RouterOutputs["staffCourses"]["page"];
@@ -45,14 +43,23 @@ export default function StaffCourse({ courseId }: { courseId: string }) {
   const { canManage, classList } = data;
   return (
     <div className="mx-auto max-w-[73.5rem]">
-      <Header course={data} />
-      {classList.length > 0 && <CourseTabs course={data} />}
+      <CourseTop course={data}>
+        {canManage && classList.length > 0 && (
+          <Button asChild>
+            <Link href={`/courses/class/new?id=${courseId}`}>
+              <Plus />
+              New class
+            </Link>
+          </Button>
+        )}
+      </CourseTop>
+      {classList.length > 0 && <CourseTabs course={data} now="classes" />}
       {classList.length === 0 ? (
         <NothingYet course={data} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
           <StaffWeeks course={data} />
-          <aside className="flex flex-col gap-4 max-lg:mt-7">
+          <aside className="flex flex-col gap-4 max-xl:mt-7">
             {canManage ? (
               <ManagePanels course={data} />
             ) : (
@@ -62,69 +69,6 @@ export default function StaffCourse({ courseId }: { courseId: string }) {
         </div>
       )}
     </div>
-  );
-}
-
-function Header({ course }: { course: CoursePage }) {
-  const { id, title, image, canManage, classList } = course;
-  return (
-    <header className="flex flex-wrap items-center gap-4 md:flex-nowrap">
-      <SubjectLogo
-        course={title}
-        image={image}
-        size={56}
-        className="self-start max-md:!size-11 md:self-center"
-      />
-      <div className="min-w-0 flex-1">
-        <h1 className="text-[1.375rem] leading-tight font-[650] tracking-[-0.035em] text-balance md:text-[1.625rem]">
-          {title}
-        </h1>
-        <CourseNumbers course={course} />
-      </div>
-      {canManage && (
-        <div className="flex gap-2 max-md:w-full max-md:*:h-11 max-md:*:flex-1">
-          <Button asChild variant="secondary">
-            <Link href={`/courses/edit?id=${id}`}>
-              <Pencil />
-              Edit
-            </Link>
-          </Button>
-          {classList.length > 0 && (
-            <Button asChild>
-              <Link href={`/courses/class/new?id=${id}`}>
-                <Plus />
-                New class
-              </Link>
-            </Button>
-          )}
-        </div>
-      )}
-    </header>
-  );
-}
-
-function CourseTabs({ course }: { course: CoursePage }) {
-  const { id, canManage, classes, students, mentors, ownStudents } = course;
-  const tab =
-    "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium";
-  return (
-    <nav aria-label="Parts of the course" className="my-5 flex gap-1">
-      <span
-        aria-current="page"
-        className={`${tab} bg-primary text-primary-foreground`}
-      >
-        Classes <span className="font-normal opacity-70">{classes}</span>
-      </span>
-      <Link
-        href={canManage ? `/courses/manage?id=${id}` : "/tutor/statistics"}
-        className={`${tab} text-muted-foreground hover:text-foreground`}
-      >
-        {canManage ? "People" : "Your group"}
-        <span className="font-normal opacity-70">
-          {canManage ? students + mentors : ownStudents}
-        </span>
-      </Link>
-    </nav>
   );
 }
 
@@ -159,14 +103,14 @@ function NothingYet({ course: { id, canManage } }: { course: CoursePage }) {
             title: "Bring your students",
             text: "Import them from a sheet, or add them one by one",
             action: "Open",
-            href: "/tutor/manage-users",
+            href: `/courses/manage?id=${id}`,
           },
           {
             icon: UserRoundPlus,
             title: "Choose mentors",
             text: "Each of them looks after a part of the students",
             action: "Choose",
-            href: `/courses/manage?id=${id}`,
+            href: `/courses/manage?id=${id}&show=mentors`,
           },
         ].map(({ icon: Icon, title, text, action, href }) => (
           <Row
@@ -211,7 +155,9 @@ function ManagePanels({ course }: { course: CoursePage }) {
       {mentorList.length > 0 && (
         <Panel
           title={
-            <PanelLink href={`/courses/manage?id=${id}`}>Mentors</PanelLink>
+            <PanelLink href={`/courses/manage?id=${id}&show=mentors`}>
+              Mentors
+            </PanelLink>
           }
         >
           <Facts

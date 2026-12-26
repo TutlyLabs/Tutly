@@ -425,6 +425,53 @@ describe("engagement API against a real database", () => {
     });
   });
 
+  describe("badges", () => {
+    beforeEach(() =>
+      world.switchOn(["engagement.badges"], { courseId: world.courseId }),
+    );
+
+    it("come from real records, are news once, and stay", async () => {
+      const student = await world.addStudent();
+      const api = as(student);
+      expect(await api.badges()).toMatchObject({
+        earned: [],
+        level: { level: 1, points: 0, nextAt: 10 },
+        surprisesLeft: 2,
+      });
+
+      const work = await submitOn(student, WEDNESDAY);
+      const submission = await db.submission.findFirstOrThrow({
+        where: { attachmentId: work.id },
+      });
+      await world.mark(submission.id, 9);
+      const [first, again] = await Promise.all([api.badges(), api.badges()]);
+      const ids = ["feedback", "first", "top"];
+      const idsOf = (wall: typeof first) =>
+        wall.earned.map((badge) => badge.id).sort();
+      expect(idsOf(first)).toEqual(ids);
+      expect(idsOf(again)).toEqual(ids);
+      expect(first.earned.every((badge) => !badge.isSeen)).toBe(true);
+      expect(first.open.map((badge) => badge.id)).not.toContain("onTime");
+
+      await api.markBadgesSeen({ ids: ["first", "gold"] });
+      await db.point.deleteMany({ where: { submissionId: submission.id } });
+      await db.submission.delete({ where: { id: submission.id } });
+      const after = await api.badges();
+      expect(idsOf(after)).toEqual(ids);
+      expect(
+        after.earned.filter((badge) => badge.isSeen).map((badge) => badge.id),
+      ).toEqual(["first"]);
+    });
+
+    it("are only for students of a course that uses them", async () => {
+      const other = await world.addCourse(world.instructor);
+      const outside = await world.addStudent({ courseId: other.id });
+      await expect(as(outside).badges()).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+  });
+
   describe("removing a nickname", () => {
     const setUp = async () => {
       const student = await world.addStudent({ name: "Asha Rao" });
