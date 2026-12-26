@@ -94,7 +94,7 @@ interface Point {
 }
 
 /** The marking forms give 0 to 10 per part without storing it. Tests store it. */
-const FORM_MAX = 10;
+export const FORM_MAX = 10;
 
 export function addMarks(points: Point[]) {
   const limits = points.map(({ category, score, maxScore }) => {

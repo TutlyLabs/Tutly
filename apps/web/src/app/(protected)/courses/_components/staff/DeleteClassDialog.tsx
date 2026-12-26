@@ -1,5 +1,3 @@
-import { useRef } from "react";
-
 import { useRefresh } from "@/hooks/use-refresh";
 import { hasName } from "@/lib/class-names";
 import { plural } from "@/lib/plural";
@@ -31,24 +29,11 @@ export function DeleteClassDialog({
   onDeleted?: () => void;
   onClose: () => void;
 }) {
-  const keep = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className="sm:max-w-md"
-        // Opened from a menu, the first button would get the focus.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          keep.current?.focus();
-        }}
-      >
+      <DialogContent className="sm:max-w-md">
         {item && (
-          <Question
-            item={item}
-            keep={keep}
-            onDeleted={onDeleted}
-            onClose={onClose}
-          />
+          <Question item={item} onDeleted={onDeleted} onClose={onClose} />
         )}
       </DialogContent>
     </Dialog>
@@ -57,12 +42,10 @@ export function DeleteClassDialog({
 
 function Question({
   item,
-  keep,
   onDeleted,
   onClose,
 }: {
   item: StaffClass;
-  keep: React.Ref<HTMLButtonElement>;
   onDeleted?: () => void;
   onClose: () => void;
 }) {
@@ -130,7 +113,7 @@ function Question({
         >
           Delete {short}
         </Button>
-        <Button ref={keep} variant="secondary" onClick={onClose}>
+        <Button data-first-focus variant="secondary" onClick={onClose}>
           Keep it
         </Button>
       </div>

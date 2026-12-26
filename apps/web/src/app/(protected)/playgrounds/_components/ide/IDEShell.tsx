@@ -11,7 +11,9 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@tutly/ui/resizable";
+import { Skeleton } from "@tutly/ui/skeleton";
 
+import { lazy } from "@/lib/lazy";
 import ActivityBar from "./ActivityBar";
 import BottomPanel from "./BottomPanel";
 import CommandPalette from "./CommandPalette";
@@ -30,7 +32,18 @@ import SettingsPanel from "./SettingsPanel";
 import StatusBar from "./StatusBar";
 import { useLocalSync } from "./useLocalSync";
 import { DraftSync } from "../drafts/DraftSync";
-import { AssignmentPreview } from "../../sandbox/_components/AssignmentPreview";
+
+/** Brings a large editor along, which nobody needs for practice. */
+const AssignmentPreview = lazy(
+  () =>
+    import("../../sandbox/_components/AssignmentPreview").then(
+      (loaded) => loaded.AssignmentPreview,
+    ),
+  <div role="status" aria-label="Loading" className="space-y-3 p-4">
+    <Skeleton className="h-6 w-1/2" />
+    <Skeleton className="h-24" />
+  </div>,
+);
 
 type LogEntry = { type: string; args: unknown[]; id: string };
 
