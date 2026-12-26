@@ -19,12 +19,16 @@ const InstructorHome = dynamic(
   { loading: () => <StaffHomeSkeleton /> },
 );
 
+const MentorHome = dynamic(() => import("./_components/home/MentorHome"), {
+  loading: () => <StaffHomeSkeleton />,
+});
 const StudentHome = dynamic(() => import("./_components/home/StudentHome"), {
   loading: () => <StudentHomeSkeleton />,
 });
 
 const NEW_HOMES: Partial<Record<SessionUser["role"], React.ComponentType>> = {
   STUDENT: StudentHome,
+  MENTOR: MentorHome,
   INSTRUCTOR: InstructorHome,
 };
 
