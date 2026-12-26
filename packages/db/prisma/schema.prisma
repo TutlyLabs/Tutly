@@ -198,6 +198,8 @@ model Profile {
   // Who may see the page while User.isProfilePublic is on; off means only me.
   audience        ProfileAudience @default(COLLEGE)
   hiddenSections  String[]        @default([])
+  // Chosen projects in their order, see lib/profile/work.ts.
+  work            Json            @default("[]")
 
   // Headline & skills for public profile
   headline String?
@@ -794,7 +796,9 @@ model submission {
   portSessions PortSession[]
   review       SubmissionReview?
 
-  overallFeedback String?
+  overallFeedback    String?
+  // Who agreed that the student may show this feedback. A new text needs a new yes.
+  feedbackSharedById String?
 
   editTime DateTime @default(dbgenerated("(NOW() + '15 minutes'::interval)"))
 
