@@ -30,7 +30,9 @@ export default function AssignmentText({
           `Up to ${maxSubmissions} tries`}
       </Parts>
       {isWritten ? (
-        <ContentPreview content={details ?? ""} jsonContent={detailsJson} />
+        <div data-slot="brief">
+          <ContentPreview content={details ?? ""} jsonContent={detailsJson} />
+        </div>
       ) : (
         <p>There is no written text. Your mentor can tell you what to do.</p>
       )}

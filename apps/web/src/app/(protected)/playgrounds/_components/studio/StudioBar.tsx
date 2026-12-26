@@ -24,9 +24,9 @@ export interface Studio {
   isResultFirst?: boolean;
 }
 
-/** Over the menu of the app, below its dialogs. */
+/** Over the menu of the app, below its dialogs, and in our own letters. */
 export const StudioFrame = ({ children }: { children: React.ReactNode }) => (
-  <div className="bg-background fixed inset-0 z-45 flex flex-col">
+  <div className="bg-background text-body fixed inset-0 z-45 flex flex-col font-sans">
     {children}
   </div>
 );

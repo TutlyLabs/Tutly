@@ -186,8 +186,8 @@ export default function PreviewPane({
       {!isBare && (
         <div className="bg-muted/40 flex h-9 shrink-0 items-center justify-between gap-2 border-b px-2.5 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" />
-            <span className="text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
+            <span className="look:hidden h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" />
+            <span className="look:text-small look:font-medium look:tracking-normal look:normal-case text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
               Preview
             </span>
             {fullscreen && (

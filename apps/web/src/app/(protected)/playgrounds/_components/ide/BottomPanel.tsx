@@ -110,7 +110,7 @@ export default function BottomPanel({
                 type="button"
                 onClick={() => setBottomActive(t.id)}
                 className={cn(
-                  "relative inline-flex h-full cursor-pointer items-center gap-1.5 px-3 text-[11px] font-semibold tracking-wider uppercase transition-colors",
+                  "look:text-small look:font-medium look:tracking-normal look:normal-case relative inline-flex h-full cursor-pointer items-center gap-1.5 px-3 text-[11px] font-semibold tracking-wider uppercase transition-colors",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -262,7 +262,7 @@ function StaticConsoleView({ logs }: { logs: LogEntry[] }) {
             log.type === "info" && "text-sky-500",
           )}
         >
-          <span className="shrink-0 text-[10px] tracking-wider uppercase opacity-50">
+          <span className="look:hidden shrink-0 text-[10px] tracking-wider uppercase opacity-50">
             {log.type}
           </span>
           <span className="flex-1 break-words">
@@ -302,7 +302,7 @@ function BundledConsole() {
             log.method === "info" && "text-sky-500",
           )}
         >
-          <span className="shrink-0 text-[10px] tracking-wider uppercase opacity-50">
+          <span className="look:hidden shrink-0 text-[10px] tracking-wider uppercase opacity-50">
             {log.method}
           </span>
           <span className="flex-1 break-words">

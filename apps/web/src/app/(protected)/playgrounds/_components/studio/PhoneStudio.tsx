@@ -87,7 +87,7 @@ export default function PhoneStudio({
     );
   return (
     <div
-      className="bg-background text-foreground fixed inset-x-0 z-45 flex flex-col overflow-hidden"
+      className="bg-background text-foreground text-body fixed inset-x-0 z-45 flex flex-col overflow-hidden"
       style={{ top, height: height ?? "100dvh" }}
     >
       <div className="shrink-0 pt-[env(safe-area-inset-top)]">
