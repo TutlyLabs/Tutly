@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
 import { Pagination } from "@tutly/ui/pagination";
+import { Parts } from "@tutly/ui/parts";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
@@ -23,6 +24,8 @@ import type { CoursePage } from "../StaffCourse";
 import type { Student } from "./PeoplePage";
 import type { Leaving } from "./PersonMenu";
 import { PersonMenu, RemoveDialog } from "./PersonMenu";
+import type { Moving } from "./SectionDialog";
+import { SectionDialog } from "./SectionDialog";
 
 /** Not the name of anybody: usernames have no spaces. */
 const NOBODY = "no mentor";
@@ -54,6 +57,7 @@ export function Students({
   onAddMentor: () => void;
 }) {
   const [leaving, setLeaving] = useState<Leaving>();
+  const [moving, setMoving] = useState<Moving>();
   return (
     <>
       <div
@@ -75,7 +79,7 @@ export function Students({
             More
           </span>
         </div>
-        {students.map(({ person, mentor, lastHere, handedIn }) => (
+        {students.map(({ person, mentor, section, lastHere, handedIn }) => (
           <div
             key={person.id}
             role="row"
@@ -95,9 +99,10 @@ export function Students({
               />
               <span className="min-w-0">
                 <span className="text-item block truncate">{person.name}</span>
-                <span className="text-muted-foreground text-small block truncate">
+                <Parts className="text-muted-foreground text-small">
                   {person.username}
-                </span>
+                  {section && `Section ${section}`}
+                </Parts>
               </span>
             </span>
             <span role="cell" className="min-w-0 max-md:row-start-2">
@@ -126,6 +131,7 @@ export function Students({
                 person={person}
                 href={studentHref(course.id, person.username)}
                 hrefLabel="Attendance and marks"
+                onMove={() => setMoving({ person, section })}
                 onRemove={() => setLeaving({ person, students: 0, handedIn })}
               />
             </span>
@@ -154,6 +160,11 @@ export function Students({
         courseId={course.id}
         leaving={leaving}
         onClose={() => setLeaving(undefined)}
+      />
+      <SectionDialog
+        course={course}
+        moving={moving}
+        onClose={() => setMoving(undefined)}
       />
     </>
   );

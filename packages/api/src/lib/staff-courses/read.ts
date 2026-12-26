@@ -3,6 +3,7 @@ import type { Db } from "@tutly/db";
 
 import type { StaffCourse, StaffCoursePage } from "../../schemas/staff-courses";
 import { taughtClasses } from "../taught-classes";
+import { bySection } from "./sections";
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role">;
 
@@ -28,17 +29,19 @@ const coursesOf = async (db: Db, { id, username, role }: Viewer) => {
   return courses.map((course) => course.id);
 };
 
-const rowsOf = (
+async function rowsOf(
   db: Db,
   courseIds: string[],
   { username, role }: Viewer,
   now: Date,
-) => db.$queryRaw<CourseRow[]>`
+) {
+  const rows = await db.$queryRaw<CourseRow[]>`
   select c.id, c.title, c.image, c."createdById", c."isPublished" as "isOpen",
     coalesce(c."endDate" < ${now}, false) as "isOver",
     (select count(*) from "Class" k where k."courseId" = c.id)::int as classes,
     people.students, people.mentors,
-    case when ${role === "MENTOR"} then people.own end as "ownStudents"
+    case when ${role === "MENTOR"} then people.own end as "ownStudents",
+    people.sections
   from "Course" c
   cross join lateral (
     select
@@ -48,12 +51,21 @@ const rowsOf = (
         as mentors,
       (count(distinct e.username) filter (
         where u.role = 'STUDENT' and e."mentorUsername" = ${username}
-      ))::int as own
+      ))::int as own,
+      coalesce(array_agg(distinct e.section) filter (
+        where u.role = 'STUDENT' and e.section is not null
+          and (${role !== "MENTOR"} or e."mentorUsername" = ${username})
+      ), '{}') as sections
     from "EnrolledUsers" e join "User" u on u.username = e.username
     where e."courseId" = c.id
   ) people
   where c.id = any(${courseIds}::text[])
   order by c."createdAt" desc, c.id`;
+  return rows.map((row) => ({
+    ...row,
+    sections: row.sections.sort(bySection),
+  }));
+}
 
 export async function staffCourses(db: Db, viewer: Viewer, now = new Date()) {
   const ids = await coursesOf(db, viewer);

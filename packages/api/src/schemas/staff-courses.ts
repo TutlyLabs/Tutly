@@ -16,6 +16,8 @@ export const staffCourseSchema = refSchema.extend({
   mentors: count,
   /** Of a mentor, `null` for those who run the course. */
   ownStudents: count.nullable(),
+  /** Of the students the viewer sees, in the order of their names. */
+  sections: z.array(z.string()),
 });
 
 export const staffClassSchema = z.object({

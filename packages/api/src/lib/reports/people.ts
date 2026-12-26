@@ -9,6 +9,8 @@ export interface ReportScope {
   courseId: string;
   /** Limits the report to the students of one mentor. */
   mentorUsername?: string;
+  /** Limits it to one section of the course. */
+  section?: string;
   /** Limits it to one student. */
   username?: string;
 }
@@ -17,6 +19,7 @@ export interface ReportScope {
 export const enrolledIn = ({
   courseId,
   mentorUsername,
+  section,
   username,
 }: ReportScope) =>
   Prisma.join(
@@ -25,6 +28,7 @@ export const enrolledIn = ({
       ...(mentorUsername
         ? [Prisma.sql`e."mentorUsername" = ${mentorUsername}`]
         : []),
+      ...(section ? [Prisma.sql`e.section = ${section}`] : []),
       ...(username ? [Prisma.sql`e.username = ${username}`] : []),
     ],
     " and ",
@@ -87,6 +91,7 @@ const handedInWork = (db: Db, scope: ReportScope) =>
 interface PersonRow {
   username: string;
   mentorUsername: string | null;
+  section: string | null;
   lastSeen: Date | null;
   lastClass: Date | null;
 }
@@ -96,6 +101,7 @@ const peopleIn = (db: Db, scope: ReportScope) =>
     select u.username, u."lastSeen",
       (array_agg(e."mentorUsername" order by
         e."mentorUsername" is null, e."createdAt", e.id))[1] as "mentorUsername",
+      min(e.section) as section,
       (
         select max(coalesce(k."startTime", k."createdAt"))
         from "Attendance" r join "Class" k on k.id = r."classId"
@@ -137,6 +143,7 @@ export async function studentsIn(db: Db, scope: ReportScope, now: Date) {
     attendanceHistory(db, {
       courseId,
       mentorUsername: scope.mentorUsername,
+      section: scope.section,
       usernames: scope.username ? [scope.username] : undefined,
       until: now,
     }),
@@ -168,6 +175,7 @@ export async function studentsIn(db: Db, scope: ReportScope, now: Date) {
     const student: ReportStudent = {
       person: { id, username, name, image },
       mentor: mentorOf.get(row?.mentorUsername ?? "") ?? null,
+      section: row?.section ?? null,
       attended,
       held,
       handedIn: own.length,
