@@ -14,6 +14,7 @@ import {
   toVideoPart,
   whatIsMissing,
 } from "@/lib/class-draft";
+import { missedWords, toAllBatches } from "@/lib/to-all-batches";
 import { refusal, uploads } from "@/lib/video-upload/uploads";
 import { ALLOWED_MIMES } from "@/lib/video-upload/transfer";
 import { useStartUpload, useUpload } from "@/lib/video-upload/use-uploads";
@@ -196,13 +197,12 @@ export function ClassForm({
   const { data: courses } = api.staffCourses.list.useQuery(undefined, {
     enabled: !existing,
   });
-  const others = existing
+  const batches = existing
     ? []
-    : (
-        groupCourses(courses ?? []).find((group) =>
-          group.courses.some((item) => item.id === courseId),
-        )?.courses ?? []
-      ).filter((item) => item.id !== courseId);
+    : (groupCourses(courses ?? []).find((group) =>
+        group.courses.some((item) => item.id === courseId),
+      )?.courses ?? []);
+  const others = batches.filter((item) => item.id !== courseId);
 
   const utils = api.useUtils();
   const create = api.classes.createClass.useMutation();
@@ -263,23 +263,30 @@ export function ClassForm({
         ...(await weekIn(courseId)),
       });
       keepUpload();
-      const missed: string[] = [];
-      for (const { id: target, label } of together ? others : []) {
-        try {
-          await create.mutateAsync({
+      const name = classTitle(finalTitle);
+      const addTo = async (chosen: typeof batches, before: typeof batches) => {
+        const { done, missed } = await toAllBatches(chosen, async ({ id }) =>
+          // The page is left by then, so it goes past the hook.
+          utils.client.classes.createClass.mutate({
             ...shared,
-            courseId: target,
-            ...(await weekIn(target)),
-          });
-        } catch {
-          missed.push(label);
+            courseId: id,
+            ...(await weekIn(id)),
+          }),
+        );
+        const all = [...before, ...done];
+        if (missed.length === 0) {
+          toast.done(`${name} added`);
+          return;
         }
-      }
-      if (missed.length > 0) {
-        toast.failed(`add it to ${missed.join(", ")}`);
-      } else {
-        toast.done(`${classTitle(finalTitle)} added`);
-      }
+        toast.failed("", missedWords(name, all, missed), async () => {
+          await addTo(missed, all);
+          refresh();
+        });
+      };
+      await addTo(
+        together ? others : [],
+        batches.filter((item) => item.id === courseId),
+      );
       refresh();
       router.push(`/courses/class?id=${courseId}&classId=${first.id}`);
     } catch (error) {
