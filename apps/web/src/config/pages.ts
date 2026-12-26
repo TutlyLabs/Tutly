@@ -16,6 +16,7 @@ const WORDS: Partial<Record<string, string>> = {
   "/courses": "classes subjects lessons",
   "/assignments": "homework tasks work marks",
   "/playgrounds": "code editor practice",
+  "/trackers": "habits goals progress syllabus sheet",
   "/leaderboard": "ranking points league",
   "/coding-platforms/leaderboard": "leetcode codechef codeforces hackerrank",
   "/community": "chat messages questions doubts",

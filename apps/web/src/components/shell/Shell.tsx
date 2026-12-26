@@ -95,8 +95,8 @@ function Frame({
   );
   // Nothing is left out here, so that every page can be found.
   const everything = useMemo(
-    () => getNavigation(user.role, { integrations, assistant, league }),
-    [user.role, integrations, assistant, league],
+    () => getNavigation(user.role, { integrations, assistant, plan, league }),
+    [user.role, integrations, assistant, plan, league],
   );
   const onDesktop = useMemo(
     () =>
