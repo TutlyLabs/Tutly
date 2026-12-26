@@ -2,6 +2,7 @@ import type { JobDefinition } from "./define";
 import { announceGroup } from "./announce-group";
 import { closeTests } from "./close-tests";
 import { countPastPoints } from "./count-past-points";
+import { deleteTestRecords } from "./delete-test-records";
 import { engagementDaily } from "./engagement-daily";
 import { importUsers } from "./import-users";
 import { markTest } from "./mark-test";
@@ -13,6 +14,7 @@ import { runExerciseAgain } from "./run-exercise-again";
 import { sendEmail } from "./send-email";
 import { sendPushes } from "./send-pushes";
 import { sweepNotifications } from "./sweep-notifications";
+import { tellLate } from "./tell-late";
 import { tellMarks } from "./tell-marks";
 import { writeToStudents } from "./write-to-students";
 
@@ -21,6 +23,7 @@ export const jobs = [
   announceGroup,
   closeTests,
   countPastPoints,
+  deleteTestRecords,
   engagementDaily,
   importUsers,
   markTest,
@@ -32,6 +35,7 @@ export const jobs = [
   sendEmail,
   sendPushes,
   sweepNotifications,
+  tellLate,
   tellMarks,
   writeToStudents,
 ] as unknown as readonly JobDefinition[];

@@ -6,6 +6,7 @@ import type { Given, LogEntry, TestStage } from "@tutly/utils/papers";
 import { resolveClientIp } from "@tutly/auth/client-ip";
 import { Prisma } from "@tutly/db/client";
 import {
+  deviceOf,
   drawPaper,
   endFor,
   GRACE_SECONDS,
@@ -16,7 +17,7 @@ import {
 import type { Changes, Seat } from "../../schemas/papers";
 import type { TRPCContext } from "../../trpc";
 import type { Test } from "./access";
-import type { Sitting, StoredSitting, Work } from "./sitting";
+import type { HandedIn, Sitting, StoredSitting, Work } from "./sitting";
 import type { ShownQuestion } from "./view";
 import { withLock } from "../idempotency";
 import { requireTestToWrite } from "./access";
@@ -27,6 +28,7 @@ import { loadAsked, loadExerciseTitles, questionIdsOf } from "./questions";
 import {
   entryOf as entry,
   findSitting,
+  handedIn,
   sqlJson,
   sqlTime,
   withEntries,
@@ -92,6 +94,7 @@ export async function enterTest(
   );
   const { paper } = test;
   const now = new Date();
+  const device = deviceOf(ctx.headers.get("user-agent"));
   const inNetwork = isInNetworks(
     resolveClientIp(ctx.headers),
     paper.watch.networks,
@@ -119,7 +122,7 @@ export async function enterTest(
           drawn: drawPaper(paper, questions, random),
           seat,
           extraMinutes,
-          log: [entry(now, "started")],
+          log: [entry(now, "started", { device })],
           left: 0,
         };
         await tx.submission.create({
@@ -159,7 +162,10 @@ export async function enterTest(
       await tx.$executeRaw`
         update submission s
         set "updatedAt" = ${sqlTime(now)},
-          sitting = ${withEntries([entry(now, kind)], refused ? {} : { seat })}
+          sitting = ${withEntries(
+            [entry(now, kind, { device })],
+            refused ? {} : { seat },
+          )}
         where s.id = ${known.id}`;
       return refused ? { state: refused } : { sitting: known };
     },
@@ -199,7 +205,7 @@ export type Saved =
       endsAt: Date;
       messages: { at: string; text: string }[];
     }
-  | { state: "HANDED_IN" }
+  | { state: "HANDED_IN"; handedIn: HandedIn }
   /** Goes on in another window or on another device. */
   | { state: "ELSEWHERE" };
 
@@ -286,9 +292,15 @@ export async function saveWork(
     entries,
     handIn,
   });
+  const testId = own.attachmentId;
+  const done = async (): Promise<Saved> => {
+    const sitting = await findSitting(ctx.db, testId, username);
+    if (!sitting) throw new Error("A sitting has disappeared");
+    return { state: "HANDED_IN", handedIn: handedIn(sitting) };
+  };
   if (saved && handIn) {
-    await markSittings(ctx.db, [sittingId]);
-    return { state: "HANDED_IN" };
+    await markSittings(ctx.db, testId, [sittingId]);
+    return done();
   }
   if (saved)
     return {
@@ -302,8 +314,8 @@ export async function saveWork(
     where: { id: sittingId },
     select: { status: true, editTime: true },
   });
-  if (row.status === "SUBMITTED") return { state: "HANDED_IN" };
+  if (row.status === "SUBMITTED") return done();
   if (!isOver(row.editTime, now)) return { state: "ELSEWHERE" };
-  await closeAndMark(ctx.db, { testId: own.attachmentId });
-  return { state: "HANDED_IN" };
+  await closeAndMark(ctx.db, { testId });
+  return done();
 }

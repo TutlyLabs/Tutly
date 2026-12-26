@@ -30,17 +30,23 @@ export async function releaseResults(
       throw refuse("The test is still open");
     await closeAndMark(ctx.db, { testId, now });
     const [open] = await ctx.db.$queryRaw<
-      { writing: number; unread: number }[]
+      { writing: number; unread: number; late: number }[]
     >`
       select (count(*) filter (where s.status = 'IN_PROGRESS'))::int as writing,
         (count(*) filter (where s.status = 'SUBMITTED'
           and jsonb_typeof(s.sitting->'marks'->'total') is distinct from 'number'
-        ))::int as unread
+        ))::int as unread,
+        (count(*) filter (where s.sitting->'late' is not null
+          and s.sitting->'late'->'isCounted' is null))::int as late
       from submission s
       where s."attachmentId" = ${testId} and s.sitting is not null`;
     if (open?.writing)
       throw refuse(
         `${plural(open.writing, "student is", "students are")} still writing`,
+      );
+    if (open?.late)
+      throw refuse(
+        `${plural(open.late, "student", "students")} with answers that came late and wait for you`,
       );
     if (open?.unread)
       throw refuse(

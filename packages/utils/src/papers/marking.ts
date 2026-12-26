@@ -156,6 +156,12 @@ export function totalOf(marks: readonly Mark[]): Mark {
 export const roundedMark = (hundredths: number) =>
   Math.floor((hundredths + 50) / 100);
 
+/** "Half a mark", "1 mark", "2.5 marks". */
+export const marksInWords = (hundredths: number) =>
+  hundredths === 50
+    ? "Half a mark"
+    : `${formatMark(hundredths)} ${hundredths === 100 ? "mark" : "marks"}`;
+
 /** 750 as "7.5", 700 as "7". */
 export const formatMark = (hundredths: number) =>
   String(Math.round(hundredths) / 100);
