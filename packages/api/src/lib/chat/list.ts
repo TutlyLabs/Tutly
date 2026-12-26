@@ -56,6 +56,7 @@ export async function chatsOf(db: Db, { id: userId }: Pick<SessionUser, "id">) {
       last."senderId" as "lastById", last.name as "lastByName"
     from "GroupMember" me
     join "ChatGroup" g on g.id = me."groupId" and g."archivedAt" is null
+      and g.type <> 'COLLEGE'
     left join "Course" c on c.id = g."courseId"
     left join lateral (
       select m."createdAt", m.type, m.content, m."senderId", u.name
