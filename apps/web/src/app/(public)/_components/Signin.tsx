@@ -36,6 +36,7 @@ type SignInInput = z.infer<typeof signInSchema>;
 export function SignIn() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const { isGoogleSignInEnabled, isGithubSignInEnabled } = useFeatureFlags();
   const router = useRouter();
 
@@ -61,6 +62,10 @@ export function SignIn() {
       window.history.replaceState({}, "", url.toString());
     }
   }, []);
+
+  // Enable submit only once interactive, so a submit before hydration can't
+  // fall back to a default GET that would put credentials in the URL.
+  useEffect(() => setHydrated(true), []);
   const handleSubmit = async (values: SignInInput) => {
     try {
       setIsLoading(true);
@@ -143,6 +148,7 @@ export function SignIn() {
         <CardContent>
           <Form {...form}>
             <form
+              method="post"
               className="flex flex-col gap-2"
               onSubmit={form.handleSubmit(handleSubmit)}
             >
@@ -211,7 +217,7 @@ export function SignIn() {
               <Button
                 type="submit"
                 className="mt-3 h-10 w-full text-sm font-medium"
-                disabled={isLoading}
+                disabled={isLoading || !hydrated}
               >
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isLoading ? "Signing in…" : "Sign in"}
