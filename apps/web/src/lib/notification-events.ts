@@ -10,4 +10,5 @@ export const NOTIFICATION_EVENT_LABELS: Record<ConfigurableEvent, string> = {
   ATTENDANCE_MISSED: "Missed class",
   DIRECT_MESSAGE: "Direct messages",
   CHAT_MENTION: "Mentions in groups",
+  COLLEGE_NOTICE: "College notices",
 };

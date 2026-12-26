@@ -5,6 +5,7 @@ import {
   BellOff,
   Check,
   ClipboardList,
+  Megaphone,
   MessageCircle,
   Play,
   Smartphone,
@@ -45,6 +46,11 @@ const KINDS: Record<Kind, { Icon: LucideIcon; title: string; text: string }> = {
     Icon: MessageCircle,
     title: "Messages and mentions",
     text: "Direct messages, and @your name",
+  },
+  college: {
+    Icon: Megaphone,
+    title: "College notices",
+    text: "What your college writes to you and others",
   },
 };
 
