@@ -41,7 +41,25 @@ export async function loadExerciseTitles(
   return new Map(rows.map(({ id, title }) => [id, title]));
 }
 
-export async function loadWithAnswers(
+/** As this test counts them, with what was corrected for it. */
+export async function loadForTest(
+  db: Db | Transaction,
+  { corrections }: Pick<StoredPaper, "corrections">,
+  ids: string[],
+): Promise<Map<string, QuestionContent>> {
+  const questions = await loadWithAnswers(db, ids);
+  for (const [id, right] of Object.entries(corrections)) {
+    const question = questions.get(id);
+    if (question && "right" in question.answer)
+      questions.set(id, {
+        ...question,
+        answer: { ...question.answer, right },
+      } as QuestionContent);
+  }
+  return questions;
+}
+
+async function loadWithAnswers(
   db: Db | Transaction,
   ids: string[],
 ): Promise<Map<string, QuestionContent>> {

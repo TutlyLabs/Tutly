@@ -160,11 +160,16 @@ export const exercisesRouter = createTRPCRouter({
   run: protectedProcedure
     .input(written.extend({ input: codeSchema.optional() }))
     .mutation(async ({ ctx, input: { id, language, code, input } }) => {
-      const { user } = await openExercise(ctx, id);
+      const { user, results } = await openExercise(ctx, id);
       const { exercise, tests } = await loadExercise(ctx.db, id);
       const toRun =
         input === undefined
-          ? tests.filter(({ isHidden }) => !isHidden)
+          ? tests
+              .filter(({ isHidden }) => !isHidden)
+              // Without results the code only runs, nothing is compared.
+              .map((test) =>
+                results === "none" ? { ...test, expected: undefined } : test,
+              )
           : [{ id: "own", input, isHidden: false }];
       return start(buildRun(exercise, language, code, toRun), user.id);
     }),
@@ -182,6 +187,11 @@ export const exercisesRouter = createTRPCRouter({
       const { id, language, code, idempotencyKey } = input;
       const access = await openExercise(ctx, id);
       requireTimeLeft(access);
+      if (access.endsAt)
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "In a test the code in the editor counts when it ends.",
+        });
       const { user, enrollment, results } = access;
       if (!enrollment)
         throw new TRPCError({

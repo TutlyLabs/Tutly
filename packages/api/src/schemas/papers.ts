@@ -68,6 +68,8 @@ export const paperInputSchema = z.object({
 
 const storedPaperSchema = paperInputSchema.extend({
   messages: z.array(z.object({ at: isoTime, text: z.string() })).default([]),
+  corrections: z.record(z.string(), z.array(z.string())).default({}),
+  checked: z.array(z.string()).default([]),
   marksShownAt: isoTime.optional(),
   answersShownAt: isoTime.optional(),
 });
@@ -205,6 +207,15 @@ export const seatSchema = z.object({
   tab: z.string().min(16).max(64),
 });
 export type Seat = z.infer<typeof seatSchema>;
+
+/** Written before the end and sent after it. */
+export const lateSchema = z.object({
+  answers: z
+    .record(questionNumber, givenSchema.nullable())
+    .refine((answers) => Object.keys(answers).length <= PAPER_LIMITS.items),
+  /** When the last of them was written, by the clock of the page. */
+  writtenAt: z.date(),
+});
 
 export const changesSchema = z.object({
   /** By the number of the question, `null` clears an answer. */

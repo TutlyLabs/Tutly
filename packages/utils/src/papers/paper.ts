@@ -52,6 +52,10 @@ export interface Paper {
   needs: Record<string, Needs>;
   /** Usernames, for those who missed the first one. Without it: everybody. */
   only?: string[];
+  /** Right options that were corrected for this test only, by question. */
+  corrections?: Record<string, string[]>;
+  /** Questions whose answer a teacher has checked and kept. */
+  checked?: string[];
   marksShownAt?: string;
   answersShownAt?: string;
 }

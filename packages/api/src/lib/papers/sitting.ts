@@ -1,6 +1,7 @@
 import type { Db } from "@tutly/db";
 import type { DrawnQuestion, Given, LogEntry, Mark } from "@tutly/utils/papers";
 import { Prisma } from "@tutly/db/client";
+import { isEmpty } from "@tutly/utils/papers";
 
 import type { Seat } from "../../schemas/papers";
 import type { Transaction } from "../idempotency";
@@ -38,6 +39,13 @@ export interface Sitting {
   /** Somebody wants to go on elsewhere and needs a word of the teacher. */
   waitsSince?: string | null;
   marks?: SittingMarks;
+  /** Sent after the end. A person decides whether they count. */
+  late?: {
+    at: string;
+    writtenAt: string;
+    answers: Work["answers"];
+    isCounted?: boolean;
+  };
   /** Given by a person, by the number of the question. */
   byHand?: Record<string, { points: number; note?: string; by: string }>;
 }
@@ -100,6 +108,38 @@ export const sqlTime = (at: Date) =>
 
 export const sqlJson = (value: unknown) =>
   Prisma.sql`${JSON.stringify(value)}::jsonb`;
+
+/** Where the test of a student ended, and with how much. */
+export interface HandedIn {
+  at: Date;
+  /** `null` once the record is deleted. */
+  by: "student" | "time" | "teacher" | null;
+  teacher: string | null;
+  answered: number;
+  questions: number;
+}
+
+const ENDS = {
+  handedIn: "student",
+  timeOver: "time",
+  ended: "teacher",
+} as const;
+
+export function handedIn({
+  sitting,
+  work,
+  handedInAt,
+}: Pick<StoredSitting, "sitting" | "work" | "handedInAt">): HandedIn {
+  const last = [...sitting.log].reverse().find((line) => line.kind in ENDS);
+  return {
+    at: handedInAt,
+    by: last ? ENDS[last.kind as keyof typeof ENDS] : null,
+    teacher: last?.kind === "ended" ? (last.by ?? null) : null,
+    answered: Object.values(work.answers).filter((given) => !isEmpty(given))
+      .length,
+    questions: sitting.drawn.length,
+  };
+}
 
 /** Longer records help nobody and would slow down every save. */
 const MOST_ENTRIES = 400;

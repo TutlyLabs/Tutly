@@ -109,7 +109,10 @@ describe("writing a test", () => {
       }),
     );
     await save(paper.sittingId, { answers, later: [2] });
-    expect(await handIn(paper.sittingId)).toEqual({ state: "HANDED_IN" });
+    expect(await handIn(paper.sittingId)).toMatchObject({
+      state: "HANDED_IN",
+      handedIn: { by: "student", answered: 5, questions: 5 },
+    });
 
     const { sitting, status } = await stored(paper.sittingId);
     expect(status).toBe("SUBMITTED");
@@ -192,8 +195,9 @@ describe("writing a test", () => {
     await save(sittingId, { answers: { "1": [1] } });
     await letTimeRunOut(sittingId);
 
-    expect(await save(sittingId, { answers: { "1": [2] } })).toEqual({
+    expect(await save(sittingId, { answers: { "1": [2] } })).toMatchObject({
       state: "HANDED_IN",
+      handedIn: { by: "time", answered: 1, questions: 3 },
     });
     const { sitting, data, status, editTime, submissionDate } =
       await stored(sittingId);

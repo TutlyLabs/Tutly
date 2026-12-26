@@ -2,8 +2,9 @@ import type { LogEntry, TestStage } from "@tutly/utils/papers";
 import { fullMarks, questionCount, stageOf } from "@tutly/utils/papers";
 
 import type { TRPCContext } from "../../trpc";
+import type { HandedIn } from "./sitting";
 import { requireTestToWrite } from "./access";
-import { findSitting } from "./sitting";
+import { findSitting, handedIn } from "./sitting";
 
 export interface TestFront {
   id: string;
@@ -32,7 +33,9 @@ export interface TestFront {
   now: Date;
   stage: TestStage;
   endsAt: Date | null;
-  handedInAt: Date | null;
+  handedIn: HandedIn | null;
+  /** Answers that came after the end, and what a teacher decided. */
+  late: { answers: number; isCounted: boolean | null } | null;
   /** The student's own record, once the test is handed in. */
   record: LogEntry[] | null;
 }
@@ -71,11 +74,20 @@ export async function testFront(
     now,
     stage,
     endsAt: sitting?.endsAt ?? null,
-    handedInAt: isDone
-      ? new Date(
-          Math.min(sitting.handedInAt.getTime(), sitting.endsAt.getTime()),
+    handedIn: isDone
+      ? handedIn(
+          sitting.isHandedIn
+            ? sitting
+            : { ...sitting, handedInAt: sitting.endsAt },
         )
       : null,
+    late:
+      isDone && sitting.sitting.late
+        ? {
+            answers: Object.keys(sitting.sitting.late.answers).length,
+            isCounted: sitting.sitting.late.isCounted ?? null,
+          }
+        : null,
     record: isDone ? sitting.sitting.log : null,
   };
 }

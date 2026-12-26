@@ -2,6 +2,7 @@ import type { JobDefinition } from "./define";
 import { announceGroup } from "./announce-group";
 import { closeTests } from "./close-tests";
 import { countPastPoints } from "./count-past-points";
+import { deleteTestRecords } from "./delete-test-records";
 import { engagementDaily } from "./engagement-daily";
 import { importUsers } from "./import-users";
 import { markTest } from "./mark-test";
@@ -19,6 +20,7 @@ export const jobs = [
   announceGroup,
   closeTests,
   countPastPoints,
+  deleteTestRecords,
   engagementDaily,
   importUsers,
   markTest,

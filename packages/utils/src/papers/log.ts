@@ -16,9 +16,23 @@ export type LogKind =
   | "otherNetwork"
   | "handedIn"
   | "timeOver"
+  | "lateAnswers"
+  | "countedLate"
+  | "leftOutLate"
   | "moreTime"
   | "letIn"
   | "ended";
+
+export type Device = "computer" | "tablet" | "phone";
+
+/** From what the browser says about itself. */
+export function deviceOf(userAgent: string | null): Device {
+  if (/ipad|tablet|(?:android(?!.*mobile))/i.test(userAgent ?? ""))
+    return "tablet";
+  return /iphone|ipod|android|mobile/i.test(userAgent ?? "")
+    ? "phone"
+    : "computer";
+}
 
 /** One line of what happened. Shown to staff and to the student. */
 export interface LogEntry {
@@ -28,6 +42,10 @@ export interface LogEntry {
   seconds?: number;
   /** Letters pasted. */
   length?: number;
+  /** So many answers came after the end. */
+  answers?: number;
+  /** What it was opened on. */
+  device?: Device;
   isBlocked?: boolean;
   /** Its number in the student's own order. */
   question?: number;
@@ -45,11 +63,13 @@ function duration(seconds: number): string {
 /** Plain facts, never a judgement. */
 export function describeEntry(entry: LogEntry): string {
   const { kind, seconds = 0, length = 0, minutes = 0, by, question } = entry;
+  const { answers = 0, device } = entry;
+  const on = device ? ` on a ${device}` : "";
   const from = by ? ` by ${by}` : "";
   const at = question ? ` in question ${question}` : "";
   switch (kind) {
     case "started":
-      return "Started";
+      return `Started${on}`;
     case "left":
       return "Left the window";
     case "returned":
@@ -63,17 +83,25 @@ export function describeEntry(entry: LogEntry): string {
     case "offline":
       return `Had no internet for ${duration(seconds)}`;
     case "reopened":
-      return "Opened the test again";
+      return `Opened the test again${on}`;
     case "otherDevice":
-      return "Continued on another device";
+      return entry.device
+        ? `Went on with another ${entry.device}`
+        : "Went on with another device";
     case "waitsForTeacher":
-      return "Wants to continue on another device";
+      return "Wants to go on with another device";
     case "otherNetwork":
       return "Tried to open the test from another network";
     case "handedIn":
       return "Handed in";
     case "timeOver":
       return "Time was over, handed in automatically";
+    case "lateAnswers":
+      return `${answers} ${answers === 1 ? "answer" : "answers"} arrived after the end`;
+    case "countedLate":
+      return `Late answers were counted${from}`;
+    case "leftOutLate":
+      return `Late answers were left out${from}`;
     case "moreTime":
       return `${minutes} more ${minutes === 1 ? "minute" : "minutes"}${from}`;
     case "letIn":

@@ -1,0 +1,132 @@
+import type { z } from "zod";
+import { TRPCError } from "@trpc/server";
+
+import type { lateSchema } from "../../schemas/papers";
+import type { TRPCContext } from "../../trpc";
+import type { Work } from "./sitting";
+import { requireUser } from "../authorization";
+import { withLock } from "../idempotency";
+import { requireTestToManage } from "./access";
+import { closeAndMark, markSittings } from "./mark";
+import {
+  entryOf,
+  findSitting,
+  handedIn,
+  sqlJson,
+  withEntries,
+} from "./sitting";
+
+const refuse = (message: string) =>
+  new TRPCError({ code: "CONFLICT", message });
+
+const lockOf = (testId: string, userId: string) => ["sitting", testId, userId];
+
+/**
+ * Answers from a time without internet that arrive after the end. Nobody can
+ * check the clock of a device, so they are kept beside the test until a
+ * teacher decides.
+ */
+export async function sendLate(
+  ctx: TRPCContext,
+  input: { sittingId: string } & z.output<typeof lateSchema>,
+) {
+  const user = requireUser(ctx);
+  const own = await ctx.db.submission.findFirst({
+    where: {
+      id: input.sittingId,
+      enrolledUser: { username: user.username },
+      assignment: { attachmentType: "TEST" },
+    },
+    select: { attachmentId: true },
+  });
+  if (!own)
+    throw new TRPCError({ code: "NOT_FOUND", message: "Test not found" });
+  const testId = own.attachmentId;
+  await closeAndMark(ctx.db, { testId });
+  const now = new Date();
+
+  return withLock(ctx.db, lockOf(testId, user.id), async (tx) => {
+    const known = await findSitting(tx, testId, user.username);
+    if (!known?.isHandedIn) throw refuse("This test is still open");
+    const { late, drawn } = known.sitting;
+    // What was handed in by hand was meant to be final.
+    const end = handedIn(known);
+    if (end.by === "student" || late?.isCounted !== undefined)
+      return { answers: 0, handedIn: end };
+
+    const answers: Work["answers"] = { ...late?.answers };
+    for (const [number, given] of Object.entries(input.answers)) {
+      const before = known.work.answers[number] ?? null;
+      const isKnown = Number(number) <= drawn.length;
+      if (isKnown && JSON.stringify(before) !== JSON.stringify(given))
+        answers[number] = given;
+    }
+    const count = Object.keys(answers).length;
+    if (count === 0) return { answers: 0, handedIn: end };
+    const writtenAt = new Date(
+      Math.min(input.writtenAt.getTime(), now.getTime()),
+    );
+    await tx.$executeRaw`
+      update submission s
+      set sitting = ${withEntries(
+        [entryOf(now, "lateAnswers", { answers: count })],
+        {
+          late: {
+            at: now.toISOString(),
+            writtenAt: writtenAt.toISOString(),
+            answers,
+          },
+        },
+      )}
+      where s.id = ${known.id}`;
+    return { answers: count, handedIn: end };
+  });
+}
+
+/** Counts late answers, or leaves them out. Both stand in the record. */
+export async function decideLate(
+  ctx: TRPCContext,
+  input: { testId: string; username: string; isCounted: boolean },
+): Promise<void> {
+  const { testId, username, isCounted } = input;
+  const user = requireUser(ctx);
+  await requireTestToManage(ctx, testId);
+  const student = await ctx.db.user.findUnique({
+    where: { username },
+    select: { id: true },
+  });
+  const sittingId = await withLock(
+    ctx.db,
+    lockOf(testId, student?.id ?? ""),
+    async (tx) => {
+      const known = await findSitting(tx, testId, username);
+      const late = known?.sitting.late;
+      if (!known || !late)
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "No late answers found",
+        });
+      if (late.isCounted === isCounted) return known.id;
+      if (late.isCounted) throw refuse("These answers are counted already");
+      const line = entryOf(
+        new Date(),
+        isCounted ? "countedLate" : "leftOutLate",
+        {
+          by: user.name,
+        },
+      );
+      await tx.$executeRaw`
+        update submission s
+        set sitting = ${withEntries([line], { late: { ...late, isCounted } })}
+        where s.id = ${known.id}`;
+      if (isCounted)
+        await tx.$executeRaw`
+          update submission s
+          set data = s.data || jsonb_build_object('answers',
+            (s.data->'answers') || ${sqlJson(late.answers)})
+          where s.id = ${known.id}`;
+      return known.id;
+    },
+  );
+  if (isCounted) await markSittings(ctx.db, testId, [sittingId]);
+}
