@@ -24,7 +24,7 @@ const HEAD = [
   "Handed in",
   "Assignments",
   "Average mark",
-  "Points",
+  "Marks",
   "Last here",
 ];
 

@@ -218,7 +218,7 @@ function Results({ student }: { student: Student }) {
       name: "Average mark",
       value: <OutOf value={average} of={10} />,
     },
-    points > 0 && { name: "Points", value: points },
+    points !== null && { name: "Marks", value: points },
     {
       name: "Last here",
       value: lastHere ? capital(dayName(lastHere)) : "Never",
