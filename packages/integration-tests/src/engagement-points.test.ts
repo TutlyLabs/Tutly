@@ -307,6 +307,73 @@ describe("points against a real database", () => {
       expect(await world.awards(student)).toEqual([`${WEDNESDAY} STUDY 3`]);
     });
 
+    it("counts an open class only with a video of the college", async () => {
+      const [uploaded, onYouTube] = [
+        await world.addStudent(),
+        await world.addStudent(),
+      ];
+      const videos = [
+        [uploaded, "HLS"],
+        [onYouTube, "YOUTUBE"],
+      ] as const;
+      for (const [student, videoType] of videos) {
+        const cls = await world.addClass(ist("2026-11-02"), { videoType });
+        await open(student, cls.id, WEDNESDAY, 0, 10);
+      }
+      expect(await world.activeDays(uploaded)).toEqual([`${WEDNESDAY} STUDY`]);
+      expect(await world.activeDays(onYouTube)).toEqual([]);
+      // Notes beside a YouTube video are still the student's own work.
+      const cls = await world.addClass(ist("2026-11-02"), {
+        videoType: "YOUTUBE",
+      });
+      for (const minute of [20, 26, 32])
+        await write(onYouTube, cls.id, WEDNESDAY, minute, 700);
+      expect(await world.activeDays(onYouTube)).toEqual([`${WEDNESDAY} STUDY`]);
+    });
+
+    it("counts a day of tests that the student ran, and pays nothing", async () => {
+      const student = await world.addStudent();
+      const work = await world.addWork();
+      const enrolment = await db.enrolledUsers.findFirstOrThrow({
+        where: { username: student.username },
+      });
+      const { id: submissionId } = await db.submission.create({
+        data: { attachmentId: work.id, enrolledUserId: enrolment.id },
+      });
+      const run = (
+        day: string,
+        triggeredByUserId: string,
+        status: "PASSED" | "FAILED" | "ERROR" = "FAILED",
+      ) =>
+        db.submissionTestRun.create({
+          data: {
+            submissionId,
+            assignmentId: work.id,
+            status,
+            triggeredByUserId,
+            createdAt: ist(day, "23:30"),
+          },
+        });
+      await run(MONDAY, student.id);
+      await run(TUESDAY, world.instructor.id);
+      await run(WEDNESDAY, student.id, "ERROR");
+      expect(await world.activeDays(student)).toEqual([`${MONDAY} STUDY`]);
+      expect(await world.awards(student)).toEqual([]);
+    });
+
+    it("keeps the days that counted before the rule about videos", async () => {
+      const student = await world.addStudent();
+      const cls = await world.addClass(ist("2026-11-02"), {
+        videoType: "YOUTUBE",
+      });
+      const before = { userId: student.id, day: MONDAY, openSec: 600 };
+      await db.studyDay.create({ data: before });
+      await open(student, cls.id, WEDNESDAY, 0, 10);
+      expect(await world.activeDays(student)).toEqual([`${MONDAY} STUDY`]);
+      expect(await secondsOf(student, MONDAY)).toMatchObject({ openSec: 600 });
+      expect(await secondsOf(student, WEDNESDAY)).toBeNull();
+    });
+
     it("stops counting typed text after ten minutes a day", async () => {
       const student = await world.addStudent();
       for (const minute of [0, 6, 12, 18, 24, 30, 36, 42, 48])
