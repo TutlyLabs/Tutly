@@ -210,7 +210,6 @@ describe("the room of a test", () => {
     // Saving the test again afterwards must not move anybody.
     const { id, title, courseId, opensAt, closesAt, paper } =
       await teacher.papers.getTest({ testId });
-    const { messages: _, ...rest } = paper;
     await teacher.papers.saveTest({
       testId: id,
       title,
@@ -218,7 +217,7 @@ describe("the room of a test", () => {
       opensAt,
       closesAt,
       minutes,
-      paper: rest,
+      paper,
     });
     expect((await stored(sittingId)).editTime.getTime()).toBeCloseTo(
       row.editTime.getTime(),
