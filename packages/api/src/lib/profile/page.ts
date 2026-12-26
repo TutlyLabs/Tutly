@@ -66,6 +66,13 @@ async function findPerson(ctx: TRPCContext, address: string) {
   });
 }
 
+/** Instructors and admins of the person's own college. */
+export const canTakeDown = (
+  { session }: TRPCContext,
+  { organizationId }: Pick<Person, "organizationId">,
+) =>
+  Boolean(session?.user && isStaffOfOrganization(session.user, organizationId));
+
 async function viewerOf(ctx: TRPCContext, person: Person): Promise<Viewer> {
   const viewer = ctx.session?.user;
   if (!viewer) return "ANYONE";
@@ -274,8 +281,7 @@ async function buildPage(
     handle: person.profile?.handle ?? null,
     username: isClose ? person.username : null,
     isSelf: viewer === "SELF",
-    /** Staff and the mentor may take a piece of work down. */
-    canTakeDown: viewer === "STAFF",
+    canTakeDown: canTakeDown(ctx, person),
     name: person.name,
     image: person.image,
     role: person.role,

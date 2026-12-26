@@ -300,33 +300,44 @@ describe("reporting work", () => {
 });
 
 describe("taking work down", () => {
-  it("is for staff and the mentor, and hides it from everyone else", async () => {
+  it("is for staff of the college, with a reason the student reads", async () => {
     const student = await newStudent();
     const { id } = await student.api.portfolio.add({
       source: { project: PROJECT },
     });
     const address = student.user.username;
-    const take = (api: Api, isTakenDown = true) =>
-      api.portfolio.setTakenDown({ address, id, isTakenDown });
-    const [instructor, otherMentor] = await Promise.all([
+    const reason = "It asks for a password.";
+    const take = (api: Api, why: string | null = reason, at = address) =>
+      api.portfolio.setTakenDown({ address: at, id, reason: why });
+    const elsewhere = await createClassroom();
+    const [instructor, stranger] = await Promise.all([
       as(room.instructor),
-      as(room.otherMentor),
+      as(elsewhere.instructor),
     ]);
-    for (const api of [student.api, classmate, otherMentor])
+    for (const api of [student.api, classmate, mentor, stranger])
       await expectError(take(api), "NOT_FOUND");
     await expectDenied(take(visitor));
+    await expectError(take(instructor, " "), "BAD_REQUEST");
 
-    await take(mentor);
-    expect(await pageWork(classmate, address)).toEqual([]);
-    await expectError(classmate.portfolio.run({ address, id }), "NOT_FOUND");
+    const handle = await openToAnyone(student);
+    await take(instructor);
+    for (const api of [visitor, classmate]) {
+      expect(await pageWork(api, handle)).toEqual([]);
+      await expectError(
+        api.portfolio.run({ address: handle, id }),
+        "NOT_FOUND",
+      );
+    }
     for (const api of [student.api, instructor])
-      expect(await pageWork(api, address)).toMatchObject([
-        { id, isTakenDown: true },
+      expect(await pageWork(api, handle)).toMatchObject([
+        { id, takenDown: { at: expect.any(Date), reason } },
       ]);
+    await student.api.portfolio.edit({ id, title: "Another title" });
+    expect(await pageWork(visitor, handle)).toEqual([]);
 
-    await take(instructor, false);
-    expect(await pageWork(classmate, address)).toMatchObject([
-      { id, isTakenDown: false },
+    await take(instructor, null, handle);
+    expect(await pageWork(visitor, handle)).toMatchObject([
+      { id, takenDown: null },
     ]);
   });
 });

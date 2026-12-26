@@ -101,7 +101,7 @@ export function WorkView({
   address: string;
 }) {
   const others = page.work.filter(
-    (each) => each.id !== work.id && !each.isTakenDown,
+    (each) => each.id !== work.id && !each.takenDown,
   );
   const pictured = others.filter(isPictured).slice(0, 3);
   const plain = pictured.length > 0 ? [] : others.slice(0, 3);
@@ -139,13 +139,20 @@ export function WorkView({
         />
         {page.name}
       </Link>
-      {work.isTakenDown && (
+      {work.takenDown && (
         <Panel className="mb-4.5">
           <p>
-            <b className="font-semibold">This is taken down.</b>{" "}
+            <b className="font-semibold">
+              {page.isSelf
+                ? "Your college has taken this down."
+                : "This is taken down."}
+            </b>{" "}
             {page.isSelf
-              ? "Others do not see it. Ask your mentor why."
+              ? "Others do not see it."
               : `Only staff and ${firstName(page.name)} see it.`}
+          </p>
+          <p className="text-muted-foreground mt-1 text-pretty">
+            {onDay(work.takenDown.at)}: {work.takenDown.reason}
           </p>
         </Panel>
       )}
@@ -193,7 +200,7 @@ export function WorkView({
               <TakeDown
                 address={address}
                 id={work.id}
-                isTakenDown={work.isTakenDown}
+                isTakenDown={work.takenDown !== null}
               />
             )}
           </p>

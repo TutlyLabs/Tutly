@@ -17,7 +17,7 @@ import type { TRPCContext } from "../trpc";
 import { getPlatformScores } from "../lib/coding-platforms";
 import { idempotentId, withLock } from "../lib/idempotency";
 import { toMessage } from "../lib/notifications/message";
-import { openProfile, textOrNull } from "../lib/profile/page";
+import { canTakeDown, openProfile, textOrNull } from "../lib/profile/page";
 import {
   projectOf,
   projectProblem,
@@ -257,7 +257,7 @@ export const portfolioRouter = createTRPCRouter({
         template: null,
         picture: null,
         showsFeedback: false,
-        isTakenDown: false,
+        takenDown: null,
       };
       const project =
         "project" in source
@@ -416,15 +416,25 @@ export const portfolioRouter = createTRPCRouter({
       return projectSchema.parse(JSON.parse(project));
     }),
 
-  /** For staff of the college and the mentor. The student sees that it is. */
+  /**
+   * Hides a piece of work from everyone but its owner and staff. The owner
+   * reads the reason. `null` shows it again.
+   */
   setTakenDown: protectedProcedure
     .input(
-      z.object({ address: z.string().max(200), id, isTakenDown: z.boolean() }),
+      z.object({
+        address: z.string().max(200),
+        id,
+        reason: z.string().trim().min(3).max(WORK_LIMITS.reason).nullable(),
+      }),
     )
-    .mutation(async ({ ctx, input: { address, id: workId, isTakenDown } }) => {
+    .mutation(async ({ ctx, input: { address, id: workId, reason } }) => {
       const open = await openProfile(ctx, address);
-      if (open?.viewer !== "STAFF") notFound();
-      await changeItem(ctx, workId, { isTakenDown }, open.person.id);
+      if (!open || !canTakeDown(ctx, open.person)) notFound();
+      const takenDown = reason
+        ? { at: new Date().toISOString(), reason }
+        : null;
+      await changeItem(ctx, workId, { takenDown }, open.person.id);
     }),
 
   /** A visitor found something that should not be there. Staff look at it. */

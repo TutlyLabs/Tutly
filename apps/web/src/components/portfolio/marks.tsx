@@ -31,12 +31,12 @@ export function WorkMarks({
   work: Work;
   className?: string;
 }) {
-  if (!work.reviewedAt && !work.testsPassed && !work.isTakenDown) return null;
+  if (!work.reviewedAt && !work.testsPassed && !work.takenDown) return null;
   return (
     <p className={cn("mt-2 flex flex-wrap gap-x-3.5 gap-y-1", className)}>
       {work.reviewedAt && <Checked>Reviewed by a mentor</Checked>}
       {work.testsPassed && <Checked>All tests passed</Checked>}
-      {work.isTakenDown && (
+      {work.takenDown && (
         <span className="text-danger text-[0.84375rem] font-[550]">
           Taken down
         </span>

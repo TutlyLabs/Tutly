@@ -20,6 +20,7 @@ export const WORK_LIMITS = {
   sentence: 160,
   learned: 600,
   text: 5000,
+  reason: 300,
   pictureBytes: 600 * 1024,
 } as const;
 
@@ -42,8 +43,11 @@ const itemSchema = z.object({
   template: z.string().nullable().default(null),
   picture: z.string().nullable(),
   showsFeedback: z.boolean(),
-  /** Staff of the college, or the mentor, do not want it to be shown. */
-  isTakenDown: z.boolean().default(false),
+  /** Staff of the college do not want it to be shown. */
+  takenDown: z
+    .object({ at: z.iso.datetime(), reason: z.string() })
+    .nullable()
+    .default(null),
 });
 export type WorkItem = z.infer<typeof itemSchema>;
 
@@ -167,7 +171,7 @@ export async function getWork(
   const isSelf = viewer === "SELF";
   const seesAll = isSelf || viewer === "STAFF";
   const items = parseWork(profile?.work).filter(
-    (item) => seesAll || !item.isTakenDown,
+    (item) => seesAll || !item.takenDown,
   );
   if (items.length === 0) return [];
   const [handIns, files] = await Promise.all([
@@ -227,7 +231,10 @@ export async function getWork(
       /** `RUN` for code, otherwise what `link` opens. */
       kind: kindOfItem(item, fileKind?.kind),
       text: item.text,
-      isTakenDown: item.isTakenDown,
+      takenDown: item.takenDown && {
+        at: new Date(item.takenDown.at),
+        reason: item.takenDown.reason,
+      },
       link: opened,
       /** A plain web page. It starts at once, so it can stand in for a picture. */
       isPage: item.template === "static",
