@@ -5,10 +5,22 @@ import { IoLogoHtml5 } from "react-icons/io5";
 import Link from "next/link";
 
 import PageLoader from "@/components/loader/PageLoader";
+import { lazy } from "@/lib/lazy";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import SandboxTemplates from "./_components/SandboxTemplates";
+import { StartSkeleton } from "./_components/start/StartSkeleton";
+
+const StartPage = lazy(
+  () => import("./_components/start/StartPage"),
+  <StartSkeleton />,
+);
 
 export default function PlaygroundsPage() {
+  return useLook() === "new" ? <StartPage /> : <TodayPlaygrounds />;
+}
+
+function TodayPlaygrounds() {
   const q = api.featureFlags.isEnabled.useQuery({ key: "sandbox_templates" });
   if (q.isLoading) return <PageLoader />;
 
