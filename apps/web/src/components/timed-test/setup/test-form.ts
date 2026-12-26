@@ -10,7 +10,10 @@ import {
 } from "@tutly/utils/papers";
 
 export type StoredTest = RouterOutputs["papers"]["getTest"];
-export type PaperInput = RouterInputs["papers"]["saveTest"]["paper"];
+type SentPaper = RouterInputs["papers"]["saveTest"]["paper"];
+/** The form always knows what "Run" shows, also when nobody chose it. */
+export type PaperInput = SentPaper &
+  Required<Pick<SentPaper, "exerciseResults">>;
 export type Part = PaperInput["parts"][number];
 export type Item = Part["items"][number];
 
