@@ -264,6 +264,41 @@ describe("running chosen work", () => {
   });
 });
 
+describe("reporting work", () => {
+  it("tells the staff of the college once a day", async () => {
+    const student = await newStudent();
+    const { id } = await student.api.portfolio.add({
+      source: { project: PROJECT },
+      title: "Sign in",
+    });
+    const handle = await openToAnyone(student);
+    expect(await pageWork(visitor, handle)).toMatchObject([
+      { kind: "RUN", isPage: true },
+    ]);
+    const heard = (userId: string) =>
+      db.notification.findMany({
+        where: { intendedForId: userId, message: { contains: "Sign in" } },
+        select: { message: true, customLink: true },
+      });
+    const report = (address: string) =>
+      visitor.portfolio.report({ address, id });
+    await report(handle);
+    await report(handle);
+    expect(await heard(room.instructor.id)).toEqual([
+      {
+        message: `Work was reported: Please look at "Sign in" by ${student.user.name}`,
+        customLink: `/u/${handle}`,
+      },
+    ]);
+    expect(await heard(room.mentor.id)).toEqual([]);
+    expect(await heard(student.user.id)).toEqual([]);
+
+    await student.api.profile.setHiddenSections({ sections: ["projects"] });
+    await expectError(report(handle), "NOT_FOUND");
+    await expectError(report("nobody-here"), "NOT_FOUND");
+  });
+});
+
 describe("work that is not code", () => {
   const upload = (student: Student, internalName: string, data = {}) =>
     db.file.create({

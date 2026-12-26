@@ -76,7 +76,7 @@ export function Stage({
   return (
     <section
       aria-label="The work"
-      className="bg-panel md:rounded-panel flex min-h-0 min-w-0 flex-col overflow-hidden"
+      className="bg-panel md:rounded-panel flex min-h-0 min-w-0 flex-col overflow-hidden max-md:flex-1"
     >
       <div className="flex h-13.5 shrink-0 items-center gap-4 pr-4 pl-2.5">
         <TabRow<View>
@@ -123,7 +123,7 @@ export function Stage({
           </a>
         )}
       </div>
-      <div className="min-h-0 flex-1 px-2.5 pb-2.5 max-md:h-[62dvh] max-md:flex-none">
+      <div className="min-h-0 flex-1 px-2.5 pb-2.5">
         {view === "task" ? (
           <div
             data-slot="brief"

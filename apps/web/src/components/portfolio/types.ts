@@ -5,6 +5,7 @@ export type Page = Exclude<
   { isPrivate: true }
 >;
 export type Work = Page["work"][number];
+export type Project = RouterOutputs["portfolio"]["run"];
 export type Proof = NonNullable<Page["proof"]>;
 
 type Row = Record<string, unknown>;

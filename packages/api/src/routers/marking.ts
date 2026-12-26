@@ -47,7 +47,7 @@ export const markingRouter = createTRPCRouter({
     const { submissionId } = input;
     const submission = await requireSubmissionReviewAccess(ctx, submissionId);
     const { user } = ctx.session;
-    const { isNew } = await saveMark(ctx.db, user, submission, input);
+    const { isNew, score } = await saveMark(ctx.db, user, submission, input);
     recordAct(ctx.db, { type: "submission.marked", submissionId });
     if (isNew) {
       announce(ctx.db, {
@@ -57,6 +57,6 @@ export const markingRouter = createTRPCRouter({
         causedById: user.id,
       });
     }
-    return { submissionId, score: input.score };
+    return { submissionId, score };
   }),
 });
