@@ -49,6 +49,7 @@ const PAGE = "mx-auto max-w-[73.5rem]";
 const GRID =
   "flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10";
 const HOUR = 60 * 60_000;
+const BACK_IN_MS = 30_000;
 
 /** Asks again when the test opens or ends, so nobody has to reload. */
 function useNextMoment(front: Front | undefined, refetch: () => unknown) {
@@ -122,7 +123,17 @@ export default function TestPage({
   userId: string;
 }) {
   useHeading("Assignments", HOME);
-  const front = api.papers.front.useQuery({ testId });
+  const front = api.papers.front.useQuery(
+    { testId },
+    {
+      // Somebody who handed in by mistake may be let back in.
+      refetchInterval: ({ state: { data } }) =>
+        data?.stage === "handedIn" &&
+        data.now.getTime() < data.closesAt.getTime() + HOUR / 2
+          ? BACK_IN_MS
+          : false,
+    },
+  );
   const { data, isError, error, refetch } = front;
   useNextMoment(data, refetch);
   if (data) return <Loaded front={data} userId={userId} refetch={refetch} />;
@@ -359,7 +370,11 @@ const PartsPanel = ({ parts }: Pick<Front, "parts">) =>
 
 function StartPanel({ front }: { front: Front }) {
   const router = useRouter();
-  const { id, stage, opensAt, closesAt, minutes, now, watch } = front;
+  const { id, stage, opensAt, closesAt, startedAt, endsAt, now, watch } = front;
+  const minutes =
+    stage === "writing" && startedAt && endsAt
+      ? Math.round((endsAt.getTime() - startedAt.getTime()) / 60_000)
+      : front.minutes;
   const start = () => {
     pressedStart(id);
     if (watch.fullScreen) fillScreen();

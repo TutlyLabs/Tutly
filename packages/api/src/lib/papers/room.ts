@@ -33,6 +33,8 @@ export interface RoomRow {
   /** While writing: the end of the own time. */
   endsAt: Date | null;
   handedInAt: Date | null;
+  /** After handing in early: the own end, which is kept when let back in. */
+  ownEnd: Date | null;
   answered: number;
   questions: number;
   /** How often the window was left, and for how many seconds in all. */
@@ -79,6 +81,7 @@ interface RawRow {
   endsAt: Date | null;
   heardAt: Date | null;
   handedInAt: Date | null;
+  isOwnHandIn: boolean | null;
   roll: string | null;
   answered: number | null;
   questions: number | null;
@@ -109,6 +112,7 @@ const readRoom = (db: Db, test: Test) => db.$queryRaw<RawRow[]>`
     coalesce(sat.status = 'SUBMITTED', false) as "isHandedIn",
     sat."createdAt" as "startedAt", sat."editTime" as "endsAt",
     sat."updatedAt" as "heardAt", sat."submissionDate" as "handedInAt",
+    sat.sitting->'log'->-1->>'kind' = 'handedIn' as "isOwnHandIn",
     (select count(*) from jsonb_each(sat.answers) a
       where jsonb_typeof(a.value) <> 'null')::int as answered,
     f."academicDetails"->>'rollNumber' as roll,
@@ -164,6 +168,15 @@ function toRow(raw: RawRow, test: Test, now: Date): RoomRow {
     startedAt: raw.startedAt,
     endsAt: isWriting ? raw.endsAt : null,
     handedInAt: stand === "handedIn" ? raw.handedInAt : null,
+    ownEnd:
+      stand === "handedIn" &&
+      raw.isOwnHandIn &&
+      raw.endsAt !== null &&
+      raw.endsAt > now &&
+      test.closesAt !== null &&
+      test.closesAt > now
+        ? raw.endsAt
+        : null,
     answered: raw.answered ?? 0,
     questions: raw.questions ?? questionCount(test.paper),
     left: raw.left ?? 0,

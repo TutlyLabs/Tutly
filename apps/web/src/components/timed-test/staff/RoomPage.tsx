@@ -38,7 +38,7 @@ import type { Filter, Room, RoomRow } from "./room";
 import { atTime, Ring, Strip } from "../frame";
 import { ALL_TESTS, resultsHref } from "../setup/links";
 import { moment } from "../words";
-import { Numbers } from "./Numbers";
+import { count, Numbers } from "./Numbers";
 import {
   findRows,
   firstName,
@@ -410,7 +410,9 @@ function Loaded({
             </p>
             <p className="text-muted-foreground text-small">
               {isMentor
-                ? `Your ${plural(rows.length, "student")}`
+                ? rows.length === 1
+                  ? "Your student"
+                  : `Your ${plural(rows.length, "student")}`
                 : `${plural(rows.length, "student")}, ${atTime(time)} now`}
             </p>
           </div>
@@ -457,15 +459,19 @@ function Loaded({
         items={
           isClosed
             ? [
-                { value: counts.writing, words: "are still writing" },
-                { value: counts.handedIn, words: "have handed in" },
-                { value: absent, words: "were not there" },
+                count(counts.writing, "is still writing", "are still writing"),
+                count(counts.handedIn, "has handed in", "have handed in"),
+                count(absent, "was not there", "were not there"),
               ]
             : [
-                { value: counts.writing, words: "are writing" },
-                { value: counts.notStarted, words: "have not started" },
-                { value: counts.online, words: "are online, not in the test" },
-                { value: counts.handedIn, words: "have handed in" },
+                count(counts.writing, "is writing", "are writing"),
+                count(counts.notStarted, "has not started", "have not started"),
+                count(
+                  counts.online,
+                  "is online, not in the test",
+                  "are online, not in the test",
+                ),
+                count(counts.handedIn, "has handed in", "have handed in"),
               ]
         }
       />

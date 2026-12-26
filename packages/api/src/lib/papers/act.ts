@@ -14,7 +14,14 @@ import { requireTestToWatch, timesOf } from "./access";
 import { forgetLiveTest } from "./live";
 import { markSittings } from "./mark";
 import { forgetRoom } from "./room";
-import { entryOf, findSitting, sqlJson, sqlTime, withEntries } from "./sitting";
+import {
+  entryOf,
+  findSitting,
+  handedIn,
+  sqlJson,
+  sqlTime,
+  withEntries,
+} from "./sitting";
 
 const MINUTE = 60_000;
 
@@ -153,14 +160,21 @@ export async function letIn(
       throw refuse("Say how many minutes this student gets");
 
     const from = isClosed ? now : known.endsAt;
-    const endsAt = new Date(from.getTime() + minutes * MINUTE);
+    const given = new Date(from.getTime() + minutes * MINUTE);
+    // Handed in by mistake: nobody loses time that was still left.
+    const keepsOwnEnd =
+      known.isHandedIn &&
+      handedIn(known).by === "student" &&
+      times.closesAt > now &&
+      known.endsAt > given;
+    const endsAt = keepsOwnEnd ? known.endsAt : given;
     const usual = endFor(times, known.startedAt);
     const extraMinutes = Math.round(
       (endsAt.getTime() - usual.getTime()) / MINUTE,
     );
     const more: Partial<Sitting> = { seat: null, extraMinutes };
     const lines: LogEntry[] = [entryOf(now, "letIn", { by: user.name })];
-    if (minutes > 0)
+    if (minutes > 0 && !keepsOwnEnd)
       lines.push(entryOf(now, "moreTime", { minutes, by: user.name }));
     await tx.$executeRaw`
       update submission s

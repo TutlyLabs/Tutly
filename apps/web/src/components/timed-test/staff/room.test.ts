@@ -20,6 +20,7 @@ const row = (username: string, more: Partial<RoomRow> = {}): RoomRow => ({
   startedAt: null,
   endsAt: null,
   handedInAt: null,
+  ownEnd: null,
   answered: 0,
   questions: 30,
   left: 0,
