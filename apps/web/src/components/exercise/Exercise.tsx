@@ -352,6 +352,8 @@ export function Workbench({
   const isPhone = useIsMobile();
   const endsAt = givenEnd ?? exercise.endsAt;
   const isInTest = endsAt !== null;
+  /** A test has a bar of its own there. */
+  const hasFooter = isPhone && !isInTest;
   const editor = useRef<CodeEditorHandle>(null);
   const say = useRef(onEvent);
   useEffect(() => {
@@ -465,7 +467,7 @@ export function Workbench({
         variant="secondary"
         onClick={isRunning ? stop : press.run}
         title={isRunning ? undefined : "Run the examples (Ctrl Enter)"}
-        className="bg-track max-md:h-11.5 max-md:flex-1"
+        className={cn("bg-track", hasFooter && "h-11.5 flex-1")}
       >
         {isRunning ? <X /> : <Play className="fill-current" />}
         {isRunning ? "Stop" : "Run"}
@@ -475,7 +477,7 @@ export function Workbench({
           disabled={!mayHandIn}
           onClick={press.handIn}
           title="Run all tests (Ctrl Shift Enter)"
-          className="max-md:h-11.5 max-md:flex-1"
+          className={cn(hasFooter && "h-11.5 flex-1")}
         >
           Hand in
         </Button>
@@ -526,7 +528,7 @@ export function Workbench({
     >
       <header className="flex shrink-0 items-center gap-1 py-2 pr-2.5 pl-3.5 md:pt-2.5">
         <Tools languages={languages} code={code} size={size} onSize={setSize} />
-        {!isPhone && <div className="ml-auto flex gap-2">{buttons}</div>}
+        {!hasFooter && <div className="ml-auto flex gap-2">{buttons}</div>}
       </header>
       <SaveProblem code={code} />
       <div className="min-h-0 flex-1">
@@ -600,9 +602,11 @@ export function Workbench({
             {result}
           </div>
         </div>
-        <footer className="border-line flex shrink-0 gap-2 border-t px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
-          {buttons}
-        </footer>
+        {hasFooter && (
+          <footer className="border-line flex shrink-0 gap-2 border-t px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.875rem)]">
+            {buttons}
+          </footer>
+        )}
       </div>
     );
 

@@ -157,6 +157,7 @@ describe("on its own page", () => {
     expect(editor().dataset.hasHandIn).toBe("true");
     await press("Run");
     expect(place.textContent).toContain("Ready to hand in");
+    expect(button("Run")!.closest("footer")).not.toBeNull();
   });
 });
 
@@ -203,7 +204,9 @@ describe("inside a test", () => {
         intro: <p>Question 3 of 5</p>,
       },
     );
-    expect(button("Run")).toBeDefined();
+    // The test has a bar of its own at the bottom of a phone.
+    expect(place.querySelector("footer")).toBeNull();
+    expect(button("Run")!.closest("[aria-label='Your code']")).not.toBeNull();
     expect(button("Hand in")).toBeUndefined();
     expect(place.textContent).not.toContain("Hand-ins");
     expect(place.textContent).not.toContain("Easy");
