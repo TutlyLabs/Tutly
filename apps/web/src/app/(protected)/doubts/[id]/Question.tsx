@@ -199,13 +199,12 @@ export function Question({ id }: { id: string }) {
                   answers: answers.length,
                   teaches: user.role !== "STUDENT",
                 })}
+                note={
+                  !isOwn && course
+                    ? `${firstName(doubt.user.name)} gets a notification. Everybody in ${course.title} can read it.`
+                    : undefined
+                }
               />
-              {!isOwn && course && (
-                <p className="text-muted-foreground mt-2.25 pl-4.5 text-sm">
-                  {firstName(doubt.user.name)} gets a notification. Everybody in{" "}
-                  {course.title} can read it.
-                </p>
-              )}
             </div>
           </div>
         </Section>
@@ -397,7 +396,7 @@ function Who({
       <Link
         href={profilePath(by.username)}
         target={profileTarget}
-        className="truncate text-base font-semibold underline-offset-3 hover:underline"
+        className="max-w-[70%] shrink-0 truncate text-base font-semibold underline-offset-3 hover:underline"
       >
         {by.name}
       </Link>

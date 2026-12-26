@@ -13,12 +13,15 @@ export function AnswerField({
   questionId,
   hint,
   label = "Your answer",
+  note,
   autoFocus,
   onSent,
 }: {
   questionId: string;
   hint: string;
   label?: string;
+  /** What happens with it. Only there while somebody writes. */
+  note?: string;
   autoFocus?: boolean;
   onSent?: (text: string) => void;
 }) {
@@ -36,35 +39,41 @@ export function AnswerField({
     if (text.trim() && !answer.isPending) answer.mutate({ questionId, text });
   };
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        send();
-      }}
-      className="focus-within:ring-foreground bg-soft focus-within:bg-background dark:focus-within:bg-raised flex min-h-12 items-end rounded-[1.5rem] pr-1.75 focus-within:ring-2"
-    >
-      <textarea
-        rows={1}
-        value={text}
-        maxLength={MAX_LENGTH}
-        autoFocus={autoFocus}
-        aria-label={label}
-        placeholder={hint}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) send();
+    <>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
         }}
-        className="placeholder:text-muted-foreground field-sizing-content max-h-60 min-w-0 flex-1 resize-none bg-transparent px-4.5 py-3 outline-none! max-md:text-base"
-      />
-      <Button
-        type="submit"
-        size="sm"
-        variant={text.trim() ? "default" : "secondary"}
-        disabled={!text.trim() || answer.isPending}
-        className="my-1.75"
+        className="focus-within:ring-foreground bg-soft focus-within:bg-background dark:focus-within:bg-raised flex min-h-12 items-end rounded-[1.5rem] pr-1.75 focus-within:ring-2"
       >
-        Answer
-      </Button>
-    </form>
+        <textarea
+          rows={1}
+          value={text}
+          maxLength={MAX_LENGTH}
+          autoFocus={autoFocus}
+          aria-label={label}
+          placeholder={hint}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+              send();
+          }}
+          className="placeholder:text-muted-foreground field-sizing-content max-h-60 min-w-0 flex-1 resize-none bg-transparent px-4.5 py-3 outline-none! max-md:text-base"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant={text.trim() ? "default" : "secondary"}
+          disabled={!text.trim() || answer.isPending}
+          className="my-1.75"
+        >
+          Answer
+        </Button>
+      </form>
+      {note && text.trim() && (
+        <p className="text-muted-foreground mt-2.25 pl-4.5 text-sm">{note}</p>
+      )}
+    </>
   );
 }
