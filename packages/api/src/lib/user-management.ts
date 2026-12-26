@@ -88,7 +88,8 @@ interface AccountIdentity {
   /** Set when the account already exists. */
   id?: string;
   username: string;
-  email: string;
+  /** Not everybody has one. */
+  email: string | null;
 }
 
 const repeated = (values: string[]) => [
@@ -108,7 +109,7 @@ function named(label: string, values: string[]) {
  */
 export async function claimIdentities(db: Db, rows: AccountIdentity[]) {
   const usernames = rows.map((row) => normalizeUsername(row.username));
-  const emails = rows.map((row) => row.email);
+  const emails = rows.flatMap((row) => row.email ?? []);
   const [usernameHolders, emailHolders] = await Promise.all([
     findUsernamesIgnoringCase(db, usernames),
     db.user.findMany({
@@ -124,13 +125,12 @@ export async function claimIdentities(db: Db, rows: AccountIdentity[]) {
         holder.id !== rows[index]?.id,
     ),
   );
-  const takenEmails = rows
-    .filter((row) =>
-      emailHolders.some(
-        (holder) => holder.email === row.email && holder.id !== row.id,
-      ),
-    )
-    .map((row) => row.email);
+  const takenEmails = rows.flatMap(({ id, email }) =>
+    email &&
+    emailHolders.some((holder) => holder.email === email && holder.id !== id)
+      ? email
+      : [],
+  );
 
   const problems = [
     named("Listed more than once", [
@@ -197,7 +197,9 @@ export function generateTemporaryPassword(): string {
     let out = "";
     for (let i = 0; i < 5; i++) {
       out +=
-        TEMPORARY_PASSWORD_ALPHABET[randomInt(TEMPORARY_PASSWORD_ALPHABET.length)];
+        TEMPORARY_PASSWORD_ALPHABET[
+          randomInt(TEMPORARY_PASSWORD_ALPHABET.length)
+        ];
     }
     return out;
   };

@@ -26,6 +26,7 @@ import { Section } from "@tutly/ui/section";
 
 import { CourseSkeleton } from "../student/CourseSkeleton";
 import { CourseTabs, CourseTop } from "./CourseTop";
+import { addListHref } from "../../../tutor/manage-users/_components/college/hrefs";
 import { StaffWeeks } from "./StaffWeeks";
 
 export type CoursePage = RouterOutputs["staffCourses"]["page"];
@@ -103,9 +104,9 @@ function NothingYet({ course: { id, canManage } }: { course: CoursePage }) {
           {
             icon: Users,
             title: "Bring your students",
-            text: "Import them from a sheet, or add them one by one",
-            action: "Open",
-            href: `/courses/manage?id=${id}`,
+            text: "Paste names and roll numbers from any sheet",
+            action: "Paste",
+            href: addListHref(id),
           },
           {
             icon: UserRoundPlus,

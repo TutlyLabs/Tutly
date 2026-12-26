@@ -579,7 +579,7 @@ export const usersRouter = createTRPCRouter({
       ) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Choose a password different from the temporary one.",
+          message: "Choose a password different from the first one.",
         });
       }
 

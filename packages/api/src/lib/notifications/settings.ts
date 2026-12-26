@@ -18,7 +18,7 @@ const ON_BY_DEFAULT: readonly NotificationEvent[] = [
   "ASSIGNMENT_REVIEWED",
 ];
 
-/** Events this server can send. For chat it controls phone push only. */
+/** Events this server can send. For chat and notices it controls phone push only. */
 export const SENDABLE_EVENTS = [
   "CLASS_CREATED",
   "ASSIGNMENT_CREATED",
@@ -26,12 +26,13 @@ export const SENDABLE_EVENTS = [
   "ATTENDANCE_MISSED",
   "DIRECT_MESSAGE",
   "CHAT_MENTION",
+  "COLLEGE_NOTICE",
 ] as const satisfies readonly NotificationEvent[];
 
 export type SendableEvent = (typeof SENDABLE_EVENTS)[number];
 export type GroupedEvent = Exclude<
   SendableEvent,
-  "DIRECT_MESSAGE" | "CHAT_MENTION"
+  "DIRECT_MESSAGE" | "CHAT_MENTION" | "COLLEGE_NOTICE"
 >;
 
 /** How `Events` calls what a group is about. */

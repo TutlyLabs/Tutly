@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import {
+  CircleAlert,
   Copy,
   Download,
   Ellipsis,
@@ -57,6 +58,24 @@ export const bubbleClass = (isMine: boolean) =>
       : "bg-background dark:bg-raised rounded-[0.375rem_1rem_1rem]",
   );
 
+export function FileLink({ href, name }: { href: string; name: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open ${name}`}
+      className="flex min-w-0 items-center gap-3 py-0.75 md:min-w-72"
+    >
+      <FileText className="size-5.5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-[0.90625rem] font-[550]">
+        {name}
+      </span>
+      <Download className="size-4.5 shrink-0" aria-hidden />
+    </a>
+  );
+}
+
 /** What is inside, also of a message that is still on its way. */
 export function Content({
   type,
@@ -100,21 +119,7 @@ export function Content({
     );
   }
   if (type === "FILE") {
-    return (
-      <a
-        href={content}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Open ${fileName}`}
-        className="flex min-w-0 items-center gap-3 py-0.75 md:min-w-72"
-      >
-        <FileText className="size-5.5 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-[0.90625rem] font-[550]">
-          {fileName}
-        </span>
-        <Download className="size-4.5 shrink-0" aria-hidden />
-      </a>
-    );
+    return <FileLink href={content} name={fileName} />;
   }
   return <MessageText content={content} />;
 }
@@ -127,6 +132,7 @@ export function Bubble({
   canPost,
   isMarked,
   onReply,
+  onReport,
   onJump,
   onChanged,
 }: {
@@ -138,6 +144,7 @@ export function Bubble({
   /** Somebody just jumped here. */
   isMarked: boolean;
   onReply: (message: Message) => void;
+  onReport: (message: Message) => void;
   onJump: (messageId: string) => void;
   /** Done once the messages are here again. */
   onChanged: () => Promise<void>;
@@ -170,7 +177,9 @@ export function Bubble({
         data-message={messageId}
         className="text-muted-foreground text-small py-1 italic"
       >
-        This message was deleted
+        {message.byCollege
+          ? "The college deleted this message"
+          : "This message was deleted"}
       </p>
     );
   }
@@ -205,6 +214,15 @@ export function Bubble({
           },
         ]
       : []),
+    ...(isMine
+      ? []
+      : [
+          {
+            words: "Report to the college",
+            Icon: CircleAlert,
+            run: () => onReport(message),
+          },
+        ]),
   ];
   const reactWith = (emoji: string) => react.mutate({ messageId, emoji });
   return (

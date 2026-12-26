@@ -23,6 +23,10 @@ import { Rows } from "@tutly/ui/row";
 import { Skeleton } from "@tutly/ui/skeleton";
 import { toast } from "@tutly/ui/toast";
 
+import {
+  addListHref,
+  addOneHref,
+} from "../../../../tutor/manage-users/_components/college/hrefs";
 import type { CoursePage } from "../StaffCourse";
 
 export type NewRole = RouterInputs["staffCourses"]["outsiders"]["role"];
@@ -147,7 +151,13 @@ function Choose({
           </Button>
         )}
         <Button asChild variant="secondary" className="max-sm:w-full">
-          <Link href="/tutor/manage-users">Add new accounts</Link>
+          <Link
+            href={
+              role === "MENTOR" ? addOneHref(courseId) : addListHref(courseId)
+            }
+          >
+            {role === "MENTOR" ? "Somebody new" : "Paste a list"}
+          </Link>
         </Button>
       </div>
     </>

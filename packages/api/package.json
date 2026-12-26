@@ -20,6 +20,10 @@
       "types": "./src/jobs/enqueue.ts",
       "default": "./src/jobs/enqueue.ts"
     },
+    "./jobs/forget-reported-messages": {
+      "types": "./src/jobs/forget-reported-messages.ts",
+      "default": "./src/jobs/forget-reported-messages.ts"
+    },
     "./jobs/read-skills": {
       "types": "./src/jobs/read-skills.ts",
       "default": "./src/jobs/read-skills.ts"
@@ -67,6 +71,10 @@
     "./lib/notifications/group": {
       "types": "./src/lib/notifications/group.ts",
       "default": "./src/lib/notifications/group.ts"
+    },
+    "./lib/push": {
+      "types": "./src/lib/push/index.ts",
+      "default": "./src/lib/push/index.ts"
     },
     "./lib/engagement/*": {
       "types": "./src/lib/engagement/*.ts",

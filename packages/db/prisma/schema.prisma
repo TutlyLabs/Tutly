@@ -162,6 +162,8 @@ model User {
   groupMemberships GroupMember[]     @relation("GroupMemberships")
   messagesSent     Message[]         @relation("MessagesSent")
   reactions        MessageReaction[] @relation("Reactions")
+  messagesReported MessageReport[]   @relation("MessagesReported")
+  reportsDecided   MessageReport[]   @relation("ReportsDecided")
 
   banned     Boolean?  @default(false)
   banReason  String?
@@ -266,6 +268,8 @@ enum GroupType {
   MENTOR
   DIRECT
   CUSTOM
+  /// Notices of a college. Only `lib/college-notices` may read them.
+  COLLEGE
 }
 
 enum MemberRole {
@@ -335,11 +339,37 @@ model Message {
   replyTo   Message?          @relation("MessageReplies", fields: [replyToId], references: [id])
   replies   Message[]         @relation("MessageReplies")
   reactions MessageReaction[]
+  reports   MessageReport[]
   deletedAt DateTime?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
   @@index([groupId, createdAt])
+}
+
+enum ReportDecision {
+  DELETED
+  KEPT
+}
+
+/// Somebody found a message wrong. Never sent along with the message itself.
+model MessageReport {
+  id             String          @id @default(cuid())
+  messageId      String
+  message        Message         @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporterId     String
+  reporter       User            @relation("MessagesReported", fields: [reporterId], references: [id], onDelete: Cascade)
+  /// The college that decides. Empty for people without one.
+  organizationId String?
+  reason         String?         @db.Text
+  decision       ReportDecision?
+  decidedAt      DateTime?
+  decidedById    String?
+  decidedBy      User?           @relation("ReportsDecided", fields: [decidedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+
+  @@unique([messageId, reporterId])
+  @@index([organizationId, decidedAt])
 }
 
 model MessageReaction {
@@ -441,6 +471,7 @@ enum NotificationEvent {
   CUSTOM_MESSAGE
   CHAT_MENTION
   DIRECT_MESSAGE
+  COLLEGE_NOTICE
 }
 
 model Notification {
