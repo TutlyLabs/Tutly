@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Archive, Play } from "lucide-react";
 
@@ -59,7 +59,6 @@ export default function MarkingPage() {
 }
 
 function Loaded({ overview }: { overview: Overview }) {
-  const router = useRouter();
   const wanted = useSearchParams().get("tab");
   const [courseId, setCourseId] = useState(ALL);
   const { courses, toMark, marked, older } = overview;
@@ -72,7 +71,7 @@ function Loaded({ overview }: { overview: Overview }) {
   ];
   const tab: Tab = tabs.find(({ name }) => name === wanted)?.name ?? "toMark";
   const open = (name: Tab) =>
-    router.replace(`${HOME}?tab=${name}`, { scroll: false });
+    window.history.replaceState(null, "", `${HOME}?tab=${name}`);
   const chosen = courseId === ALL ? undefined : courseId;
 
   return (
