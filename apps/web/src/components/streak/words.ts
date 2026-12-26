@@ -13,8 +13,14 @@ export const daysText = (count: number) =>
   `${count} ${count === 1 ? "day" : "days"}`;
 
 /** Says what the number counts, because it can include an empty day. */
-export const streakLabel = ({ run }: Pick<Streak, "run">) =>
-  run > 0 ? `${run} active ${run === 1 ? "day" : "days"}` : "Your week";
+export function streakLabel({
+  run,
+  runWeeks,
+}: Pick<Streak, "run" | "runWeeks">): string {
+  if (run === 0) return "Your week";
+  const days = `${run} active ${run === 1 ? "day" : "days"}`;
+  return runWeeks > 1 ? `${days}, ${runWeeks} weeks without a gap` : days;
+}
 
 const weekdayOf = (day: string) => fullDate(startOfDay(day)).split(",")[0]!;
 
