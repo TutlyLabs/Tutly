@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { Book } from "./book";
 import { averageOf, lacksIn, shownColumns, shownText, withMarks } from "./book";
 
-const student = (username: string, score?: number | null) => ({
+const student = (
+  username: string,
+  score?: number | null,
+): Book["students"][number] => ({
   person: { id: username, name: username, username, image: null },
   marks: score === undefined ? {} : { mid: { score } },
   work: { average: null, waiting: 0 },
