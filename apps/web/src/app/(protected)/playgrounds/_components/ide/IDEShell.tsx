@@ -17,6 +17,7 @@ import PageLoader from "@/components/loader/PageLoader";
 import { lazy } from "@/lib/lazy";
 import ActivityBar from "./ActivityBar";
 import BottomPanel from "./BottomPanel";
+import { CatchUp } from "./CatchUp";
 import CommandPalette from "./CommandPalette";
 import EditorRoot from "./EditorRoot";
 import FileTree from "./FileTree";
@@ -200,6 +201,7 @@ export default function IDEShell({
     return (
       <EditableScopeContext.Provider value={scope}>
         <DraftSync />
+        <CatchUp />
         <PhoneStudio
           studio={studio}
           template={template}
@@ -220,6 +222,7 @@ export default function IDEShell({
           <div className="bg-background text-foreground flex h-full min-h-0 w-full flex-col overflow-hidden">
             {studio ? <DesktopBar studio={studio} /> : topBar}
             <DraftSync />
+            <CatchUp />
             <div className="flex min-h-0 flex-1">
               {studio ? (
                 <SideBar

@@ -89,11 +89,19 @@ export default function BottomPanel({
   useEffect(() => {
     if (state.bottomPanel.active === "tests" && !hasTestFiles) {
       setBottomActive("console");
+      // Choosing it opens it, and there is nothing in it yet.
+      if (isPlain) toggleBottom();
     }
     if (state.bottomPanel.active === "problems") {
       setBottomActive("console");
     }
-  }, [state.bottomPanel.active, hasTestFiles, setBottomActive]);
+  }, [
+    state.bottomPanel.active,
+    hasTestFiles,
+    isPlain,
+    setBottomActive,
+    toggleBottom,
+  ]);
 
   const onClear = () => {
     if (state.bottomPanel.active === "console" && isStatic) {
