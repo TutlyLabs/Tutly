@@ -50,16 +50,6 @@ function assertCanAssignRole(actorRole: string, requested: string) {
   }
 }
 
-/** Staff viewing Tutly as somebody else never choose that person's password. */
-function assertOwnSession(session: object | null) {
-  if (session && "impersonatedBy" in session && session.impersonatedBy) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Only the person themselves can choose this password",
-    });
-  }
-}
-
 const newPasswordSchema = z.string().min(8).max(128);
 
 // Safe user schema - only expose non-sensitive fields
@@ -488,8 +478,7 @@ export const usersRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      assertOwnSession(ctx.session.session);
-      const user = ctx.session.user;
+      const user = requireOwnSession(ctx);
       if (input.password !== input.confirmPassword) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -553,8 +542,7 @@ export const usersRouter = createTRPCRouter({
   setInitialPassword: protectedProcedure
     .input(z.object({ newPassword: newPasswordSchema }))
     .mutation(async ({ ctx, input }) => {
-      assertOwnSession(ctx.session.session);
-      const user = ctx.session.user;
+      const user = requireOwnSession(ctx);
       if (user.passwordState !== "temporary") {
         throw new TRPCError({
           code: "FORBIDDEN",
