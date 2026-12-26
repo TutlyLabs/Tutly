@@ -169,7 +169,7 @@ export default function OwnPage() {
     page.data !== undefined &&
     !("isPrivate" in page.data) &&
     page.data.work.length === 0;
-  const handIns = api.portfolio.handIns.useQuery(undefined, {
+  const handIns = api.portfolio.start.useQuery(undefined, {
     enabled: isStart,
   });
   const [view, setView] = useState<View>("OWN");

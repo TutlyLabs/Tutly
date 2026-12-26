@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download } from "lucide-react";
 
@@ -26,6 +27,7 @@ import { departmentHref, reportHref } from "./hrefs";
 import { MessageToMentors } from "./MessageToMentors";
 import { Overview } from "./Overview";
 import { ReportSkeleton } from "./ReportSkeleton";
+import type { Sort } from "./SortHead";
 import { StudentsTable } from "./StudentsTable";
 
 const NONE: string[] = [];
@@ -47,6 +49,7 @@ export function ReportsPage({
 }) {
   const router = useRouter();
   const utils = api.useUtils();
+  const [sort, setSort] = useState<Sort>();
   const open = (next: Chosen) =>
     router.replace(
       "department" in next
@@ -159,6 +162,7 @@ export function ReportsPage({
                   await utils.reports.file.fetch({
                     courseId: course.id,
                     section,
+                    sort: tab === "students" ? sort : undefined,
                   }),
                 ),
               )
@@ -177,7 +181,13 @@ export function ReportsPage({
       {tab === "overview" ? (
         <Overview key={key} courseId={course.id} section={section} />
       ) : (
-        <StudentsTable key={key} courseId={course.id} section={section} />
+        <StudentsTable
+          key={key}
+          courseId={course.id}
+          section={section}
+          sort={sort}
+          onSort={setSort}
+        />
       )}
     </div>
   );

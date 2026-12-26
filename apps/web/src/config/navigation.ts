@@ -154,12 +154,16 @@ const STAFF_NAV: GatedGroup[] = [
       link("League", "/tutor/leaderboard", Trophy, {
         all: [{ leaderboard: ["read"] }, { submission: ["list"] }],
       }),
+      // Mentors can list videos, but this page exists to re-render them.
+      link("Uploaded videos", "/tutor/video-runs", Film, {
+        all: [{ video: ["retry"] }],
+      }),
     ],
   },
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, SAVED, FILES, DOWNLOADS],
+    links: [COMMUNITY, PLAYGROUNDS, SAVED, FILES, DOWNLOADS],
   },
   {
     id: "people",
@@ -177,19 +181,6 @@ const STAFF_NAV: GatedGroup[] = [
     links: [
       link("Settings", "/college", Settings, {
         all: [{ college: ["update"] }],
-      }),
-    ],
-  },
-  {
-    // What most staff open rarely or never.
-    id: "other",
-    title: "Other",
-    folded: true,
-    links: [
-      PLAYGROUNDS,
-      // Mentors can list videos, but this page exists to re-render them.
-      link("Uploaded videos", "/tutor/video-runs", Film, {
-        all: [{ video: ["retry"] }],
       }),
     ],
   },
