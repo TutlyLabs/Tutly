@@ -6,6 +6,7 @@ import { attendanceRouter } from "./routers/attendance";
 import { bookmarksRouter } from "./routers/bookmarks";
 import { certificatesRouter } from "./routers/certificates";
 import { chatRouter } from "./routers/chat";
+import { collegeNoticesRouter } from "./routers/collegeNotices";
 import { classesRouter } from "./routers/classes";
 import { classPageRouter } from "./routers/classPage";
 import { codingPlatformsRouter } from "./routers/codingPlatforms";
@@ -61,6 +62,7 @@ export const appRouter = createTRPCRouter({
   superAdmin: superAdminRouter,
   aiQuery: aiQueryRouter,
   chat: chatRouter,
+  collegeNotices: collegeNoticesRouter,
   assignments: assignmentsRouter,
   attachments: attachmentsRouter,
   attendances: attendanceRouter,
