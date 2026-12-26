@@ -95,6 +95,8 @@ function Conversation({ models }: { models: AssistantModel[] }) {
         query,
         answer: result.response ?? "Here is what I found.",
         found: Array.isArray(data) ? data.length : null,
+        total: result.total ?? null,
+        isPartial: result.isPartial ?? false,
       });
     } catch {
       answered({ error: problemOf() });
@@ -133,6 +135,8 @@ const EMPTY: Omit<Exchange, "id" | "question"> = {
   answer: null,
   query: null,
   found: null,
+  total: null,
+  isPartial: false,
   error: null,
 };
 
@@ -185,7 +189,7 @@ function Questions({
 }
 
 function ExchangeView({
-  exchange: { question, answer, query, found, error },
+  exchange,
   onRetry,
   onAsk,
 }: {
@@ -193,8 +197,9 @@ function ExchangeView({
   onRetry: () => void;
   onAsk: (question: string) => void;
 }) {
+  const { question, answer, error } = exchange;
   const { user } = useAuthSession();
-  const source = user && lookedAt(query, found, user.id);
+  const source = user && lookedAt(exchange, user.id);
   return (
     <section aria-label={question} className="flex flex-col gap-3">
       <p className="bg-soft max-w-[85%] self-end rounded-[1rem_0.375rem_1rem_1rem] px-3.5 py-2.25 break-words whitespace-pre-wrap">

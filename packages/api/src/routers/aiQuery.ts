@@ -2,9 +2,11 @@ import { z } from "zod";
 
 import { createLogger } from "@tutly/logger";
 
+import type { QueryResults } from "../lib/aiQueryDsl";
 import {
   compileQuery,
   describeAllowlist,
+  describeLimits,
   geminiResponseSchema,
   MAX_TAKE,
   queryDslSchema,
@@ -290,9 +292,9 @@ USER QUESTION: "${userQuery}"`;
 
         const describedQuery = JSON.stringify(dsl, null, 2);
 
-        let queryResults: unknown;
+        let results: QueryResults;
         try {
-          queryResults = await runCompiledQuery(ctx.db, plan);
+          results = await runCompiledQuery(ctx.db, plan);
         } catch (error) {
           // Prisma error text names tables, columns and constraint values, so
           // it is logged but never returned to the client.
@@ -307,6 +309,7 @@ USER QUESTION: "${userQuery}"`;
           };
         }
 
+        const { rows: queryResults, total, cutLists } = results;
         const interpretationPrompt = `You are a helpful AI assistant for Tutly, a learning management system.
 
 Current user: ${currentUser.name} (${currentUser.username}) - Role: ${currentUser.role}
@@ -318,6 +321,7 @@ ${describedQuery}
 
 Query results:
 ${JSON.stringify(queryResults, null, 2)}
+${describeLimits(results)}
 
 ${previousContext ? `Previous context: ${previousContext}` : ""}
 
@@ -358,6 +362,9 @@ FORMATTING GUIDELINES:
           ok: true,
           query: describedQuery,
           data: queryResults,
+          /** Of all, when the list was cut. */
+          total,
+          isPartial: total !== null || cutLists.length > 0,
           response: assistantResponse,
           userQuery,
         };

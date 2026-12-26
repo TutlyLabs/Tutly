@@ -9,6 +9,8 @@ const make = (id: number, rest: Partial<Exchange> = {}): Exchange => ({
   answer: `Answer ${id}`,
   query: "{}",
   found: 1,
+  total: null,
+  isPartial: false,
   error: null,
   ...rest,
 });

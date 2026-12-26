@@ -6,6 +6,10 @@ export interface Exchange {
   /** How the data was found, for those who want to check it. */
   query: string | null;
   found: number | null;
+  /** Of all, when only the first of them were read. */
+  total: number | null;
+  /** Something in it was cut, so no number is said. */
+  isPartial: boolean;
   error: Problem | null;
 }
 

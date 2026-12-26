@@ -784,11 +784,90 @@ const RUNNERS: Record<
   },
 };
 
-export function runCompiledQuery(
+export interface QueryResults {
+  rows: unknown;
+  /** How many there are, when the list shows only the first of them. */
+  total: number | null;
+  /** Lists inside a row that go on after what is shown. */
+  cutLists: string[];
+}
+
+const hasTake = (value: unknown): value is { take: number } =>
+  typeof value === "object" &&
+  value !== null &&
+  "take" in value &&
+  typeof value.take === "number";
+
+/**
+ * Reads one row more than the limit everywhere. Only so it is known whether a
+ * list is complete, and a cut list is never taken for the number of all.
+ */
+export async function runCompiledQuery(
   db: Db,
-  compiled: CompiledQuery,
-): Promise<unknown> {
-  return RUNNERS[compiled.model][compiled.operation](db, compiled.args);
+  { model, operation, args }: CompiledQuery,
+): Promise<QueryResults> {
+  const run = RUNNERS[model];
+  const select = (args.select ?? {}) as Record<string, unknown>;
+  const limits = Object.entries(select).flatMap(([name, value]) =>
+    hasTake(value) ? [{ name, take: value.take, value }] : [],
+  );
+  const take = hasTake(args) ? args.take : null;
+  const found = await run[operation](db, {
+    ...args,
+    ...(take !== null && { take: take + 1 }),
+    ...(limits.length > 0 && {
+      select: {
+        ...select,
+        ...Object.fromEntries(
+          limits.map((limit) => [
+            limit.name,
+            { ...limit.value, take: limit.take + 1 },
+          ]),
+        ),
+      },
+    }),
+  });
+
+  const cutLists = new Set<string>();
+  const shorten = (row: unknown) => {
+    if (typeof row !== "object" || row === null) return row;
+    const short: Record<string, unknown> = { ...row };
+    for (const limit of limits) {
+      const list = short[limit.name];
+      if (!Array.isArray(list) || list.length <= limit.take) continue;
+      cutLists.add(limit.name);
+      short[limit.name] = list.slice(0, limit.take);
+    }
+    return short;
+  };
+  const isCut = take !== null && Array.isArray(found) && found.length > take;
+  const rows = Array.isArray(found)
+    ? found.slice(0, take ?? undefined).map(shorten)
+    : limits.length > 0
+      ? shorten(found)
+      : found;
+  const total = isCut ? await run.count(db, { where: args.where }) : null;
+  return {
+    rows,
+    total: typeof total === "number" ? total : null,
+    cutLists: [...cutLists],
+  };
+}
+
+/** For the model, in words it cannot miss. Empty when everything is there. */
+export function describeLimits({ rows, total, cutLists }: QueryResults) {
+  const shown = Array.isArray(rows) ? rows.length : 0;
+  return [
+    ...(total === null
+      ? []
+      : [
+          `THE LIST IS CUT. It shows ${shown} of ${total}. The number of all is ${total}, never ${shown}. Say that these are the first ${shown} of ${total}, unless the question asked for only so many.`,
+        ]),
+    ...cutLists.map(
+      (name) =>
+        `The list "${name}" inside some rows is cut and goes on after what is shown. Never give its length as a number of anything.`,
+    ),
+  ].join("\n");
 }
 
 // ─── Prompt / response-schema generation ──────────────────────────────────────

@@ -1,3 +1,4 @@
+import type { Exchange } from "./history";
 import { foundWords } from "./history";
 
 /** The part of a query that can be said in words. */
@@ -39,15 +40,33 @@ const ROLES: Record<string, string> = {
   ADMIN: "admins",
 };
 
+type Read = Pick<Exchange, "query" | "found" | "total" | "isPartial">;
+
 /**
  * "Looked at the assignments of HTML-CSS-JS, 3 results." Null as soon as one
  * condition cannot be said, because half a truth is worse than nothing.
  */
 export function lookedAt(
-  query: string | null,
-  found: number | null,
+  { query, ...read }: Read,
   myId: string,
 ): string | null {
+  const what = whatWords(query, myId);
+  const count = countWords(read);
+  if (what) return `Looked at ${[what, count].filter(Boolean).join(", ")}.`;
+  // That it is not everything has to be said in any case.
+  if (!read.isPartial) return null;
+  return count ? `Looked at ${count}.` : PARTS_ONLY;
+}
+
+const PARTS_ONLY = "Long lists in it were cut, so do not count them.";
+
+function countWords({ found, total, isPartial }: Omit<Read, "query">) {
+  if (found === null) return "";
+  if (total !== null) return `the first ${found} of ${total}`;
+  return isPartial ? "" : foundWords(found);
+}
+
+function whatWords(query: string | null, myId: string): string | null {
   const parsed = parse(query);
   let things = parsed && THINGS[parsed.model];
   if (!parsed || !things) return null;
@@ -95,8 +114,7 @@ export function lookedAt(
     return null;
   }
   const the = things.startsWith("your") ? "" : "the ";
-  const what = [`${the}${things}`, owner].filter(Boolean).join(" ");
-  return `Looked at ${what}${found === null ? "" : `, ${foundWords(found)}`}.`;
+  return [`${the}${things}`, owner].filter(Boolean).join(" ");
 }
 
 function parse(query: string | null): Query | null {

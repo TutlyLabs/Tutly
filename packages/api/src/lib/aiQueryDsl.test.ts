@@ -444,12 +444,12 @@ describe("execution", () => {
       take: 10,
     });
 
-    await expect(runCompiledQuery(fakeDb(calls, rows), compiled)).resolves.toEqual(
-      rows,
-    );
-    expect(calls).toEqual([
-      { model: "course", operation: "findMany", args: compiled.args },
-    ]);
+    await expect(
+      runCompiledQuery(fakeDb(calls, rows), compiled),
+    ).resolves.toEqual({ rows, total: null, cutLists: [] });
+    // One more than asked for tells whether the list goes on.
+    const args = { ...compiled.args, take: 11 };
+    expect(calls).toEqual([{ model: "course", operation: "findMany", args }]);
   });
 
   it("dispatches each model to its own delegate", async () => {

@@ -22,6 +22,8 @@ export function linkNames(answer: string, results: unknown) {
   return answer.replace(
     /\[([^\]]+)\]\((course|assignment|person):([^)\s]+)\)/g,
     (_, name: string, kind: keyof typeof PAGES, id: string) =>
-      known.has(id) ? `[${name}](${PAGES[kind]}${encodeURIComponent(id)})` : name,
+      known.has(id)
+        ? `[${name}](${PAGES[kind]}${encodeURIComponent(id)})`
+        : name,
   );
 }
