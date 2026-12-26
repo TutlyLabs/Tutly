@@ -48,6 +48,9 @@ model Organization {
   // Status
   status OrgStatus @default(PENDING)
 
+  // College feature switches; see @tutly/auth/modules
+  modules Json @default("{}")
+
   users   User[]
   domains OrganizationDomain[]
 
