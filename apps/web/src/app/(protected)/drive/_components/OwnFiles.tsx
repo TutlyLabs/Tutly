@@ -197,7 +197,7 @@ function useOwnUpload() {
 
 const Page = ({ children }: { children: React.ReactNode }) => (
   <div className="mx-auto max-w-[73.5rem]">
-    <PhoneTitle>Drive</PhoneTitle>
+    <PhoneTitle>Files</PhoneTitle>
     {children}
   </div>
 );

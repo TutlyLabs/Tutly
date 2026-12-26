@@ -19,7 +19,6 @@ import { Button } from "@tutly/ui/button";
 import { EmptyPage } from "@tutly/ui/empty-page";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Pagination } from "@tutly/ui/pagination";
-import { Panel } from "@tutly/ui/panel";
 import { Parts } from "@tutly/ui/parts";
 import { Rows } from "@tutly/ui/row";
 import { Skeleton } from "@tutly/ui/skeleton";
@@ -86,50 +85,41 @@ export function OwnNotes() {
     new Set(data.items.map(({ place }) => place?.course.id)).size > 1;
   return (
     <Page>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
-        <div>
-          <SearchBox
-            label="Search in your notes"
-            value={text}
-            onChange={setText}
-            className="mb-1.5 md:w-80"
-          />
-          {data.tags.length > 0 && (
-            <Tags
-              tags={data.tags}
-              chosen={tags}
-              onChange={setTags}
-              className="mt-3 mb-2 lg:hidden"
-            />
-          )}
-          {data.items.length === 0 && (
-            <p className="text-muted-foreground py-6">
-              {search
-                ? `Nothing about “${search}” in your notes.`
-                : "No note has all of these tags."}
-            </p>
-          )}
-          <Rows className={cn(isPlaceholderData && "opacity-60")}>
-            {data.items.map((note) => (
-              <NoteRow key={note.id} note={note} showsCourse={isMixed} />
-            ))}
-          </Rows>
-          {data.totalPages > 1 && (
-            <Pagination
-              className="mt-5"
-              page={data.page}
-              pageSize={PAGE_ROWS}
-              total={data.total}
-              onPageChange={(page) => setPaged({ filter, page })}
-            />
-          )}
-        </div>
+      <div className="max-w-[51.5rem]">
+        <SearchBox
+          label="Search in your notes"
+          value={text}
+          onChange={setText}
+          className="mb-1.5 md:w-80"
+        />
         {data.tags.length > 0 && (
-          <aside className="max-lg:hidden">
-            <Panel title="Tags">
-              <Tags tags={data.tags} chosen={tags} onChange={setTags} />
-            </Panel>
-          </aside>
+          <Tags
+            tags={data.tags}
+            chosen={tags}
+            onChange={setTags}
+            className="mt-3 mb-2"
+          />
+        )}
+        {data.items.length === 0 && (
+          <p className="text-muted-foreground py-6">
+            {search
+              ? `Nothing about “${search}” in your notes.`
+              : "No note has all of these tags."}
+          </p>
+        )}
+        <Rows className={cn(isPlaceholderData && "opacity-60")}>
+          {data.items.map((note) => (
+            <NoteRow key={note.id} note={note} showsCourse={isMixed} />
+          ))}
+        </Rows>
+        {data.totalPages > 1 && (
+          <Pagination
+            className="mt-5"
+            page={data.page}
+            pageSize={PAGE_ROWS}
+            total={data.total}
+            onPageChange={(page) => setPaged({ filter, page })}
+          />
         )}
       </div>
     </Page>

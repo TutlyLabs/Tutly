@@ -92,7 +92,7 @@ const NOTES = link("Notes", "/notes", NotebookPen, {
 const BOOKMARKS = link("Bookmarks", "/bookmarks", Bookmark, {
   all: [{ bookmark: ["list"] }],
 });
-const DRIVE = link("Drive", "/drive", HardDrive, { all: [{ file: ["list"] }] });
+const FILES = link("Files", "/drive", HardDrive, { all: [{ file: ["list"] }] });
 const DOWNLOADS: GatedLink = {
   ...link("Downloads", "/downloads", Download, { all: [{ file: ["list"] }] }),
   phoneOnly: true,
@@ -135,7 +135,7 @@ const LEARNER_NAV: GatedGroup[] = [
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, BOOKMARKS, DRIVE, DOWNLOADS],
+    links: [COMMUNITY, NOTES, BOOKMARKS, FILES, DOWNLOADS],
   },
 ];
 
@@ -176,7 +176,7 @@ const STAFF_NAV: GatedGroup[] = [
   {
     id: "together",
     title: "Together",
-    links: [COMMUNITY, NOTES, BOOKMARKS, PLAYGROUNDS, DRIVE, DOWNLOADS],
+    links: [COMMUNITY, NOTES, BOOKMARKS, PLAYGROUNDS, FILES, DOWNLOADS],
   },
   {
     id: "people",

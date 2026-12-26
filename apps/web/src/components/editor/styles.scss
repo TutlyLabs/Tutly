@@ -118,3 +118,31 @@
 .simple-editor-content:is(.is-plain, .is-compact) .tiptap.ProseMirror p {
   font-size: inherit;
 }
+
+/* Like code in a message, in both themes. */
+[data-look="new"] .simple-editor-content .tiptap.ProseMirror pre {
+  margin: 0.5em 0;
+  padding: 0.625rem 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background-color: #1a1a1a;
+  color: #e6e6e6;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.55;
+
+  code {
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+}
+
+/* The editor keeps an empty line after code to write on. Readers need none. */
+.simple-editor-content.is-plain
+  .tiptap.ProseMirror
+  > p:last-child:has(> br:only-child) {
+  display: none;
+}
