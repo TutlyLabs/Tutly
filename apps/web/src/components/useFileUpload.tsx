@@ -16,6 +16,8 @@ export type FileUploadOptions = {
     publicUrl: string | null;
   }) => Promise<void>;
   allowedExtensions?: string[];
+  /** The caller says itself that it failed. */
+  isQuiet?: boolean;
 };
 
 export const isPublicFileTypes: FileType[] = [FileType.AVATAR];
@@ -35,7 +37,7 @@ const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 export const useFileUpload = (options: FileUploadOptions) => {
-  const { fileType, onUpload, allowedExtensions } = options;
+  const { fileType, onUpload, allowedExtensions, isQuiet } = options;
   const [isUploading, setIsUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
@@ -119,7 +121,7 @@ export const useFileUpload = (options: FileUploadOptions) => {
       }
       return updatedFile;
     } catch (error) {
-      toast.failed("upload the file", error);
+      if (!isQuiet) toast.failed("upload the file", error);
       return null;
     } finally {
       setIsUploading(false);

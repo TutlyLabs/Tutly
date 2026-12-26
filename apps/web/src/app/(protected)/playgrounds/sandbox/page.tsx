@@ -6,10 +6,18 @@ import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { PageLayout } from "@/components/PageLayout";
+import { draftNameFrom } from "@/lib/drafts/place";
 import { api } from "@/trpc/react";
 import { SandboxWrapper } from "./_components/SandboxWrapper";
 import { SANDBOX_TEMPLATES } from "./_components/templetes";
 import PlaygroundPage from "../../assignments/_components/PlaygroundPage";
+
+const PRACTICE = {
+  submission: null,
+  assignment: null,
+  showActions: false,
+  canEditTemplate: false,
+};
 
 export default function SandboxPage() {
   const { user } = useAuthSession();
@@ -23,16 +31,21 @@ export default function SandboxPage() {
   const flagQ = api.featureFlags.isEnabled.useQuery({
     key: "sandbox_templates",
   });
+  // Practice belongs to nothing, so it opens without asking.
+  const isPractice = !assignmentId && !submissionId;
   const dataQ = api.sandbox.getSandboxPageData.useQuery(
     { assignmentId: assignmentId || null, submissionId: submissionId || null },
-    { enabled: Boolean(user) },
+    { enabled: Boolean(user) && !isPractice },
   );
 
-  if (!user || flagQ.isLoading || dataQ.isLoading) return <PageLoader />;
-  if (!flagQ.data) return <Navigate to="/playgrounds" />;
+  if (!user || (!isPractice && (flagQ.isLoading || dataQ.isLoading)))
+    return <PageLoader />;
+  if (!flagQ.data && !flagQ.isLoading) return <Navigate to="/playgrounds" />;
   if (dataQ.data && dataQ.data.allowed === false) return <Navigate to="/404" />;
 
-  const { submission, assignment, showActions, canEditTemplate } = dataQ.data!;
+  const { submission, assignment, showActions, canEditTemplate } = isPractice
+    ? PRACTICE
+    : dataQ.data!;
 
   const validTemplates = Object.keys(SANDBOX_TEMPLATES);
   if (!validTemplates.includes(template) && !assignmentId) {
@@ -57,6 +70,7 @@ export default function SandboxPage() {
             canEditTemplate={canEditTemplate}
             isEditingTemplate={editTemplate === "true"}
             assignment={assignment}
+            draftName={draftNameFrom(sp.get("draft"))}
             currentUser={user}
           />
         )}

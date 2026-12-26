@@ -20,10 +20,10 @@ import type {
 import PageLoader from "@/components/loader/PageLoader";
 import { draftOf, withDraft } from "@/lib/drafts/files";
 import { decideStart, DraftKeeper, stateAtStart } from "@/lib/drafts/keeper";
+import { takeAhead } from "@/lib/drafts/ahead";
+import { type DraftPlace, nameOf } from "@/lib/drafts/place";
 import { createDraftStore } from "@/lib/drafts/store";
-import { api, type RouterInputs } from "@/trpc/react";
-
-export type DraftPlace = RouterInputs["drafts"]["get"]["place"];
+import { api } from "@/trpc/react";
 
 interface Draft {
   state: DraftState;
@@ -41,11 +41,6 @@ const DraftContext = createContext<Draft | null>(null);
 export const useDraft = () => useContext(DraftContext);
 
 const OPEN_TIMEOUT_MS = 6_000;
-
-const nameOf = (place: DraftPlace) =>
-  "assignmentId" in place
-    ? `assignment:${place.assignmentId}`
-    : `free:${place.template}`;
 
 /** The same after a reload, different in every tab. */
 function tabId(): string {
@@ -97,7 +92,13 @@ export function DraftProvider({ place, ...props }: Props) {
   return <LoadDraft key={nameOf(place)} place={place} {...props} />;
 }
 
-type Opened = { isOn: false } | { isOn: true; start: DraftStart; tab: string };
+interface Start {
+  start: DraftStart;
+  tab: string;
+  /** Loaded before it was opened, so it is worth another look. */
+  mayBeOld: boolean;
+}
+type Opened = { isOn: false } | ({ isOn: true } & Start);
 
 function LoadDraft({ place, ...props }: Props & { place: DraftPlace }) {
   const utils = api.useUtils();
@@ -107,8 +108,13 @@ function LoadDraft({ place, ...props }: Props & { place: DraftPlace }) {
   useEffect(() => {
     let isCurrent = true;
     const tab = tabId();
-    void utils.client.drafts.get
-      .query({ place }, { signal: AbortSignal.timeout(OPEN_TIMEOUT_MS) })
+    const ahead = takeAhead(nameOf(place));
+    const load = () =>
+      utils.client.drafts.get.query(
+        { place },
+        { signal: AbortSignal.timeout(OPEN_TIMEOUT_MS) },
+      );
+    void (ahead?.catch(load) ?? load())
       .catch(() => "unreachable" as const)
       .then((answer) => {
         if (!isCurrent) return;
@@ -121,7 +127,8 @@ function LoadDraft({ place, ...props }: Props & { place: DraftPlace }) {
           tabId: tab,
         }).read();
         const server = answer === "unreachable" ? answer : answer.draft;
-        setOpened({ isOn: true, tab, start: decideStart(server, local) });
+        const start = decideStart(server, local);
+        setOpened({ isOn: true, tab, start, mayBeOld: ahead !== null });
       });
     return () => {
       isCurrent = false;
@@ -132,8 +139,8 @@ function LoadDraft({ place, ...props }: Props & { place: DraftPlace }) {
 
   if (!opened) return <PageLoader />;
   if (!opened.isOn) return props.children(props.starter);
-  const { start, tab } = opened;
-  return <KeepDraft {...props} place={place} start={start} tab={tab} />;
+  const { start, tab, mayBeOld } = opened;
+  return <KeepDraft {...props} {...{ place, start, tab, mayBeOld }} />;
 }
 
 function KeepDraft({
@@ -143,8 +150,9 @@ function KeepDraft({
   canWrite,
   start,
   tab,
+  mayBeOld,
   children,
-}: Props & { place: DraftPlace; start: DraftStart; tab: string }) {
+}: Props & { place: DraftPlace } & Start) {
   const utils = api.useUtils();
   const name = nameOf(place);
   const channelName = `tutly:drafts:${userId}:${name}`;
@@ -171,6 +179,7 @@ function KeepDraft({
       onState: setState,
       onReplace: (files) => setGiven(withDraft(starter, files, canWrite)),
       onSaved: () => {
+        void utils.drafts.list.invalidate();
         if (!("BroadcastChannel" in window)) return;
         const channel = new BroadcastChannel(channelName);
         channel.postMessage(tab);
@@ -192,6 +201,7 @@ function KeepDraft({
       if (!keeper.isSafe) event.preventDefault();
     };
     keeper.open();
+    if (mayBeOld) void keeper.refresh();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
     window.addEventListener("beforeunload", onLeave);
@@ -203,7 +213,7 @@ function KeepDraft({
       void keeper.flush();
       keeper.close();
     };
-  }, [keeper, channelName, tab]);
+  }, [keeper, channelName, tab, mayBeOld]);
 
   const draft = useMemo(
     () => ({

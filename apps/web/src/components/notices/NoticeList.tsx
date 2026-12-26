@@ -1,32 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-
+import { More } from "@/components/More";
 import { LoadError } from "@tutly/ui/empty-state";
 import { cn } from "@tutly/utils";
 
 import type { useNotices } from "./use-notices";
 import { NoticeRow } from "./NoticeRow";
 import { groupNotices } from "./words";
-
-/** Loads the next page when the end comes near. */
-function More({ onReach }: { onReach: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const reach = useRef(onReach);
-  useEffect(() => {
-    reach.current = onReach;
-  });
-  useEffect(() => {
-    if (!ref.current) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && reach.current(),
-      { rootMargin: "400px" },
-    );
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return <div ref={ref} className="h-px" />;
-}
 
 export function NoticeSkeleton({ rows }: { rows: number }) {
   return (
