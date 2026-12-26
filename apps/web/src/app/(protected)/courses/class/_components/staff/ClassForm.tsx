@@ -1,0 +1,628 @@
+"use client";
+
+import { useId, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Link2, Upload, Video } from "lucide-react";
+
+import { VideoUpload } from "@/components/VideoUpload";
+import { useRefresh } from "@/hooks/use-refresh";
+import { groupCourses } from "@/lib/batches";
+import {
+  canBeLive,
+  nextNumber,
+  readPasted,
+  toVideoPart,
+  whatIsMissing,
+} from "@/lib/class-draft";
+import { nextWeekTitle, toWeeks } from "@/lib/weeks";
+import { api, type RouterOutputs } from "@/trpc/react";
+import { Button } from "@tutly/ui/button";
+import { Input } from "@tutly/ui/input";
+import { Label } from "@tutly/ui/label";
+import { Facts, Panel } from "@tutly/ui/panel";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@tutly/ui/select";
+import { Switch } from "@tutly/ui/switch";
+import { Textarea } from "@tutly/ui/textarea";
+import { toast } from "@tutly/ui/toast";
+import { chaptersAsText, parseChapters } from "@tutly/utils/chapters";
+import { classTitle, folderTitle, numberInTitle } from "@tutly/utils/titles";
+import type { FoundLink } from "@tutly/utils/video-link";
+
+import { FoundVideo, UploadedVideo, useLookedUp } from "./FoundVideo";
+
+type CoursePage = RouterOutputs["staffCourses"]["page"];
+type ClassDetails = RouterOutputs["classes"]["getClassDetails"];
+
+const NEW_WEEK = "new";
+const NO_WEEK = "none";
+
+const two = (value: number) => String(value).padStart(2, "0");
+const dayOf = (date: Date) =>
+  `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+const timeOf = (date: Date | null) =>
+  date ? `${two(date.getHours())}:${two(date.getMinutes())}` : "";
+
+/** "5 chapters. One line has no time and is left out." */
+export function chapterWords(count: number, without: number) {
+  const found = `${count} ${count === 1 ? "chapter" : "chapters"}.`;
+  if (without === 0) return found;
+  return without === 1
+    ? `${found} One line has no time and is left out.`
+    : `${found} ${without} lines have no time and are left out.`;
+}
+
+const videoWords = (
+  link: FoundLink | null,
+  hasUpload: boolean,
+  isPrivate: boolean,
+) => {
+  if (hasUpload) return "Upload";
+  if (isPrivate) return "Not shared yet";
+  switch (link?.kind) {
+    case "YOUTUBE":
+      return "YouTube";
+    case "DRIVE":
+      return "Drive";
+    case "ZOOM_RECORDING":
+      return "Zoom";
+    case "OTHER":
+      return "Another page";
+    default:
+      return "Later is fine";
+  }
+};
+
+/** One page to add a class or to change it. */
+export function ClassForm({
+  course,
+  existing,
+}: {
+  course: CoursePage;
+  existing?: ClassDetails;
+}) {
+  const id = useId();
+  const router = useRouter();
+  const refresh = useRefresh();
+  const { id: courseId, classList } = course;
+  const weeks = useMemo(() => toWeeks(classList), [classList]);
+  const number = nextNumber(classList);
+  const newWeek = nextWeekTitle(weeks) ?? "";
+
+  const video = existing?.video;
+  const isExistingUpload = video?.videoType === "HLS";
+  const wasLive = existing?.classType === "LIVE";
+  const heldAt = (wasLive ? existing.startTime : null) ?? existing?.createdAt;
+
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [isTitleTyped, setIsTitleTyped] = useState(Boolean(existing));
+  const [date, setDate] = useState(() => dayOf(heldAt ?? new Date()));
+  const [week, setWeek] = useState(
+    existing
+      ? (existing.folderId ?? NO_WEEK)
+      : (weeks.find((item) => item.id !== NO_WEEK)?.id ?? NEW_WEEK),
+  );
+  const [weekTitle, setWeekTitle] = useState(newWeek);
+  const [text, setText] = useState(
+    () => existing?.meetingUrl ?? video?.videoLink ?? "",
+  );
+  const [later, setLater] = useState(
+    () => (existing?.meetingUrl && video?.videoLink) ?? "",
+  );
+  const [uploadedId, setUploadedId] = useState<string | null>(
+    isExistingUpload ? existing!.videoId : null,
+  );
+  const [uploads, setUploads] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [plansLive, setPlansLive] = useState(wasLive);
+  const [startsAt, setStartsAt] = useState(timeOf(existing?.startTime ?? null));
+  const [endsAt, setEndsAt] = useState(timeOf(existing?.endTime ?? null));
+  const [meetingId, setMeetingId] = useState(existing?.meetingId ?? "");
+  const [passcode, setPasscode] = useState(existing?.meetingPasscode ?? "");
+  const [chapterText, setChapterText] = useState(() =>
+    chaptersAsText(video?.chapters ?? []),
+  );
+  const [together, setTogether] = useState(true);
+
+  const link = readPasted(text).link;
+  const recording = readPasted(later).link;
+  const isMeeting = link?.kind === "MEETING";
+  const isLive = isMeeting || (plansLive && canBeLive(link));
+  const { data: found } = useLookedUp(link);
+  const { chapters, without } = parseChapters(chapterText);
+  const draft = {
+    ...{ link, recording, uploadedId, isLive, date, startsAt, endsAt },
+    ...{ meetingId, passcode, chapters },
+  };
+  const missing = isUploading
+    ? "Wait until the video is uploaded"
+    : text.trim() && !link
+      ? "This is not a link"
+      : whatIsMissing(draft);
+
+  // Only YouTube has names that say something. Files in Drive rarely do.
+  const suggestion =
+    link?.kind === "YOUTUBE" && !isTitleTyped ? (found?.title ?? null) : null;
+  const shownTitle = suggestion ?? title;
+  const finalTitle = shownTitle.trim() || `Class ${number}`;
+
+  const paste = (next: string) => {
+    setText(next);
+    const pasted = readPasted(next);
+    if (pasted.link?.kind === "YOUTUBE") setPlansLive(pasted.link.isLive);
+    if (pasted.meetingId) setMeetingId(pasted.meetingId);
+    if (pasted.passcode) setPasscode(pasted.passcode);
+  };
+  const remove = () => {
+    setText("");
+    setMeetingId("");
+    setPasscode("");
+    setPlansLive(false);
+  };
+
+  const { data: courses } = api.staffCourses.list.useQuery(undefined, {
+    enabled: !existing,
+  });
+  const others = existing
+    ? []
+    : (
+        groupCourses(courses ?? []).find((group) =>
+          group.courses.some((item) => item.id === courseId),
+        )?.courses ?? []
+      ).filter((item) => item.id !== courseId);
+
+  const utils = api.useUtils();
+  const create = api.classes.createClass.useMutation();
+  const update = api.classes.updateClass.useMutation();
+  const isSaving = create.isPending || update.isPending;
+
+  /** The same week in another batch, or a new one with that name. */
+  const weekIn = async (target: string) => {
+    if (week === NO_WEEK) return {};
+    const name =
+      week === NEW_WEEK
+        ? weekTitle.trim()
+        : (weeks.find((item) => item.id === week)?.title ?? "");
+    if (target === courseId && week !== NEW_WEEK) return { folderId: week };
+    const folders = await utils.courses.foldersByCourseId.fetch({ id: target });
+    const same = folders.find((item) => folderTitle(item.title) === name);
+    if (same) return { folderId: same.id };
+    return name ? { folderName: name } : {};
+  };
+
+  const save = async () => {
+    const shared = {
+      classTitle: finalTitle,
+      // Noon, so that the day is the same on every clock nearby.
+      createdAt: new Date(`${date}T12:00`).toISOString(),
+      ...toVideoPart(draft),
+    };
+    try {
+      if (existing) {
+        await update.mutateAsync({
+          ...shared,
+          // An unchanged day keeps its time, and with it the order.
+          createdAt:
+            dayOf(existing.createdAt) === date
+              ? existing.createdAt.toISOString()
+              : shared.createdAt,
+          classId: existing.id,
+          courseId,
+          ...(await weekIn(courseId)),
+        });
+        toast.saved("class");
+        refresh();
+        router.push(`/courses/class?id=${courseId}&classId=${existing.id}`);
+        return;
+      }
+      const first = await create.mutateAsync({
+        ...shared,
+        courseId,
+        ...(await weekIn(courseId)),
+      });
+      const missed: string[] = [];
+      for (const { id: target, label } of together ? others : []) {
+        try {
+          await create.mutateAsync({
+            ...shared,
+            courseId: target,
+            ...(await weekIn(target)),
+          });
+        } catch {
+          missed.push(label);
+        }
+      }
+      if (missed.length > 0) {
+        toast.failed(`add it to ${missed.join(", ")}`);
+      } else {
+        toast.done(`${classTitle(finalTitle)} added`);
+      }
+      refresh();
+      router.push(`/courses/class?id=${courseId}&classId=${first.id}`);
+    } catch (error) {
+      toast.failed(existing ? "save the class" : "add the class", error);
+    }
+  };
+
+  const weekName =
+    week === NEW_WEEK
+      ? weekTitle
+      : (weeks.find((item) => item.id === week)?.title ?? "None");
+  // A live class gets its chapters once there is something to watch.
+  const watched = isLive && link?.kind !== "YOUTUBE" ? recording : link;
+  const canHaveChapters =
+    (uploadedId !== null ||
+      watched?.kind === "YOUTUBE" ||
+      watched?.kind === "DRIVE") &&
+    (!isLive || existing !== undefined);
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (missing) toast.check(missing);
+        else void save();
+      }}
+      className="mx-auto grid max-w-[73.5rem] grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]"
+    >
+      <div className="grid content-start gap-6">
+        <div>
+          <Label htmlFor={`${id}-title`}>Name</Label>
+          <Input
+            id={`${id}-title`}
+            value={shownTitle}
+            maxLength={200}
+            autoComplete="off"
+            placeholder="What is it about?"
+            onChange={(event) => {
+              setIsTitleTyped(true);
+              setTitle(event.currentTarget.value);
+            }}
+            className="mt-2"
+          />
+          <Hint>
+            {suggestion
+              ? "Taken from YouTube."
+              : !shownTitle.trim() && `Without a name it is “Class ${number}”.`}
+          </Hint>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor={`${id}-date`}>Date</Label>
+            <Input
+              id={`${id}-date`}
+              type="date"
+              required
+              value={date}
+              onChange={(event) => setDate(event.currentTarget.value)}
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <Label htmlFor={`${id}-week`}>Week</Label>
+            <Select value={week} onValueChange={setWeek}>
+              <SelectTrigger id={`${id}-week`} className="mt-2 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NEW_WEEK}>
+                  {newWeek ? `${newWeek}, new` : "A new week"}
+                </SelectItem>
+                {weeks
+                  .filter((item) => item.id !== NO_WEEK)
+                  .map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.title}
+                    </SelectItem>
+                  ))}
+                <SelectItem value={NO_WEEK}>No week</SelectItem>
+              </SelectContent>
+            </Select>
+            {week === NEW_WEEK && (
+              <Input
+                aria-label="Name of the new week"
+                value={weekTitle}
+                maxLength={100}
+                onChange={(event) => setWeekTitle(event.currentTarget.value)}
+                className="mt-2"
+              />
+            )}
+          </div>
+        </div>
+
+        <div>
+          <Label htmlFor={`${id}-link`}>Video or live class</Label>
+          {uploadedId && !uploads && !isLive ? (
+            <UploadedVideo
+              onReplace={() => {
+                setUploadedId(null);
+                setText("");
+              }}
+            />
+          ) : uploads && !isLive ? (
+            <div className="mt-2">
+              <VideoUpload
+                videoId={uploadedId}
+                onUploaded={setUploadedId}
+                onCleared={() => {
+                  setUploadedId(null);
+                  setUploads(false);
+                }}
+                onActiveChange={setIsUploading}
+              />
+              {!isUploading && !uploadedId && (
+                <Hint>
+                  <button
+                    type="button"
+                    onClick={() => setUploads(false)}
+                    className="hover:text-foreground cursor-pointer underline underline-offset-3"
+                  >
+                    Paste a link instead
+                  </button>
+                </Hint>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="relative mt-2">
+                <Input
+                  id={`${id}-link`}
+                  value={text}
+                  autoComplete="off"
+                  inputMode="url"
+                  placeholder="Paste a link: YouTube, Drive, Zoom or Meet"
+                  onChange={(event) => paste(event.currentTarget.value)}
+                  className="pr-10"
+                />
+                {!text && (
+                  <Link2
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2"
+                    aria-hidden
+                  />
+                )}
+              </div>
+              {text.trim() && !link && <Hint>This is not a link.</Hint>}
+              {link && (
+                <FoundVideo link={link} isLive={isLive} onRemove={remove}>
+                  {link.kind === "YOUTUBE" && (
+                    <Toggle
+                      label="It is a live stream"
+                      checked={plansLive}
+                      onChange={setPlansLive}
+                      className="mt-2"
+                    />
+                  )}
+                </FoundVideo>
+              )}
+              {!text && !plansLive && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setUploads(true)}
+                  >
+                    <Upload aria-hidden />
+                    Upload a video
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setPlansLive(true)}
+                  >
+                    <Video aria-hidden />
+                    Plan a live class
+                  </Button>
+                </div>
+              )}
+              {!text && plansLive && (
+                <Hint>
+                  The link can come later.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setPlansLive(false)}
+                    className="hover:text-foreground cursor-pointer underline underline-offset-3"
+                  >
+                    It is not live
+                  </button>
+                </Hint>
+              )}
+            </>
+          )}
+        </div>
+
+        {isLive && (
+          <div className="grid grid-cols-2 gap-4">
+            <Field
+              label="Starts"
+              type="time"
+              value={startsAt}
+              onChange={setStartsAt}
+            />
+            <Field
+              label="Ends"
+              type="time"
+              value={endsAt}
+              onChange={setEndsAt}
+            />
+            {link?.kind === "MEETING" && link.provider === "ZOOM" && (
+              <>
+                <Field
+                  label="Meeting ID"
+                  value={meetingId}
+                  onChange={setMeetingId}
+                />
+                <Field
+                  label="Passcode"
+                  value={passcode}
+                  onChange={setPasscode}
+                />
+              </>
+            )}
+          </div>
+        )}
+        {!isLive && link?.kind === "ZOOM_RECORDING" && (
+          <Field label="Passcode" value={passcode} onChange={setPasscode} />
+        )}
+
+        {existing && isLive && link?.kind !== "YOUTUBE" && (
+          <div>
+            <Label htmlFor={`${id}-later`}>Recording</Label>
+            {uploadedId ? (
+              <UploadedVideo onReplace={() => setUploadedId(null)} />
+            ) : (
+              <>
+                <Input
+                  id={`${id}-later`}
+                  value={later}
+                  autoComplete="off"
+                  inputMode="url"
+                  placeholder="Paste the link after the class"
+                  onChange={(event) => setLater(event.currentTarget.value)}
+                  className="mt-2"
+                />
+                {recording && (
+                  <FoundVideo
+                    link={recording}
+                    isLive={false}
+                    onRemove={() => setLater("")}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {canHaveChapters && (
+          <div>
+            <Label htmlFor={`${id}-chapters`}>Chapters</Label>
+            <Textarea
+              id={`${id}-chapters`}
+              value={chapterText}
+              rows={5}
+              placeholder={"0:00 Introduction\n6:40 The first example"}
+              onChange={(event) => setChapterText(event.currentTarget.value)}
+              className="mt-2 max-h-80 min-h-32 leading-relaxed"
+            />
+            <Hint>
+              {chapterText.trim()
+                ? chapterWords(chapters.length, without)
+                : "One per line, the time first. You can paste the whole description of a video."}
+            </Hint>
+          </div>
+        )}
+      </div>
+
+      <aside className="max-lg:mt-7">
+        <Panel
+          title={existing ? classTitle(existing.title) : `Class ${number}`}
+          className="lg:sticky lg:top-0"
+        >
+          <Facts
+            items={[
+              { name: "Course", value: course.title },
+              { name: "Week", value: weekName.replace(/^Week /, "") || "None" },
+              isLive
+                ? {
+                    name: "Live",
+                    value: startsAt ? `From ${startsAt}` : "Set the time",
+                  }
+                : {
+                    name: "Video",
+                    value: videoWords(
+                      link,
+                      uploadedId !== null,
+                      found?.access === "PRIVATE",
+                    ),
+                  },
+            ]}
+          />
+          {others.length > 0 && (
+            <Toggle
+              label={`Also for ${others.map(({ label }) => label).join(", ")}`}
+              checked={together}
+              onChange={setTogether}
+              className="mt-1"
+            />
+          )}
+          <Button type="submit" disabled={isSaving} className="mt-3 w-full">
+            {existing
+              ? "Save"
+              : numberInTitle(finalTitle) !== null
+                ? `Add ${classTitle(finalTitle).toLowerCase()}`
+                : `Add class ${number}`}
+          </Button>
+          {!existing && (
+            <p className="text-muted-foreground text-small mt-3 text-center">
+              Students see it at once, and the course chat says so.
+            </p>
+          )}
+        </Panel>
+      </aside>
+    </form>
+  );
+}
+
+const Hint = ({ children }: { children: React.ReactNode }) =>
+  children ? (
+    <p className="text-muted-foreground text-small mt-1.5">{children}</p>
+  ) : null;
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: "text" | "time";
+}) {
+  const id = useId();
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type={type}
+        value={value}
+        autoComplete="off"
+        onChange={(event) => onChange(event.currentTarget.value)}
+        className="mt-2"
+      />
+    </div>
+  );
+}
+
+function Toggle({
+  label,
+  checked,
+  onChange,
+  className = "",
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div
+      className={`flex min-h-11 items-center justify-between gap-3 ${className}`}
+    >
+      <label
+        htmlFor={id}
+        className="flex-1 cursor-pointer py-2 text-[0.90625rem] font-semibold"
+      >
+        {label}
+      </label>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
