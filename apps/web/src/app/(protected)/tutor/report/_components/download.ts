@@ -1,6 +1,7 @@
 import { toCsv } from "@/lib/csv";
 import { loadWithRetry } from "@/lib/load-with-retry";
 import type { RouterOutputs } from "@/trpc/react";
+import { dayKeyOf } from "@tutly/utils/engagement";
 
 export type ReportStudent = RouterOutputs["reports"]["file"][number];
 
@@ -17,12 +18,7 @@ const HEAD = [
   "Last here",
 ];
 
-const two = (number: number) => String(number).padStart(2, "0");
-/** A file is read on another day, so it never says "yesterday". */
-export const sheetDate = (date: Date) =>
-  [date.getFullYear(), two(date.getMonth() + 1), two(date.getDate())].join("-");
-
-const rowOf = (student: ReportStudent) => [
+export const rowOf = (student: ReportStudent) => [
   student.person.name,
   student.person.username,
   student.mentor?.name ?? null,
@@ -32,11 +28,12 @@ const rowOf = (student: ReportStudent) => [
   student.work,
   student.average,
   student.points,
-  student.lastHere && sheetDate(student.lastHere),
+  // A file is read on another day, so it never says "yesterday".
+  student.lastHere && dayKeyOf(student.lastHere),
 ];
 
 const fileName = (title: string, ending: string) =>
-  `${title.replace(/[^\p{L}\p{N}]+/gu, "-")}-${sheetDate(new Date())}.${ending}`;
+  `${title.replace(/[^\p{L}\p{N}]+/gu, "-")}-${dayKeyOf(new Date())}.${ending}`;
 
 export function saveCsv(title: string, students: ReportStudent[]) {
   // The mark at the start tells a sheet that names are in UTF-8.
@@ -57,7 +54,7 @@ export async function savePdf(title: string, students: ReportStudent[]) {
   );
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   doc.setFontSize(13);
-  doc.text(`${title}, ${sheetDate(new Date())}`, 10, 12);
+  doc.text(`${title}, ${dayKeyOf(new Date())}`, 10, 12);
   autoTable(doc, {
     head: [HEAD],
     body: students.map((student) => rowOf(student).map((cell) => cell ?? "")),
