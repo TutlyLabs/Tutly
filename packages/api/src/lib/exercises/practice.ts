@@ -24,7 +24,7 @@ async function coursesOf(db: Db, viewer: Viewer) {
   });
 }
 
-interface PracticeRow {
+export interface PracticeRow {
   id: string;
   title: string;
   courseId: string;
@@ -47,7 +47,7 @@ const exercisesIn = (db: Db, courseIds: string[]) =>
       and c.exercise->'isPractice' = 'true'::jsonb
     order by a."createdAt", a.id`;
 
-interface OwnRow {
+export interface OwnRow {
   id: string;
   /** The hand-in that counts. */
   passed: number | null;
