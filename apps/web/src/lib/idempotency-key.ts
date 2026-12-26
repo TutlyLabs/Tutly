@@ -1,5 +1,5 @@
 // crypto.randomUUID needs a secure context; getRandomValues does not.
-const randomKey = () =>
+export const randomKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");

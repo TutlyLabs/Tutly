@@ -215,6 +215,16 @@ describe("running chosen work", () => {
     expect(await code()).toBe("newer");
   });
 
+  it("shows a student their own hand-in before it is chosen", async () => {
+    const [student, other] = await Promise.all([newStudent(), newStudent()]);
+    const { work } = await sandboxWork(student);
+    const look = (api: Api) =>
+      api.portfolio.handInProject({ submissionId: work.id });
+    expect((await look(student.api)).files).toEqual({ "/App.js": "my app" });
+    await expectError(look(other.api), "NOT_FOUND");
+    await expectError(look(mentor), "NOT_FOUND");
+  });
+
   it("follows who may see the profile and its projects", async () => {
     const student = await newStudent();
     const { id } = await student.api.portfolio.add({
@@ -264,7 +274,112 @@ describe("running chosen work", () => {
   });
 });
 
+describe("reporting work", () => {
+  it("tells the staff of the college once a day", async () => {
+    const student = await newStudent();
+    const { id } = await student.api.portfolio.add({
+      source: { project: PROJECT },
+      title: "Sign in",
+    });
+    const handle = await openToAnyone(student);
+    expect(await pageWork(visitor, handle)).toMatchObject([
+      { kind: "RUN", isPage: true },
+    ]);
+    const heard = (userId: string) =>
+      db.notification.findMany({
+        where: { intendedForId: userId, message: { contains: "Sign in" } },
+        select: { message: true, customLink: true },
+      });
+    const report = (address: string) =>
+      visitor.portfolio.report({ address, id });
+    await report(handle);
+    await report(handle);
+    expect(await heard(room.instructor.id)).toEqual([
+      {
+        message: `Work was reported: Please look at "Sign in" by ${student.user.name}`,
+        customLink: `/u/${handle}`,
+      },
+    ]);
+    expect(await heard(room.mentor.id)).toEqual([]);
+    expect(await heard(student.user.id)).toEqual([]);
+
+    await student.api.profile.setHiddenSections({ sections: ["projects"] });
+    await expectError(report(handle), "NOT_FOUND");
+    await expectError(report("nobody-here"), "NOT_FOUND");
+  });
+});
+
+describe("taking work down", () => {
+  it("is for staff of the college, with a reason the student reads", async () => {
+    const student = await newStudent();
+    const { id } = await student.api.portfolio.add({
+      source: { project: PROJECT },
+    });
+    const address = student.user.username;
+    const reason = "It asks for a password.";
+    const take = (api: Api, why: string | null = reason, at = address) =>
+      api.portfolio.setTakenDown({ address: at, id, reason: why });
+    const elsewhere = await createClassroom();
+    const [instructor, stranger] = await Promise.all([
+      as(room.instructor),
+      as(elsewhere.instructor),
+    ]);
+    for (const api of [student.api, classmate, mentor, stranger])
+      await expectError(take(api), "NOT_FOUND");
+    await expectDenied(take(visitor));
+    await expectError(take(instructor, " "), "BAD_REQUEST");
+
+    const handle = await openToAnyone(student);
+    await take(instructor);
+    for (const api of [visitor, classmate]) {
+      expect(await pageWork(api, handle)).toEqual([]);
+      await expectError(
+        api.portfolio.run({ address: handle, id }),
+        "NOT_FOUND",
+      );
+    }
+    for (const api of [student.api, instructor])
+      expect(await pageWork(api, handle)).toMatchObject([
+        { id, takenDown: { at: expect.any(Date), reason } },
+      ]);
+    await student.api.portfolio.edit({ id, title: "Another title" });
+    expect(await pageWork(visitor, handle)).toEqual([]);
+
+    await take(instructor, null, handle);
+    expect(await pageWork(visitor, handle)).toMatchObject([
+      { id, takenDown: null },
+    ]);
+  });
+});
+
 describe("work that is not code", () => {
+  it("can be a text", async () => {
+    const student = await newStudent();
+    const { portfolio } = student.api;
+    const { id } = await portfolio.add({
+      source: { text: "  Two stops before the sea.  " },
+      title: "The last bus",
+    });
+    expect(await pageWork(classmate, student.user.username)).toMatchObject([
+      { kind: "TEXT", text: "Two stops before the sea.", link: null },
+    ]);
+    await portfolio.edit({ id, text: "One stop before the sea." });
+    expect(await portfolio.work()).toMatchObject([
+      { text: "One stop before the sea." },
+    ]);
+    await expectError(
+      portfolio.update({ id, project: PROJECT }),
+      "BAD_REQUEST",
+    );
+    const other = await portfolio.add({ source: { project: PROJECT } });
+    await expectError(
+      portfolio.edit({ id: other.id, text: "Not a text" }),
+      "BAD_REQUEST",
+    );
+    await portfolio.remove({ id });
+    expect(await portfolio.work()).toHaveLength(1);
+  });
+
   const upload = (student: Student, internalName: string, data = {}) =>
     db.file.create({
       data: {

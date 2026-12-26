@@ -56,7 +56,9 @@ const SITES: Record<
 export function CodingProfiles({
   address,
   profile,
+  action,
 }: {
+  action?: React.ReactNode;
   address: string;
   profile: Pick<NonNullable<Page["profile"]>, "professionalProfiles"> | null;
 }) {
@@ -77,7 +79,7 @@ export function CodingProfiles({
     return nameOn(textOf(handles, site));
   };
   return (
-    <Section title="Coding profiles">
+    <Section title="Coding profiles" aside={action}>
       <Rows>
         {sites.map((site) => {
           const { name, icon, page: pageOf } = SITES[site]!;

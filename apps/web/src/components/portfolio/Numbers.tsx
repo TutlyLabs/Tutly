@@ -12,7 +12,11 @@ export function Numbers({ page }: { page: Page }) {
           ? "certificate anyone can check"
           : "certificates anyone can check",
     },
-    { value: proof?.activeDays, text: "active days in a year" },
+    {
+      // The same number as below the calendar, never counted twice.
+      value: proof?.year?.isStrong && proof.year.activeDays,
+      text: "active days in a year",
+    },
   ].filter(({ value }) => value);
   if (numbers.length === 0) return null;
   return (

@@ -6,6 +6,8 @@ import type { Db } from "@tutly/db";
 import { resolveUsername } from "@tutly/auth/usernames";
 import { Prisma } from "@tutly/db/client";
 
+import { NOTICE_KIND_NAMES, NOTICE_KINDS } from "../lib/notifications/kinds";
+import { getQuietHours } from "../lib/notifications/quiet-hours";
 import { wantsEvent, wantsOnPhone } from "../lib/notifications/recipients";
 import {
   getSendingSettings,
@@ -47,15 +49,26 @@ export const notificationSettingsRouter = createTRPCRouter({
       getSendingSettings(ctx.db),
       ctx.db.user.findUniqueOrThrow({
         where: { id: ctx.session.user.id },
-        select: { notificationsOff: true, phoneOff: true },
+        select: { notificationsOff: true, phoneOff: true, quietHoursOff: true },
       }),
     ]);
+    const { start, end } = getQuietHours();
+    const quiet = { start, end, isOn: !user.quietHoursOff };
     const phones = Object.values(getReachablePhones()).includes(true);
     if (!enabled || !isInAudience(audience, ctx.session.user.id)) {
-      return { phones, events: [] };
+      return { phones, quiet, kinds: [], events: [] };
     }
     return {
       phones,
+      /** Minutes after midnight in India. */
+      quiet,
+      /** What reaches the phone. Behind the bell stands everything. */
+      kinds: NOTICE_KIND_NAMES.flatMap((kind) => {
+        const own = NOTICE_KINDS[kind].filter((event) => events[event]);
+        return own.length > 0
+          ? [{ kind, isOn: own.some((event) => wantsOnPhone(user, event)) }]
+          : [];
+      }),
       events: SENDABLE_EVENTS.filter((event) => events[event]).map((event) => ({
         event,
         inApp: wantsEvent(user, event),
@@ -87,6 +100,39 @@ export const notificationSettingsRouter = createTRPCRouter({
             : Prisma.sql`array_append(${without}, ${event}::"NotificationEvent")`
         } where id = ${ctx.session.user.id}`;
       return { event, channel, enabled };
+    }),
+
+  /** One switch for everything of a kind, for the phone. */
+  setKind: protectedProcedure
+    .input(z.object({ kind: z.enum(NOTICE_KIND_NAMES), isOn: z.boolean() }))
+    .mutation(async ({ ctx, input: { kind, isOn } }) => {
+      const events = Prisma.sql`${[...NOTICE_KINDS[kind]]}::text[]::"NotificationEvent"[]`;
+      const without = (column: Prisma.Sql) =>
+        Prisma.sql`array(select unnest(${column}) except select unnest(${events}))`;
+      const phoneOff = Prisma.sql`"phoneOff"`;
+      const off = Prisma.sql`"notificationsOff"`;
+      // Older apps can hide a kind completely. Turning it on shows it again.
+      await ctx.db.$executeRaw`
+        update "User" set
+          "phoneOff" = ${
+            isOn
+              ? without(phoneOff)
+              : Prisma.sql`${without(phoneOff)} || ${events}`
+          },
+          "notificationsOff" = ${isOn ? without(off) : off}
+        where id = ${ctx.session.user.id}`;
+      return { kind, isOn };
+    }),
+
+  setQuiet: protectedProcedure
+    .input(z.object({ isOn: z.boolean() }))
+    .mutation(async ({ ctx, input: { isOn } }) => {
+      await ctx.db.user.update({
+        where: { id: ctx.session.user.id },
+        data: { quietHoursOff: !isOn },
+        select: { id: true },
+      });
+      return { isOn };
     }),
 
   getSending: superAdminProcedure.query(({ ctx }) => describeSending(ctx.db)),

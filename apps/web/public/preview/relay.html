@@ -22,8 +22,12 @@
       const MAX_STORED = 1024 * 1024;
       const frame = document.createElement("iframe");
       frame.title = "Preview";
-      frame.sandbox =
-        "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock allow-presentation";
+      frame.sandbox = "allow-scripts allow-forms allow-pointer-lock";
+      // Work on a profile runs for strangers: no windows, dialogs or downloads.
+      if (!new URLSearchParams(location.search).has("closed")) {
+        frame.sandbox += " allow-modals allow-popups allow-downloads";
+        frame.sandbox += " allow-presentation";
+      }
       frame.allow = "clipboard-write *; fullscreen *";
       // See standins.js: a reload replaces the inner frame, but not this one.
       frame.name = window.name;

@@ -10,9 +10,7 @@ import {
   ClipboardList,
   CodeXml,
   Download,
-  FileText,
   Film,
-  Gauge,
   Globe,
   HardDrive,
   House,
@@ -132,10 +130,6 @@ const LEARNER_NAV: GatedGroup[] = [
         none: STAFF,
       }),
       CODING_PROFILES,
-      link("Statistics", "/statistics", ChartColumn, {
-        all: [{ statistics: ["read"] }],
-        none: STAFF,
-      }),
     ],
   },
   {
@@ -167,6 +161,9 @@ const STAFF_NAV: GatedGroup[] = [
       link("Attendance", "/tutor/attendance", CalendarCheck, {
         all: [{ attendance: ["list"] }],
       }),
+      link("Reports", "/tutor/report", ChartColumn, {
+        all: [{ report: ["read"] }],
+      }),
       link("Leaderboard", "/tutor/leaderboard", Trophy, {
         all: [{ leaderboard: ["read"] }, { submission: ["list"] }],
       }),
@@ -180,22 +177,6 @@ const STAFF_NAV: GatedGroup[] = [
     id: "together",
     title: "Together",
     links: [COMMUNITY, NOTES, BOOKMARKS, PLAYGROUNDS, DRIVE, DOWNLOADS],
-  },
-  {
-    id: "reports",
-    title: "Reports",
-    folded: true,
-    links: [
-      link("Glimpse", "/tutor/glimpse", Gauge, {
-        all: [{ glimpse: ["read"] }],
-      }),
-      link("Statistics", "/tutor/statistics", ChartColumn, {
-        all: [{ statistics: ["read"] }, { submission: ["list"] }],
-      }),
-      link("Course report", "/tutor/report", FileText, {
-        all: [{ report: ["read"] }],
-      }),
-    ],
   },
   {
     id: "people",

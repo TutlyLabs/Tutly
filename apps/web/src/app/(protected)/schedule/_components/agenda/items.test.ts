@@ -5,7 +5,6 @@ import {
   addMonths,
   canJoin,
   daysOfMonth,
-  daysWords,
   factsOf,
   monthTitle,
   onDays,
@@ -77,13 +76,6 @@ describe("the words of a row", () => {
     expect(timeWords(cls({ end: null }))).toEqual(["6:00 pm", ""]);
     expect(timeWords(cls({ recorded: true }))).toBeNull();
     expect(timeWords(holiday("2026-12-25"))).toEqual(["All day", ""]);
-    expect(daysWords(holiday("2026-12-25"))).toBe("25 December");
-    expect(daysWords(holiday("2026-12-25", "2027-01-01"))).toBe(
-      "25 December to 1 January",
-    );
-    expect(daysWords(holiday("2027-01-01", "2027-01-02"))).toBe(
-      "1 to 2 January",
-    );
     expect(factsOf(holiday("2026-12-25", "2027-01-01"), true)).toEqual([
       "No classes",
       "Until 1 January",

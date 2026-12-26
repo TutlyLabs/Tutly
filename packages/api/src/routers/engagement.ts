@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { PointEventKind } from "@tutly/db/browser";
 import {
+  BADGE_IDS,
+  levelOf,
   PACES,
   STUDY_BASES,
   WAYS_TO_EARN,
@@ -9,6 +11,7 @@ import {
 } from "@tutly/utils/engagement";
 
 import { adjustPoints } from "../lib/engagement/adjust";
+import { badgesOf, markBadgesSeen } from "../lib/engagement/badges";
 import { comebackPlan } from "../lib/engagement/comeback";
 import { pointsHistory } from "../lib/engagement/history";
 import { bestWeekOf, pointsOf } from "../lib/engagement/ledger";
@@ -50,6 +53,8 @@ const studiedDaySchema = weekDaySchema.extend({
     restsOn: studyBasisSchema.nullable(),
   }),
 });
+
+const badgeIdSchema = z.enum(BADGE_IDS);
 
 const settingsSchema = z.object({
   hiddenFromRankings: z.boolean(),
@@ -218,6 +223,62 @@ export const engagementRouter = createTRPCRouter({
       if (!plan) return null;
       const { bestRun } = await loadStreak(ctx.db, user, now);
       return { ...plan, bestRun };
+    }),
+
+  /**
+   * The wall of the caller. What is earned stays, so this also stores what is
+   * new. `isSeen` is false until `markBadgesSeen`, for the moment it appears.
+   */
+  badges: memberProcedure("engagement", "read", "engagement.badges")
+    .output(
+      z.object({
+        level: z.object({
+          level: z.number().int(),
+          points: z.number().int(),
+          startsAt: z.number().int(),
+          nextAt: z.number().int(),
+        }),
+        /** The latest first. `count` is the step that was reached. */
+        earned: z.array(
+          z.object({
+            id: badgeIdSchema,
+            count: z.number().int(),
+            at: z.date(),
+            course: z.string().nullable(),
+            isSeen: z.boolean(),
+          }),
+        ),
+        /** The nearest first. Only what is possible for this student. */
+        open: z.array(
+          z.object({
+            id: badgeIdSchema,
+            have: z.number().int(),
+            need: z.number().int(),
+            course: z.string().nullable(),
+          }),
+        ),
+        surprisesLeft: z.number().int(),
+      }),
+    )
+    .query(async ({ ctx }) => {
+      const { user } = ctx.session;
+      const now = new Date();
+      const [badges, { lifetime }] = await Promise.all([
+        badgesOf(ctx.db, user, now),
+        pointsOf(ctx.db, user.id, weekKeyOf(now)),
+      ]);
+      const points = Math.max(0, lifetime);
+      return { ...badges, level: { ...levelOf(points), points } };
+    }),
+
+  markBadgesSeen: memberProcedure("engagement", "update", "engagement.badges")
+    .input(
+      z.object({ ids: z.array(badgeIdSchema).min(1).max(BADGE_IDS.length) }),
+    )
+    .output(okSchema)
+    .mutation(async ({ ctx, input }) => {
+      await markBadgesSeen(ctx.db, ctx.session.user.id, input.ids);
+      return { ok: true as const };
     }),
 
   /** Staff correction; the student sees the reason. */
