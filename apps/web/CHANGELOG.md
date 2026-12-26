@@ -1,5 +1,19 @@
 # web
 
+## 4.14.3
+
+### Patch Changes
+
+- [#475](https://github.com/TutlyLabs/Tutly/pull/475) [`913310f`](https://github.com/TutlyLabs/Tutly/commit/913310fe8e5f15ead0243dd95208ad103bb03cf3) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The page of connected services only receives what it shows, and answers with personal data are not kept by the browser.
+
+- [#493](https://github.com/TutlyLabs/Tutly/pull/493) [`7e22118`](https://github.com/TutlyLabs/Tutly/commit/7e221181ba3fbe20c9cf7c82d2e62a397e4ad07e) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Light and dark follow the setting of the system again until somebody chooses one of them.
+
+- [#481](https://github.com/TutlyLabs/Tutly/pull/481) [`cdf56f5`](https://github.com/TutlyLabs/Tutly/commit/cdf56f57bf3f25767681f38f2f3284cb58174e47) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Keep headings, lists and line breaks when a text from the old editor is opened to change it. The boxes of checklists can be seen and ticked again.
+
+- [#483](https://github.com/TutlyLabs/Tutly/pull/483) [`e288ab1`](https://github.com/TutlyLabs/Tutly/commit/e288ab17b65710448f759336f223224dd01402fc) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - What a person decides about their own account, such as their devices and connected programs, is up to them alone, also while staff view Tutly as them.
+
+- [#485](https://github.com/TutlyLabs/Tutly/pull/485) [`cb811d5`](https://github.com/TutlyLabs/Tutly/commit/cb811d53ae7f2eba99ed28e3e76e0cced8b0472c) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Watching a class without a network no longer shows a message every minute. The place in the video is kept and sent later, as before.
+
 ## 4.14.2
 
 ### Patch Changes
