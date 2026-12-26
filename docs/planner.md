@@ -43,3 +43,19 @@ and whether it is done always come from the course.
 
 A class is done when the student attended it, marked it as done, or had it open
 for ten minutes. Most videos report nothing more. No points follow from it.
+
+## On the device
+
+`lib/planner` of the web app. `store.ts` keeps what the server knows and, apart
+from it, what has not been sent. A page shows both together, so a change is there
+before `change` returns.
+
+It is stored in `localStorage`: that is written before the next line runs, so a tab
+that is closed right after "Enter" loses nothing, and other tabs hear of it. Signing
+out sends what is waiting and removes the rest.
+
+`entries.ts` decides what stands on which day, `edits.ts` what a tick or a move
+changes. Both are plain functions without a clock of their own.
+
+A repeat has one open todo at a time. Ticking it makes the next one, with an id that
+every device makes the same (`<id>~<day>`), so ticking on two devices makes one.
