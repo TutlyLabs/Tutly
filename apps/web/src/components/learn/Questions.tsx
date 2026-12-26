@@ -50,6 +50,7 @@ export function Questions({
   user,
   knowsTime,
   canJump,
+  isStaff = false,
   canManage = false,
   className,
 }: {
@@ -58,7 +59,9 @@ export function Questions({
   /** The player says where it is, so a question can carry the time. */
   knowsTime: boolean;
   canJump: boolean;
-  /** Runs the course: answers first, and can delete everything. */
+  /** Answers and does not ask. */
+  isStaff?: boolean;
+  /** Runs the course, and can delete everything. */
   canManage?: boolean;
   className?: string;
 }) {
@@ -67,10 +70,8 @@ export function Questions({
   const rest = data ? data.total - data.items.length : 0;
   return (
     <Section title="Questions" className={className}>
-      {!canManage && (
-        <Ask classId={classId} user={user} knowsTime={knowsTime} />
-      )}
-      {data?.total === 0 && canManage && (
+      {!isStaff && <Ask classId={classId} user={user} knowsTime={knowsTime} />}
+      {data?.total === 0 && isStaff && (
         <p className="text-muted-foreground">Nobody has asked yet.</p>
       )}
       <ul className="divide-line divide-y">
@@ -81,6 +82,7 @@ export function Questions({
             classId={classId}
             user={user}
             canJump={canJump}
+            isStaff={isStaff}
             canManage={canManage}
           />
         ))}
@@ -183,12 +185,14 @@ function QuestionRow({
   classId,
   user,
   canJump,
+  isStaff,
   canManage,
 }: {
   question: Question;
   classId: string;
   user: SessionUser;
   canJump: boolean;
+  isStaff: boolean;
   canManage: boolean;
 }) {
   const { answers, atSec, by, text, title } = question;
@@ -215,7 +219,7 @@ function QuestionRow({
             onClick={() => setIsOpen(!isOpen)}
             className={cn(
               "relative ml-auto shrink-0 cursor-pointer text-[0.84375rem] after:absolute after:-inset-2",
-              canManage && count === 0
+              isStaff && count === 0
                 ? "bg-soft hover:bg-track rounded-full px-3.5 py-1.5 font-semibold"
                 : "text-muted-foreground hover:text-foreground",
             )}

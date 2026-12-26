@@ -100,6 +100,16 @@ const PROBLEMS = {
   },
 };
 
+/** Why students cannot watch it, or `null`. */
+export const problemOf = (
+  link: FoundLink,
+  access: string | null | undefined,
+) =>
+  (link.kind === "DRIVE" || link.kind === "YOUTUBE") &&
+  (access === "PRIVATE" || access === "MISSING")
+    ? { ...PROBLEMS[access], text: PROBLEMS[access][link.kind] }
+    : null;
+
 /** What a pasted link is, and whether students can open it. */
 export function FoundVideo({
   link,
@@ -113,12 +123,7 @@ export function FoundVideo({
   children?: React.ReactNode;
 }) {
   const { data, isFetching, refetch } = useLookedUp(link);
-  const isAsked = link.kind === "DRIVE" || link.kind === "YOUTUBE";
-  const access = data?.access;
-  const problem =
-    isAsked && (access === "PRIVATE" || access === "MISSING")
-      ? PROBLEMS[access]
-      : null;
+  const problem = problemOf(link, data?.access);
   const words = wordsFor(link, isLive);
   const name = link.kind === "DRIVE" ? data?.title : null;
   return (
@@ -140,9 +145,7 @@ export function FoundVideo({
         <p className="text-muted-foreground">
           {problem || name ? words.title : words.facts}
         </p>
-        <p className="mt-1.5">
-          {problem ? problem[link.kind as "DRIVE"] : words.text}
-        </p>
+        <p className="mt-1.5">{problem?.text ?? words.text}</p>
         {problem && (
           <Button
             type="button"

@@ -2,15 +2,18 @@ import { z } from "zod";
 
 import {
   canManageCourse,
+  requireClassReadAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
   requireUser,
 } from "../lib/authorization";
+import { classResults } from "../lib/staff-courses/class-results";
 import { moveClasses } from "../lib/staff-courses/move";
 import { staffCoursePage, staffCourses } from "../lib/staff-courses/read";
-import { courseIdSchema } from "../schemas/common";
+import { classIdSchema, courseIdSchema } from "../schemas/common";
 import { okSchema } from "../schemas/engagement";
 import {
+  classResultsSchema,
   moveClassesSchema,
   staffCoursePageSchema,
   staffCourseSchema,
@@ -32,6 +35,22 @@ export const staffCoursesRouter = createTRPCRouter({
       const course = await requireCourseReadAccess(ctx, courseId);
       const canManage = canManageCourse(requireUser(ctx), course);
       return staffCoursePage(ctx.db, ctx.session.user, courseId, canManage);
+    }),
+
+  /** The numbers of one class. */
+  classResults: staff
+    .input(z.object({ classId: classIdSchema }))
+    .output(classResultsSchema)
+    .query(async ({ ctx, input: { classId } }) => {
+      const { courseId } = await requireClassReadAccess(ctx, classId);
+      const course = await requireCourseReadAccess(ctx, courseId!);
+      const user = requireUser(ctx);
+      const results = await classResults(ctx.db, {
+        classId,
+        courseId: courseId!,
+        mentorUsername: user.role === "MENTOR" ? user.username : undefined,
+      });
+      return { ...results, canManage: canManageCourse(user, course) };
     }),
 
   /** Says nothing in the course chat and tells nobody. */

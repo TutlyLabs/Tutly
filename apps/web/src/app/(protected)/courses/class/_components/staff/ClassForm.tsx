@@ -7,6 +7,7 @@ import { Link2, Upload, Video } from "lucide-react";
 import { VideoUpload } from "@/components/VideoUpload";
 import { useRefresh } from "@/hooks/use-refresh";
 import { groupCourses } from "@/lib/batches";
+import { chapterWords } from "@/lib/chapter-words";
 import {
   canBeLive,
   nextNumber,
@@ -34,10 +35,10 @@ import { chaptersAsText, parseChapters } from "@tutly/utils/chapters";
 import { classTitle, folderTitle, numberInTitle } from "@tutly/utils/titles";
 import type { FoundLink } from "@tutly/utils/video-link";
 
+import type { ClassDetails } from "../class-details";
 import { FoundVideo, UploadedVideo, useLookedUp } from "./FoundVideo";
 
 type CoursePage = RouterOutputs["staffCourses"]["page"];
-type ClassDetails = RouterOutputs["classes"]["getClassDetails"];
 
 const NEW_WEEK = "new";
 const NO_WEEK = "none";
@@ -47,15 +48,6 @@ const dayOf = (date: Date) =>
   `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 const timeOf = (date: Date | null) =>
   date ? `${two(date.getHours())}:${two(date.getMinutes())}` : "";
-
-/** "5 chapters. One line has no time and is left out." */
-export function chapterWords(count: number, without: number) {
-  const found = `${count} ${count === 1 ? "chapter" : "chapters"}.`;
-  if (without === 0) return found;
-  return without === 1
-    ? `${found} One line has no time and is left out.`
-    : `${found} ${without} lines have no time and are left out.`;
-}
 
 const videoWords = (
   link: FoundLink | null,

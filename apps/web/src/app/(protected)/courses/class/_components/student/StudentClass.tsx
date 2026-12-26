@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bookmark, ExternalLink, MessageCircle } from "lucide-react";
-import { toast } from "@tutly/ui/toast";
+import { ExternalLink, MessageCircle } from "lucide-react";
 
 import {
   allClassesWords,
@@ -24,7 +23,7 @@ import type { SessionUser } from "@/lib/auth";
 import { showsLiveBanner } from "@/lib/live-class";
 import { embeddedVideo, recordingPage } from "@/lib/video-link";
 import { dayName, fullDate, timeOfDay } from "@/lib/when";
-import { api, type RouterOutputs } from "@/trpc/react";
+import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Parts } from "@tutly/ui/parts";
@@ -35,11 +34,11 @@ import { Section, SectionAction } from "@tutly/ui/section";
 import { cn } from "@tutly/utils";
 import { classTitle, numberInTitle } from "@tutly/utils/titles";
 
+import type { ClassDetails } from "../class-details";
+import { Stage } from "../Stage";
+import { BookmarkButton } from "../BookmarkButton";
 import { ClassPanel } from "./ClassPanel";
 import { ClassSkeleton } from "./ClassSkeleton";
-import { Stage } from "./Stage";
-
-export type ClassDetails = RouterOutputs["classes"]["getClassDetails"];
 
 const AROUND = 3;
 
@@ -105,7 +104,8 @@ export default function StudentClass({
           details={current}
           courseId={course.course.id}
           username={user.username}
-          teacher={course.teacher}
+          teacherName={course.teacher.name}
+          isStudent
           page={page}
           live={live}
           hasRecording={hasRecording}
@@ -280,46 +280,6 @@ function Title({
         <BookmarkButton user={user} classId={details.id} courseId={course.id} />
       </div>
     </header>
-  );
-}
-
-function BookmarkButton({
-  user,
-  classId,
-  courseId,
-}: {
-  user: SessionUser;
-  classId: string;
-  courseId: string;
-}) {
-  const utils = api.useUtils();
-  const key = { userId: user.id, objectId: classId };
-  const { data } = api.bookmarks.getBookmark.useQuery(key);
-  const toggle = api.bookmarks.toggleBookmark.useMutation({
-    onError: () => toast.failed("save the bookmark"),
-    onSettled: () => utils.bookmarks.invalidate(),
-  });
-  const marked = toggle.isPending ? !data : !!data;
-  return (
-    <button
-      type="button"
-      aria-pressed={marked}
-      aria-label="Bookmark"
-      disabled={toggle.isPending}
-      onClick={() =>
-        toggle.mutate({
-          objectId: classId,
-          category: "CLASS",
-          causedObjects: { classId, courseId },
-        })
-      }
-      className={ROUND}
-    >
-      <Bookmark
-        aria-hidden
-        className={cn("size-4.75", marked && "fill-current")}
-      />
-    </button>
   );
 }
 

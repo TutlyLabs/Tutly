@@ -1,8 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Copy } from "lucide-react";
 
-import type { Outline } from "@/components/learn/ClassRow";
 import {
   ClassPlayer,
   MarkAsDone,
@@ -17,7 +17,7 @@ import { toast } from "@tutly/ui/toast";
 import { classTitle } from "@tutly/utils/titles";
 import { recogniseLink } from "@tutly/utils/video-link";
 
-import type { ClassDetails } from "./StudentClass";
+import type { ClassDetails } from "./class-details";
 
 const LIVE = (
   <span className="bg-live rounded-chip mb-2.5 inline-flex h-6 items-center px-2.25 text-[0.8125rem] font-[550] text-white">
@@ -29,7 +29,9 @@ export function Stage({
   details,
   courseId,
   username,
-  teacher,
+  teacherName,
+  editHref,
+  isStudent,
   page,
   live,
   hasRecording,
@@ -39,7 +41,10 @@ export function Stage({
   details: ClassDetails;
   courseId: string;
   username: string;
-  teacher: Outline["teacher"];
+  teacherName: string;
+  /** Where to add the recording, for those who run the course. */
+  editHref?: string;
+  isStudent: boolean;
   /** The recording can only be watched there. */
   page: string | null;
   live: boolean;
@@ -58,15 +63,26 @@ export function Stage({
     return (
       <Waiting
         details={details}
-        teacher={teacher}
+        teacherName={teacherName}
+        editHref={editHref}
         live={live}
         playsHere={isStream}
       />
     );
   }
-  if (page) return <ElsewherePanel details={details} page={page} />;
+  if (page) {
+    return (
+      <ElsewherePanel details={details} page={page} isStudent={isStudent} />
+    );
+  }
   if (isUpload && !video.hlsPlaylistUrl) {
-    return <Preparing details={details} teacher={teacher} />;
+    return (
+      <Preparing
+        details={details}
+        teacherName={teacherName}
+        editHref={editHref}
+      />
+    );
   }
   return (
     <ClassPlayer
@@ -82,6 +98,7 @@ export function Stage({
           ? { since: `Since ${timeOfDay(startTime)}` }
           : null
       }
+      canMarkDone={isStudent}
       onChapters={onChapters}
       // On a phone it stays in sight while the page below scrolls.
       className="max-md:sticky max-md:top-[env(safe-area-inset-top)] max-md:z-20"
@@ -93,9 +110,11 @@ export function Stage({
 function ElsewherePanel({
   details,
   page,
+  isStudent,
 }: {
   details: ClassDetails;
   page: string;
+  isStudent: boolean;
 }) {
   const isZoom = recogniseLink(page)?.kind === "ZOOM_RECORDING";
   return (
@@ -109,7 +128,9 @@ function ElsewherePanel({
             {isZoom ? "Watch on Zoom" : "Watch the recording"}
           </a>
         </Button>
-        <MarkAsDone classId={details.id} videoId={details.video.id} onPage />
+        {isStudent && (
+          <MarkAsDone classId={details.id} videoId={details.video.id} onPage />
+        )}
       </div>
       {isZoom && (
         <div className="text-muted-foreground text-small mt-3">
@@ -123,10 +144,12 @@ function ElsewherePanel({
 /** An upload on its way. The page changes by itself once it is ready. */
 function Preparing({
   details: { id, video },
-  teacher,
+  teacherName,
+  editHref,
 }: {
   details: ClassDetails;
-  teacher: Outline["teacher"];
+  teacherName: string;
+  editHref?: string;
 }) {
   const utils = api.useUtils();
   const { data } = api.videos.getStatus.useQuery(
@@ -145,8 +168,14 @@ function Preparing({
     return (
       <StagePanel
         title="The recording did not work out"
-        text={`${teacher.name} has to add it again.`}
-      />
+        text={
+          editHref
+            ? "Tutly could not read the file."
+            : `${teacherName} has to add it again.`
+        }
+      >
+        <AddRecording href={editHref}>Add it again</AddRecording>
+      </StagePanel>
     );
   }
   const progress = data?.progress ?? 0;
@@ -165,12 +194,14 @@ function Preparing({
 /** A live class, or a class whose recording is not there yet. */
 function Waiting({
   details,
-  teacher,
+  teacherName,
+  editHref,
   live,
   playsHere,
 }: {
   details: ClassDetails;
-  teacher: Outline["teacher"];
+  teacherName: string;
+  editHref?: string;
   live: boolean;
   playsHere: boolean;
 }) {
@@ -190,7 +221,9 @@ function Waiting({
     },
     ended: {
       title: "The recording is not up yet",
-      text: `${teacher.name} adds it after the class.`,
+      text: editHref
+        ? "Students see it here as soon as you add it."
+        : `${teacherName} adds it after the class.`,
     },
   }[status];
 
@@ -200,6 +233,9 @@ function Waiting({
       title={words.title}
       text={words.text}
     >
+      {status === "ended" && (
+        <AddRecording href={editHref}>Add the recording</AddRecording>
+      )}
       {status !== "ended" && !playsHere && (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
           {meetingUrl && (
@@ -216,6 +252,21 @@ function Waiting({
         </div>
       )}
     </StagePanel>
+  );
+}
+
+function AddRecording({
+  href,
+  children,
+}: {
+  href: string | undefined;
+  children: string;
+}) {
+  if (!href) return null;
+  return (
+    <Button asChild size="lg" className="mt-5">
+      <Link href={href}>{children}</Link>
+    </Button>
   );
 }
 
