@@ -9,9 +9,20 @@ export const MODULE_DEFAULTS = {
   assistant: false,
   /** Course-outcomes tab in Reports. */
   course_outcomes: false,
+  /** Playgrounds and coding profiles in the menu. */
+  code: true,
+  /** A place for everybody's own files. */
+  files: true,
+  /** Whether a profile can be seen from outside the college at all. */
+  public_profiles: true,
 } as const;
 
 export type ModuleName = keyof typeof MODULE_DEFAULTS;
+
+export const MODULE_NAMES = Object.keys(MODULE_DEFAULTS) as [
+  ModuleName,
+  ...ModuleName[],
+];
 
 /**
  * Whether a college has the given module on. Reads the switch from the

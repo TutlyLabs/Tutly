@@ -29,7 +29,7 @@ const PERSON = {
   image: true,
   role: true,
   organizationId: true,
-  organization: { select: { name: true } },
+  organization: { select: { name: true, modules: true } },
   isProfilePublic: true,
   createdAt: true,
   profile: true,
