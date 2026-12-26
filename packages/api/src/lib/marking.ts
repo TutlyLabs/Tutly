@@ -85,7 +85,7 @@ async function namesFor(db: Db, courses: readonly Course[]) {
     title: row.title,
     courseId: row.courseId,
     courseTitle: titles.get(row.courseId) ?? "",
-    classNumber: (row.classId && numbers.get(row.classId)) ?? null,
+    classNumber: (row.classId ? numbers.get(row.classId) : null) ?? null,
   });
 }
 

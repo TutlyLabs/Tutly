@@ -10,12 +10,14 @@ import {
   fitsBlank,
   formatMark,
   fullMarks,
+  inRollOrder,
   isOver,
   markAnswer,
   paperProblems,
   questionCount,
   questionProblems,
   questionSignature,
+  questionStats,
   roundedMark,
   splitAtBlanks,
   stageOf,
@@ -348,6 +350,61 @@ describe("drawing a paper", () => {
     expect(paperProblems(uneven)).toEqual([
       "Part 1: questions that are picked at random need the same marks",
     ]);
+  });
+});
+
+describe("the order of roll numbers", () => {
+  it("goes on with letters after 99", () => {
+    const rolls = ["23L31A05A0", "23l31a0502", "23L31A0599", "22L31A0501"];
+    expect(inRollOrder(rolls, (roll) => roll)).toEqual([
+      "22L31A0501",
+      "23l31a0502",
+      "23L31A0599",
+      "23L31A05A0",
+    ]);
+  });
+
+  it("counts when the length differs", () => {
+    expect(inRollOrder(["10", "9", "101"], (roll) => roll)).toEqual([
+      "9",
+      "10",
+      "101",
+    ]);
+  });
+});
+
+describe("how a question went", () => {
+  /** The first students are the best of the class. */
+  const outcomesOf = (chosen: string[], right: string) =>
+    chosen.map((id, index) => ({
+      points: id === right ? 100 : 0,
+      max: 100,
+      isEmpty: id === "",
+      chosen: id ? [id] : [],
+      overall: 1 - index / chosen.length,
+    }));
+
+  it("is hard when few get it, and the best do better", () => {
+    const outcomes = outcomesOf([..."aaabbcbccbc"], "a");
+    expect(questionStats(outcomes, ["a"])).toMatchObject({
+      asked: 11,
+      right: 3,
+      chosen: { a: 3, b: 4, c: 4 },
+      note: "HARD",
+    });
+  });
+
+  it("asks to check the answer when the best chose another one", () => {
+    const outcomes = outcomesOf([..."bbbbabaacac"], "a");
+    expect(questionStats(outcomes, ["a"]).note).toBe("CHECK_ANSWER");
+  });
+
+  it("says nothing about a good question or a small class", () => {
+    expect(questionStats(outcomesOf([..."aaaaaabbca"], "a"), ["a"]).note).toBe(
+      null,
+    );
+    expect(questionStats(outcomesOf([..."bbb"], "a"), ["a"]).note).toBe(null);
+    expect(questionStats([])).toMatchObject({ asked: 0, average: null });
   });
 });
 

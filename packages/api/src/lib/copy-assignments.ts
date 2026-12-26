@@ -412,7 +412,11 @@ export async function copyAssignments(
       assignmentId: { in: copies.map(({ sourceId }) => sourceId) },
     };
     const [configs, testCases, artifacts] = await Promise.all([
-      tx.assignmentConfig.findMany({ where: ofSources }),
+      // With the exercise, which holds the solution and is left out elsewhere.
+      tx.assignmentConfig.findMany({
+        where: ofSources,
+        omit: { exercise: false },
+      }),
       tx.assignmentTestCase.findMany({ where: ofSources }),
       tx.assignmentArtifact.findMany({
         where: {
@@ -453,6 +457,7 @@ export async function copyAssignments(
             assignmentId: id,
             grading: json(config.grading),
             publicTestMetadata: json(config.publicTestMetadata),
+            exercise: json(config.exercise),
           })),
       ),
     });

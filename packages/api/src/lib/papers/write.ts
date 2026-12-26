@@ -24,7 +24,13 @@ import { liveTest } from "./live";
 import { closeOverdue, markSittings } from "./mark";
 import { isInNetworks } from "./network";
 import { loadAsked, questionIdsOf } from "./questions";
-import { findSitting, sqlJson, sqlTime, withEntries } from "./sitting";
+import {
+  entryOf as entry,
+  findSitting,
+  sqlJson,
+  sqlTime,
+  withEntries,
+} from "./sitting";
 import { showParts, showQuestions } from "./view";
 
 const STEPS = 2 ** 47;
@@ -65,12 +71,6 @@ const CLOSED: Record<Exclude<TestStage, "open" | "writing">, Entered> = {
   missed: { state: "MISSED" },
   handedIn: { state: "HANDED_IN" },
 };
-
-const entry = (
-  now: Date,
-  kind: LogEntry["kind"],
-  more: Partial<LogEntry> = {},
-): LogEntry => ({ at: now.toISOString(), kind, ...more });
 
 const watchFor = ({ paper }: Test, username: string) => ({
   leaving: paper.watch.leaving && !paper.needs[username]?.ignoreLeaving,
@@ -156,8 +156,7 @@ export async function enterTest(
       await tx.$executeRaw`
         update submission s
         set "updatedAt" = ${sqlTime(now)},
-          sitting = ${withEntries([entry(now, kind)])}
-            ${refused ? Prisma.empty : Prisma.sql`|| ${sqlJson({ seat })}`}
+          sitting = ${withEntries([entry(now, kind)], refused ? {} : { seat })}
         where s.id = ${known.id}`;
       return refused ? { state: refused } : { sitting: known };
     },

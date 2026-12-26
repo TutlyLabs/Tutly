@@ -88,6 +88,24 @@ export async function requireTestToManage(ctx: TRPCContext, id: string) {
   return test;
 }
 
+/**
+ * Whoever may be in the room: those who manage the course for everybody, and a
+ * mentor for the own students.
+ */
+export async function requireTestToWatch(ctx: TRPCContext, id: string) {
+  const user = requireUser(ctx);
+  const test = await loadTest(ctx.db, id);
+  if (canManageCourse(user, test.course)) return { user, test, mentor: null };
+  const own =
+    user.role === "MENTOR"
+      ? await ctx.db.enrolledUsers.count({
+          where: { courseId: test.courseId, mentorUsername: user.username },
+        })
+      : 0;
+  if (own === 0 || !timesOf(test)) throw notFound();
+  return { user, test, mentor: user.username };
+}
+
 /** A student of the course, once the test is planned and meant for them. */
 export async function requireTestToWrite(ctx: TRPCContext, id: string) {
   const user = requireUser(ctx);
