@@ -16,8 +16,8 @@ import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { Parts } from "@tutly/ui/parts";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 
+import { CollegeTabs } from "../../../tutor/manage-users/_components/college/CollegeTabs";
 import { RowsSkeleton } from "../student/CourseSkeleton";
 import { NewCourseDialog } from "./NewCourseDialog";
 
@@ -26,9 +26,8 @@ type StaffCourse = RouterOutputs["staffCourses"]["list"][number];
 export default function StaffCourses() {
   const { data, isError, refetch } = api.staffCourses.list.useQuery();
   const canCreate = useCan("course", "create");
-  const [adding, setAdding] = useState(
-    useSearchParams().get("modal") === "create",
-  );
+  const params = useSearchParams();
+  const [adding, setAdding] = useState(params.get("modal") === "create");
   if (!data) {
     return isError ? (
       <LoadError onRetry={() => void refetch()} />
@@ -40,6 +39,8 @@ export default function StaffCourses() {
   }
   const running = data.filter(({ isOver }) => !isOver);
   const older = data.filter(({ isOver }) => isOver);
+  const isOlder =
+    older.length > 0 && (params.get("tab") === "older" || running.length === 0);
   const dialog = canCreate && (
     <NewCourseDialog open={adding} onOpenChange={setAdding} />
   );
@@ -73,20 +74,12 @@ export default function StaffCourses() {
     );
   }
   return (
-    <Tabs
-      defaultValue={running.length > 0 ? "running" : "older"}
-      className="mx-auto max-w-[73.5rem]"
-    >
+    <div className="mx-auto max-w-[73.5rem]">
       <h1 className="mb-3 text-[1.375rem] leading-tight font-[650] tracking-[-0.035em] md:hidden">
         Courses
       </h1>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <TabsList>
-          <Tab value="running" label="Running" count={running.length} />
-          {older.length > 0 && (
-            <Tab value="older" label="Older" count={older.length} />
-          )}
-        </TabsList>
+        <CollegeTabs value={isOlder ? "older" : "running"} />
         {canCreate && (
           <Button size="sm" onClick={() => setAdding(true)}>
             <Plus />
@@ -94,31 +87,11 @@ export default function StaffCourses() {
           </Button>
         )}
       </div>
-      <TabsContent value="running" className="mt-0">
-        <CourseRows courses={running} />
-      </TabsContent>
-      <TabsContent value="older" className="mt-0">
-        <CourseRows courses={older} />
-      </TabsContent>
+      <CourseRows courses={isOlder ? older : running} />
       {dialog}
-    </Tabs>
+    </div>
   );
 }
-
-const Tab = ({
-  value,
-  label,
-  count,
-}: {
-  value: string;
-  label: string;
-  count: number;
-}) => (
-  <TabsTrigger value={value} className="gap-1.5">
-    {label}
-    <span className="font-normal opacity-70">{count}</span>
-  </TabsTrigger>
-);
 
 function CourseRows({ courses }: { courses: StaffCourse[] }) {
   if (courses.length === 0) {

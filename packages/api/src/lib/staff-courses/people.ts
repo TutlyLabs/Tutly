@@ -93,7 +93,7 @@ export async function addPeople(
         college,
         {
           username: { in: usernames },
-          role: { in: ["STUDENT", "MENTOR"] },
+          role: { in: ["STUDENT", "MENTOR", "INSTRUCTOR"] },
           disabledAt: null,
         },
       ],
@@ -108,7 +108,7 @@ export async function addPeople(
     throw new TRPCError({ code: "NOT_FOUND", message: "Person not found" });
   }
   const added = users.filter(({ enrolledUsers }) => enrolledUsers.length === 0);
-  if (added.length === 0) return { added: 0 };
+  if (added.length === 0) return { added: 0, usernames: [] };
   await db.$transaction(async (tx) => {
     const enrolments = await tx.enrolledUsers.createManyAndReturn({
       data: added.map(({ username }) => ({ courseId, username })),
@@ -127,7 +127,10 @@ export async function addPeople(
       added.map(({ id }) => id),
     );
   });
-  return { added: added.length };
+  return {
+    added: added.length,
+    usernames: added.map(({ username }) => username),
+  };
 }
 
 /** Everybody has to be in the course already, the mentors as well. */

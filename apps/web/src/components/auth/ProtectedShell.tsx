@@ -1,7 +1,10 @@
 "use client";
 
+import { mustReplacePassword } from "@tutly/auth/session";
+
 import { authClient } from "@/server/auth/client";
 import { AppShellLoading } from "@/components/shell";
+import { FirstPassword } from "./FirstPassword";
 import { Navigate } from "./Navigate";
 
 export function ProtectedShell({ children }: { children: React.ReactNode }) {
@@ -9,6 +12,16 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
 
   if (isPending) return <AppShellLoading />;
   if (!data?.user) return <Navigate to="/sign-in" />;
+  // The server refuses every other call until then.
+  if (mustReplacePassword(data.user)) {
+    const { impersonatedBy } = data.session as { impersonatedBy?: string };
+    return (
+      <FirstPassword
+        user={data.user}
+        isImpersonated={Boolean(impersonatedBy)}
+      />
+    );
+  }
   return <>{children}</>;
 }
 
