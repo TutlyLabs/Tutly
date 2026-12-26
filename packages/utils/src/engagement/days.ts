@@ -33,9 +33,19 @@ export function daysBetween(from: DayKey, to: DayKey): number {
   return (toUtc(to) - toUtc(from)) / DAY_MS;
 }
 
+/** Monday is 1, Sunday 7. */
+export function weekdayOf(day: DayKey): number {
+  return ((new Date(toUtc(day)).getUTCDay() + 6) % 7) + 1;
+}
+
 export function weekKeyOfDay(day: DayKey): WeekKey {
-  const sinceMonday = (new Date(toUtc(day)).getUTCDay() + 6) % 7;
-  return addDays(day, -sinceMonday);
+  return addDays(day, 1 - weekdayOf(day));
+}
+
+/** A day of a month, or its last day when the month is shorter. */
+export function dayInMonth(year: number, month: number, day: number): DayKey {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return fromUtc(Date.UTC(year, month - 1, Math.min(day, last)));
 }
 
 export function weekKeyOf(at: Date): WeekKey {
