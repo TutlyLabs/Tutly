@@ -114,6 +114,8 @@ export interface RichTextEditorProps {
   readonly?: boolean;
   /** For a narrow place: the usual buttons only, and as high as the place. */
   compact?: boolean;
+  /** Only the text, without room around it. For reading. */
+  plain?: boolean;
   className?: string;
   /** To insert something from outside. `null` when the editor is gone. */
   onEditor?: (editor: Editor | null) => void;
@@ -255,6 +257,7 @@ export default function RichTextEditor({
   fileUploadOptions,
   readonly = false,
   compact = false,
+  plain = false,
   className,
   onEditor,
 }: RichTextEditorProps) {
@@ -567,7 +570,8 @@ export default function RichTextEditor({
               "bg-background text-foreground",
               "focus:outline-none",
               "simple-editor-content",
-              compact && "flex-1",
+              plain && "is-plain p-0",
+              compact && "is-compact flex-1",
               height,
             )}
           />

@@ -8,6 +8,7 @@ import {
   requireUserInOrganization,
 } from "../lib/authorization";
 import { countedCourseOf, recordClassNote } from "../lib/engagement/writing";
+import { placesOf } from "../lib/saved-places";
 import { paginationSchema, toPage } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
 
@@ -126,7 +127,13 @@ export const notesRouter = createTRPCRouter({
         and ${
           search
             ? Prisma.sql`strpos(lower(concat_ws(
-                ' ', description, "descriptionJson"::text, array_to_string(tags, ' ')
+                ' ', description, array_to_string(tags, ' '),
+                (select title from "Class" where id = "objectId"),
+                (
+                  select string_agg(node #>> '{}', '') from jsonb_path_query(
+                    "descriptionJson", 'strict $.**.text', '{}', true
+                  ) node
+                )
               )), lower(${search})) > 0`
             : Prisma.sql`true`
         }`;
@@ -134,7 +141,7 @@ export const notesRouter = createTRPCRouter({
       const [ids, [count], ownTags, categories] = await Promise.all([
         ctx.db.$queryRaw<Array<{ id: string }>>`
           select id from "Notes" where ${listed}
-          order by "createdAt" desc, id desc
+          order by "updatedAt" desc, id desc
           limit ${limit} offset ${(page - 1) * limit}`,
         ctx.db.$queryRaw<Array<{ total: number }>>`
           select count(*)::int as total from "Notes" where ${listed}`,
@@ -149,10 +156,16 @@ export const notesRouter = createTRPCRouter({
       ]);
       const items = await ctx.db.notes.findMany({
         where: { id: { in: ids.map(({ id }) => id) } },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       });
+      const places = await placesOf(ctx.db, ctx.session.user, items);
+      const named = items.map((note) => ({
+        ...note,
+        /** `null` when it is gone, or not open to the user any more. */
+        place: places.get(note.objectId) ?? null,
+      }));
       return {
-        ...toPage(items, count?.total ?? 0, { page, limit }),
+        ...toPage(named, count?.total ?? 0, { page, limit }),
         tags: ownTags.map(({ tag }) => tag),
         categories: categories.map((row) => row.category),
       };

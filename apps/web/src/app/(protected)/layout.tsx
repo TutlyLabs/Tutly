@@ -8,6 +8,7 @@ import { LayoutProvider } from "@/providers/layout-provider";
 import Crisp from "@/components/Crisp";
 import { FullPageSpinnerSkeleton } from "@/components/loader/Skeletons";
 import { ProtectedShell } from "@/components/auth/ProtectedShell";
+import { UploadGuard } from "@/lib/video-upload/use-uploads";
 import { authClient } from "@/server/auth/client";
 import { api } from "@/trpc/react";
 import { moduleEnabled } from "@tutly/auth/modules";
@@ -54,6 +55,7 @@ function ProtectedLayoutContent({ children }: { children: React.ReactNode }) {
           <Suspense fallback={<FullPageSpinnerSkeleton />}>{children}</Suspense>
         </AppShell>
         <Crisp user={user} organization={user.organization} />
+        <UploadGuard />
       </NotificationsProvider>
     </LayoutProvider>
   );

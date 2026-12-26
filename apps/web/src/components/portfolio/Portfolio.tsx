@@ -45,7 +45,7 @@ export function Portfolio({ page, own }: { page: Page; own?: OwnActions }) {
           <div className="order-2">
             <Courses page={page} />
           </div>
-          <div className="order-3">
+          <div id="coding" className="order-3 scroll-mt-4">
             <CodingProfiles
               action={own?.coding}
               address={page.handle ?? page.username ?? page.id ?? ""}

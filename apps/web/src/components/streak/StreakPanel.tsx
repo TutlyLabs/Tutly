@@ -67,7 +67,8 @@ export function StreakPanel({
       <DaysAWeek streak={streak} />
       <p className="text-muted-foreground text-small mt-3.5">
         A day counts with {streak.doClassesCount && "a class, "}something handed
-        in, or ten minutes with notes or code. You never need every day.
+        in, or ten minutes with {codes ? "notes or code" : "notes"}. You never
+        need every day.
       </p>
     </>
   );

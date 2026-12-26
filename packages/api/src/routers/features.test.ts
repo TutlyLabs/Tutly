@@ -41,7 +41,16 @@ function setup(role: Role, { owner = "someone", released = true } = {}) {
       ]),
       upsert: vi.fn(),
     },
-    $executeRaw: vi.fn().mockResolvedValue(released ? 1 : 0),
+    $queryRaw: vi.fn().mockResolvedValue(
+      released
+        ? [
+            { key: feature, isOn: false },
+            { key: "engagement.points", isOn: true },
+          ]
+        : [],
+    ),
+    $executeRaw: vi.fn(),
+    $transaction: (work: (tx: unknown) => unknown): unknown => work(db),
   };
   const api = createCallerFactory(featuresRouter)({
     db: db as unknown as TRPCContext["db"],

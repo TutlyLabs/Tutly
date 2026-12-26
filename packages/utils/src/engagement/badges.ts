@@ -20,6 +20,8 @@ interface BadgeInfo {
   open: string;
   /** Counts at which the badge gets richer. Without them it is there or not. */
   steps?: readonly number[];
+  /** What is counted from step to step. */
+  unit?: string;
 }
 
 /**
@@ -60,6 +62,7 @@ export const BADGES = {
     name: "Top marks",
     object: "file-fav",
     steps: [1, 5, 15, 40],
+    unit: "assignments",
     earned: "90% or more on # assignments",
     once: "90% or more on an assignment",
     open: "Get 90% or more on one assignment",
@@ -87,6 +90,7 @@ export const BADGES = {
     name: "Handed in early",
     object: "clock",
     steps: [3, 10, 25],
+    unit: "assignments",
     earned: "2 days early on # assignments",
     open: "{left} more assignments 2 days early",
   },
@@ -95,6 +99,7 @@ export const BADGES = {
     name: "Study streak",
     object: "fire",
     steps: [4, 10, 20, 40],
+    unit: "weeks",
     earned: "# weeks without a gap",
     open: "{left} more weeks without a gap",
   },
@@ -103,6 +108,7 @@ export const BADGES = {
     name: "Study days",
     object: "notebook",
     steps: [25, 50, 100, 250],
+    unit: "days",
     earned: "Active on # days",
     open: "{left} more active days",
   },
@@ -111,6 +117,7 @@ export const BADGES = {
     name: "On time",
     object: "calender",
     steps: [10, 25, 50, 100],
+    unit: "assignments",
     earned: "# assignments handed in on time",
     open: "{left} more assignments on time",
   },
@@ -126,6 +133,7 @@ export const BADGES = {
     name: "Late, but done",
     object: "file-plus",
     steps: [1, 3, 10],
+    unit: "assignments",
     earned: "# assignments finished 2 weeks after the due date",
     once: "Finished an assignment 2 weeks after the due date",
     open: "",
@@ -156,6 +164,7 @@ export const BADGES = {
     name: "Top 3 of the week",
     object: "trophy",
     steps: [1, 5, 15],
+    unit: "weeks",
     earned: "In the top 3 of the league in # weeks",
     once: "Finished a week in the top 3 of the league",
     open: "Finish a week in the top 3 of your league",
@@ -191,6 +200,12 @@ const infoOf = (id: BadgeId): BadgeInfo => BADGES[id];
 /** Counts at which a badge changes, `[1]` for one that is there or not. */
 export const badgeSteps = (id: BadgeId) => infoOf(id).steps ?? [1];
 
+/** "40 assignments", or nothing after the last step. */
+export function nextStep(id: BadgeId, count: number): string | null {
+  const next = badgeSteps(id).find((step) => step > count);
+  return next ? `${next} ${infoOf(id).unit ?? "times"}` : null;
+}
+
 export const isSurprise = (id: BadgeId) => infoOf(id).group === "Surprises";
 
 /** The black and gold picture, from the third step. */
@@ -208,14 +223,14 @@ export function earnedText(
     .replace("{course}", course ?? "a course");
 }
 
-/** What is still missing for a badge. */
+/** What is still missing for a badge. Without a course it is not named. */
 export function openText(
   id: BadgeId,
   { left, course }: { left: number; course?: string | null },
 ): string {
   const text = infoOf(id)
     .open.replace("{left}", String(left))
-    .replace("{course}", course ?? "a course");
+    .replace(/ in \{course\}/, course ? ` in ${course}` : "");
   return left === 1 ? text.replace(/\b(day|week|assignment)s\b/, "$1") : text;
 }
 

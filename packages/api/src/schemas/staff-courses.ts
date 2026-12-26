@@ -48,6 +48,31 @@ export const staffCoursePageSchema = staffCourseSchema.extend({
   classList: z.array(staffClassSchema),
 });
 
+/** Of a mentor only the own students. */
+export const classResultsSchema = z.object({
+  canManage: z.boolean(),
+  students: count,
+  /** `null` until attendance is taken. */
+  present: count.nullable(),
+  work: z.array(
+    z.object({
+      /** Of the assignment. */
+      id: z.string(),
+      /** Students, each once. */
+      handedIn: count,
+      /** Without a mark, and not from the old pile of the marking page. */
+      toMark: count,
+    }),
+  ),
+});
+
+/** Recordings that can be closed for students without Tutly knowing. */
+export const linkedRecordingSchema = z.object({
+  classId: z.string(),
+  link: z.string(),
+  place: z.enum(["DRIVE", "YOUTUBE"]),
+});
+
 export const moveClassesSchema = z.object({
   courseId: courseIdSchema,
   classIds: z.array(classIdSchema).min(1).max(200),
@@ -63,3 +88,4 @@ export const moveClassesSchema = z.object({
 export type StaffCourse = z.infer<typeof staffCourseSchema>;
 export type StaffCoursePage = z.infer<typeof staffCoursePageSchema>;
 export type MoveClasses = z.output<typeof moveClassesSchema>;
+export type ClassResults = z.infer<typeof classResultsSchema>;
