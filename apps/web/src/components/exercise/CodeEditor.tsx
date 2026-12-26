@@ -289,6 +289,8 @@ export interface CodeEditorProps {
   /** Pixels. */
   size?: number;
   readOnly?: boolean;
+  /** Long lines go on below. To read, scrolling sideways is easier. */
+  wraps?: boolean;
   /** One grey line while it is empty. */
   hint?: string;
   /** Text copied in this editor stays allowed. */
@@ -353,7 +355,7 @@ export default function CodeEditor(props: CodeEditorProps) {
             ...historyKeymap,
             indentWithTab,
           ]),
-          EditorView.lineWrapping,
+          settings.current.wraps === false ? [] : EditorView.lineWrapping,
           EditorView.contentAttributes.of({
             "aria-label": settings.current.label,
             autocapitalize: "off",
