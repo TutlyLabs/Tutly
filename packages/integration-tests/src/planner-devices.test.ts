@@ -88,7 +88,8 @@ function deviceOf(clock: number): Device {
 
 const planOf = ({ store }: Device) =>
   [...store.getPlan().todos]
-    .map(({ createdAt: _, ...todo }) => todo)
+    // A device knows the moment of adding before the server does.
+    .map((todo) => ({ ...todo, createdAt: null }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
 describe("a plan on three devices", () => {
