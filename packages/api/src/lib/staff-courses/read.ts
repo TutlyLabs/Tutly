@@ -80,9 +80,10 @@ export async function staffCoursePage(
   canManage: boolean,
   now = new Date(),
 ): Promise<StaffCoursePage> {
-  const [[row], classList, assignments, mentorList, present] =
+  const [[row], place, classList, assignments, mentorList, present] =
     await Promise.all([
       rowsOf(db, [courseId], viewer, now),
+      placeOf(db, courseId),
       taughtClasses(db, [courseId]),
       db.attachment.count({
         where: {
@@ -95,6 +96,7 @@ export async function staffCoursePage(
     ]);
   return {
     ...row!,
+    ...place,
     canManage,
     canDelete: canManage && row!.createdById === viewer.id,
     assignments,
@@ -103,6 +105,34 @@ export async function staffCoursePage(
       ...item,
       present: item.hasAttendance ? (present?.get(item.id) ?? null) : null,
     })),
+  };
+}
+
+/** Where the course belongs in the college. */
+async function placeOf(db: Db, courseId: string) {
+  const { department, semester, createdBy } = await db.course.findUniqueOrThrow(
+    {
+      where: { id: courseId },
+      select: {
+        department: true,
+        semester: true,
+        createdBy: { select: { organizationId: true } },
+      },
+    },
+  );
+  const { organizationId } = createdBy;
+  const known = organizationId
+    ? await db.course.findMany({
+        where: { department: { not: null }, createdBy: { organizationId } },
+        select: { department: true },
+        distinct: ["department"],
+        orderBy: { department: "asc" },
+      })
+    : [];
+  return {
+    department,
+    semester,
+    departments: known.flatMap((course) => course.department ?? []),
   };
 }
 

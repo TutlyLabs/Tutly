@@ -72,7 +72,11 @@ export function Overview({
 }
 
 /** What is not known is left out, never shown as a zero. */
-function Numbers({ report }: { report: Report }) {
+export function Numbers({
+  report,
+}: {
+  report: Pick<Report, "students" | "attendance" | "handedIn" | "toMark">;
+}) {
   const { students, attendance, handedIn, toMark } = report;
   const numbers = [
     { name: students === 1 ? "Student" : "Students", value: students },

@@ -16,6 +16,7 @@ export default function ReportPage() {
       <ReportsPage
         chosen={sp.get("id")}
         chosenSection={sp.get("section")}
+        chosenDepartment={sp.get("department")}
         tab={sp.get("tab") === "students" ? "students" : "overview"}
       />
     );

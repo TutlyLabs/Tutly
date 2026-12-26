@@ -7,6 +7,12 @@ import {
   requireUser,
 } from "../lib/authorization";
 import { courseReport, reportStudents } from "../lib/reports/course";
+import {
+  departmentPeople,
+  departmentReport,
+  departmentsOf,
+  departmentStudents,
+} from "../lib/reports/department";
 import { mentorGroup } from "../lib/reports/mentor";
 import { studentsIn } from "../lib/reports/people";
 import { studentReport } from "../lib/reports/student";
@@ -14,6 +20,11 @@ import { courseIdSchema, usernameSchema } from "../schemas/common";
 import { sectionSchema } from "../schemas/course-people";
 import {
   courseReportSchema,
+  departmentReportSchema,
+  departmentSchema,
+  departmentStudentSchema,
+  departmentStudentsInput,
+  departmentStudentsSchema,
   mentorGroupSchema,
   oneStudentSchema,
   reportFileSchema,
@@ -36,7 +47,36 @@ const staff = permissionProcedure("enrollment", "list")
     return next({ ctx: { scope: { courseId, mentorUsername, section } } });
   });
 
+/** Every read of a department asks again which of its courses are theirs. */
+const viewer = permissionProcedure("enrollment", "list");
+
 export const reportsRouter = createTRPCRouter({
+  /** Those the viewer is the head of. Empty for everybody else. */
+  departments: viewer
+    .output(z.array(z.string()))
+    .query(({ ctx }) => departmentsOf(ctx.db, ctx.session.user)),
+
+  department: viewer
+    .input(z.object({ department: departmentSchema }))
+    .output(departmentReportSchema)
+    .query(({ ctx, input }) =>
+      departmentReport(ctx.db, ctx.session.user, input.department),
+    ),
+
+  departmentStudents: viewer
+    .input(departmentStudentsInput)
+    .output(departmentStudentsSchema)
+    .query(({ ctx, input }) =>
+      departmentStudents(ctx.db, ctx.session.user, input),
+    ),
+
+  departmentFile: viewer
+    .input(z.object({ department: departmentSchema }))
+    .output(z.array(departmentStudentSchema))
+    .query(({ ctx, input }) =>
+      departmentPeople(ctx.db, ctx.session.user, input.department),
+    ),
+
   course: staff
     .output(courseReportSchema)
     .query(({ ctx }) => courseReport(ctx.db, ctx.scope)),
