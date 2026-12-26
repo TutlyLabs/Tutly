@@ -294,6 +294,20 @@ describe("marks and results", () => {
       right: 2,
       options: [{ isRight: true }, { isRight: true }, { isRight: false }],
     });
+    // Saving the test again, such as for its name, keeps the correction.
+    const saved = await teacher.papers.getTest({ testId });
+    await teacher.papers.saveTest({
+      testId,
+      courseId: saved.courseId,
+      title: "A better name",
+      opensAt: saved.opensAt,
+      closesAt: saved.closesAt,
+      minutes: null,
+      paper: saved.paper,
+    });
+    expect(
+      await teacher.papers.countAgain({ testId, isPreview: true }),
+    ).toEqual({ groups: [], students: 0 });
     // The question in the bank stays as it is.
     const { content } = await teacher.questions.get({ id: question! });
     expect(content.answer).toMatchObject({ right: ["secret-id-0"] });
