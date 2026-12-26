@@ -5,8 +5,10 @@ import { canManageCourse } from "./authorization";
 
 type UserLike = NonNullable<NonNullable<TRPCContext["session"]>["user"]>;
 
-const courseAccessSelect = {
+/** What decides who may do something in a course. */
+export const courseAccessSelect = {
   id: true,
+  isPersonal: true,
   createdById: true,
   createdBy: { select: { organizationId: true } },
   courseAdmins: { select: { id: true } },

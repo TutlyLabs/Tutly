@@ -1,6 +1,6 @@
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { ownerProcedure } from "../lib/owner-procedure";
 import { courseWork } from "../lib/planner/course-work";
 import { sharedTracker, shareTracker, stopSharing } from "../lib/planner/share";
 import { syncPlan } from "../lib/planner/sync";
@@ -12,24 +12,7 @@ import {
   syncInputSchema,
   syncOutputSchema,
 } from "../schemas/planner";
-import { createTRPCRouter, protectedProcedure, publicProcedure } from "../trpc";
-
-/**
- * What a person plans is only for themselves: not for an admin who is signed in
- * as them, and not for programs with a key.
- */
-const ownerProcedure = protectedProcedure.use(({ ctx, next }) => {
-  const { impersonatedBy } = (ctx.session.session ?? {}) as {
-    impersonatedBy?: string | null;
-  };
-  if (impersonatedBy || ctx.authMethod !== "session") {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Only the owner of the account can see this",
-    });
-  }
-  return next();
-});
+import { createTRPCRouter, publicProcedure } from "../trpc";
 
 const trackerInput = z.object({ id: idSchema.max(100) });
 

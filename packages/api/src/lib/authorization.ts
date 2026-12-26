@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 
 import type { TRPCContext } from "../trpc";
+import { courseAccessSelect } from "./workspace-access";
 
 /**
  * Resource-scoped authorization.
@@ -16,6 +17,7 @@ import type { TRPCContext } from "../trpc";
  */
 
 export {
+  courseAccessSelect,
   canManageAssignment,
   requireAssignmentReadAccess,
   requireAssignmentManageAccess,
@@ -66,7 +68,10 @@ export function requireUser(ctx: TRPCContext): AuthedUser {
 export function requireStaff(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
   if (!isStaff(user)) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Staff access required" });
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Staff access required",
+    });
   }
   return user;
 }
@@ -139,12 +144,16 @@ export async function requireUsernameInOrganization(
 
 type CourseForAccess = {
   id: string;
+  isPersonal: boolean;
   createdById: string;
   createdBy?: { organizationId: string | null } | null;
   courseAdmins: { id: string }[];
 };
 
-export function isCourseOwner(user: AuthedUser, course: { createdById: string }) {
+export function isCourseOwner(
+  user: AuthedUser,
+  course: { createdById: string },
+) {
   return course.createdById === user.id;
 }
 
@@ -153,41 +162,47 @@ export function isCourseAdmin(user: AuthedUser, course: CourseForAccess) {
   return user.adminForCourses.some((c) => c.id === course.id);
 }
 
-/** Owner, explicit course admin, or staff of the course's organisation. */
+/**
+ * Owner, explicit course admin, or staff of the course's organisation. Nobody
+ * is staff of a personal course; its owner has `ownCourses`.
+ */
 export function canManageCourse(user: AuthedUser, course: CourseForAccess) {
   return (
-    isCourseOwner(user, course) ||
-    isCourseAdmin(user, course) ||
-    isStaffOfOrganization(user, course.createdBy?.organizationId)
+    !course.isPersonal &&
+    (isCourseOwner(user, course) ||
+      isCourseAdmin(user, course) ||
+      isStaffOfOrganization(user, course.createdBy?.organizationId))
   );
 }
 
-async function loadCourse(ctx: TRPCContext, courseId: string) {
+/** What the caller has asked for by its id. */
+type Asked = "Course" | "Class";
+
+// The same words for what does not exist and for what is not theirs, so that
+// nobody can probe which ids exist.
+const notFound = (asked: Asked) =>
+  new TRPCError({ code: "NOT_FOUND", message: `${asked} not found` });
+
+/** A personal course does not exist for anybody but its owner. */
+async function loadCourse(ctx: TRPCContext, courseId: string, asked: Asked) {
+  const user = requireUser(ctx);
   const course = await ctx.db.course.findUnique({
     where: { id: courseId },
-    select: {
-      id: true,
-      createdById: true,
-      createdBy: { select: { organizationId: true } },
-      courseAdmins: { select: { id: true } },
-    },
+    select: courseAccessSelect,
   });
-  if (!course) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
-  }
+  if (!course || (course.isPersonal && !isCourseOwner(user, course)))
+    throw notFound(asked);
   return course;
 }
 
 export async function requireCourseManageAccess(
   ctx: TRPCContext,
   courseId: string,
+  asked: Asked = "Course",
 ) {
   const user = requireUser(ctx);
-  const course = await loadCourse(ctx, courseId);
-  if (!canManageCourse(user, course)) {
-    // NOT_FOUND so a non-member cannot probe which course ids exist.
-    throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
-  }
+  const course = await loadCourse(ctx, courseId, asked);
+  if (!canManageCourse(user, course)) throw notFound(asked);
   return course;
 }
 
@@ -214,7 +229,7 @@ export async function requireCourseDeleteAccess(
       message: "Only instructors can delete courses",
     });
   }
-  const course = await loadCourse(ctx, courseId);
+  const course = await loadCourse(ctx, courseId, "Course");
   if (!isCourseOwner(user, course)) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
   }
@@ -225,10 +240,12 @@ export async function requireCourseDeleteAccess(
 export async function requireCourseReadAccess(
   ctx: TRPCContext,
   courseId: string,
+  asked: Asked = "Course",
 ) {
   const user = requireUser(ctx);
-  const course = await loadCourse(ctx, courseId);
-  if (canManageCourse(user, course)) return course;
+  const course = await loadCourse(ctx, courseId, asked);
+  // Nobody but the owner comes this far.
+  if (course.isPersonal || canManageCourse(user, course)) return course;
 
   const membership = await ctx.db.enrolledUsers.count({
     where: {
@@ -236,22 +253,26 @@ export async function requireCourseReadAccess(
       OR: [{ username: user.username }, { mentorUsername: user.username }],
     },
   });
-  if (membership === 0) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
-  }
+  if (membership === 0) throw notFound(asked);
   return course;
 }
 
-/** Same as above but keyed off a class, which is the id most routers hold. */
-export async function requireClassReadAccess(ctx: TRPCContext, classId: string) {
+async function loadClass(ctx: TRPCContext, classId: string) {
   const cls = await ctx.db.class.findUnique({
     where: { id: classId },
-    select: { id: true, courseId: true },
+    select: { id: true, courseId: true, videoId: true },
   });
-  if (!cls?.courseId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
-  }
-  await requireCourseReadAccess(ctx, cls.courseId);
+  if (!cls?.courseId) throw notFound("Class");
+  return { ...cls, courseId: cls.courseId };
+}
+
+/** Same as above but keyed off a class, which is the id most routers hold. */
+export async function requireClassReadAccess(
+  ctx: TRPCContext,
+  classId: string,
+) {
+  const cls = await loadClass(ctx, classId);
+  await requireCourseReadAccess(ctx, cls.courseId, "Class");
   return cls;
 }
 
@@ -259,14 +280,8 @@ export async function requireClassManageAccess(
   ctx: TRPCContext,
   classId: string,
 ) {
-  const cls = await ctx.db.class.findUnique({
-    where: { id: classId },
-    select: { id: true, courseId: true },
-  });
-  if (!cls?.courseId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
-  }
-  await requireCourseManageAccess(ctx, cls.courseId);
+  const cls = await loadClass(ctx, classId);
+  await requireCourseManageAccess(ctx, cls.courseId, "Class");
   return cls;
 }
 
@@ -301,14 +316,7 @@ export async function requireVideoLinkAccess(
       uploadedById: true,
       class: {
         select: {
-          course: {
-            select: {
-              id: true,
-              createdById: true,
-              createdBy: { select: { organizationId: true } },
-              courseAdmins: { select: { id: true } },
-            },
-          },
+          course: { select: courseAccessSelect },
         },
       },
     },
@@ -316,7 +324,9 @@ export async function requireVideoLinkAccess(
   if (
     !video ||
     (video.uploadedById !== user.id &&
-      !video.class.some((cls) => cls.course && canManageCourse(user, cls.course)))
+      !video.class.some(
+        ({ course }) => course && canManageCourse(user, course),
+      ))
   ) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
   }
@@ -343,11 +353,19 @@ export async function requireVideoViewAccess(
         : []),
     ],
   };
-  const video = await ctx.db.video.findFirst({
+  const personal = { isPersonal: true, createdById: id };
+  const found = await ctx.db.video.findFirst({
     where: {
       id: videoId,
       class: {
-        some: user.role === "SUPER_ADMIN" ? {} : { course: readable },
+        some: {
+          OR: [
+            { course: personal },
+            user.role === "SUPER_ADMIN"
+              ? { OR: [{ courseId: null }, { course: { isPersonal: false } }] }
+              : { course: { isPersonal: false, ...readable } },
+          ],
+        },
       },
     },
     select: {
@@ -357,12 +375,14 @@ export async function requireVideoViewAccess(
       status: true,
       hlsPlaylistUrl: true,
       duration: true,
+      class: { where: { course: personal }, select: { id: true }, take: 1 },
     },
   });
-  if (!video) {
+  if (!found) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
   }
-  return video;
+  const { class: own, ...video } = found;
+  return { ...video, isPersonal: own.length > 0 };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -501,7 +521,10 @@ export async function requireFileReadAccess(ctx: TRPCContext, fileId: string) {
   throw new TRPCError({ code: "NOT_FOUND", message: "File not found" });
 }
 
-export async function requireFileManageAccess(ctx: TRPCContext, fileId: string) {
+export async function requireFileManageAccess(
+  ctx: TRPCContext,
+  fileId: string,
+) {
   const user = requireUser(ctx);
   const file = await ctx.db.file.findUnique({
     where: { id: fileId },
