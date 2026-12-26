@@ -80,7 +80,7 @@ export function ReportsPage({
           />
           <DownloadMenu course={course} />
           {canManage && tab === "overview" && (
-            <Button asChild size="sm" className="max-md:basis-full">
+            <Button asChild size="sm" className="max-md:!basis-full">
               <Link href="/tutor/glimpse">
                 <Send />
                 Message to mentors
