@@ -151,7 +151,7 @@ export async function enterTest(
             ? "reopened"
             : "otherDevice";
       // Asking again every few seconds is still one event.
-      const isNews = !refused || log.at(-1)?.kind !== kind;
+      const isNews = !refused || log[log.length - 1]?.kind !== kind;
       if (refused && !isNews) return { state: refused };
       await tx.$executeRaw`
         update submission s
