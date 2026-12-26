@@ -439,7 +439,8 @@ describe("the lines at the top", () => {
     const stored = await db.profile.findUniqueOrThrow({
       where: { userId: user.id },
     });
-    expect(stored.academicDetails).toMatchObject({ cgpa: "9.99" });
+    const { cgpa } = DETAILS.academicDetails;
+    expect(stored.academicDetails).toMatchObject({ cgpa });
     expect(stored.metadata).toMatchObject({ other: "secret-other" });
   });
 
