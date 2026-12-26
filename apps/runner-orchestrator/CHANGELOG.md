@@ -1,5 +1,13 @@
 # runner-orchestrator
 
+## 0.6.0
+
+### Minor Changes
+
+- [#460](https://github.com/TutlyLabs/Tutly/pull/460) [`1114397`](https://github.com/TutlyLabs/Tutly/commit/11143976ab108dc17d58c3b2c1b5cd62b23f0a1a) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The runner can compile and run C, C++, Java, Python, JavaScript and SQL. Each language is an image of its own that is added to the server by hand; without them nothing changes. New settings, both optional: `CODE_CPU_LIMIT` and `CODE_IMAGE_PREFIX`.
+
+- [#393](https://github.com/TutlyLabs/Tutly/pull/393) [`fc3c6fe`](https://github.com/TutlyLabs/Tutly/commit/fc3c6fe6dc8ce6489a229369005a998d55b5ac94) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Hidden tests run on their own now, after the visible ones and without a network. Only assignments with hidden tests take longer for it. The runner no longer needs a folder on the server: `WORK_DIR` and `WORK_DIR_HOST` can go. Update the orchestrator and the browser image together.
+
 ## 0.5.1
 
 ### Patch Changes
