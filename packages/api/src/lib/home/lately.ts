@@ -146,7 +146,8 @@ export async function latelyFor(
       ];
     }),
     ...classes
-      .filter(({ id }) => !isWatched.has(id))
+      // A class that still runs is what comes next.
+      .filter(({ id, live }) => !live && !isWatched.has(id))
       .map(({ id, number, title, date, hasVideo }) => ({
         kind: "CLASS" as const,
         at: date,
