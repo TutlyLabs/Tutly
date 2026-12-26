@@ -109,7 +109,10 @@ function Course({ course }: { course: OwnCoursePage }) {
       >
         <ShareCourse course={course} />
         {next && (
-          <Button asChild className="max-md:h-11.5 max-md:flex-1">
+          <Button
+            asChild
+            className="max-md:h-11.5 max-md:flex-1 max-[22.5rem]:[&_svg]:hidden"
+          >
             <Link href={classHref(id, next.id)}>
               <Play className="fill-current" />
               {next.lastAt ? "Continue" : "Watch"} class {next.number}

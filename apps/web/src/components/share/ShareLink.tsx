@@ -82,7 +82,7 @@ export function ShareLink({
     <>
       <Button
         variant="secondary"
-        className="max-md:h-11.5 max-md:flex-1"
+        className="max-md:h-11.5 max-md:flex-1 max-[22.5rem]:[&_svg]:hidden"
         disabled={isDisabled && !isOpen}
         onClick={() => {
           setOpen(true);
