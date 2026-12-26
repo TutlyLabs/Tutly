@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { temporaryPasswordBlock } from "@/lib/auth/temporary-password-gate";
 import { db } from "@tutly/db";
 import { createLogger } from "@tutly/logger";
 import { giteaClient } from "@/lib/gitea";
@@ -23,6 +24,9 @@ async function handleGet(req: NextRequest) {
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const passwordBlock = temporaryPasswordBlock(session);
+  if (passwordBlock) return passwordBlock;
 
   const searchParams = req.nextUrl.searchParams;
   const operation = searchParams.get("operation");
@@ -171,6 +175,9 @@ async function handlePost(request: NextRequest) {
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const passwordBlock = temporaryPasswordBlock(session);
+  if (passwordBlock) return passwordBlock;
 
   const searchParams = request.nextUrl.searchParams;
   const operation = searchParams.get("operation");
