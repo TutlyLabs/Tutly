@@ -67,6 +67,8 @@ describe("the editor", () => {
     await show({ value: "mine" });
     await show({ value: "from another tab" });
     expect(text()).toBe("from another tab");
+    // Nobody wrote it here, so it must not be saved as if.
+    expect(written).toEqual(["mine"]);
   });
 
   it("puts words beside a broken line until somebody writes", async () => {
