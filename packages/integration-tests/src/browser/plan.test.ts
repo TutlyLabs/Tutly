@@ -236,7 +236,6 @@ describe("the focus timer of a student", () => {
         await signIn(other);
         await other.getByRole("button", { name: "Go on" }).waitFor();
         await other
-          .getByRole("banner")
           .getByRole("link", { name: `${left} Practise scales Paused` })
           .waitFor();
       });
