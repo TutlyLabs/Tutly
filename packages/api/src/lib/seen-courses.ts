@@ -1,7 +1,10 @@
 import type { SessionUser } from "@tutly/auth/session";
 import type { Prisma } from "@tutly/db/client";
 
-/** An admin has every course of the college, without being in any of them. */
+/**
+ * An admin has every course of the college, without being in any of them. It
+ * goes by who made the course, so one a student makes alone has to be left out.
+ */
 export const ofTheCollege = ({
   role,
   organizationId,

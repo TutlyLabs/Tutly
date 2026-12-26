@@ -106,6 +106,7 @@ export default function CourseCard({ course, currentUser }: any) {
                 isPublished: course.isPublished,
                 image: course.image,
               }}
+              canDelete={course.createdById === currentUser.id}
             />
           </div>
         )}

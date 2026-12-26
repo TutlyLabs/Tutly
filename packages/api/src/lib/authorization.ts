@@ -213,7 +213,7 @@ export function requireCourseCreateAccess(ctx: TRPCContext): AuthedUser {
   return user;
 }
 
-/** Stricter than manage: whoever created the course, or runs the college. */
+/** Stricter than manage: only whoever created the course. */
 export async function requireCourseDeleteAccess(
   ctx: TRPCContext,
   courseId: string,
@@ -226,10 +226,7 @@ export async function requireCourseDeleteAccess(
     });
   }
   const course = await loadCourse(ctx, courseId);
-  const runsCollege =
-    user.role === "ADMIN" &&
-    isStaffOfOrganization(user, course.createdBy?.organizationId);
-  if (!isCourseOwner(user, course) && !runsCollege) {
+  if (!isCourseOwner(user, course)) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });
   }
   return { user, course };

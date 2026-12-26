@@ -213,42 +213,29 @@ describe("agent.courses.delete", () => {
     expect(db.course.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("lets the creating instructor delete, scoped to them", async () => {
-    const db = makeDb();
-    const result = await caller(user("INSTRUCTOR"), db).courses.delete({
-      courseId: COURSE,
-    });
-
-    expect(result.dryRun).toBe(false);
-    expect(db.course.deleteMany).toHaveBeenCalledWith({
-      where: { id: COURSE, OR: [{ createdById: OWNER }] },
-    });
-  });
-
-  it("lets the admin of the college delete, scoped to the college", async () => {
-    const db = makeDb();
-    await caller(user("ADMIN", { id: "head-1" }), db).courses.delete({
-      courseId: COURSE,
-    });
-
-    expect(db.course.deleteMany).toHaveBeenCalledWith({
-      where: {
-        id: COURSE,
-        OR: [{ createdById: "head-1" }, { createdBy: { organizationId: ORG } }],
-      },
-    });
-  });
-
-  it.each(["org-2", null])(
-    "hides the course from an admin of %s",
-    async (organizationId) => {
+  it.each<Role>(["INSTRUCTOR", "ADMIN"])(
+    "lets the creating %s delete, scoped to them",
+    async (role) => {
       const db = makeDb();
+      const result = await caller(user(role), db).courses.delete({
+        courseId: COURSE,
+      });
+
+      expect(result.dryRun).toBe(false);
+      expect(db.course.deleteMany).toHaveBeenCalledWith({
+        where: { id: COURSE, createdById: OWNER },
+      });
+    },
+  );
+
+  it.each([true, false])(
+    "denies the admin of the college the course of a colleague (dryRun: %s)",
+    async (dryRun) => {
+      const db = makeDb();
+      const admin = user("ADMIN", { id: "head-1" });
       expect(
         await codeOf(() =>
-          caller(
-            user("ADMIN", { id: "head-2", organizationId }),
-            db,
-          ).courses.delete({ courseId: COURSE }),
+          caller(admin, db).courses.delete({ courseId: COURSE, dryRun }),
         ),
       ).toBe("NOT_FOUND");
       expect(db.course.deleteMany).not.toHaveBeenCalled();

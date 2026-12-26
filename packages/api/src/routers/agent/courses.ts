@@ -183,10 +183,7 @@ export const agentCoursesRouter = createTRPCRouter({
       if (input.dryRun) return { dryRun: true as const, impact };
 
       const { count } = await ctx.db.course.deleteMany({
-        where: {
-          id: input.courseId,
-          OR: [{ createdById: user.id }, ...ofTheCollege(user)],
-        },
+        where: { id: input.courseId, createdById: user.id },
       });
       if (count === 0) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });

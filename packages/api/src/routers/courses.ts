@@ -500,12 +500,9 @@ export const coursesRouter = createTRPCRouter({
         input.id,
       );
 
-      // Scoped like the check, so the delete is atomic with it.
+      // Still scoped to the creator so the delete is atomic with the check.
       const { count } = await ctx.db.course.deleteMany({
-        where: {
-          id: input.id,
-          OR: [{ createdById: currentUser.id }, ...ofTheCollege(currentUser)],
-        },
+        where: { id: input.id, createdById: currentUser.id },
       });
       if (count === 0) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Course not found" });

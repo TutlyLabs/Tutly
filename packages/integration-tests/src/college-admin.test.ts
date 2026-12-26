@@ -94,13 +94,29 @@ describe("an admin of a college", () => {
     await admin.courses.unenrollStudentFromCourse({ courseId, username });
   });
 
-  it("deletes an empty course of a colleague, but none of another college", async () => {
-    const { id } = await db.course.create({
-      data: { title: uid(), createdById: room.instructor.id },
+  it("deletes a course of its own, never one of a colleague", async () => {
+    const courses = () => db.course.count({ where: { id: { in: ids } } });
+    const own = await admin.courses.createCourse({
+      title: uid(),
+      isPublished: false,
     });
-    await expectDenied(otherAdmin.courses.deleteCourse({ id }));
-    expect(await db.course.count({ where: { id } })).toBe(1);
-    await admin.courses.deleteCourse({ id });
-    expect(await db.course.count({ where: { id } })).toBe(0);
+    const theirs = await instructor.courses.createCourse({
+      title: uid(),
+      isPublished: false,
+    });
+    const ids = [own.id, theirs.id];
+
+    await expectDenied(admin.courses.deleteCourse({ id: theirs.id }));
+    await expectDenied(admin.agent.courses.delete({ courseId: theirs.id }));
+    expect(
+      (await admin.staffCourses.page({ courseId: theirs.id })).canDelete,
+    ).toBe(false);
+    expect(await courses()).toBe(2);
+
+    expect(
+      (await admin.staffCourses.page({ courseId: own.id })).canDelete,
+    ).toBe(true);
+    await admin.courses.deleteCourse({ id: own.id });
+    expect(await courses()).toBe(1);
   });
 });
