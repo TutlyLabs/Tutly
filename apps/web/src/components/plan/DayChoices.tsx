@@ -30,12 +30,14 @@ function choicesOf(value: DayKey | null | undefined, today: DayKey): Choice[] {
   const choices: (Choice | null)[] = [
     { icon: Sun, name: "Today", detail: name(today), day: today },
     { icon: Sunrise, name: "Tomorrow", detail: name(tomorrow), day: tomorrow },
-    saturday && {
-      icon: CalendarDays,
-      name: "Saturday",
-      detail: dayMonthWords(instantOf(saturday)),
-      day: saturday,
-    },
+    saturday === null
+      ? null
+      : {
+          icon: CalendarDays,
+          name: "Saturday",
+          detail: dayMonthWords(instantOf(saturday)),
+          day: saturday,
+        },
     monday === tomorrow
       ? null
       : {
