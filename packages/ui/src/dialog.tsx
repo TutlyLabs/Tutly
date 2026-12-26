@@ -6,6 +6,8 @@ import { XIcon } from "lucide-react";
 
 import { cn } from "@tutly/utils";
 
+import { focusFirst } from "./first-focus";
+
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -44,27 +46,6 @@ function DialogOverlay({
       {...props}
     />
   );
-}
-
-/**
- * What carries `data-first-focus` gets the focus when a dialog opens, such as
- * the safe answer to a question. `autoFocus` loses against the dialog.
- */
-function focusFirst(event: Event) {
-  const container = event.currentTarget as HTMLElement | null;
-  const first = container?.querySelector<HTMLElement>("[data-first-focus]");
-  if (!first) return;
-  event.preventDefault();
-  first.focus();
-}
-
-/**
- * For `onOpenAutoFocus` where there is only something to read: the window gets
- * the focus instead of its X.
- */
-export function focusWindow(event: Event) {
-  event.preventDefault();
-  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
 }
 
 function DialogContent({

@@ -22,9 +22,9 @@ async function focusIn(children: React.ReactNode) {
       </Dialog>,
     ),
   );
-  const { textContent } = document.activeElement!;
+  const { role, textContent } = document.activeElement!;
   await act(async () => root.unmount());
-  return textContent;
+  return role === "dialog" ? "the window" : textContent;
 }
 
 it("rests on the safe answer, so that Enter deletes nothing", async () => {
@@ -38,13 +38,6 @@ it("rests on the safe answer, so that Enter deletes nothing", async () => {
   ).toBe("Keep it");
 });
 
-it("starts at the first button where nothing else is said", async () => {
-  expect(
-    await focusIn(
-      <>
-        <button>One</button>
-        <button>Two</button>
-      </>,
-    ),
-  ).toBe("One");
+it("rests on the window, so that nothing in it looks chosen", async () => {
+  expect(await focusIn(<button>Split evenly</button>)).toBe("the window");
 });

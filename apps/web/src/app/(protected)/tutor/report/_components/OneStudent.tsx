@@ -8,10 +8,10 @@ import { ClassMark } from "@/components/learn/ClassMark";
 import { classHref, markWords } from "@/components/learn/ClassRow";
 import { MessageButton } from "@/components/learn/MessageButton";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { capital, dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
-import { LoadError } from "@tutly/ui/empty-state";
 import { Facts, OutOf, Panel } from "@tutly/ui/panel";
 import { Parts } from "@tutly/ui/parts";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
@@ -35,13 +35,13 @@ export function OneStudent({
   username: string;
 }) {
   useHeading("Students", reportHref(courseId, "students"));
-  const { data, isError, refetch } = api.reports.student.useQuery({
+  const { data, error, refetch } = api.reports.student.useQuery({
     courseId,
     username,
   });
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <ReportSkeleton onlyBody />
     );

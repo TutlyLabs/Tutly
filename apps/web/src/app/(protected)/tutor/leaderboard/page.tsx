@@ -2,9 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 
+import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { StaffLeague } from "@/components/league/StaffLeague";
 import PageLoader from "@/components/loader/PageLoader";
+import { useFeatures } from "@/lib/use-feature";
 import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import Leaderboard from "./_components/leaderBoard";
@@ -13,7 +15,18 @@ export default function TutorLeaderboardPage() {
   const { user } = useAuthSession();
   const look = useLook();
   if (!user) return <PageLoader />;
-  return look === "new" ? <StaffLeague user={user} /> : <TodaysLook />;
+  return look === "new" ? <NewLook user={user} /> : <TodaysLook />;
+}
+
+/** Without a League, staff compare in Reports. */
+function NewLook({ user }: React.ComponentProps<typeof StaffLeague>) {
+  const { isPending, has } = useFeatures();
+  if (isPending) return <PageLoader />;
+  return has("engagement.league") ? (
+    <StaffLeague user={user} />
+  ) : (
+    <Navigate to="/tutor/report" />
+  );
 }
 
 function TodaysLook() {

@@ -28,7 +28,7 @@ import { toast } from "@tutly/ui/toast";
 import { cn } from "@tutly/utils";
 
 import type { Message } from "./chats";
-import { countReactions } from "./chats";
+import { countReactions, toggleMine } from "./chats";
 import { MessageText } from "./MessageText";
 import { plainText } from "./text";
 
@@ -139,7 +139,8 @@ export function Bubble({
   isMarked: boolean;
   onReply: (message: Message) => void;
   onJump: (messageId: string) => void;
-  onChanged: () => void;
+  /** Done once the messages are here again. */
+  onChanged: () => Promise<void>;
 }) {
   const [isOpen, setOpen] = useState(false);
   const [isHeld, setHeld] = useState(false);
@@ -162,7 +163,8 @@ export function Bubble({
     onError: () => toast.failed("delete the message"),
   });
 
-  if (message.deletedAt) {
+  // Until then, it already looks like it will.
+  if (message.deletedAt || remove.isPending) {
     return (
       <p
         data-message={messageId}
@@ -173,7 +175,10 @@ export function Bubble({
     );
   }
 
-  const reactions = countReactions(message.reactions, myId);
+  const counted = countReactions(message.reactions, myId);
+  const reactions = react.isPending
+    ? toggleMine(counted, react.variables.emoji)
+    : counted;
   const mayChange = isMine || isAdmin;
   const copy = () =>
     void navigator.clipboard.writeText(content).then(

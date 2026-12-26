@@ -14,7 +14,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  focusWindow,
 } from "@tutly/ui/dialog";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Facts, Panel } from "@tutly/ui/panel";
@@ -115,7 +114,7 @@ export function Badges({
       </div>
       {isMobile && picked && (
         <Dialog open onOpenChange={(isOpen) => !isOpen && setChosen(null)}>
-          <DialogContent onOpenAutoFocus={focusWindow}>
+          <DialogContent>
             <DialogHeader className="sr-only">
               <DialogTitle>{BADGES[picked.id].name}</DialogTitle>
               <DialogDescription>{lineOf(picked)}</DialogDescription>

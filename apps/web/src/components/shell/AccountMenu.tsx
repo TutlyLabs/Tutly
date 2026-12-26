@@ -15,6 +15,7 @@ import { toast } from "@tutly/ui/toast";
 
 import { openCrispChat } from "@/components/Crisp";
 import BiometricToggle from "@/components/native/BiometricToggle";
+import { getAccountLinks } from "@/config/navigation";
 import { useLogout } from "@/hooks/use-logout";
 import type { SessionUser } from "@/lib/auth";
 import { profilePath, profileTarget } from "@/lib/profile-path";
@@ -111,6 +112,14 @@ export function AccountMenu({
             Password
           </Link>
         </DropdownMenuItem>
+        {getAccountLinks(user.role).map(({ title, url, icon: Icon }) => (
+          <DropdownMenuItem key={url} asChild>
+            <Link href={url}>
+              <Icon />
+              {title}
+            </Link>
+          </DropdownMenuItem>
+        ))}
         {phone && (
           <DropdownMenuItem
             onSelect={(event) => {

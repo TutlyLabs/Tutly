@@ -25,6 +25,7 @@ vi.mock("@/trpc/react", () => {
         engagement: { settings: nothing },
       }),
       features: { mine: query("features") },
+      menu: { student: query("menu") },
       engagement: {
         points: query("points"),
         history: query("awards"),
@@ -236,6 +237,25 @@ describe("the League page", () => {
     expect(text()).toContain("An assignment brings 10 points.");
     expect(text()).not.toMatch(/mentor|upper|lower/i);
     // The week is the only list of people.
-    expect(document.querySelectorAll("ol")).toHaveLength(1);
+    expect(document.querySelector("aside")!.textContent).not.toContain(
+      "Student",
+    );
+  });
+
+  it("says nothing about code to whoever does not learn it", async () => {
+    const study = {
+      kind: "STUDY",
+      points: 5,
+      perDay: 1,
+      countsThisWeek: true,
+    };
+    const points = { thisWeek: 0, bestWeek: null, ways: [study] };
+    const notJoined: LeagueData = { ...summary, status: "NOT_JOINED" };
+    await show(notJoined, { points });
+    expect(text()).toContain("or write notes or code for ten minutes");
+    await show(notJoined, { points, menu: { usesCode: false } });
+    expect(text()).toContain("or write notes for ten minutes");
+    expect(text()).toContain("Ten minutes of notes");
+    expect(text()).not.toMatch(/code/i);
   });
 });
