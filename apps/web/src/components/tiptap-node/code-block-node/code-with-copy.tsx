@@ -15,7 +15,7 @@ const CodeView = () => (
       <NodeViewContent<"code"> as="code" />
     </pre>
     <div contentEditable={false}>
-      <CopyCode />
+      <CopyCode isDark />
     </div>
   </NodeViewWrapper>
 );
