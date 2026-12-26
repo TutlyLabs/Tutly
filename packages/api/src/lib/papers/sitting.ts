@@ -22,6 +22,14 @@ export interface SittingMarks {
   isWaiting?: boolean;
 }
 
+export interface LateAnswer {
+  given: Given | null;
+  /** By the clock of the device. */
+  writtenAt: string;
+  /** What stood there until the late one was counted. */
+  before?: Given | null;
+}
+
 /**
  * `submission.sitting`: everything else about one student's test. Several
  * requests change it at once, so write parts of it with `jsonb` in SQL and
@@ -42,8 +50,8 @@ export interface Sitting {
   /** Sent after the end. A person decides whether they count. */
   late?: {
     at: string;
-    writtenAt: string;
-    answers: Work["answers"];
+    offlineSince: string | null;
+    answers: Record<string, LateAnswer>;
     isCounted?: boolean;
   };
   /** Given by a person, by the number of the question. */
