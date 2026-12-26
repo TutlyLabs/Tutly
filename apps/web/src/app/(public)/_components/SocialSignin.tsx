@@ -1,25 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "@tutly/ui/toast";
-import { Loader2 } from "lucide-react";
+import Image from "next/image";
 
 import { Button } from "@tutly/ui/button";
-import { authClient } from "@/server/auth/client";
+
+import { otherServiceProblem } from "@/lib/auth/sign-in";
 import { isNative } from "@/lib/native";
-import Image from "next/image";
+import { authClient } from "@/server/auth/client";
+import { api } from "@/trpc/react";
 
 const NATIVE_OAUTH_BASE =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
   "https://learn.tutly.in";
 
-interface SocialSigninProps {
-  isGoogleSignInEnabled: boolean;
-  isGithubSignInEnabled: boolean;
-  isLoading?: boolean;
-}
+type Provider = "google" | "github";
 
-async function startSocialSignIn(provider: "google" | "github") {
+async function startSocialSignIn(provider: Provider) {
   if (isNative()) {
     const url = new URL(`${NATIVE_OAUTH_BASE}/auth/native-oauth-start`);
     url.searchParams.set("provider", provider);
@@ -29,95 +26,76 @@ async function startSocialSignIn(provider: "google" | "github") {
     return;
   }
 
-  await authClient.signIn.social({
+  const { error } = await authClient.signIn.social({
     provider,
     callbackURL: "/auth/post-login",
+    errorCallbackURL: "/sign-in",
   });
+  if (error) throw new Error(error.message);
 }
 
+/** The ways in that are switched on, or nothing. */
 export function SocialSignin({
-  isGoogleSignInEnabled,
-  isGithubSignInEnabled,
-  isLoading = false,
-}: SocialSigninProps) {
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isGithubLoading, setIsGithubLoading] = useState(false);
+  problem,
+  onProblem,
+}: {
+  problem?: string;
+  onProblem: (problem?: string) => void;
+}) {
+  const [isBusy, setBusy] = useState(false);
+  const google = api.featureFlags.isEnabled.useQuery({ key: "google_sign_in" });
+  const github = api.featureFlags.isEnabled.useQuery({ key: "github_sign_in" });
 
-  const handleGoogleSignIn = async () => {
+  const go = async (provider: Provider) => {
+    onProblem(undefined);
+    setBusy(true);
     try {
-      setIsGoogleLoading(true);
-      await startSocialSignIn("google");
-    } catch (error) {
-      toast.failed("reach Google");
-      console.error("Error during Google sign in:", error);
+      await startSocialSignIn(provider);
+    } catch {
+      onProblem(otherServiceProblem("failed"));
     } finally {
-      setIsGoogleLoading(false);
+      setBusy(false);
     }
   };
 
-  const handleGithubSignIn = async () => {
-    try {
-      setIsGithubLoading(true);
-      await startSocialSignIn("github");
-    } catch (error) {
-      toast.failed("reach GitHub");
-      console.error("Error during GitHub sign in:", error);
-    } finally {
-      setIsGithubLoading(false);
-    }
-  };
-
-  if (!isGoogleSignInEnabled && !isGithubSignInEnabled) {
-    return null;
-  }
+  const services = [
+    google.data && { id: "google" as const, name: "Google" },
+    github.data && { id: "github" as const, name: "GitHub" },
+  ].filter((service) => !!service);
+  if (services.length === 0) return null;
 
   return (
-    <div className="mt-4 space-y-3">
-      <div className="relative">
-        <div className="border-border absolute inset-0 flex items-center">
-          <span className="w-full border-t" />
-        </div>
-        <div className="relative flex justify-center text-[11px] tracking-wide uppercase">
-          <span className="bg-card text-muted-foreground px-2">
-            Or continue with
-          </span>
-        </div>
-      </div>
-      {isGoogleSignInEnabled && (
+    <>
+      <p className="text-muted-foreground before:bg-line after:bg-line my-0.5 flex items-center gap-3 text-[0.84375rem] before:h-px before:flex-1 after:h-px after:flex-1">
+        or
+      </p>
+      {services.map(({ id, name }) => (
         <Button
-          variant="outline"
-          className="bg-background hover:bg-accent flex h-10 w-full items-center justify-center gap-2 text-sm"
-          onClick={handleGoogleSignIn}
-          disabled={isGoogleLoading || isLoading}
+          key={id}
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={isBusy}
+          onClick={() => void go(id)}
         >
           <Image
-            src="/integrations/google.png"
-            alt="Google logo"
-            width={20}
-            height={20}
+            src={`/integrations/${id}.png`}
+            alt=""
+            width={18}
+            height={18}
+            className="rounded-full"
           />
-          {isGoogleLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isGoogleLoading ? "Connecting..." : "Continue with Google"}
+          Continue with {name}
         </Button>
-      )}
-      {isGithubSignInEnabled && (
-        <Button
-          variant="outline"
-          className="bg-background hover:bg-accent flex h-10 w-full items-center justify-center gap-2 text-sm"
-          onClick={handleGithubSignIn}
-          disabled={isGithubLoading || isLoading}
+      ))}
+      {problem && (
+        <p
+          role="alert"
+          className="text-danger text-center text-[0.84375rem] text-balance"
         >
-          <Image
-            src="/integrations/github.png"
-            alt="GitHub logo"
-            width={20}
-            height={20}
-            className="rounded-full bg-white"
-          />
-          {isGithubLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isGithubLoading ? "Connecting..." : "Continue with GitHub"}
-        </Button>
+          {problem}
+        </p>
       )}
-    </div>
+    </>
   );
 }

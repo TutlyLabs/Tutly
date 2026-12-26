@@ -262,6 +262,92 @@ describe("open questions", () => {
   });
 });
 
+describe("all questions", () => {
+  const ask = async (title: string, days: number, courseId = room.course.id) =>
+    (
+      await db.doubt.create({
+        data: {
+          title,
+          courseId,
+          userId: room.student.id,
+          createdAt: daysAgo(days),
+        },
+      })
+    ).id;
+  const reply = (doubtId: string, { id: userId }: { id: string }) =>
+    db.response.create({ data: { doubtId, userId, description: "Me too" } });
+  const texts = (page: { items: { text: string }[] }) =>
+    page.items.map(({ text }) => text);
+
+  it("stay with the teacher until somebody who teaches has answered", async () => {
+    await ask("Newer", 1);
+    const mates = await ask("Only classmates", 2);
+    const own = await ask("Own words", 3);
+    const done = await ask("Done", 4);
+    await ask("Oldest", 5);
+    await reply(mates, room.classmate);
+    await reply(own, room.student);
+    await reply(done, room.classmate);
+    await reply(done, room.mentor);
+
+    expect(texts(await home.allQuestions({}))).toEqual([
+      "Oldest",
+      "Own words",
+      "Newer",
+    ]);
+    const answered = await home.allQuestions({ mates: true });
+    expect(answered.items).toMatchObject([
+      {
+        text: "Only classmates",
+        answer: { by: room.classmate.name, text: "Me too" },
+      },
+    ]);
+    expect(texts({ items: await home.questions() })).toEqual([
+      "Newer",
+      "Only classmates",
+      "Own words",
+    ]);
+    expect(await home.questionCounts()).toEqual([
+      { courseId: room.course.id, waiting: 3 },
+    ]);
+  });
+
+  it("say the class and its number, and come page by page", async () => {
+    for (const days of [3, 2, 1]) {
+      const id = await ask(`Question ${days}`, days);
+      await db.doubt.update({
+        where: { id },
+        data: { classId: room.cls.id, atSec: 60 },
+      });
+    }
+    const first = await home.allQuestions({ limit: 2 });
+    expect(first.items[0]).toMatchObject({
+      course: { id: room.course.id },
+      class: { id: room.cls.id, number: 1 },
+      atSec: 60,
+    });
+    const second = await home.allQuestions({
+      limit: 2,
+      cursor: first.nextCursor,
+    });
+    expect([...texts(first), ...texts(second)]).toEqual([
+      "Question 3",
+      "Question 2",
+      "Question 1",
+    ]);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("are for those who run the course", async () => {
+    await ask("Here", 1);
+    const other = (await as((await createClassroom()).instructor)).home;
+    expect(texts(await other.allQuestions({}))).toEqual([]);
+    for (const user of [room.student, room.mentor]) {
+      await expectDenied((await as(user)).home.allQuestions({}));
+    }
+  });
+});
+
 it("follows the chosen courses, and only those of the viewer", async () => {
   const ask = (title: string, { course, student }: Classroom) =>
     db.doubt.create({

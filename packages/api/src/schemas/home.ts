@@ -5,7 +5,7 @@ import { daySchema, refSchema } from "./classroom";
 
 /** Some of the viewer's courses. Without it, all of them. */
 export const chosenCoursesSchema = z
-  .object({ courseIds: z.array(z.string()).max(500) })
+  .object({ courseIds: z.array(z.string()).max(500).optional() })
   .optional();
 
 export const personSchema = z.object({
@@ -84,6 +84,29 @@ export const questionsSchema = z
     }),
   )
   .max(3);
+
+export const allQuestionsSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      text: z.string(),
+      person: personSchema,
+      course: z.object({ id: z.string(), title: z.string() }),
+      class: z
+        .object({
+          id: z.string(),
+          title: z.string(),
+          number: z.number().int().nullable(),
+        })
+        .nullable(),
+      atSec: z.number().int().nullable(),
+      askedAt: z.date(),
+      /** The latest one by a classmate. */
+      answer: z.object({ by: z.string(), text: z.string() }).nullable(),
+    }),
+  ),
+  nextCursor: z.string().nullable(),
+});
 
 const testsSchema = z.object({
   /** Visible tests of the latest run. */
@@ -294,6 +317,7 @@ export type Teaching = z.infer<typeof teachingSchema>;
 export type Need = z.infer<typeof needSchema>;
 export type People = z.infer<typeof peopleSchema>;
 export type Questions = z.infer<typeof questionsSchema>;
+export type AllQuestions = z.infer<typeof allQuestionsSchema>;
 export type StudentHome = z.infer<typeof studentHomeSchema>;
 export type Lately = z.infer<typeof latelySchema>;
 export type Week = z.infer<typeof weekSchema>;
