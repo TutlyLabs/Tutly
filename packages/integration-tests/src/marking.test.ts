@@ -169,6 +169,22 @@ describe("marking", () => {
     expect(await mentor.menu.staff()).toMatchObject({ toMark: 1 });
   });
 
+  it("knows that work from the browser editor is a project", async () => {
+    await handIn("enrollment", 3);
+    const hasProject = async () =>
+      (await mentor.marking.queue({ assignmentId: work.id })).work.hasProject;
+    for (const [submissionMode, expected] of [
+      ["SANDBOX", true],
+      ["EXTERNAL_LINK", false],
+    ] as const) {
+      await db.attachment.update({
+        where: { id: work.id },
+        data: { submissionMode, sandboxTemplate: null },
+      });
+      expect(await hasProject()).toBe(expected);
+    }
+  });
+
   it("counts nothing that has waited for more than a month", async () => {
     await handIn("enrollment", 45);
     expect(await mentor.marking.overview()).toMatchObject({

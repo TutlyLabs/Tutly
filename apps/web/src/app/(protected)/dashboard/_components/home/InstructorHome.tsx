@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, UserRoundPlus, Users } from "lucide-react";
 
 import { CoursePicker, scopesOf } from "@/components/learn/CoursePicker";
+import { newWorkHref } from "@/components/teach/work-links";
 import { groupCourses, inTeachingOrder } from "@/lib/batches";
 import { hasName } from "@/lib/class-names";
 import { capital, dayName } from "@/lib/when";
@@ -17,7 +19,6 @@ import { Section } from "@tutly/ui/section";
 
 import { addListHref } from "../../../tutor/manage-users/_components/college/hrefs";
 import { AddBar } from "./AddBar";
-import { NewWorkDialog } from "./NewWorkDialog";
 import { RecentClasses } from "./RecentClasses";
 import { StaffHomeSkeleton } from "./StaffHomeSkeleton";
 import { LookAt, ToMark, Unnamed } from "./StaffPanels";
@@ -25,7 +26,7 @@ import { LookAt, ToMark, Unnamed } from "./StaffPanels";
 export default function InstructorHome() {
   const teaching = api.home.teaching.useQuery();
   const [chosen, setChosen] = useState<string>();
-  const [workFor, setWorkFor] = useState<string>();
+  const router = useRouter();
 
   const groups = useMemo(
     () => groupCourses(teaching.data?.courses ?? []),
@@ -79,7 +80,6 @@ export default function InstructorHome() {
     ),
     labels,
   );
-  const newWork = classes.find(({ id }) => id === workFor);
   const unnamed = classes.filter(({ title }) => !hasName(title));
   const places = courseIds.map((id) => ({ id, label: labels.get(id) ?? "" }));
 
@@ -89,9 +89,7 @@ export default function InstructorHome() {
         {classes.length > 0 && (
           <AddBar
             places={places}
-            onNewWork={(courseId) =>
-              setWorkFor(classes.find((c) => c.courseId === courseId)?.id)
-            }
+            onNewWork={(courseId) => router.push(newWorkHref(courseId))}
           />
         )}
       </CoursePicker>
@@ -104,7 +102,9 @@ export default function InstructorHome() {
               key={scope.id}
               classes={classes}
               labels={courseIds.length > 1 ? labels : null}
-              onNewWork={setWorkFor}
+              onNewWork={({ courseId, id }) =>
+                router.push(newWorkHref(courseId, id))
+              }
             />
             <Questions
               courseIds={courseIds}
@@ -120,16 +120,6 @@ export default function InstructorHome() {
           </aside>
         </div>
       )}
-      <NewWorkDialog
-        item={newWork}
-        classes={classes}
-        place={
-          newWork && teaching.data.courses.length > 1
-            ? labels.get(newWork.courseId)
-            : undefined
-        }
-        onClose={() => setWorkFor(undefined)}
-      />
     </div>
   );
 }

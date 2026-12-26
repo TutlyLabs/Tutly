@@ -4,7 +4,7 @@ const CODE = new RegExp(
     String.raw`\bc\+\+`,
     String.raw`\b(programming|problem solving) (in|with) c\b`,
     String.raw`\bc (programming|language)\b`,
-    String.raw`\b(cod(e|ing)|program(s|ming|mer)?|software|databases?|algorithms?|data structures?|data science|machine learning)\b`,
+    String.raw`\b(cod(e|ing)|program(s|ming|mer)?|software|databases?|algorithms?|data structures?|data science|computer science|machine learning)\b`,
     String.raw`\b(web|app) (development|design|programming)\b|full.?stack|front.?end|back.?end`,
   ].join("|"),
   "i",
