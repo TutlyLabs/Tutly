@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { SandpackPredefinedTemplate } from "@codesandbox/sandpack-react";
+import type {
+  SandpackPredefinedTemplate,
+  SandpackSetup,
+} from "@codesandbox/sandpack-react";
 import {
   SandpackPreview,
   SandpackProvider,
@@ -46,7 +49,7 @@ export default function ProjectFrame({
     <SandpackProvider
       template={project.template as SandpackPredefinedTemplate}
       files={project.files}
-      customSetup={project.customSetup}
+      customSetup={project.customSetup as SandpackSetup}
       options={options}
       style={{ height: "100%" }}
     >
