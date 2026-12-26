@@ -123,7 +123,7 @@ export function Chat({
       <ol
         ref={list}
         aria-live="polite"
-        className="-mx-1 mt-3 flex min-h-48 flex-1 flex-col gap-1.5 overflow-y-auto px-1 max-md:max-h-96"
+        className="-mx-1 mt-3 flex min-h-48 flex-col gap-1.5 overflow-y-auto px-1 max-lg:max-h-96 lg:grow lg:basis-0"
       >
         <li className="mt-auto" aria-hidden />
         {messages?.length === 0 && (
