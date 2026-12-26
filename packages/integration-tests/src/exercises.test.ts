@@ -187,6 +187,45 @@ describe("writing an exercise", () => {
   });
 });
 
+describe("before publishing, and again", () => {
+  it("shows what a student will find, without storing anything", async () => {
+    const { exercise, tests, title, courseId } = sumExercise();
+    const before = await db.attachment.count();
+    const seen = await instructor.exercises.preview({
+      courseId,
+      title,
+      exercise,
+      tests,
+    });
+    expect(seen).toMatchObject({
+      title,
+      hiddenTests: 1,
+      examples: [{ input: "1 2\n" }],
+      attempts: [],
+    });
+    expect(JSON.stringify(seen)).not.toContain(SECRET_INPUT);
+    expect(await db.attachment.count()).toBe(before);
+    await expect(
+      student.exercises.preview({ courseId, title, exercise, tests }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("lists the teacher's own exercises, not those of others", async () => {
+    await save({ title: "Add the numbers" });
+    await save({ title: "Count words" });
+    const own = await instructor.exercises.own({});
+    expect(own.map(({ title }) => title)).toEqual([
+      "Count words",
+      "Add the numbers",
+    ]);
+    expect(own[0]).toMatchObject({ tests: 2, kind: "PROGRAM" });
+    expect(JSON.stringify(own)).not.toContain("the solution");
+    expect(await instructor.exercises.own({ search: "WORDS" })).toHaveLength(1);
+    const stranger = await as((await createClassroom()).instructor);
+    expect(await stranger.exercises.own({})).toEqual([]);
+  });
+});
+
 describe("another batch", () => {
   it("gets a whole exercise, with solution and hidden tests", async () => {
     const id = await save({ classId: room.cls.id });

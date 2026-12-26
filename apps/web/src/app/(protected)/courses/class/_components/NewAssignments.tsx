@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "@tutly/ui/toast";
 import * as z from "zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import RichTextEditor from "@/components/editor/LazyRichTextEditor";
@@ -277,6 +278,17 @@ const NewAttachmentPage = ({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {!isEditing && (
+          <p className="text-muted-foreground text-sm">
+            For a program that tests check, in C, Java, Python or SQL,{" "}
+            <Link
+              href={`/exercises/edit?${new URLSearchParams({ courseId: courseId ?? "", classId: classId ?? "" })}`}
+              className="text-foreground font-medium underline underline-offset-3"
+            >
+              write a coding exercise
+            </Link>
+          </p>
+        )}
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-3">
           <FormField
             name="title"

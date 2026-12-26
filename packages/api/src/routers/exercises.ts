@@ -19,7 +19,11 @@ import {
   readSavedCode,
   toDraftFiles,
 } from "../lib/exercises/saved-code";
-import { loadExercise, saveExercise } from "../lib/exercises/store";
+import {
+  listOwnExercises,
+  loadExercise,
+  saveExercise,
+} from "../lib/exercises/store";
 import {
   countBefore,
   listAttempts,
@@ -42,6 +46,8 @@ import { assignmentIdSchema, idSchema } from "../schemas/common";
 import {
   codeSchema,
   languageSchema,
+  ownExercisesSchema,
+  previewExerciseSchema,
   saveExerciseSchema,
   tryExerciseSchema,
 } from "../schemas/exercise";
@@ -290,6 +296,39 @@ export const exercisesRouter = createTRPCRouter({
       return { id: saved.id };
     }),
 
+  /** What a student will find, for an exercise that is still being written. */
+  preview: permissionProcedure("assignment", "create")
+    .input(previewExerciseSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { courseId, tests, ...about } = input;
+      await requireCourseManageAccess(ctx, courseId);
+      return {
+        ...toSolve({
+          ...about,
+          id: "preview",
+          detailsJson: about.detailsJson ?? null,
+          dueDate: null,
+          updatedAt: new Date(),
+          courseId,
+          classId: null,
+          tests: tests.map((test, index) => ({ ...test, id: String(index) })),
+        }),
+        canEdit: true,
+        canHandIn: true,
+        endsAt: null,
+        results: "all" as const,
+        saved: null,
+        attempts: [],
+      };
+    }),
+
+  /** For using one again. */
+  own: permissionProcedure("assignment", "create")
+    .input(ownExercisesSchema)
+    .query(({ ctx, input: { search } }) =>
+      listOwnExercises(ctx.db, ctx.session.user.id, search),
+    ),
+
   /** Runs code against tests that are still being written. */
   tryOut: permissionProcedure("assignment", "create")
     .input(tryExerciseSchema)
@@ -301,7 +340,7 @@ export const exercisesRouter = createTRPCRouter({
         language,
         code,
         tests.map((test, index) => ({
-          id: test.id ?? String(index),
+          id: String(index),
           input: test.input,
           // Their own tests: nothing to hide from the teacher.
           isHidden: false,

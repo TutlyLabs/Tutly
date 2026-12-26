@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, CloudOff, MessageCircle } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  CloudOff,
+  MessageCircle,
+  Pencil,
+} from "lucide-react";
 import { useState } from "react";
 
 import { Exercise, type ExerciseEvent } from "@/components/exercise/Exercise";
@@ -123,12 +129,16 @@ export default function SolvePage({ id }: { id: string }) {
             )
           )}
         </span>
-        {around?.chatId && (
-          <Button
-            asChild
-            variant="secondary"
-            className="max-md:size-9.5 max-md:!px-0"
-          >
+        {exercise?.canEdit && (
+          <Button asChild variant="secondary" className={SMALL_ON_PHONE}>
+            <Link href={`/exercises/edit?id=${id}`}>
+              <Pencil className="size-4.25" />
+              <span className="max-md:sr-only">Edit</span>
+            </Link>
+          </Button>
+        )}
+        {around?.chatId && !exercise?.canEdit && (
+          <Button asChild variant="secondary" className={SMALL_ON_PHONE}>
             <Link href={`/community?g=${around.chatId}`}>
               <MessageCircle className="size-4.25" />
               <span className="max-md:sr-only">Ask</span>
@@ -147,3 +157,5 @@ export default function SolvePage({ id }: { id: string }) {
     </div>
   );
 }
+
+const SMALL_ON_PHONE = "max-md:size-9.5 max-md:!px-0";

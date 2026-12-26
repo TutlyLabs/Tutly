@@ -28,6 +28,7 @@ export async function loadExercise(db: Reader, id: string) {
       details: true,
       detailsJson: true,
       dueDate: true,
+      updatedAt: true,
       maxSubmissions: true,
       courseId: true,
       classId: true,
@@ -173,4 +174,58 @@ export async function copyExercise(
     })),
   });
   return copy;
+}
+
+const MOST_OWN = 60;
+
+/** Everything the teacher has written, in whichever course, newest first. */
+export async function listOwnExercises(
+  db: Pick<Db, "attachment">,
+  userId: string,
+  search: string,
+) {
+  const rows = await db.attachment.findMany({
+    where: {
+      submissionMode: "CODE",
+      attachmentType: "ASSIGNMENT",
+      partOfId: null,
+      course: {
+        OR: [
+          { createdById: userId },
+          { courseAdmins: { some: { id: userId } } },
+        ],
+      },
+      ...(search && {
+        title: { contains: search, mode: "insensitive" as const },
+      }),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: MOST_OWN,
+    select: {
+      id: true,
+      title: true,
+      createdAt: true,
+      course: { select: { id: true, title: true } },
+      class: { select: { title: true } },
+      workspaceConfig: { select: { exercise: true } },
+      _count: { select: { testCases: true } },
+    },
+  });
+  return rows.flatMap(({ workspaceConfig, _count, course, ...row }) => {
+    const exercise = exerciseSchema.safeParse(workspaceConfig?.exercise);
+    if (!exercise.success || !course) return [];
+    const { kind, topics, difficulty, languages } = exercise.data;
+    return [
+      {
+        ...row,
+        course,
+        class: row.class?.title ?? null,
+        tests: _count.testCases,
+        kind,
+        topics,
+        difficulty,
+        languages,
+      },
+    ];
+  });
 }
