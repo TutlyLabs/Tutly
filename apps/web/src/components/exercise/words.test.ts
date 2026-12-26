@@ -5,6 +5,7 @@ import type { CodeResult, SqlTable } from "@tutly/utils/code-run";
 import { compareLines } from "./compare-lines";
 import { crashWords, explain, marksOf } from "./explain";
 import {
+  cellsThatDiffer,
   inSentence,
   nearMiss,
   passWords,
@@ -12,6 +13,15 @@ import {
   tableDifference,
   waitWords,
 } from "./words";
+
+it("finds the cells of a row that differ, unless it is another row", () => {
+  expect(cellsThatDiffer(["Asha", 3, null], ["Asha", "3", 0])).toEqual(
+    new Set([2]),
+  );
+  expect(cellsThatDiffer(["Asha", 3], ["Bilal", 4])).toBeNull();
+  expect(cellsThatDiffer(["Asha", 3], ["Asha"])).toBeNull();
+  expect(cellsThatDiffer(["Asha", 3], undefined)).toBeNull();
+});
 
 describe("what stands above a result", () => {
   it("counts tests in words", () => {
