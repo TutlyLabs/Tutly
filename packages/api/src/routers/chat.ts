@@ -16,6 +16,10 @@ import {
 import { notificationPreview } from "../lib/chat-notifications";
 import { chatsOf, mentorsToWrite } from "../lib/chat/list";
 import {
+  countUnreadNotices,
+  noticesInList,
+} from "../lib/college-notices/notices";
+import {
   idempotencyKeySchema,
   idempotentId,
   isUniqueViolation,
@@ -85,11 +89,18 @@ const SENDER = {
 } as const;
 const MAX_FOUND = 30;
 
+/** Notices are read in `collegeNotices`, which knows whom each one is for. */
+const NOT_NOTICES = { type: { not: "COLLEGE" } } as const;
+const inChat = (groupId: string, userId: string) => ({
+  groupId_userId: { groupId, userId },
+  group: NOT_NOTICES,
+});
+
 /** Membership is the only key to a chat, also for staff. */
 async function requireMember(ctx: TRPCContext, groupId: string) {
   const userId = requireUser(ctx).id;
   const member = await ctx.db.groupMember.findUnique({
-    where: { groupId_userId: { groupId, userId } },
+    where: inChat(groupId, userId),
     select: { id: true, role: true },
   });
   if (!member) throw new TRPCError({ code: "FORBIDDEN" });
@@ -100,7 +111,10 @@ export const chatRouter = createTRPCRouter({
   /** The chats, the latest first, and mentors nobody has written to yet. */
   list: permissionProcedure("chat", "list").query(async ({ ctx }) => {
     const { user } = ctx.session;
-    const chats = await chatsOf(ctx.db, user);
+    const [chats, notices] = await Promise.all([
+      chatsOf(ctx.db, user),
+      noticesInList(ctx.db, user),
+    ]);
     const written = new Set(
       chats.flatMap(({ kind, person }) =>
         kind === "DIRECT" && person ? person.id : [],
@@ -110,7 +124,7 @@ export const chatRouter = createTRPCRouter({
       user.role === "STUDENT"
         ? await mentorsToWrite(ctx.db, user, written)
         : [];
-    return { chats, mentors };
+    return { chats, mentors, notices };
   }),
 
   /** Messages of one chat with these words, the latest first. */
@@ -143,7 +157,7 @@ export const chatRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const memberships = await ctx.db.groupMember.findMany({
-        where: { userId },
+        where: { userId, group: NOT_NOTICES },
         include: {
           group: {
             include: {
@@ -238,9 +252,7 @@ export const chatRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       const membership = await ctx.db.groupMember.findUnique({
-        where: {
-          groupId_userId: { groupId: input.groupId, userId: ctx.session.user.id },
-        },
+        where: inChat(input.groupId, ctx.session.user.id),
         select: { id: true },
       });
       if (!membership) throw new TRPCError({ code: "FORBIDDEN" });
@@ -284,7 +296,7 @@ export const chatRouter = createTRPCRouter({
       const userId = ctx.session.user.id;
 
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
@@ -325,7 +337,7 @@ export const chatRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
@@ -364,7 +376,7 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
         include: {
           group: { select: { type: true, postingPolicy: true } },
         },
@@ -452,7 +464,7 @@ export const chatRouter = createTRPCRouter({
       if (!msg) throw new TRPCError({ code: "NOT_FOUND" });
 
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: msg.groupId, userId } },
+        where: inChat(msg.groupId, userId),
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
       if (msg.senderId !== userId && member.role !== "ADMIN") {
@@ -496,7 +508,7 @@ export const chatRouter = createTRPCRouter({
       if (!message) throw new TRPCError({ code: "NOT_FOUND" });
 
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: message.groupId, userId } },
+        where: inChat(message.groupId, userId),
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
       if (member.role !== "ADMIN" && message.senderId !== userId) {
@@ -516,7 +528,7 @@ export const chatRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
@@ -556,7 +568,7 @@ export const chatRouter = createTRPCRouter({
       if (!message) throw new TRPCError({ code: "NOT_FOUND" });
 
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: message.groupId, userId } },
+        where: inChat(message.groupId, userId),
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
@@ -581,7 +593,7 @@ export const chatRouter = createTRPCRouter({
       const readAt = new Date();
       const [member] = await ctx.db.$transaction([
         ctx.db.groupMember.update({
-          where: { groupId_userId: { groupId: input.groupId, userId } },
+          where: inChat(input.groupId, userId),
           data: { lastReadAt: readAt },
         }),
         ctx.db.notification.updateMany({
@@ -603,7 +615,7 @@ export const chatRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       if (!member) throw new TRPCError({ code: "FORBIDDEN" });
 
@@ -682,7 +694,7 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       if (!member || member.role !== "ADMIN") throw new TRPCError({ code: "FORBIDDEN" });
 
@@ -717,15 +729,19 @@ export const chatRouter = createTRPCRouter({
   // Count groups with unread messages (for sidebar badge)
   getUnreadCount: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const [row] = await ctx.db.$queryRaw<Array<{ count: number }>>`
-      select count(*)::int as count from "GroupMember" gm
-      where gm."userId" = ${userId} and exists (
-        select 1 from "Message" m
-        where m."groupId" = gm."groupId" and m."deletedAt" is null
-          and m."senderId" <> ${userId}
-          and (gm."lastReadAt" is null or m."createdAt" > gm."lastReadAt")
-      )`;
-    return { count: row?.count ?? 0 };
+    const [[row], notices] = await Promise.all([
+      ctx.db.$queryRaw<Array<{ count: number }>>`
+        select count(*)::int as count from "GroupMember" gm
+        join "ChatGroup" g on g.id = gm."groupId" and g.type <> 'COLLEGE'
+        where gm."userId" = ${userId} and exists (
+          select 1 from "Message" m
+          where m."groupId" = gm."groupId" and m."deletedAt" is null
+            and m."senderId" <> ${userId}
+            and (gm."lastReadAt" is null or m."createdAt" > gm."lastReadAt")
+        )`,
+      countUnreadNotices(ctx.db, ctx.session.user),
+    ]);
+    return { count: (row?.count ?? 0) + (notices > 0 ? 1 : 0) };
   }),
 
   // Create or get 1:1 DM group between two users
@@ -819,7 +835,7 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       if (!member || member.role !== "ADMIN") throw new TRPCError({ code: "FORBIDDEN" });
       const group = await ctx.db.chatGroup.findUnique({
@@ -850,7 +866,7 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const member = await ctx.db.groupMember.findUnique({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       if (!member || member.role !== "ADMIN")
         throw new TRPCError({ code: "FORBIDDEN" });
@@ -874,7 +890,7 @@ export const chatRouter = createTRPCRouter({
       if (group.type === "DIRECT") throw new TRPCError({ code: "FORBIDDEN", message: "Cannot leave DM conversations" });
 
       await ctx.db.groupMember.delete({
-        where: { groupId_userId: { groupId: input.groupId, userId } },
+        where: inChat(input.groupId, userId),
       });
       return { left: true };
     }),
@@ -888,7 +904,7 @@ export const chatRouter = createTRPCRouter({
 
       const [group, requester] = await Promise.all([
         ctx.db.chatGroup.findUnique({ where: { id: input.groupId }, select: { type: true } }),
-        ctx.db.groupMember.findUnique({ where: { groupId_userId: { groupId: input.groupId, userId } } }),
+        ctx.db.groupMember.findUnique({ where: inChat(input.groupId, userId) }),
       ]);
 
       if (!group) throw new TRPCError({ code: "NOT_FOUND" });
@@ -898,7 +914,7 @@ export const chatRouter = createTRPCRouter({
       const [targetUser] = await Promise.all([
         ctx.db.user.findUnique({ where: { id: input.targetUserId }, select: { name: true } }),
         ctx.db.groupMember.delete({
-          where: { groupId_userId: { groupId: input.groupId, userId: input.targetUserId } },
+          where: inChat(input.groupId, input.targetUserId),
         }),
       ]);
 
