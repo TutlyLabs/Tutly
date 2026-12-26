@@ -77,12 +77,15 @@ export default function OAuthConsentPage() {
       title={`${clientName ?? "Another program"} wants to use your Tutly`}
       text={`You are signed in as ${user.name}.`}
       foot={
-        site && (
-          <>
-            After this you go to <b className="text-foreground">{site}</b>. Say
-            no if you did not come from there.
-          </>
-        )
+        <>
+          {site && (
+            <>
+              After this you go to <b className="text-foreground">{site}</b>.
+              Say no if you did not come from there.{" "}
+            </>
+          )}
+          You can take it back at any time under Sign-in.
+        </>
       }
     >
       <ul className="bg-panel rounded-panel text-body mb-2 grid gap-2.75 px-5 py-4.5">

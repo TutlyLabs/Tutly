@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -122,11 +123,7 @@ export default function TodayVideoRuns() {
 
   if (isPending) return <PageLoader />;
   if (!user) return <Navigate to="/sign-in" />;
-  if (
-    user.role !== "INSTRUCTOR" &&
-    user.role !== "ADMIN" &&
-    user.role !== "SUPER_ADMIN"
-  ) {
+  if (!runsCourses(user.role) && user.role !== "SUPER_ADMIN") {
     return <Navigate to="/dashboard" />;
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { useRouter } from "next/navigation";
 import type { SessionUser } from "@/lib/auth";
 import type { RouterOutputs } from "@/trpc/react";
@@ -28,12 +29,11 @@ export default function CoursesPageClient({
 
   if (!coursesData) return null;
 
-  const coursesFinal =
-    user.role === "INSTRUCTOR"
-      ? coursesData
-      : coursesData.filter((course) => course.isPublished);
+  const coursesFinal = runsCourses(user.role)
+    ? coursesData
+    : coursesData.filter((course) => course.isPublished);
 
-  const isInstructor = user.role === "INSTRUCTOR" && !user.isAdmin;
+  const isInstructor = runsCourses(user.role) && !user.isAdmin;
   const showEmpty = coursesFinal?.length === 0;
 
   return (

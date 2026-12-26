@@ -39,11 +39,13 @@ export function TextField({
 /** The browser's own way of sending would put a GET form into the address. */
 export function SignInForm({
   button,
+  size = "lg",
   isBusy,
   onSubmit,
   children,
 }: {
   button: string;
+  size?: "default" | "lg";
   isBusy: boolean;
   onSubmit: (values: FormData) => Promise<void>;
   children: ReactNode;
@@ -63,7 +65,7 @@ export function SignInForm({
       {children}
       <Button
         type="submit"
-        size="lg"
+        size={size}
         className={cn("w-full", !isBusy && "disabled:opacity-100")}
         disabled={!isReady || isBusy}
       >

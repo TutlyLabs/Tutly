@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import type { SessionUser } from "@tutly/auth/session";
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import { Prisma } from "@tutly/db/client";
 
 import type { PaginationInput } from "../schemas/common";
@@ -66,11 +67,7 @@ async function resolveMenteesWhere(
   const requestedMentor = input.mentorUsername
     ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
     : undefined;
-  if (
-    !requestedMentor &&
-    currentUser.role !== "INSTRUCTOR" &&
-    currentUser.role !== "MENTOR"
-  ) {
+  if (!requestedMentor && !worksWithStudents(currentUser.role)) {
     return undefined;
   }
   const mentorUsername =
@@ -123,7 +120,7 @@ function workScope(
       },
     };
   }
-  if (user.role !== "INSTRUCTOR") return undefined;
+  if (!runsCourses(user.role)) return undefined;
   return {
     work: Prisma.sql`e."courseId" = ${courseId}`,
     students: { role: "STUDENT", enrolledUsers: { some: { courseId } } },
@@ -221,7 +218,7 @@ export const statisticsRouter = createTRPCRouter({
           attended: true,
           class: { courseId: input.courseId },
         };
-      } else if (currentUser.role === "INSTRUCTOR") {
+      } else if (runsCourses(currentUser.role)) {
         attendanceWhere = {
           user: { role: "STUDENT" },
           attended: true,
@@ -353,11 +350,7 @@ export const statisticsRouter = createTRPCRouter({
         ? await resolveTargetMentorUsername(ctx, input.mentorUsername)
         : undefined;
       const targetMentor = requestedMentor ?? currentUser.username;
-      if (
-        !requestedMentor &&
-        currentUser.role !== "INSTRUCTOR" &&
-        currentUser.role !== "MENTOR"
-      ) {
+      if (!requestedMentor && !worksWithStudents(currentUser.role)) {
         return [];
       }
       return ctx.db.user.findMany({
@@ -585,7 +578,7 @@ export const statisticsRouter = createTRPCRouter({
       const currentUser = ctx.session.user;
       const { courseId, studentUsername } = input;
 
-      if (currentUser.role !== "INSTRUCTOR" && currentUser.role !== "MENTOR") {
+      if (!worksWithStudents(currentUser.role)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "Statistics are only available to instructors and mentors",

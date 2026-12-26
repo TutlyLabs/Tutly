@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses, worksWithStudents } from "@tutly/auth/roles";
 import * as React from "react";
 import {
   BookOpenIcon,
@@ -139,7 +140,7 @@ export function CommandPalette({
     { value: "schedule", label: "Schedule", icon: CalendarIcon },
   ];
 
-  if (user.role === "INSTRUCTOR" || user.role === "MENTOR") {
+  if (worksWithStudents(user.role)) {
     categoryOptions.push({ value: "users", label: "Users", icon: UsersIcon });
   }
 
@@ -156,7 +157,7 @@ export function CommandPalette({
   // Derive placeholder from selected categories
   const getPlaceholder = () => {
     if (selectedCategories.includes("all") || selectedCategories.length === 0) {
-      if (user.role === "INSTRUCTOR" || user.role === "MENTOR") {
+      if (worksWithStudents(user.role)) {
         return "Search students, classes, assignments, or type a command...";
       }
       return "Search courses, classes, assignments, or type a command...";
@@ -220,7 +221,7 @@ export function CommandPalette({
       },
     ];
 
-    if (user.role === "INSTRUCTOR") {
+    if (runsCourses(user.role)) {
       baseItems.push(
         {
           icon: UsersIcon,
@@ -297,7 +298,7 @@ export function CommandPalette({
   const quickActions = React.useMemo(() => {
     const actions = [];
 
-    if (user.role === "INSTRUCTOR") {
+    if (runsCourses(user.role)) {
       actions.push(
         {
           icon: VideoIcon,
@@ -386,7 +387,7 @@ export function CommandPalette({
   const browseActions = React.useMemo(() => {
     const actions = [];
 
-    if (user.role === "INSTRUCTOR") {
+    if (runsCourses(user.role)) {
       actions.push(
         {
           icon: UsersIcon,
@@ -712,8 +713,7 @@ export function CommandPalette({
                           <Badge variant="secondary" className="text-xs">
                             {course._count.classes} classes
                           </Badge>
-                          {(user.role === "INSTRUCTOR" ||
-                            user.role === "MENTOR") && (
+                          {worksWithStudents(user.role) && (
                             <Badge variant="outline" className="text-xs">
                               {course._count.enrolledUsers} students
                             </Badge>
@@ -964,7 +964,7 @@ export function CommandPalette({
                             <Badge variant="secondary" className="text-xs">
                               {course._count?.classes || 0} classes
                             </Badge>
-                            {user.role === "INSTRUCTOR" &&
+                            {runsCourses(user.role) &&
                               course._count?.enrolledUsers > 0 && (
                                 <Badge variant="outline" className="text-xs">
                                   {course._count.enrolledUsers} students
@@ -1078,7 +1078,7 @@ export function CommandPalette({
                                     >
                                       {course._count?.classes || 0} classes
                                     </Badge>
-                                    {user.role === "INSTRUCTOR" &&
+                                    {runsCourses(user.role) &&
                                       course._count?.enrolledUsers > 0 && (
                                         <Badge
                                           variant="outline"

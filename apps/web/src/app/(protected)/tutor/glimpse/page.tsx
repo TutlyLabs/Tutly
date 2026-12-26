@@ -1,5 +1,6 @@
 "use client";
 
+import { runsCourses } from "@tutly/auth/roles";
 import { Navigate } from "@/components/auth/Navigate";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
@@ -20,8 +21,7 @@ function TodayGlimpsePage() {
   if (isPending) return <PageLoader />;
   if (!user) return <Navigate to="/sign-in" />;
   if (
-    user.role !== "INSTRUCTOR" &&
-    user.role !== "ADMIN" &&
+    !runsCourses(user.role) &&
     user.role !== "SUPER_ADMIN" &&
     user.role !== "MENTOR"
   ) {
