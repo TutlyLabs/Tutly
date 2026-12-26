@@ -8,7 +8,8 @@ import { useAuthSession } from "@/components/auth/ProtectedShell";
 import PageLoader from "@/components/loader/PageLoader";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { EmptyPage, LoadError } from "@tutly/ui/empty-state";
+import { EmptyPage } from "@tutly/ui/empty-page";
+import { LoadError } from "@tutly/ui/empty-state";
 import Playground from "../_components/Playground";
 import { hrefOf, kindOf, PAGE } from "../_components/start/kinds";
 

@@ -9,7 +9,7 @@ import PageLoader from "@/components/loader/PageLoader";
 import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { EmptyPage } from "@tutly/ui/empty-state";
+import { EmptyPage } from "@tutly/ui/empty-page";
 import VSCodeEditor from "./vscode-editor";
 
 export default function VSCodePage() {

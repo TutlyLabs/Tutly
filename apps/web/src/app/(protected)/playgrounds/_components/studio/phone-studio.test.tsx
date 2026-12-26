@@ -70,6 +70,34 @@ describe("the editor for a phone", () => {
     expect(words.map((word) => word.textContent)).toContain("let");
   });
 
+  it("has the end of a tag once, also when it is written by hand", async () => {
+    await show("/index.html", "");
+    const view = editor();
+    await act(async () => {
+      for (const letter of "<b>Hi</b>") {
+        const { from, to } = view.state.selection.main;
+        const isTaken = view.state
+          .facet(EditorView.inputHandler)
+          .some((handle) =>
+            handle(view, from, to, letter, () =>
+              view.state.update({
+                changes: { from, to, insert: letter },
+                selection: { anchor: from + 1 },
+                userEvent: "input.type",
+              }),
+            ),
+          );
+        if (!isTaken)
+          view.dispatch({
+            changes: { from, to, insert: letter },
+            selection: { anchor: from + 1 },
+            userEvent: "input.type",
+          });
+      }
+    });
+    expect(text()).toBe("<b>Hi</b>");
+  });
+
   it("goes back in one file after a look at another", async () => {
     await show("/a.css", "p {}");
     await type("\nh1 {}");

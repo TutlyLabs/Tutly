@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronLeft, Copy } from "lucide-react";
 
 import { Button } from "@tutly/ui/button";
-import { EmptyPage } from "@tutly/ui/empty-state";
+import { EmptyPage } from "@tutly/ui/empty-page";
 import { Panel } from "@tutly/ui/panel";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";

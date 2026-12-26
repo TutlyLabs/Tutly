@@ -23,7 +23,7 @@ import {
   indentUnit,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { EditorState, type Extension } from "@codemirror/state";
+import { EditorState, type Extension, Prec } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
@@ -123,10 +123,30 @@ const theme = EditorView.theme({
 
 function languageOf(path: string): Extension {
   const kind = kindOfFile(path);
-  if (kind === "html") return html();
+  if (kind === "html") return [Prec.highest(onceClosed), html()];
   if (kind === "css") return css();
   return javascript({ jsx: true, typescript: /\.[cm]?tsx?$/.test(path) });
 }
+
+const CLOSING = /<\/[\w-]+>$/;
+
+/**
+ * The editor closes a tag by itself. Whoever writes the end by hand as well
+ * should not have it twice.
+ */
+const onceClosed = EditorView.inputHandler.of((view, from, to, typed) => {
+  if (typed !== ">" || from !== to) return false;
+  const { doc } = view.state;
+  const line = doc.lineAt(from);
+  const [end] = CLOSING.exec(`${doc.sliceString(line.from, from)}>`) ?? [];
+  if (!end || doc.sliceString(from, from + end.length) !== end) return false;
+  view.dispatch({
+    changes: { from, to: from + end.length, insert: typed },
+    selection: { anchor: from + 1 },
+    userEvent: "input.type",
+  });
+  return true;
+});
 
 const shared: Extension[] = [
   lineNumbers(),
