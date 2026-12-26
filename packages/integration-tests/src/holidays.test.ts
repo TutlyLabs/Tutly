@@ -17,7 +17,7 @@ describe("holidays", () => {
   let college: Organization;
   let staff: TestUser;
   let student: TestUser;
-  let course: Course;
+  let course: Pick<Course, "id">;
   let otherStaff: TestUser;
   let otherStudent: TestUser;
   let superAdmin: TestUser;

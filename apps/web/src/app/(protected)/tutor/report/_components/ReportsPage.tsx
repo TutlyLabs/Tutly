@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { ChevronDown, Download } from "lucide-react";
 
+import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { groupCourses } from "@/lib/batches";
 import { useCan } from "@/lib/permissions/client";
 import { api } from "@/trpc/react";
+import { moduleEnabled } from "@tutly/auth/modules";
 import { Button } from "@tutly/ui/button";
 import {
   DropdownMenu,
@@ -24,13 +26,14 @@ import { saveCsv, savePdf } from "./download";
 import type { ReportTab } from "./hrefs";
 import { reportHref } from "./hrefs";
 import { MessageToMentors } from "./MessageToMentors";
+import { DownloadOutcomes, Outcomes } from "./outcomes/Outcomes";
 import { Overview } from "./Overview";
 import { ReportSkeleton } from "./ReportSkeleton";
 import { StudentsTable } from "./StudentsTable";
 
 export function ReportsPage({
   chosen,
-  tab,
+  tab: asked,
 }: {
   /** From the address. Without it the course with the most students. */
   chosen: string | null;
@@ -38,6 +41,10 @@ export function ReportsPage({
 }) {
   const router = useRouter();
   const canManage = useCan("course", "update");
+  const { user } = useAuthSession();
+  const hasOutcomes =
+    canManage && moduleEnabled(user?.organization, "course_outcomes");
+  const tab = asked === "outcomes" && !hasOutcomes ? "overview" : asked;
   const { data: courses, isError, refetch } = api.staffCourses.list.useQuery();
   if (!courses) {
     return isError ? (
@@ -73,6 +80,9 @@ export function ReportsPage({
           tabs={[
             { name: "overview", label: "Overview" },
             { name: "students", label: canManage ? "Students" : "Your group" },
+            ...(hasOutcomes
+              ? [{ name: "outcomes" as const, label: "Outcomes" }]
+              : []),
           ]}
         />
         <div className="flex min-w-0 flex-wrap gap-2 max-md:w-full max-md:*:flex-1">
@@ -81,7 +91,11 @@ export function ReportsPage({
             courseId={course.id}
             onChange={(id) => router.replace(reportHref(id, tab))}
           />
-          <DownloadMenu course={course} />
+          {tab === "outcomes" ? (
+            <DownloadOutcomes course={course} />
+          ) : (
+            <DownloadMenu course={course} />
+          )}
           {canManage && tab === "overview" && (
             <MessageToMentors
               key={course.id}
@@ -93,6 +107,8 @@ export function ReportsPage({
       </div>
       {tab === "overview" ? (
         <Overview key={course.id} courseId={course.id} />
+      ) : tab === "outcomes" ? (
+        <Outcomes key={course.id} courseId={course.id} />
       ) : (
         <StudentsTable key={course.id} courseId={course.id} />
       )}
