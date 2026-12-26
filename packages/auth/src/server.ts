@@ -29,6 +29,7 @@ import { ac } from "./permissions";
 import { accountRateLimit, addressRateLimit } from "./rate-limit";
 import { hideTokenFromBrowser } from "./session";
 import { resetByUsername, usernameCase } from "./usernames";
+import { assertWayInIsOpen } from "./ways-in";
 
 export interface CreateServerAuthOptions {
   secret: string;
@@ -259,7 +260,8 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
     databaseHooks: {
       session: {
         create: {
-          before: async (session) => {
+          before: async (session, ctx) => {
+            await assertWayInIsOpen(opts.db, session.userId, ctx);
             const { impersonatedBy } = session as { impersonatedBy?: string };
             if (!impersonatedBy) return;
             await assertCanImpersonate(opts.db, impersonatedBy, session.userId);

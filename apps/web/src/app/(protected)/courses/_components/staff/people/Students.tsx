@@ -40,7 +40,7 @@ export function Students({
   pageSize: number;
   onPage: (page: number) => void;
   onShowAll?: () => void;
-  onAddMentor: () => void;
+  onAddMentor?: () => void;
 }) {
   const [leaving, setLeaving] = useState<Leaving>();
   const [moving, setMoving] = useState<Moving>();

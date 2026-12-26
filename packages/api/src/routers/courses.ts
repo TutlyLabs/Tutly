@@ -10,6 +10,7 @@ import {
   requireCourseDeleteAccess,
   requireCourseManageAccess,
   requireCourseReadAccess,
+  requireRight,
   requireUser,
   requireUsernameInOrganization,
 } from "../lib/authorization";
@@ -315,6 +316,7 @@ export const coursesRouter = createTRPCRouter({
         });
       }
 
+      requireRight(ctx, "instructors_add_people");
       await requireCourseManageAccess(ctx, input.courseId);
       await requireUsernameInOrganization(ctx, input.username);
 

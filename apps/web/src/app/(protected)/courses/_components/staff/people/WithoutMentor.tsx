@@ -33,7 +33,7 @@ export function WithoutMentor({
   course: CoursePage;
   students: Student[];
   total: number;
-  onAddMentor: () => void;
+  onAddMentor?: () => void;
 }) {
   const id = useId();
   const refresh = useRefresh();
@@ -129,9 +129,11 @@ export function WithoutMentor({
             <p className="text-muted-foreground text-[0.90625rem]">
               This course has no mentor yet.
             </p>
-            <Button className="mt-3 w-full" onClick={onAddMentor}>
-              Add a mentor
-            </Button>
+            {onAddMentor && (
+              <Button className="mt-3 w-full" onClick={onAddMentor}>
+                Add a mentor
+              </Button>
+            )}
           </>
         ) : (
           <>

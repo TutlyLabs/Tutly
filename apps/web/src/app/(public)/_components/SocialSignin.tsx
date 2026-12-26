@@ -9,6 +9,7 @@ import { otherServiceProblem } from "@/lib/auth/sign-in";
 import { isNative } from "@/lib/native";
 import { authClient } from "@/server/auth/client";
 import { api } from "@/trpc/react";
+import { useCollege } from "./useCollege";
 
 const NATIVE_OAUTH_BASE =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
@@ -43,6 +44,7 @@ export function SocialSignin({
   onProblem: (problem?: string) => void;
 }) {
   const [isBusy, setBusy] = useState(false);
+  const college = useCollege();
   const google = api.featureFlags.isEnabled.useQuery({ key: "google_sign_in" });
   const github = api.featureFlags.isEnabled.useQuery({ key: "github_sign_in" });
 
@@ -59,10 +61,13 @@ export function SocialSignin({
   };
 
   const services = [
-    google.data && { id: "google" as const, name: "Google" },
-    github.data && { id: "github" as const, name: "GitHub" },
+    (college?.hasGoogle ?? true) &&
+      google.data && { id: "google" as const, name: "Google" },
+    (college?.hasGitHub ?? true) &&
+      github.data && { id: "github" as const, name: "GitHub" },
   ].filter((service) => !!service);
-  if (services.length === 0) return null;
+  // Nobody sees a button that is gone a moment later.
+  if (college === undefined || services.length === 0) return null;
 
   return (
     <>

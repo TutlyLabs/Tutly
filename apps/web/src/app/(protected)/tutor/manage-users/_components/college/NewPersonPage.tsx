@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useHeading } from "@/components/shell/heading";
 import { useRefresh } from "@/hooks/use-refresh";
 import { firstName } from "@/lib/first-name";
+import { useKeepsRight } from "@/lib/permissions/client";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
 import { Label } from "@tutly/ui/label";
@@ -40,7 +41,9 @@ export function NewPersonPage({ courseId }: { courseId: string | undefined }) {
   const refresh = useRefresh();
   const { client } = api.useUtils();
   const [draft, setDraft] = useState(EMPTY);
-  const [course, setCourse] = useState(courseId ?? NO_COURSE);
+  const mayEnrol = useKeepsRight("instructors_add_people");
+  const [chosen, setCourse] = useState(courseId ?? NO_COURSE);
+  const course = mayEnrol ? chosen : NO_COURSE;
   const [isAdding, setAdding] = useState(false);
   const [made, setMade] = useState<{ name: string; password: string }>();
   const { data: courses } = api.staffCourses.list.useQuery();
@@ -97,7 +100,7 @@ export function NewPersonPage({ courseId }: { courseId: string | undefined }) {
     >
       <div className="grid content-start gap-6">
         <PersonFields draft={draft} onChange={setDraft} />
-        <div>
+        <div hidden={!mayEnrol}>
           <Label htmlFor={`${id}-course`}>Course</Label>
           <Select value={course} onValueChange={setCourse}>
             <SelectTrigger id={`${id}-course`} className="mt-2 w-full">

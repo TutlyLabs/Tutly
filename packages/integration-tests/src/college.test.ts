@@ -33,6 +33,8 @@ describe("the college at an address", () => {
       name: organization.name,
       logo: organization.logo,
       contactEmail: organization.contactEmail,
+      hasGoogle: true,
+      hasGitHub: true,
     });
   });
 
@@ -53,7 +55,11 @@ describe("the college at an address", () => {
 });
 
 describe("the settings of a college", () => {
-  const details = { name: "Lakeside College", contactEmail: "a@b.example" };
+  const details = {
+    name: "Lakeside College",
+    contactEmail: "a@b.example",
+    certificateSigner: "Dr. Meera Rao, Principal",
+  };
 
   it("are for whoever runs it, and nobody else", async () => {
     const { organization } = await college();

@@ -45,5 +45,6 @@ describe("signing in", () => {
   it("stays quiet when somebody turned back at the other service", () => {
     expect(otherServiceProblem("access_denied")).toBeUndefined();
     expect(otherServiceProblem("signup_disabled")).toContain("roll number");
+    expect(otherServiceProblem("WAY_IN_IS_OFF")).toContain("Your college");
   });
 });

@@ -21,7 +21,7 @@ export function Mentors({
   onAdd,
 }: {
   courseId: string;
-  onAdd: () => void;
+  onAdd?: () => void;
 }) {
   const [leaving, setLeaving] = useState<Leaving>();
   const { data, isError, refetch } = api.staffCourses.mentors.useQuery({
@@ -40,9 +40,11 @@ export function Mentors({
         thing="books"
         title="No mentors yet"
         action={
-          <Button variant="secondary" onClick={onAdd}>
-            Add a mentor
-          </Button>
+          onAdd && (
+            <Button variant="secondary" onClick={onAdd}>
+              Add a mentor
+            </Button>
+          )
         }
       >
         Each of them looks after a part of the students.

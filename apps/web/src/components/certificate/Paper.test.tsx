@@ -9,6 +9,7 @@ const paper = {
   courseTitle: "Python Foundations",
   college: "Northfield",
   instructor: "Lakshmi Iyer",
+  signer: null,
   classes: 22,
   assignments: 12,
   allMarked: true,
@@ -34,6 +35,16 @@ describe("a certificate", () => {
     expect(html).toContain("7F3K-92QD");
     expect(html).toContain("/figures/crest.webp");
     expect(html).toContain("data:image/svg+xml,");
+  });
+
+  it("names whom the college has sign, otherwise the instructor", () => {
+    const signer = "Dr. Meera Rao, Principal";
+    const html = renderToStaticMarkup(<Paper paper={{ ...paper, signer }} />);
+    expect(html).toContain(signer);
+    expect(html).not.toContain("Lakshmi Iyer");
+    expect(renderToStaticMarkup(<Paper paper={paper} />)).toContain(
+      "Lakshmi Iyer",
+    );
   });
 
   it("shows the college's own logo and works without a college", () => {

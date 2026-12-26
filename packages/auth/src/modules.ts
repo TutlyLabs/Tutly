@@ -15,9 +15,17 @@ export const MODULE_DEFAULTS = {
   files: true,
   /** Whether a profile can be seen from outside the college at all. */
   public_profiles: true,
+  /** Other services people may sign in with. */
+  google_sign_in: true,
+  github_sign_in: true,
+  /** What instructors may do. The admin of the college always may. */
+  instructors_make_courses: true,
+  instructors_add_people: true,
+  instructors_write_notices: true,
 } as const;
 
 export type ModuleName = keyof typeof MODULE_DEFAULTS;
+export type InstructorRight = Extract<ModuleName, `instructors_${string}`>;
 
 export const MODULE_NAMES = Object.keys(MODULE_DEFAULTS) as [
   ModuleName,
@@ -42,3 +50,15 @@ export function moduleEnabled(
   const value = map?.[module];
   return typeof value === "boolean" ? value : MODULE_DEFAULTS[module];
 }
+
+/**
+ * Whether the college leaves an instructor this right. It only takes away: what
+ * a role may do at all is asked separately.
+ */
+export const keepsRight = (
+  {
+    role,
+    organization,
+  }: { role: string; organization?: { modules?: unknown } | null },
+  right: InstructorRight,
+) => role !== "INSTRUCTOR" || moduleEnabled(organization, right);

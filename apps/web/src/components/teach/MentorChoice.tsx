@@ -36,7 +36,8 @@ export function MentorChoice({
   mentor: Named | null;
   /** All mentors of the course. */
   mentors: readonly { person: Named & { id: string } }[];
-  onAddMentor: () => void;
+  /** Left out for somebody who may not add people to the course. */
+  onAddMentor?: () => void;
   className?: string;
 }) {
   const refresh = useRefresh();
@@ -74,8 +75,10 @@ export function MentorChoice({
         className="max-h-[min(24rem,60dvh)] overflow-y-auto"
       >
         {mentors.length === 0 && (
-          <DropdownMenuItem onSelect={onAddMentor}>
-            Add a mentor to the course
+          <DropdownMenuItem disabled={!onAddMentor} onSelect={onAddMentor}>
+            {onAddMentor
+              ? "Add a mentor to the course"
+              : "The course has no mentor yet"}
           </DropdownMenuItem>
         )}
         <DropdownMenuRadioGroup

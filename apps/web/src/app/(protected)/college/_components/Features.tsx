@@ -7,10 +7,8 @@ import type { ModuleName } from "@tutly/auth/modules";
 import { Row, RowMark, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 import { Switch } from "@tutly/ui/switch";
-import { toast } from "@tutly/ui/toast";
 
-import { api } from "@/trpc/react";
-import { useSettingsSaved } from "./use-settings-saved";
+import { useSwitch } from "./use-switch";
 
 /** Only what already goes away when it is off. */
 const FEATURES: {
@@ -51,20 +49,7 @@ export function Features({
   modules: Record<ModuleName, boolean>;
 }) {
   const id = useId();
-  const utils = api.useUtils();
-  const onSaved = useSettingsSaved();
-  const change = api.college.setModule.useMutation({
-    scope: { id: "college-features" },
-    onMutate: async ({ name, isOn }) => {
-      await utils.college.settings.cancel();
-      utils.college.settings.setData(
-        undefined,
-        (now) => now && { ...now, modules: { ...now.modules, [name]: isOn } },
-      );
-    },
-    onError: (error) => toast.failed("change the feature", error),
-    onSettled: onSaved,
-  });
+  const change = useSwitch();
 
   return (
     <Section title="What your college uses" className="mt-7 max-w-205">
@@ -87,7 +72,7 @@ export function Features({
             <Switch
               id={`${id}-${name}`}
               checked={modules[name]}
-              onCheckedChange={(isOn) => change.mutate({ name, isOn })}
+              onCheckedChange={(isOn) => change(name, isOn)}
             />
           </Row>
         ))}

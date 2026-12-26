@@ -2,8 +2,10 @@
 
 import { useMemo } from "react";
 
+import type { InstructorRight } from "@tutly/auth/modules";
 import type { ActionsOf, Resource } from "@tutly/auth/permissions";
 import type { SessionUser } from "@tutly/auth/session";
+import { keepsRight } from "@tutly/auth/modules";
 
 import { useClientSession } from "@/lib/auth/client";
 
@@ -32,6 +34,13 @@ export function useCan<R extends Resource>(
 ): boolean {
   const ctx = usePermissionContext();
   return can(ctx, toCheck(resourceOrCheck, actions));
+}
+
+/** Whether the college leaves an instructor this right. */
+export function useKeepsRight(right: InstructorRight): boolean {
+  const { data } = useClientSession();
+  const user = (data?.user ?? null) as SessionUser | null;
+  return !!user && keepsRight(user, right);
 }
 
 /** True when at least one check passes. */

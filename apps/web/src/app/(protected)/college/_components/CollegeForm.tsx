@@ -38,10 +38,12 @@ export function CollegeForm({
 }) {
   const [name, setName] = useState(settings.name);
   const [office, setOffice] = useState(settings.contactEmail ?? "");
+  const [signer, setSigner] = useState(settings.certificateSigner ?? "");
   const [logo, setLogo] = useState<Logo>({ src: settings.logo });
   const [problem, setProblem] = useState<{
     name?: string;
     office?: string;
+    signer?: string;
     logo?: string;
   }>({});
   const input = useRef<HTMLInputElement>(null);
@@ -74,6 +76,7 @@ export function CollegeForm({
 
   const submit = () => {
     const contactEmail = office.trim() || null;
+    const certificateSigner = signer.trim() || null;
     const wrong = {
       name:
         name.trim().length < 2 ? "Type the name of the college." : undefined,
@@ -81,10 +84,17 @@ export function CollegeForm({
         contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)
           ? "This is not an email address."
           : undefined,
+      signer:
+        certificateSigner?.length === 1 ? "Type the whole name." : undefined,
     };
     setProblem(wrong);
-    if (wrong.name ?? wrong.office) return;
-    save.mutate({ name: name.trim(), contactEmail, logoFileId: logo.id });
+    if (wrong.name ?? wrong.office ?? wrong.signer) return;
+    save.mutate({
+      name: name.trim(),
+      contactEmail,
+      certificateSigner,
+      logoFileId: logo.id,
+    });
   };
 
   const [address] = settings.addresses;
@@ -166,6 +176,16 @@ export function CollegeForm({
           problem={problem.office}
           note="The email address for people who cannot sign in. It stands on the sign-in pages."
           onChange={(event) => setOffice(event.target.value)}
+        />
+        <TextField
+          label="Who signs certificates"
+          name="signer"
+          autoComplete="off"
+          value={signer}
+          maxLength={60}
+          problem={problem.signer}
+          note="Name and position. Left empty, a certificate names the instructor of the course. Certificates that students have already stay as they are."
+          onChange={(event) => setSigner(event.target.value)}
         />
       </div>
 

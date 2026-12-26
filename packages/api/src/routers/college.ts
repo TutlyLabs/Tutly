@@ -6,6 +6,7 @@ import { MODULE_NAMES, moduleEnabled } from "@tutly/auth/modules";
 
 import type { TRPCContext } from "../trpc";
 import { requireUser } from "../lib/authorization";
+import { holidaysOfCollege } from "../lib/schedule";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -49,11 +50,17 @@ export const collegeRouter = createTRPCRouter({
       },
       select: {
         organization: {
-          select: { name: true, logo: true, contactEmail: true },
+          select: { name: true, logo: true, contactEmail: true, modules: true },
         },
       },
     });
-    return found?.organization ?? null;
+    if (!found) return null;
+    const { modules, ...college } = found.organization;
+    return {
+      ...college,
+      hasGoogle: moduleEnabled({ modules }, "google_sign_in"),
+      hasGitHub: moduleEnabled({ modules }, "github_sign_in"),
+    };
   }),
 
   settings: permissionProcedure("college", "read").query(async ({ ctx }) => {
@@ -64,6 +71,7 @@ export const collegeRouter = createTRPCRouter({
           name: true,
           logo: true,
           contactEmail: true,
+          certificateSigner: true,
           modules: true,
           domains: {
             where: { status: "ACTIVE" },
@@ -86,6 +94,7 @@ export const collegeRouter = createTRPCRouter({
       z.object({
         name: z.string().trim().min(2).max(80),
         contactEmail: z.string().trim().max(200).email().nullable(),
+        certificateSigner: z.string().trim().min(2).max(60).nullable(),
         /** Left out: the logo stays. Null: back to the mark of Tutly. */
         logoFileId: z.string().nullable().optional(),
       }),
@@ -100,6 +109,10 @@ export const collegeRouter = createTRPCRouter({
         data: { ...details, logo },
       });
     }),
+
+  holidays: permissionProcedure("college", "read").query(({ ctx }) =>
+    holidaysOfCollege(ctx.db, ctx.session.user, requireCollege(ctx)),
+  ),
 
   setModule: permissionProcedure("college", "update")
     .input(z.object({ name: z.enum(MODULE_NAMES), isOn: z.boolean() }))

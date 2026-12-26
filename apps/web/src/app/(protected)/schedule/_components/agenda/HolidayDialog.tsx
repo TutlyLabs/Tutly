@@ -58,6 +58,7 @@ function HolidayForm({
 
   const onSettled = () => {
     void utils.schedule.invalidate();
+    void utils.college.holidays.invalidate();
     void utils.menu.invalidate();
   };
   const saved = {

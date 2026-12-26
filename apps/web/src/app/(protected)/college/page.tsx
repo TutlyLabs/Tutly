@@ -10,10 +10,16 @@ import NoDataFound from "@/components/NoDataFound";
 import { api } from "@/trpc/react";
 import { CollegeForm } from "./_components/CollegeForm";
 import { Features } from "./_components/Features";
+import { Holidays } from "./_components/Holidays";
+import { Rights } from "./_components/Rights";
 import { SettingsState } from "./_components/SettingsState";
+import { SignInWays } from "./_components/SignInWays";
 
 const TABS = [
   { name: "college", label: "College" },
+  { name: "sign-in", label: "Sign-in" },
+  { name: "rights", label: "Rights" },
+  { name: "holidays", label: "Holidays" },
   { name: "features", label: "Features" },
 ] as const;
 
@@ -44,6 +50,12 @@ export default function CollegeSettingsPage() {
         />
       ) : tab === "college" ? (
         <CollegeForm settings={settings.data} />
+      ) : tab === "sign-in" ? (
+        <SignInWays modules={settings.data.modules} />
+      ) : tab === "rights" ? (
+        <Rights modules={settings.data.modules} />
+      ) : tab === "holidays" ? (
+        <Holidays />
       ) : (
         <Features modules={settings.data.modules} />
       )}

@@ -113,6 +113,7 @@ export const certificatesRouter = createTRPCRouter({
         name: user.name,
         username: user.username,
         college: user.organization?.name ?? null,
+        signer: user.organization?.certificateSigner ?? null,
       };
       return toPaper(await issueCertificate(ctx.db, student, progress));
     }),
