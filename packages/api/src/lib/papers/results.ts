@@ -23,8 +23,12 @@ import {
   requireTestToWatch,
   requireTestToWrite,
 } from "./access";
-import { closeOverdue, markSittings } from "./mark";
-import { loadWithAnswers, questionIdsOf } from "./questions";
+import { closeAndMark, markSittings } from "./mark";
+import {
+  loadExerciseTitles,
+  loadWithAnswers,
+  questionIdsOf,
+} from "./questions";
 import { findSitting, sqlJson } from "./sitting";
 import { showParts, showQuestions } from "./view";
 
@@ -70,19 +74,24 @@ async function answeredQuestions(
   { sitting, work }: StoredSitting,
 ): Promise<AnsweredQuestion[]> {
   const ids = sitting.drawn.flatMap((item) => item.question ?? []);
-  const questions = await loadWithAnswers(db, ids);
-  return showQuestions(test.paper, sitting.drawn, questions).map((shown) => {
-    const drawn = sitting.drawn[shown.number - 1]!;
-    const question = drawn.question && questions.get(drawn.question);
-    return {
-      ...shown,
-      given: work.answers[shown.number] ?? null,
-      mark: sitting.marks?.points[shown.number - 1] ?? null,
-      rightAnswer: question ? showRight(question, drawn) : null,
-      explanation: (question && question.answer.explanation) || null,
-      note: sitting.byHand?.[shown.number]?.note ?? null,
-    };
-  });
+  const [questions, exercises] = await Promise.all([
+    loadWithAnswers(db, ids),
+    loadExerciseTitles(db, test.id),
+  ]);
+  return showQuestions(test.paper, sitting.drawn, questions, exercises).map(
+    (shown) => {
+      const drawn = sitting.drawn[shown.number - 1]!;
+      const question = drawn.question && questions.get(drawn.question);
+      return {
+        ...shown,
+        given: work.answers[shown.number] ?? null,
+        mark: sitting.marks?.points[shown.number - 1] ?? null,
+        rightAnswer: question ? showRight(question, drawn) : null,
+        explanation: (question && question.answer.explanation) || null,
+        note: sitting.byHand?.[shown.number]?.note ?? null,
+      };
+    },
+  );
 }
 
 /** Marks of each part, in the order of the paper. */
@@ -306,9 +315,9 @@ export async function testResults(
 ): Promise<Results> {
   const { test, mentor } = await requireTestToWatch(ctx, testId);
   const { paper, course } = test;
-  await closeOverdue(ctx.db, { testId });
+  await closeAndMark(ctx.db, { testId });
 
-  const [sat, enrolments, questions] = await Promise.all([
+  const [sat, enrolments, questions, exercises] = await Promise.all([
     loadSat(ctx.db, testId),
     ctx.db.enrolledUsers.findMany({
       where: {
@@ -329,6 +338,7 @@ export async function testResults(
       distinct: ["username"],
     }),
     loadWithAnswers(ctx.db, questionIdsOf(paper)),
+    loadExerciseTitles(ctx.db, testId),
   ]);
 
   const isMeant = (username: string) =>
@@ -400,7 +410,9 @@ export async function testResults(
           question: item.question ?? null,
           exercise: item.exercise ?? null,
           kind: question ? question.kind : item.exercise ? "EXERCISE" : "TEXT",
-          text: question ? question.text : "",
+          text: question
+            ? question.text
+            : (exercises.get(item.exercise ?? "") ?? ""),
           options:
             question && "options" in question.body
               ? question.body.options.map(({ id, text }) => ({
@@ -437,7 +449,7 @@ export async function answersToRead(
   { testId, item }: { testId: string; item: string },
 ): Promise<AnswerToRead[]> {
   const { test, mentor } = await requireTestToWatch(ctx, testId);
-  await closeOverdue(ctx.db, { testId });
+  await closeAndMark(ctx.db, { testId });
   const sat = await loadSat(ctx.db, testId);
   const mine = mentor
     ? await ctx.db.enrolledUsers.findMany({
