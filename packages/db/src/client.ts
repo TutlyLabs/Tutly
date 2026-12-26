@@ -1,6 +1,8 @@
 import "server-only";
-import { PrismaClient } from "../prisma/generated/client";
+
 import { PrismaPg } from "@prisma/adapter-pg";
+
+import { PrismaClient } from "../prisma/generated/client";
 
 const createPrismaClient = () => {
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
@@ -9,6 +11,7 @@ const createPrismaClient = () => {
     omit: {
       user: { oneTimePassword: true, oneTimePasswordUntil: true },
       class: { attendanceReport: true },
+      course: { markColumns: true },
     },
   });
 };
