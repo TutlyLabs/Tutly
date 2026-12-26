@@ -19,6 +19,7 @@ const STASH_PATHS = [
   "src/app/(protected)/doubts",
   "src/app/u",
   "src/app/t",
+  "src/app/certificate",
 ];
 
 const moves = [];

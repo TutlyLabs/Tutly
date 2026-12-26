@@ -15,7 +15,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@tutly/ui/dialog";
-import { EmptyPage, EmptyState } from "@tutly/ui/empty-state";
+import { EmptyPage } from "@tutly/ui/empty-page";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Panel } from "@tutly/ui/panel";
 import { SectionAction } from "@tutly/ui/section";
 import { Tabs, TabsList, TabsTrigger } from "@tutly/ui/tabs";

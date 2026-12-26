@@ -194,6 +194,7 @@ export const doubtsRouter = createTRPCRouter({
             },
           },
           course: { select: { id: true, title: true } },
+          class: { select: { id: true, title: true } },
           response: {
             include: {
               user: {

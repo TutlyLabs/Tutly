@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { RunView } from "@/components/portfolio/RunView";
+import { NOT_LISTED } from "@/components/portfolio/share-meta";
 import { api } from "@/trpc/server";
 
 import { getPage } from "../../get-page";
@@ -23,7 +24,7 @@ export async function generateMetadata({
   const found = await getWork(params);
   return {
     title: found ? `${found.work.title} by ${found.page.name}` : "Tutly",
-    robots: { index: false, follow: false },
+    robots: NOT_LISTED,
   };
 }
 
