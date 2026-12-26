@@ -169,6 +169,8 @@ model User {
   playgroundDrafts  PlaygroundDraft[]
   certificates      Certificate[]
   todos             Todo[]
+  trackers          Tracker[]
+  trackerEntries    TrackerEntry[]
 
   oauthapplications OauthApplication[]
   oauthaccesstokens OauthAccessToken[]
@@ -1709,6 +1711,72 @@ model Todo {
   // When each field was changed, { field: ms }: the later change wins.
   stamps    Json     @default("{}")
   // Counts the changes of this student, so that a device asks for newer ones.
+  revision  Int
+  createdAt DateTime @default(now())
+
+  @@id([userId, id])
+  @@index([userId, revision])
+}
+
+enum TrackerKind {
+  // Ticks and an end: problems, chapters, lessons.
+  LIST
+  // So much a day: minutes, pages.
+  AMOUNT
+  // Every day, yes or no.
+  DAILY
+}
+
+/// Something a student keeps up with. A friend gets a copy of it, never the
+/// entries. `stamps` and `revision` as in `Todo`.
+model Tracker {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @db.VarChar(100)
+
+  title     String      @default("")
+  icon      String      @default("target") @db.VarChar(40)
+  kind      TrackerKind @default(LIST)
+  // What is counted, in the plural: "problems", "minutes".
+  unit      String      @default("") @db.VarChar(30)
+  perDay    Int?
+  until     String?     @db.VarChar(10)
+  untilName String      @default("")
+  // Of a list: [{ id, title, group, link }] in their order.
+  items     Json        @default("[]")
+  order     Float       @default(0)
+
+  finishedAt DateTime?
+  deletedAt  DateTime?
+
+  // Behind a link everybody can read the list. Made by the server.
+  shareKey String? @unique @db.VarChar(80)
+
+  stamps    Json     @default("{}")
+  revision  Int
+  createdAt DateTime @default(now())
+
+  @@id([userId, id])
+  @@index([userId, revision])
+}
+
+/// What was done for a tracker on a day. Rows are added and never counted up in
+/// place, so nothing is lost when two devices and the timer add at once.
+model TrackerEntry {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // "<tracker>:<item>" for a tick and "<tracker>:<day>" for a yes, so that two
+  // devices make the same one.
+  id     String @db.VarChar(200)
+
+  trackerId String    @default("") @db.VarChar(100)
+  itemId    String?   @db.VarChar(100)
+  day       String    @default("") @db.VarChar(10)
+  amount    Int       @default(0)
+  note      String    @default("")
+  deletedAt DateTime?
+
+  stamps    Json     @default("{}")
   revision  Int
   createdAt DateTime @default(now())
 

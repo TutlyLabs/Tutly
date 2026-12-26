@@ -52,18 +52,19 @@ function deviceOf(clock: number): Device {
     if (!device.isOnline) throw new TypeError("Failed to fetch");
     const { planner } = await as(student);
     // The request came from a device whose clock is wrong.
-    const answer = await planner.sync({
-      ...request,
-      sentAt: request.sentAt + device.clock,
-      changes: request.changes.map((change) => ({
-        ...change,
+    const late = <T extends { at: Record<string, number> }>(rows: T[] = []) =>
+      rows.map((row) => ({
+        ...row,
         at: Object.fromEntries(
-          Object.entries(change.at).map(([name, at]) => [
-            name,
-            at + device.clock,
-          ]),
+          Object.entries(row.at).map(([name, at]) => [name, at + device.clock]),
         ),
-      })),
+      }));
+    const answer = await planner.sync({
+      cursor: request.cursor,
+      sentAt: request.sentAt + device.clock,
+      todos: late(request.todos),
+      trackers: late(request.trackers),
+      entries: late(request.entries),
     });
     if (device.losesAnswers) throw new TypeError("Connection lost");
     return answer;
@@ -107,7 +108,7 @@ describe("a plan on three devices", () => {
       const target = known[random(known.length || 1)];
       const action = random(12);
       const change = (id: string, set: Change["set"]) => {
-        device.store.change([{ id, set }]);
+        device.store.change({ todos: [{ id, set }] });
         expected.set(id, { ...expected.get(id), ...set });
       };
       // Few todos and few fields, so that the devices get in each other's way.
@@ -146,12 +147,12 @@ describe("a plan on three devices", () => {
   it("sends more than one request takes", async () => {
     const device = deviceOf(0);
     device.isOnline = false;
-    device.store.change(
-      Array.from({ length: 450 }, (_, index) => ({
+    device.store.change({
+      todos: Array.from({ length: 450 }, (_, index) => ({
         id: `todo-${index}`,
         set: { title: `Todo ${index}` },
       })),
-    );
+    });
     device.isOnline = true;
     await device.store.sync();
     expect(device.store.getPlan()).toMatchObject({ unsent: 0 });

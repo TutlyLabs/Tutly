@@ -18,7 +18,7 @@ function Step({ step, onLeave }: { step: Todo; onLeave: () => void }) {
   const { change } = usePlan();
   const isDone = step.doneAt !== null;
   const remove = () =>
-    change([{ id: step.id, set: { deletedAt: new Date() } }]);
+    change({ todos: [{ id: step.id, set: { deletedAt: new Date() } }] });
   return (
     <li className="group/step flex items-center gap-2.75">
       <button
@@ -26,7 +26,7 @@ function Step({ step, onLeave }: { step: Todo; onLeave: () => void }) {
         role="checkbox"
         aria-checked={isDone}
         aria-label={step.title}
-        onClick={() => change([tickStep(step, new Date())])}
+        onClick={() => change({ todos: [tickStep(step, new Date())] })}
         className="relative cursor-pointer rounded-full after:absolute after:-inset-3"
       >
         <Ring isOn={isDone} className="size-5" />
@@ -37,7 +37,9 @@ function Step({ step, onLeave }: { step: Todo; onLeave: () => void }) {
         maxLength={MAX_LENGTH}
         enterKeyHint="next"
         onChange={(event) =>
-          change([{ id: step.id, set: { title: event.target.value } }])
+          change({
+            todos: [{ id: step.id, set: { title: event.target.value } }],
+          })
         }
         onKeyDown={(event) => {
           if (event.key === "Enter") onLeave();
@@ -86,7 +88,7 @@ export function Steps({
       known = [...known, { ...steps[0], ...added.set, id: added.id } as Todo];
       return added;
     });
-    change(changes);
+    change({ todos: changes });
     setText("");
   }
 

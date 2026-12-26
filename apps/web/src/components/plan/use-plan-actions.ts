@@ -37,9 +37,10 @@ const placeWords = (day: DayKey | null) =>
 
 /** Everything one can do with a todo. Each is on the screen at once. */
 export function usePlanActions() {
-  const { todos, change } = usePlan();
-  return useMemo(
-    () => ({
+  const { todos, change: save } = usePlan();
+  return useMemo(() => {
+    const change = (changes: readonly Change[]) => save({ todos: changes });
+    return {
       add(line: ReadLine, day: DayKey | null) {
         const added = addTodo(todos, line, day);
         change([added]);
@@ -77,10 +78,8 @@ export function usePlanActions() {
       ) {
         change(place(entry, others, index, day));
       },
-      change,
-    }),
-    [todos, change],
-  );
+    };
+  }, [todos, save]);
 }
 
 export type PlanActions = ReturnType<typeof usePlanActions>;
