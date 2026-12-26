@@ -52,13 +52,13 @@ describe("createQueryClient", () => {
 
   it("re-checks the session without a word when a new password is due", async () => {
     vi.stubGlobal("window", {});
-    vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.report).mockClear();
     const onUnauthorized = vi.fn();
     const error = trpcError("FORBIDDEN", 403, "PASSWORD_CHANGE_REQUIRED");
     await failQuery(onUnauthorized, error);
     vi.unstubAllGlobals();
     expect(onUnauthorized).toHaveBeenCalledOnce();
-    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.report).not.toHaveBeenCalled();
   });
 
   describe("when calls are rate limited", () => {
