@@ -27,13 +27,16 @@ const show = (path: string, value: string, readOnly = false) =>
 const editor = () =>
   EditorView.findFromDOM(place.querySelector<HTMLElement>(".cm-editor")!)!;
 const text = () => editor().state.doc.toString();
+/** At the end, and like a keyboard: the cursor goes along. */
 const type = (letters: string) =>
-  act(async () =>
+  act(async () => {
+    const from = editor().state.doc.length;
     editor().dispatch({
-      changes: { from: editor().state.doc.length, insert: letters },
+      changes: { from, insert: letters },
+      selection: { anchor: from + letters.length },
       userEvent: "input.type",
-    }),
-  );
+    });
+  });
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

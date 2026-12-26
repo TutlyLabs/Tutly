@@ -12,6 +12,7 @@ const server = vi.hoisted(() => ({
   hasDrafts: true,
   hasAll: true,
   drafts: [] as unknown[],
+  courses: [] as string[],
 }));
 
 vi.mock("@/trpc/react", () => {
@@ -24,6 +25,12 @@ vi.mock("@/trpc/react", () => {
         client: { drafts: { get: { query: () => new Promise(() => null) } } },
       }),
       drafts: { list: { useQuery: () => query(server.drafts).useQuery() } },
+      courses: {
+        getAllCourses: {
+          useQuery: () =>
+            query(server.courses.map((title) => ({ title }))).useQuery(),
+        },
+      },
       featureFlags: {
         isEnabled: { useQuery: () => query(server.hasAll).useQuery() },
       },
@@ -80,6 +87,7 @@ describe("the start of the playgrounds", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date("2026-12-26T10:00:00Z") });
     Object.assign(server, { hasDrafts: true, hasAll: true, drafts: [] });
+    server.courses = [];
   });
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -135,6 +143,27 @@ describe("the start of the playgrounds", () => {
       draft: null,
     });
     expect(takeAhead(`free:html-css-js~${name}`)).toBeNull();
+  });
+
+  it("begins with the own courses, and shows a phone only four", async () => {
+    server.courses = ["React for beginners", "Business English"];
+    await open();
+    const names = () => links().map(({ words }) => words);
+    expect(names().slice(0, 4)).toEqual([
+      "React",
+      "HTML, CSS and JavaScript",
+      "React with TypeScript",
+      "JavaScript with packagesFor libraries from npm",
+    ]);
+    const hidden = () =>
+      document.querySelectorAll("li.max-md\\:hidden a[href*=sandbox]").length;
+    expect(hidden()).toBe(6);
+    const more = [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "Show all 10",
+    );
+    await act(async () => more!.click());
+    expect(hidden()).toBe(0);
+    expect(document.body.textContent).not.toContain("Show all");
   });
 
   it("keeps to what the college has switched on", async () => {
