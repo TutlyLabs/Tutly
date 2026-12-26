@@ -40,9 +40,9 @@ it.each(["NOT_FOUND", "INTERNAL_SERVER_ERROR"])(
 
 it("leaves everything else that was said", async () => {
   toast.report("Course not found");
-  toast.failed("save the name");
+  toast.saved("name");
   await show("NOT_FOUND");
-  expect(currentToast()?.words).toContain("save the name");
+  expect(currentToast()?.words).toBe("Name saved");
 
   toast.report("This username is taken");
   vi.advanceTimersByTime(1_000);
