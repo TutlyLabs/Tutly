@@ -1,5 +1,6 @@
 import type { JobDefinition } from "./define";
 import { announceGroup } from "./announce-group";
+import { closeTests } from "./close-tests";
 import { countPastPoints } from "./count-past-points";
 import { engagementDaily } from "./engagement-daily";
 import { importUsers } from "./import-users";
@@ -13,6 +14,7 @@ import { sweepNotifications } from "./sweep-notifications";
 /** Every job a worker can run. Add new ones here, repeating ones included. */
 export const jobs = [
   announceGroup,
+  closeTests,
   countPastPoints,
   engagementDaily,
   importUsers,

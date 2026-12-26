@@ -60,6 +60,10 @@
       "types": "./src/lib/notifications/group.ts",
       "default": "./src/lib/notifications/group.ts"
     },
+    "./lib/papers/*": {
+      "types": "./src/lib/papers/*.ts",
+      "default": "./src/lib/papers/*.ts"
+    },
     "./lib/engagement/*": {
       "types": "./src/lib/engagement/*.ts",
       "default": "./src/lib/engagement/*.ts"
