@@ -7,6 +7,7 @@ import {
   createAssignment,
   createClass,
   createClassroom,
+  createSubmission,
 } from "./harness/factories";
 import { as } from "./harness/session";
 
@@ -101,5 +102,47 @@ describe("search", () => {
     expect(await people(student, classmate)).toEqual([]);
     const elsewhere = await createClassroom();
     expect(await people(elsewhere.instructor, student)).toEqual([]);
+  });
+
+  it("starts with the classes opened last and the open work", async () => {
+    const { student, mentor, course, cls, assignment } = room;
+    const start = async (user: TestUser) =>
+      (await as(user)).search.toFindAgain();
+    let minute = 0;
+    const open = async (user: TestUser, { videoId }: { videoId: string }) => {
+      const updatedAt = new Date(2026, 0, 5, 10, minute++);
+      await db.videoProgress.create({
+        data: { userId: user.id, videoId, positionSec: 0, updatedAt },
+      });
+    };
+    expect(await start(student)).toMatchObject({
+      classes: [],
+      assignments: [{ id: assignment.id, classNumber: 1 }],
+    });
+
+    const newer = [];
+    for (const day of [2, 3, 4]) {
+      newer.push(
+        await createClass(course, { createdAt: new Date(2026, 0, day) }),
+      );
+    }
+    for (const item of [cls, ...newer]) await open(student, item);
+    await open(mentor, cls);
+    await createSubmission(room.enrollment, assignment);
+    // Only three, the last first, and nothing that is handed in.
+    expect(await start(student)).toMatchObject({
+      classes: [...newer].reverse().map(({ id }) => ({ id })),
+      assignments: [],
+    });
+    expect(await start(mentor)).toMatchObject({
+      classes: [{ id: cls.id, number: 1 }],
+      assignments: [],
+    });
+
+    await db.course.update({
+      where: { id: course.id },
+      data: { isPublished: false },
+    });
+    expect((await start(student)).classes).toEqual([]);
   });
 });

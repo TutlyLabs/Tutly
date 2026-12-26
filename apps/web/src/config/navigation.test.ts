@@ -3,11 +3,22 @@ import { describe, expect, it } from "vitest";
 import { ROLE_NAMES } from "@tutly/auth/permissions";
 import type { Role } from "@tutly/db/browser";
 
-import { activeLink, getNavigation, getTabs, pageTitle } from "./navigation";
+import {
+  activeLink,
+  getAccountLinks,
+  getNavigation,
+  getTabs,
+  pageTitle,
+} from "./navigation";
 import { getDefaultSidebarItems } from "./sidebar";
 
-/** Their addresses lead to "Reports", for students to the course. */
-const MOVED = ["/tutor/glimpse", "/tutor/statistics", "/statistics"];
+/** Their addresses lead to "Reports", "Everybody", or for students the course. */
+const MOVED = [
+  "/tutor/glimpse",
+  "/tutor/statistics",
+  "/tutor/activity",
+  "/statistics",
+];
 
 /** Every page today's menu leads to. Notifications open from the bell. */
 const reachable = (role: Role) =>
@@ -15,16 +26,22 @@ const reachable = (role: Role) =>
     .flatMap((item) => item.items ?? [item])
     .map((item) => item.url)
     .filter((url) => url !== "/notifications")
-    .filter((url) => !MOVED.includes(url));
+    .filter((url) => !MOVED.includes(url))
+    // A mentor finds the own group in the reports.
+    .filter((url) => url !== "/tutor/manage-users" || role !== "MENTOR");
 
 const urls = (role: Role) =>
   getNavigation(role).flatMap((group) => group.links.map((link) => link.url));
+const everywhere = (role: Role) => [
+  ...urls(role),
+  ...getAccountLinks(role).map(({ url }) => url),
+];
 
 describe("getNavigation", () => {
   it.each(ROLE_NAMES)(
     "keeps every destination of %s reachable once",
     (role) => {
-      expect([...urls(role)].sort()).toEqual(reachable(role).sort());
+      expect(everywhere(role).sort()).toEqual(reachable(role).sort());
     },
   );
 
@@ -57,6 +74,28 @@ describe("getNavigation", () => {
     expect(names("INSTRUCTOR", true)).toEqual(["League"]);
     expect(names("STUDENT", false)).toContain("Leaderboard");
     expect(names("STUDENT", false)).not.toContain("League");
+  });
+
+  it("opens with what an instructor needs, and folds the rest", () => {
+    const open = getNavigation("INSTRUCTOR").filter(({ folded }) => !folded);
+    expect(
+      open.flatMap(({ links }) => links.map(({ title }) => title)),
+    ).toEqual([
+      "Home",
+      "Schedule",
+      "Courses",
+      "Assignments",
+      "Submissions",
+      "Attendance",
+      "Reports",
+      "Leaderboard",
+      "Community",
+      "Notes",
+      "Drive",
+      "Downloads",
+    ]);
+    expect(getAccountLinks("INSTRUCTOR")).toHaveLength(1);
+    expect(getAccountLinks("STUDENT")).toEqual([]);
   });
 
   it("never shows staff pages to a learner", () => {
@@ -93,6 +132,14 @@ describe("activeLink", () => {
     expect(activeLink(groups, "/tutor/assignments/student")?.url).toBe(
       "/tutor/assignments",
     );
+  });
+  it("keeps staff in their own list when they open an assignment", () => {
+    expect(activeLink(groups, "/assignments/detail")?.url).toBe(
+      "/tutor/assignments",
+    );
+    expect(
+      activeLink(getNavigation("STUDENT"), "/assignments/detail")?.url,
+    ).toBe("/assignments");
   });
   it("matches whole path segments only", () => {
     expect(activeLink(groups, "/courses-archive")).toBeUndefined();

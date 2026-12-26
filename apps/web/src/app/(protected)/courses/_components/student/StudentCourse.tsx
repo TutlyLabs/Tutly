@@ -10,10 +10,11 @@ import { PanelLink } from "@/components/learn/PanelLink";
 import { WorkRow } from "@/components/learn/WorkRow";
 import { FoldedWeek } from "@/components/learn/FoldedWeek";
 import { useHeading } from "@/components/shell/heading";
+import { PageError } from "@/components/states/PageError";
 import { areWeeks, toWeeks } from "@/lib/weeks";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { EmptyState, LoadError } from "@tutly/ui/empty-state";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { Facts, OutOf, Panel } from "@tutly/ui/panel";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, Rows } from "@tutly/ui/row";
@@ -40,13 +41,13 @@ export function StudentCourse({
   single?: boolean;
 }) {
   useHeading("Courses", single ? undefined : "/courses");
-  const { data, isError, refetch } = api.studentCourse.outline.useQuery({
+  const { data, error, refetch } = api.studentCourse.outline.useQuery({
     courseId,
   });
   const wantsMissed = useSearchParams().get("show") === "missed";
   if (!data) {
-    return isError ? (
-      <LoadError onRetry={() => void refetch()} />
+    return error ? (
+      <PageError error={error} onRetry={() => void refetch()} />
     ) : (
       <CourseSkeleton />
     );

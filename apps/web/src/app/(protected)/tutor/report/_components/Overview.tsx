@@ -8,6 +8,7 @@ import { plural } from "@/lib/plural";
 import { dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
+import { useIsMobile } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
 import { EmptyState, LoadError } from "@tutly/ui/empty-state";
 import { OutOf, Panel } from "@tutly/ui/panel";
@@ -85,9 +86,14 @@ function Numbers({ report }: { report: Report }) {
   );
 }
 
+/** As many bars as a finger can tell apart. */
+const ON_A_PHONE = 20;
+
 /** The only chart. A class without a report is a gap, never a zero. */
-function Attendance({ classes }: { classes: Report["classes"] }) {
+function Attendance({ classes: all }: { classes: Report["classes"] }) {
+  const isPhone = useIsMobile();
   const [pointed, setPointed] = useState<number>();
+  const classes = isPhone ? all.slice(-ON_A_PHONE) : all;
   if (!classes.some(({ present }) => present !== null)) return null;
   const nameOf = (item: Report["classes"][number]) =>
     item.number === null || hasName(item.title)
@@ -97,19 +103,20 @@ function Attendance({ classes }: { classes: Report["classes"] }) {
     `${nameOf(item)}, ${dayName(item.heldAt)}: ${
       item.present === null ? "no report" : `${item.present}% there`
     }`;
-  // About ten numbers fit, also on a phone.
-  const step = [1, 2, 5, 10, 20].find((n) => classes.length / n <= 11) ?? 50;
+  const labels = isPhone ? 5 : 11;
+  const step =
+    [1, 2, 5, 10, 20].find((n) => classes.length / n <= labels) ?? 50;
   const shown = pointed === undefined ? undefined : classes[pointed];
   return (
     <Section
       title="Attendance"
       aside={
-        shown && (
+        (shown ?? classes.length < all.length) && (
           <span
             aria-hidden
             className="text-muted-foreground text-small truncate"
           >
-            {wordsOf(shown)}
+            {shown ? wordsOf(shown) : `Last ${classes.length} classes`}
           </span>
         )
       }
@@ -155,15 +162,20 @@ function Attendance({ classes }: { classes: Report["classes"] }) {
             ))}
           </div>
           <div className="text-muted-foreground text-micro mt-1.5 flex">
-            {classes.map(({ id, number }, index) => (
-              <span key={id} className="max-w-9 min-w-0 flex-1 text-center">
-                <span className="relative left-1/2 inline-block -translate-x-1/2 whitespace-nowrap">
-                  {(index === 0 || (index + 1) % step === 0) &&
-                    (number ?? index + 1)}
+            {classes.map(({ id, number }, index) => {
+              const label = number ?? index + 1;
+              return (
+                <span key={id} className="max-w-9 min-w-0 flex-1 text-center">
+                  <span className="relative left-1/2 inline-block -translate-x-1/2 whitespace-nowrap">
+                    {(label === 1 || label % step === 0) && label}
+                  </span>
                 </span>
-              </span>
-            ))}
+              );
+            })}
           </div>
+          <p className="text-muted-foreground text-micro mt-0.5 text-center">
+            Class
+          </p>
         </div>
       </div>
       {classes.some(({ present }) => present === null) && (
@@ -172,7 +184,7 @@ function Attendance({ classes }: { classes: Report["classes"] }) {
         </p>
       )}
       <ul className="sr-only">
-        {classes.map((item) => (
+        {all.map((item) => (
           <li key={item.id}>{wordsOf(item)}</li>
         ))}
       </ul>
