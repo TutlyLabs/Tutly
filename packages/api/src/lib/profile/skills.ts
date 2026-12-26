@@ -87,7 +87,10 @@ export function skillsOf(files: Files, starter: Files = {}): string[] {
       const script = ownLines(inside(code, "script"), before).length;
       count("CSS", style);
       count("JavaScript", script);
-      count("HTML", lines.length - style - script);
+      const markup = lines.filter(
+        (line) => !/^<\/?(style|script)\b/i.test(line),
+      );
+      count("HTML", markup.length - style - script);
     } else count(language, lines.length);
 
     if (lines.length < ENOUGH_LINES) continue;
