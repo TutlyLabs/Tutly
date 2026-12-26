@@ -18,16 +18,23 @@ function attempt<T>(work: () => T): T | null {
 
 let unstored: string | undefined;
 
+let tab: string | null = null;
+
 /**
- * This browser and this open page. Every load is a new page, so of two windows
- * with one test only the last one goes on.
+ * This browser and this open page, the same however often it is asked for. Every
+ * load is a new page, so of two windows with one test only the last one goes on.
  */
-export function newSeat() {
+export function thisSeat() {
   const known = attempt(() => localStorage.getItem(DEVICE));
   const device = known ?? (unstored ??= random());
   if (!known) attempt(() => localStorage.setItem(DEVICE, device));
-  return { device, tab: random() };
+  return { device, tab: (tab ??= random()) };
 }
+
+/** Coming back after the test was left is opening it again. */
+export const giveUpSeat = () => {
+  tab = null;
+};
 
 const keyOf = (testId: string, userId: string) =>
   `tutly:test:${userId}:${testId}`;

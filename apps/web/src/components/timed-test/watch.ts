@@ -4,7 +4,7 @@ import type { TestEvent } from "./session";
  * Shorter than this is a notification that took the focus, or a dialog of a
  * password manager. Nobody reads an answer in it.
  */
-const TOO_SHORT_MS = 1_500;
+export const TOO_SHORT_MS = 1_500;
 
 interface Page {
   isHidden: () => boolean;
