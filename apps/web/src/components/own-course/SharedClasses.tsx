@@ -76,50 +76,60 @@ export function SharedClasses({
           )}
           <Section title="Classes" className="mt-0">
             <Some items={classes} most={SHOWN}>
-              {(item, index) => (
-                <li
-                  key={index}
-                  className="relative flex items-center gap-3 py-2 md:gap-3.5"
-                >
-                  <RowMark
-                    className={
-                      index === playing
-                        ? "bg-foreground text-background"
-                        : undefined
-                    }
+              {(item, index) => {
+                const length =
+                  item.lengthSec !== null && lengthWords(item.lengthSec);
+                const isFirst = index === 0 && playing === null && item.src;
+                return (
+                  <li
+                    key={index}
+                    className="relative flex items-center gap-3 py-2 md:gap-3.5"
                   >
-                    {index + 1}
-                  </RowMark>
-                  <p className="text-item line-clamp-2 min-w-0 flex-1">
-                    {item.title}
-                  </p>
-                  {index === 0 && playing === null && item.src ? (
-                    <Button variant="secondary" onClick={() => setPlaying(0)}>
-                      <Play className="fill-current" />
-                      Watch
-                    </Button>
-                  ) : (
-                    <>
-                      {item.lengthSec !== null && (
-                        <span className="text-muted-foreground text-small shrink-0">
-                          {lengthWords(item.lengthSec)}
-                        </span>
+                    <RowMark
+                      className={
+                        index === playing
+                          ? "bg-foreground text-background"
+                          : undefined
+                      }
+                    >
+                      {index + 1}
+                    </RowMark>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-item line-clamp-2">{item.title}</p>
+                      {isFirst && length && (
+                        <p className="text-muted-foreground text-small">
+                          {length}
+                        </p>
                       )}
-                      {item.src && index !== playing && (
-                        <button
-                          type="button"
-                          aria-label={`Watch ${item.title}`}
-                          onClick={() => {
-                            setPlaying(index);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
-                          className="absolute inset-0 cursor-pointer rounded-xl"
-                        />
-                      )}
-                    </>
-                  )}
-                </li>
-              )}
+                    </div>
+                    {isFirst ? (
+                      <Button variant="secondary" onClick={() => setPlaying(0)}>
+                        <Play className="fill-current" />
+                        Watch
+                      </Button>
+                    ) : (
+                      <>
+                        {length && (
+                          <span className="text-muted-foreground text-small shrink-0">
+                            {length}
+                          </span>
+                        )}
+                        {item.src && index !== playing && (
+                          <button
+                            type="button"
+                            aria-label={`Watch ${item.title}`}
+                            onClick={() => {
+                              setPlaying(index);
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                            className="absolute inset-0 cursor-pointer rounded-xl"
+                          />
+                        )}
+                      </>
+                    )}
+                  </li>
+                );
+              }}
             </Some>
           </Section>
         </div>
