@@ -90,10 +90,22 @@ const PAUSE_MS = 700;
 /** Also tells the teacher that the page is still open. */
 const HEARTBEAT_MS = 15_000;
 const RETRY_MS = [2_000, 4_000, 8_000];
+const LATE_RETRY_MS = 5_000;
 const MINUTE = 60_000;
 
 /** Sent in one go, whatever the length of the test. */
 const MOST_EVENTS = 50;
+
+/** What did not arrive in time, as `sendLate` takes it. */
+export const lateFrom = ({ answers, times, offlineSince }: Unsent) => ({
+  answers: Object.fromEntries(
+    Object.entries(answers).map(([number, given]) => [
+      number,
+      { given, writtenAt: new Date(times[number] ?? Date.now()) },
+    ]),
+  ),
+  offlineSince: offlineSince === null ? null : new Date(offlineSince),
+});
 
 /**
  * Everything about writing a test that is not to be seen: saving, going on
@@ -146,6 +158,8 @@ export function createSession({
   let failures = 0;
   let wantsHandIn: { isTimeOver: boolean } | null = null;
   let isStopped = false;
+  let isClosed = false;
+  let late: "waits" | "onItsWay" | null = null;
 
   const set = (changes: Partial<TestState>) => {
     state = {
@@ -202,29 +216,29 @@ export function createSession({
     keep();
   }
 
+  async function sendLate() {
+    clearTimeout(timer);
+    late = "onItsWay";
+    try {
+      const { answers, handedIn } = await server.sendLate(lateFrom(unsent));
+      late = null;
+      unsent = { ...unsent, answers: {} };
+      keeper.write(null);
+      set({ late: answers, handedIn, saving: "saved" });
+    } catch {
+      late = "waits";
+      set({ saving: "offline" });
+      if (!isClosed) timer = setTimeout(() => void sendLate(), LATE_RETRY_MS);
+    }
+  }
+
   async function finish(handedIn: HandedIn) {
     stop();
-    const { answers, times, offlineSince } = unsent;
-    const isTooLate =
-      handedIn.by !== "student" && Object.keys(answers).length > 0;
-    set({ phase: "done", handedIn, saving: isTooLate ? "saving" : "saved" });
-    if (!isTooLate) return keeper.write(null);
-    try {
-      const late = await server.sendLate({
-        answers: Object.fromEntries(
-          Object.entries(answers).map(([number, given]) => [
-            number,
-            { given, writtenAt: new Date(times[number] ?? now()) },
-          ]),
-        ),
-        offlineSince: offlineSince === null ? null : new Date(offlineSince),
-      });
-      keeper.write(null);
-      set({ late: late.answers, handedIn: late.handedIn, saving: "saved" });
-    } catch {
-      // Still kept on the device, and sent when the test is opened again.
-      set({ saving: "offline" });
-    }
+    const isLate =
+      handedIn.by !== "student" && Object.keys(unsent.answers).length > 0;
+    set({ phase: "done", handedIn, saving: isLate ? "saving" : "saved" });
+    if (isLate) await sendLate();
+    else keeper.write(null);
   }
 
   async function send() {
@@ -351,10 +365,23 @@ export function createSession({
     },
     /** The internet is back, or the page is seen again. */
     wake() {
+      if (late === "waits") void sendLate();
       planEnd();
       if (state.phase === "writing" || state.phase === "over") plan(0);
     },
-    stop,
+    /** Another page of Tutly was opened. The time goes on. */
+    leave() {
+      isClosed = true;
+      if (state.phase === "writing") {
+        events.push({ kind: "left" });
+        void (running ? running.then(send) : send());
+      }
+      stop();
+    },
+    stop() {
+      isClosed = true;
+      stop();
+    },
   };
 }
 

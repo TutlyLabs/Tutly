@@ -6,6 +6,7 @@ import ContentPreview from "@/components/ContentPreview";
 import { readTables, type NamedTable } from "@/lib/code-runner";
 import { capital } from "@/lib/when";
 import { LANGUAGES, type Language } from "@tutly/utils/code-run";
+import { cn } from "@tutly/utils";
 import { Parts } from "@tutly/ui/parts";
 
 import { namedInput, TableView, TextBox, CODE_TEXT } from "./boxes";
@@ -43,24 +44,32 @@ function Tables({ setup }: { setup: string }) {
 export function ExerciseText({
   exercise,
   language,
+  where,
 }: {
   exercise: OpenedExercise;
   language: Language;
+  /** Above the title, instead of the facts. */
+  where?: React.ReactNode;
 }) {
   const { kind, examples, signature, difficulty, topics } = exercise;
   const limit = exercise.limits[language];
   const [first] = examples;
   return (
     <article className="leading-[1.6]">
-      <h1 className="text-title">{exercise.title}</h1>
-      <Parts className="text-muted-foreground mt-0.75 mb-3.5 text-[0.90625rem]">
-        {difficulty && capital(difficulty.toLowerCase())}
-        {kind === "SQL" && "SQL"}
-        {topics.map((topic) => (
-          <span key={topic}>{topic}</span>
-        ))}
-        {kind !== "SQL" && limit && limitWords(limit.timeMs)}
-      </Parts>
+      {where}
+      <h1 className={cn("text-title", where && "mt-1.5 mb-2.5")}>
+        {exercise.title}
+      </h1>
+      {!where && (
+        <Parts className="text-muted-foreground mt-0.75 mb-3.5 text-[0.90625rem]">
+          {difficulty && capital(difficulty.toLowerCase())}
+          {kind === "SQL" && "SQL"}
+          {topics.map((topic) => (
+            <span key={topic}>{topic}</span>
+          ))}
+          {kind !== "SQL" && limit && limitWords(limit.timeMs)}
+        </Parts>
+      )}
       {isRichText(exercise.detailsJson) ? (
         <RichText value={exercise.detailsJson} />
       ) : (

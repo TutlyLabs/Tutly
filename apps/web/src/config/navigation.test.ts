@@ -90,6 +90,12 @@ describe("activeLink", () => {
       "/tutor/assignments",
     );
   });
+  it("leads from a test or an exercise back to the assignments", () => {
+    expect(activeLink(groups, "/tests/detail")?.url).toBe("/tutor/assignments");
+    const student = getNavigation("STUDENT");
+    expect(activeLink(student, "/tests/write")?.url).toBe("/assignments");
+    expect(activeLink(student, "/exercises/solve")?.url).toBe("/assignments");
+  });
   it("matches whole path segments only", () => {
     expect(activeLink(groups, "/courses-archive")).toBeUndefined();
     expect(activeLink(groups, "/courses/class")?.url).toBe("/courses");

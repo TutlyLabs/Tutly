@@ -63,6 +63,8 @@ export interface ExerciseProps {
   endsAt?: Date;
   /** Only text from the clipboard; what was copied here stays allowed. */
   noPaste?: boolean;
+  /** Above the title, instead of the facts. */
+  where?: React.ReactNode;
   onEvent?: (event: ExerciseEvent) => void;
   onNext?: () => void;
 }
@@ -307,6 +309,7 @@ function Workbench({
   languages,
   endsAt,
   noPaste,
+  where,
   onEvent,
   onNext,
 }: ExerciseProps & { exercise: OpenedExercise; languages: Language[] }) {
@@ -432,7 +435,7 @@ function Workbench({
 
   const text = (
     <section className="flex h-full min-h-0 flex-col md:pl-3.5">
-      {(!isPhone || used > 0) && (
+      {(!isPhone || used > 0) && !endsAt && (
         <TabRow
           quiet
           label="Exercise and hand-ins"
@@ -447,7 +450,7 @@ function Workbench({
       )}
       <div className="min-h-0 flex-1 overflow-y-auto pb-6 max-md:px-4 md:pr-7">
         {textTab === "exercise" ? (
-          <ExerciseText exercise={exercise} language={language} />
+          <ExerciseText exercise={exercise} language={language} where={where} />
         ) : (
           <HandIns
             exercise={exercise}

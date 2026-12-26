@@ -11,6 +11,7 @@ function createWorld({ minutes = 30 } = {}) {
   let kept: Unsent | null = null;
   const world = {
     isOnline: true,
+    failsLate: false,
     endsAt: START + minutes * MINUTE,
     answers: {} as Record<string, unknown>,
     events: [] as string[],
@@ -58,7 +59,8 @@ function createWorld({ minutes = 30 } = {}) {
       handIn: ({ changes, isTimeOver }) =>
         save(changes, isTimeOver ? "time" : "student"),
       sendLate: async (late) => {
-        if (!world.isOnline) throw new Error("Failed to fetch");
+        if (!world.isOnline || world.failsLate)
+          throw new Error("Failed to fetch");
         world.late = late;
         return {
           answers: Object.keys(late.answers).length,
@@ -243,6 +245,40 @@ describe("without internet", () => {
 });
 
 describe("the end", () => {
+  it("notes that another page was opened, with what was just written", async () => {
+    const { world, open } = createWorld();
+    const session = open();
+    session.answer(1, [0]);
+    session.leave();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(world.answers).toEqual({ 1: [0] });
+    expect(world.events).toEqual(["left"]);
+    const { calls } = world;
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(world.calls).toBe(calls);
+  });
+
+  it("sends late answers again until they arrive", async () => {
+    const { world, open } = createWorld({ minutes: 1 });
+    const session = open();
+    world.isOnline = false;
+    session.answer(2, [1]);
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(world.state).toMatchObject({ phase: "over", unsent: 1 });
+
+    // Only the first answer of the server comes through.
+    world.isOnline = true;
+    world.failsLate = true;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(world.state).toMatchObject({ phase: "done", saving: "offline" });
+    expect(world.kept()).not.toBeNull();
+
+    world.failsLate = false;
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(world.state).toMatchObject({ late: 1, saving: "saved", unsent: 0 });
+    expect(world.kept()).toBeNull();
+  });
+
   it("hands in with the last answer, and nothing is late", async () => {
     const { world, open } = createWorld();
     const session = open();

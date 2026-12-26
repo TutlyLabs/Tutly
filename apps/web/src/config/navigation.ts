@@ -312,12 +312,17 @@ export function getTabs(groups: NavGroup[]): NavLink[] {
 }
 
 /** The most specific link wins, so a child page never lights up its parent. */
+/** Kinds of work with pages of their own, reached from the list of all work. */
+const WORK = /^\/(?:tests|exercises)\//;
+
 export function activeLink(
   groups: NavGroup[],
   pathname: string,
 ): NavLink | undefined {
-  return groups
-    .flatMap((group) => group.links)
+  const links = groups.flatMap((group) => group.links);
+  if (WORK.test(pathname))
+    return links.find(({ url }) => url.endsWith("/assignments"));
+  return links
     .filter(({ url }) => pathname === url || pathname.startsWith(`${url}/`))
     .sort((a, b) => b.url.length - a.url.length)[0];
 }
