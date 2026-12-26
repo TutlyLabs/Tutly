@@ -4,6 +4,7 @@ import { db } from "@tutly/db";
 
 import type { Classroom, TestUser } from "./harness/factories";
 import type { Api } from "./harness/session";
+import { expectDenied } from "./harness/expect";
 import {
   createAssignment,
   createClass,
@@ -229,6 +230,30 @@ describe("files", () => {
     const page = await student.drive.listFiles({ fileType: "NOTES", limit: 1 });
     expect(page).toMatchObject({ total: 2, totalPages: 2 });
     expect(page.items).toHaveLength(1);
+    expect(page.counts).toHaveLength(2);
+    expect(page.counts).toContainEqual({ fileType: "NOTES", count: 2 });
+  });
+
+  it("come back after a deletion, but only for the one who deleted", async () => {
+    const { id } = await db.file.create({
+      data: {
+        name: "notes.pdf",
+        internalName: uid(),
+        uploadedById: room.student.id,
+      },
+    });
+    const total = async () => (await student.drive.listFiles({})).total;
+    await student.fileupload.archiveFile({ fileId: id, reason: "" });
+    expect(await total()).toBe(0);
+    const classmate = await as(room.classmate);
+    await expectDenied(classmate.drive.restoreFile({ fileId: id }));
+    await student.drive.restoreFile({ fileId: id });
+    expect(await total()).toBe(1);
+
+    // Staff took it away: that is not for the owner to undo.
+    const instructor = await as(room.instructor);
+    await instructor.fileupload.archiveFile({ fileId: id, reason: "Not ours" });
+    await expectDenied(student.drive.restoreFile({ fileId: id }));
   });
 });
 

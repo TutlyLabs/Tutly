@@ -16,6 +16,8 @@ export type FileUploadOptions = {
     publicUrl: string | null;
   }) => Promise<void>;
   allowedExtensions?: string[];
+  /** Everybody with the address can open it. A file in a note needs that. */
+  isPublic?: boolean;
 };
 
 export const isPublicFileTypes: FileType[] = [FileType.AVATAR];
@@ -32,10 +34,10 @@ const ExtImage: string[] = [
 ];
 
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 export const useFileUpload = (options: FileUploadOptions) => {
-  const { fileType, onUpload, allowedExtensions } = options;
+  const { fileType, onUpload, allowedExtensions, isPublic = true } = options;
   const [isUploading, setIsUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
@@ -81,8 +83,7 @@ export const useFileUpload = (options: FileUploadOptions) => {
         name: fileToUpload.name,
         fileType,
         associatingId,
-        // TODO: make this dynamic
-        isPublic: true,
+        isPublic,
         mimeType: fileToUpload.type,
       });
 
