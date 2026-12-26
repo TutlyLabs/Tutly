@@ -5,6 +5,7 @@ import type { TRPCContext } from "../trpc";
 import { isStaffOfOrganization } from "../lib/authorization";
 import {
   certificateWaitsFor,
+  findCertificate,
   getProgress,
   initialsOf,
   issueCertificate,
@@ -86,6 +87,10 @@ export const certificatesRouter = createTRPCRouter({
     .input(z.object({ courseId: z.string() }))
     .mutation(async ({ ctx, input: { courseId } }) => {
       const user = requireStudent(ctx.session.user);
+      // It stays, whatever has been added to the course since.
+      const existing = await findCertificate(ctx.db, user.id, courseId);
+      if (existing) return toPaper(existing);
+
       const progress = (await getProgress(ctx.db, user)).find(
         (course) => course.courseId === courseId,
       );

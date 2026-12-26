@@ -110,17 +110,18 @@ export interface Student {
   college: string | null;
 }
 
-/** Writes the certificate down, or returns the one from before. */
+export const findCertificate = (db: Db, userId: string, courseId: string) =>
+  db.certificate.findUnique({
+    where: { userId_courseId: { userId, courseId } },
+  });
+
+/** Writes the certificate down. */
 export async function issueCertificate(
   db: Db,
   student: Student,
   progress: Progress,
 ) {
   const { courseId } = progress;
-  const where = { userId_courseId: { userId: student.id, courseId } };
-  const existing = await db.certificate.findUnique({ where });
-  if (existing) return existing;
-
   const [course, finished] = await Promise.all([
     db.course.findUniqueOrThrow({
       where: { id: courseId },
@@ -149,8 +150,11 @@ export async function issueCertificate(
     });
   } catch (error) {
     // A second tap was faster.
-    if (!isUniqueViolation(error)) throw error;
-    return db.certificate.findUniqueOrThrow({ where });
+    const existing =
+      isUniqueViolation(error) &&
+      (await findCertificate(db, student.id, courseId));
+    if (!existing) throw error;
+    return existing;
   }
 }
 
