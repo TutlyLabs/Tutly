@@ -63,6 +63,19 @@ export function requireUser(ctx: TRPCContext): AuthedUser {
   return user;
 }
 
+/** For what only the person themselves decides, not staff viewing as them. */
+export function requireOwnSession(ctx: TRPCContext): AuthedUser {
+  const user = requireUser(ctx);
+  const session: object = ctx.session?.session ?? {};
+  if ("impersonatedBy" in session && session.impersonatedBy) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only the person themselves can change this",
+    });
+  }
+  return user;
+}
+
 export function requireStaff(ctx: TRPCContext): AuthedUser {
   const user = requireUser(ctx);
   if (!isStaff(user)) {

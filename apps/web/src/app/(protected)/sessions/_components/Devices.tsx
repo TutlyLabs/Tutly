@@ -13,7 +13,7 @@ import { api } from "@/trpc/react";
 import { describeDevice } from "@/utils/device";
 import { RowsSkeleton } from "./RowsSkeleton";
 
-export function Devices() {
+export function Devices({ isViewing }: { isViewing: boolean }) {
   const utils = api.useUtils();
   const query = api.users.getUserSessions.useQuery();
   const refresh = () => utils.users.getUserSessions.invalidate();
@@ -54,7 +54,7 @@ export function Devices() {
                   : `${capital(dayName(updatedAt))}, ${timeOfDay(updatedAt)}`
               }
             >
-              {id !== here && (
+              {id !== here && !isViewing && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -69,7 +69,7 @@ export function Devices() {
           );
         })}
       </Rows>
-      {devices.length > 2 && (
+      {devices.length > 2 && !isViewing && (
         <Button
           variant="secondary"
           className="mt-3.5"

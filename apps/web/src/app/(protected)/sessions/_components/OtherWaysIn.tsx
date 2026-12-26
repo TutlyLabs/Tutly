@@ -25,7 +25,7 @@ const linkProblem = (code: string) =>
       ? "Somebody else here uses that account already."
       : "That did not work. Try again.";
 
-export function OtherWaysIn() {
+export function OtherWaysIn({ isViewing }: { isViewing: boolean }) {
   const utils = api.useUtils();
   const google = api.featureFlags.isEnabled.useQuery({ key: "google_sign_in" });
   const github = api.featureFlags.isEnabled.useQuery({ key: "github_sign_in" });
@@ -101,19 +101,21 @@ export function OtherWaysIn() {
               title={service.name}
               facts={isConnected(service) ? "Connected" : "Not connected"}
             >
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={isBusy}
-                aria-label={`${isConnected(service) ? "Remove" : "Connect"} ${service.name}`}
-                onClick={() =>
-                  void (isConnected(service)
-                    ? remove(service)
-                    : connect(service))
-                }
-              >
-                {isConnected(service) ? "Remove" : "Connect"}
-              </Button>
+              {!isViewing && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={isBusy}
+                  aria-label={`${isConnected(service) ? "Remove" : "Connect"} ${service.name}`}
+                  onClick={() =>
+                    void (isConnected(service)
+                      ? remove(service)
+                      : connect(service))
+                  }
+                >
+                  {isConnected(service) ? "Remove" : "Connect"}
+                </Button>
+              )}
             </Row>
           ))}
         </Rows>

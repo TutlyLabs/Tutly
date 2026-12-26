@@ -11,7 +11,7 @@ import { dayName } from "@/lib/when";
 import { api } from "@/trpc/react";
 
 /** Nothing for most people, who have never let another program in. */
-export function Programs() {
+export function Programs({ isViewing }: { isViewing: boolean }) {
   const utils = api.useUtils();
   const { data: programs } = api.oauth.programs.useQuery();
   const remove = api.oauth.removeProgram.useMutation({
@@ -36,15 +36,17 @@ export function Programs() {
               title={title}
               facts={`Since ${dayName(createdAt)}`}
             >
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={remove.isPending}
-                aria-label={`Remove ${title}`}
-                onClick={() => remove.mutate({ clientId })}
-              >
-                Remove
-              </Button>
+              {!isViewing && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={remove.isPending}
+                  aria-label={`Remove ${title}`}
+                  onClick={() => remove.mutate({ clientId })}
+                >
+                  Remove
+                </Button>
+              )}
             </Row>
           );
         })}
