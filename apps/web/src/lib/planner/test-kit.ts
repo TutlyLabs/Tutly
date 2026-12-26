@@ -30,6 +30,7 @@ export const work = (more: Partial<WorkItem> = {}): WorkItem => {
     id,
     title: id,
     classNumber: 52,
+    isOwn: false,
     course: { id: "course", title: "MERN" },
     heldAt: new Date("2026-12-24T10:00:00+05:30"),
     endsAt: null,

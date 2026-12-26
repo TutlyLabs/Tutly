@@ -165,6 +165,8 @@ export const courseWorkSchema = z.object({
       /** Its own number, or that of the class of an assignment. */
       classNumber: z.number().int().nullable(),
       course: z.object({ id: z.string(), title: z.string() }),
+      /** A course the student has made. */
+      isOwn: z.boolean(),
       /** Of the class. A live one starts then. */
       heldAt: z.date().nullable(),
       endsAt: z.date().nullable(),

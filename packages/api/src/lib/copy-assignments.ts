@@ -14,6 +14,7 @@ import type {
 import type { TRPCContext } from "../trpc";
 import {
   canManageCourse,
+  courseAccessSelect,
   requireCourseManageAccess,
   requireUser,
 } from "./authorization";
@@ -72,11 +73,8 @@ export async function copySources(
         : { id: createdById, organizationId: null },
     },
     select: {
-      id: true,
+      ...courseAccessSelect,
       title: true,
-      createdById: true,
-      createdBy: { select: { organizationId: true } },
-      courseAdmins: { select: { id: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });

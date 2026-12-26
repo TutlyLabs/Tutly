@@ -13,8 +13,14 @@ import { db } from "@tutly/db";
 const ORIGIN = "http://localhost:3000";
 const headers = new Headers({ "x-trpc-source": "integration-tests" });
 
-/** Calls procedures as a user, with the session the web app would build. */
-export async function as(user: { id: string }) {
+/**
+ * Calls procedures as a user, with the session the web app would build. The
+ * limit of calls a minute is off for a test that calls everything.
+ */
+export async function as(
+  user: { id: string },
+  { isUnlimited = false }: { isUnlimited?: boolean } = {},
+) {
   const now = new Date();
   const { user: sessionUser, session } = await enrichSession({
     db,
@@ -29,12 +35,11 @@ export async function as(user: { id: string }) {
     },
     touchLastSeen: false,
   });
-  return createCaller(
-    await createTRPCContext({
-      headers,
-      session: sessionUser && session ? { user: sessionUser, session } : null,
-    }),
-  );
+  const context = await createTRPCContext({
+    headers,
+    session: sessionUser && session ? { user: sessionUser, session } : null,
+  });
+  return createCaller(isUnlimited ? { ...context, internal: true } : context);
 }
 
 export async function anonymous() {

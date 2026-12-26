@@ -126,11 +126,12 @@ describe("looking up a link", () => {
 
   it("finds the title of a YouTube video", async () => {
     const calls = fakeService("https://www.youtube.com", () =>
-      Response.json({ title: "The event loop" }),
+      Response.json({ title: "The event loop", author_name: "Kaveri" }),
     );
     expect(await lookUp("youtu.be/dQw4w9WgXcQ?t=5")).toMatchObject({
       link: { kind: "YOUTUBE", id: "dQw4w9WgXcQ" },
       title: "The event loop",
+      madeBy: "Kaveri",
       access: "OPEN",
     });
     expect(new URL(calls[0]!.url).searchParams.get("url")).toBe(YOUTUBE);
@@ -204,6 +205,7 @@ describe("looking up a link", () => {
     expect(await lookUp("https://example.edu/a.mp4")).toEqual({
       link: { kind: "OTHER", url: "https://example.edu/a.mp4" },
       title: null,
+      madeBy: null,
       access: "UNKNOWN",
       chapters: [],
       lengthSec: null,

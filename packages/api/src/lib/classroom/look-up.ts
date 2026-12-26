@@ -16,6 +16,8 @@ const askDrive = createOutboundFetch({
 
 export interface LookedUp {
   title: string | null;
+  /** The channel on YouTube. */
+  madeBy: string | null;
   /** `UNKNOWN` when nobody was asked, or nobody answered. */
   access: "OPEN" | "PRIVATE" | "MISSING" | "UNKNOWN";
   /** From the description on YouTube. */
@@ -28,12 +30,15 @@ const answer = (
   found: Partial<LookedUp> = {},
 ): LookedUp => ({
   title: null,
+  madeBy: null,
   chapters: [],
   lengthSec: null,
   ...found,
   access,
 });
 const UNKNOWN = answer("UNKNOWN");
+const textOf = (value: unknown) =>
+  typeof value === "string" ? value.slice(0, 200) : null;
 
 const askYouTubeData = createOutboundFetch({
   service: "YouTube",
@@ -85,17 +90,21 @@ async function detailsOf(
   }
 }
 
-async function onYouTube(id: string, url: string): Promise<LookedUp> {
+async function onYouTube(url: string, id?: string): Promise<LookedUp> {
   const query = new URLSearchParams({ format: "json", url });
   const [response, details] = await Promise.all([
     askYouTube(`https://www.youtube.com/oembed?${query}`),
-    detailsOf(id),
+    id ? detailsOf(id) : undefined,
   ]);
   if (response.ok) {
-    const { title } = (await response.json()) as { title?: unknown };
+    const { title, author_name } = (await response.json()) as {
+      title?: unknown;
+      author_name?: unknown;
+    };
     return answer("OPEN", {
       ...details,
-      title: typeof title === "string" ? title.slice(0, 200) : null,
+      title: textOf(title),
+      madeBy: textOf(author_name),
     });
   }
   if (response.status === 401 || response.status === 403)
@@ -129,13 +138,19 @@ async function onDrive(url: string): Promise<LookedUp> {
   });
 }
 
+export const isPlaylist = (
+  link: FoundLink | null,
+): link is Extract<FoundLink, { kind: "NOT_A_VIDEO" }> =>
+  link?.kind === "NOT_A_VIDEO" && link.what === "PLAYLIST";
+
 /** What a video is called, and whether students can open it. */
 export async function lookUp(link: FoundLink | null): Promise<LookedUp> {
   try {
-    if (link?.kind === "YOUTUBE") return await onYouTube(link.id, link.url);
+    if (link?.kind === "YOUTUBE") return await onYouTube(link.url, link.id);
+    if (isPlaylist(link)) return await onYouTube(link.url);
     if (link?.kind === "DRIVE") return await onDrive(link.url);
   } catch {
     // Staff can add a class while the other service is down.
   }
-  return UNKNOWN;
+  return answer("UNKNOWN");
 }

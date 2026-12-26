@@ -93,6 +93,10 @@ export function classesCtes(
       where username = ${learner.username}
         and "courseId" = any(${courseIds}::text[])
       group by "courseId"
+      union all
+      -- Nobody is late in an own course: it begins with its first class.
+      select id, true from "Course"
+      where "isPersonal" and id = any(${courseIds}::text[])
     ), reached as (
       select m.*,
         coalesce(m."canWatch" and not m.started

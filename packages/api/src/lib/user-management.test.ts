@@ -67,6 +67,7 @@ describe("account management", () => {
       },
       session: { deleteMany: vi.fn() },
       submission: { count: vi.fn().mockResolvedValue(0) },
+      course: { findMany: vi.fn().mockResolvedValue([]) },
       $transaction: (run: (tx: unknown) => unknown) => run(db),
     };
     return db;

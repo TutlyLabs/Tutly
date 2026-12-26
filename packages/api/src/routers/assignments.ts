@@ -1132,7 +1132,7 @@ export const assignmentsRouter = createTRPCRouter({
         }),
       },
       include: {
-        course: true,
+        course: { where: { isPersonal: false } },
         enrolledUsers: true,
       },
     });
