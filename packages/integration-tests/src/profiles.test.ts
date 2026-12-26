@@ -279,11 +279,11 @@ describe("the preview", () => {
       });
       const handle = await publish(api);
       const seen = await pageFor(visitor, handle);
-      expect({ ...before, handle }).toEqual(seen);
+      expect({ ...before, handle, isOpen: true }).toEqual(seen);
       expect(await api.profile.preview()).toEqual(seen);
 
       await api.profile.setAudience({ audience: "ONLY_ME" });
-      expect(await api.profile.preview()).toEqual(seen);
+      expect(await api.profile.preview()).toEqual({ ...seen, isOpen: false });
     }
   });
 
