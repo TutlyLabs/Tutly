@@ -280,7 +280,7 @@ export function getNavigation(role: Role, flags: NavFlags = {}): NavGroup[] {
 
   const extras: NavLink[] = [
     ...(flags.assistant
-      ? [{ title: "AI assistant", url: "/ai", icon: Sparkles }]
+      ? [{ title: "Assistant", url: "/ai", icon: Sparkles }]
       : []),
     ...(flags.integrations
       ? [{ title: "Integrations", url: "/integrations", icon: Plug }]

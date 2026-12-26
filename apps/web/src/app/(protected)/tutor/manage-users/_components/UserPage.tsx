@@ -551,8 +551,11 @@ const UserPage = ({
               <Button
                 variant="outline"
                 onClick={() => {
-                  void navigator.clipboard.writeText(otpReveal.password);
-                  toast.copied();
+                  void navigator.clipboard.writeText(otpReveal.password).then(
+                    () => toast.copied("password"),
+                    (error: unknown) =>
+                      toast.failed("copy the password", error),
+                  );
                 }}
               >
                 Copy

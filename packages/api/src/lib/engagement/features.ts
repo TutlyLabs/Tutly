@@ -58,6 +58,19 @@ export async function isFeatureOn(
   return resolveFeature(flags.get(feature), target);
 }
 
+/** Whether it is on in at least one of a person's courses. */
+export async function isFeatureOnInAny(
+  db: TRPCContext["db"],
+  feature: EngagementFeature,
+  { role, organizationId }: Omit<FeatureTarget, "courseId">,
+  courseIds: readonly string[],
+): Promise<boolean> {
+  const flag = (await loadFlags(db, [feature])).get(feature);
+  return courseIds.some((courseId) =>
+    resolveFeature(flag, { role, organizationId, courseId }),
+  );
+}
+
 /** What is on in each course the caller owns, runs, mentors in or studies. */
 export async function featuresOfMyCourses(
   ctx: TRPCContext,

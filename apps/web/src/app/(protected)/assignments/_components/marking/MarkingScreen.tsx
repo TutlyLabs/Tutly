@@ -83,6 +83,12 @@ export default function MarkingScreen({
   );
 }
 
+const draftOf = ({ own, words, mayShow }: QueueItem): Draft => ({
+  score: own,
+  words,
+  mayShow,
+});
+
 function Loaded({ data, first }: { data: Data; first: string | undefined }) {
   const { work, items, sentences } = data;
   const [chosen, setChosen] = useState(
@@ -91,7 +97,7 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(new Map());
   const item = items.find(({ id }) => id === chosen) ?? items[0]!;
   const at = items.indexOf(item);
-  const draft = drafts.get(item.id) ?? { score: item.own, words: item.words };
+  const draft = drafts.get(item.id) ?? draftOf(item);
   const next = nextToMark(items, item.id);
 
   const utils = api.useUtils();
@@ -123,7 +129,9 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
     );
 
   /** The list and the next student do not wait for the server. */
-  const store = async (before: QueueItem, { score, words }: Draft) => {
+  const store = async (before: QueueItem, draft: Draft) => {
+    const { score, words } = draft;
+    const mayShow = draft.mayShow && words.trim() !== "";
     const isByTests =
       score === null &&
       before.tests !== null &&
@@ -132,6 +140,7 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
       ...before,
       own: score,
       words: words.trim(),
+      mayShow,
       isMarked: score !== null || isByTests,
       isByTests,
     });
@@ -142,13 +151,14 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
         submissionId: before.id,
         score: score === before.own ? undefined : score,
         words,
+        mayShow,
       });
       return true;
     } catch (error) {
       put(before);
-      change(before.id, { score, words });
+      change(before.id, draft);
       toast.failed(`save the mark of ${before.person.name}`, error, () =>
-        store(before, { score, words }),
+        store(before, draft),
       );
       return false;
     } finally {
@@ -161,7 +171,11 @@ function Loaded({ data, first }: { data: Data; first: string | undefined }) {
   };
   const canSave =
     !(draft.score === null && item.own === null) &&
-    !(draft.score === item.own && draft.words.trim() === item.words.trim());
+    !(
+      draft.score === item.own &&
+      draft.words.trim() === item.words.trim() &&
+      draft.mayShow === item.mayShow
+    );
   const saveAndGo = async () => {
     if (!canSave) return;
     const stored = store(item, draft);

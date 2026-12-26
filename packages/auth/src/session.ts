@@ -12,7 +12,10 @@ export type PasswordState = "ok" | "temporary" | "expired";
  * Shape produced by the `customSession` handler: the Prisma user enriched with
  * the relations every authorization decision needs, minus the secret columns.
  */
-export type SessionUser = Omit<User, "oneTimePassword"> & {
+export type SessionUser = Omit<
+  User,
+  "oneTimePassword" | "oneTimePasswordUntil"
+> & {
   role: Role;
   organization: Organization | null;
   adminForCourses: Course[];

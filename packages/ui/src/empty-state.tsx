@@ -3,6 +3,7 @@ import * as React from "react";
 import { cn } from "@tutly/utils";
 
 import { Button } from "./button";
+import { SaidHere } from "./said-here";
 
 export { EmptyPage } from "./empty-page";
 
@@ -79,6 +80,7 @@ export function LoadError({
         className,
       )}
     >
+      <SaidHere />
       <p>Could not load.</p>
       <Button variant="secondary" size="sm" onClick={onRetry}>
         Try again
