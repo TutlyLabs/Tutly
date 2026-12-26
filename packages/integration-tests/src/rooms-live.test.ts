@@ -17,7 +17,6 @@ import { as, Browser } from "./harness/session";
 const EVENING = new Date("2026-12-16T19:00:00+05:30");
 const MINUTE = 60_000;
 const PASSWORD = "correct-horse-battery";
-// eslint-disable-next-line @typescript-eslint/unbound-method
 const original = pg.Client.prototype.query;
 
 let ana: TestUser;

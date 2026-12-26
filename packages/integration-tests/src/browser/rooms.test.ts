@@ -1,3 +1,4 @@
+import http from "node:http";
 import superjson from "superjson";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -23,6 +24,25 @@ beforeAll(async () => {
 });
 afterAll(() => app?.stop());
 
+/** Tests may not use `fetch`, so that nothing leaves the computer. */
+const ask = (
+  path: string,
+  { body, ...options }: http.RequestOptions & { body?: object } = {},
+) =>
+  new Promise<http.IncomingMessage>((resolve, reject) => {
+    const request = http.request(`${APP_URL}${path}`, options, resolve);
+    request.on("error", reject);
+    request.end(body && JSON.stringify(body));
+  });
+
+async function textOf(answer: http.IncomingMessage) {
+  let text = "";
+  for await (const part of answer) text += String(part);
+  return text;
+}
+
+let visitors = 0;
+
 /** Somebody who is signed in to the running app. */
 async function visitor(organization: { id: string }) {
   const user = await createUser(organization);
@@ -30,27 +50,34 @@ async function visitor(organization: { id: string }) {
   await db.profile.create({
     data: { userId: user.id, dateOfBirth: new Date("2005-01-10") },
   });
-  const signedIn = await fetch(`${APP_URL}/api/auth/sign-in/username`, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: APP_URL },
-    body: JSON.stringify({ username: user.username, password: PASSWORD }),
+  const post = { method: "POST" };
+  const signedIn = await ask("/api/auth/sign-in/username", {
+    ...post,
+    headers: {
+      "content-type": "application/json",
+      origin: APP_URL,
+      // Sign-ins are limited for each address.
+      "x-forwarded-for": `203.0.113.${(visitors += 1)}`,
+    },
+    body: { username: user.username, password: PASSWORD },
   });
-  expect(signedIn.status).toBe(200);
-  const cookie = signedIn.headers
-    .getSetCookie()
+  await textOf(signedIn);
+  expect(signedIn.statusCode).toBe(200);
+  const cookie = (signedIn.headers["set-cookie"] ?? [])
     .map((one) => one.split(";")[0])
     .join("; ");
-  const call = async (path: string, input?: object) => {
-    const answer = await fetch(`${APP_URL}/api/trpc/${path}`, {
-      method: "POST",
+  const call = async (path: string, input: object) => {
+    const answer = await ask(`/api/trpc/${path}`, {
+      ...post,
       headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify(superjson.serialize(input)),
+      body: superjson.serialize(input),
     });
-    const { result } = (await answer.json()) as {
-      result?: { data: { json: unknown } };
+    const text = await textOf(answer);
+    expect(answer.statusCode, `${path}: ${text}`).toBe(200);
+    const { result } = JSON.parse(text) as {
+      result: { data: { json: { id: string } } };
     };
-    expect(answer.status, path).toBe(200);
-    return result!.data.json as { id: string };
+    return result.data.json;
   };
   return { call, cookie };
 }
@@ -59,33 +86,20 @@ type Visitor = Awaited<ReturnType<typeof visitor>>;
 
 /** An open page, and when it heard each piece of news. */
 async function open({ cookie }: Visitor, roomId: string) {
-  const stop = new AbortController();
-  const answer = await fetch(`${APP_URL}/api/rooms/live?room=${roomId}`, {
+  const answer = await ask(`/api/rooms/live?room=${roomId}`, {
     // What a browser asks for, so that nothing collects it to compress it.
     headers: { cookie, "accept-encoding": "gzip, br" },
-    signal: stop.signal,
   });
-  expect(answer.status).toBe(200);
+  expect(answer.statusCode).toBe(200);
+  expect(answer.headers["content-encoding"]).toBeUndefined();
   const heard: number[] = [];
-  const reader = answer.body!.getReader();
-  const decoder = new TextDecoder();
-  const reading = (async () => {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      const text = decoder.decode(value, { stream: true });
-      const count = text.split("event:").length - 1;
-      for (let index = 0; index < count; index += 1)
-        heard.push(performance.now());
-    }
-  })().catch(() => undefined);
-  return {
-    heard,
-    close: async () => {
-      stop.abort();
-      await reading;
-    },
-  };
+  answer.on("data", (part: Buffer) => {
+    const count = part.toString().split("event:").length - 1;
+    for (let index = 0; index < count; index += 1)
+      heard.push(performance.now());
+  });
+  answer.on("error", () => undefined);
+  return { heard, close: () => answer.destroy() };
 }
 
 describe("a full room over the real app", () => {
@@ -143,6 +157,6 @@ describe("a full room over the real app", () => {
         `${part(0.95)} ms for 95 of 100, ${part(0.999)} ms at most\n`,
     );
     expect(part(0.95)).toBeLessThan(1_000);
-    await Promise.all(pages.map((page) => page.close()));
+    for (const page of pages) page.close();
   }, 120_000);
 });
