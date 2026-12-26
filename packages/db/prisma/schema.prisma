@@ -48,6 +48,9 @@ model Organization {
   // Status
   status OrgStatus @default(PENDING)
 
+  // College feature switches; see @tutly/auth/modules
+  modules Json @default("{}")
+
   users   User[]
   domains OrganizationDomain[]
 
@@ -490,6 +493,9 @@ model Course {
   endDate   DateTime?
 
   isPublished  Boolean @default(false)
+  /// What students can do at the end, which question belongs to what, and how
+  /// it is counted. See `schemas/outcomes`. Left out by default.
+  outcomes     Json?
   courseAdmins User[]  @relation("CourseAdmins")
 
   holidays    Holidays[]

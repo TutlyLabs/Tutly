@@ -15,6 +15,7 @@ const createPrismaClient = () => {
       attachment: { paper: true },
       submission: { sitting: true },
       question: { answer: true },
+      course: { outcomes: true },
     },
   });
 };

@@ -18,7 +18,7 @@ export type SessionUser = Omit<
 > & {
   role: Role;
   organization: Organization | null;
-  adminForCourses: Course[];
+  adminForCourses: Omit<Course, "outcomes">[];
   /** Absent is treated as "ok"; `enrichSession` sets it on every real session. */
   passwordState?: PasswordState;
 };
