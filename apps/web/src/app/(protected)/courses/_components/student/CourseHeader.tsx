@@ -10,7 +10,7 @@ const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
 export function CourseHeader({ outline }: { outline: Outline }) {
-  const { course, students, teacher, classes } = outline;
+  const { course, students, teacher, classes, chatId } = outline;
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-4 md:flex-nowrap">
       <SubjectLogo
@@ -28,9 +28,11 @@ export function CourseHeader({ outline }: { outline: Outline }) {
           {count(students, "student", "students")}
         </Parts>
       </div>
-      <Button asChild className="max-md:h-11.5 max-md:w-full">
-        <NextStep outline={outline} />
-      </Button>
+      {(classes.length > 0 || chatId) && (
+        <Button asChild className="max-md:h-11.5 max-md:w-full">
+          <NextStep outline={outline} />
+        </Button>
+      )}
     </header>
   );
 }
@@ -42,11 +44,8 @@ function NextStep({
   const [latest] = classes;
   if (!latest) {
     return (
-      <Link
-        href={chatId ? `/community?g=${chatId}` : "/playgrounds"}
-        {...props}
-      >
-        {chatId ? "Open the course chat" : "Open a playground"}
+      <Link href={`/community?g=${chatId}`} {...props}>
+        Open the course chat
       </Link>
     );
   }

@@ -58,6 +58,9 @@ export const certificatesRouter = createTRPCRouter({
     ]);
     const now = new Date();
     return {
+      /** What would stand on a new certificate. */
+      studentName: user.name,
+      collegeLogo: user.organization?.logo ?? null,
       certificates: certificates.map((certificate) => ({
         ...toPaper(certificate),
         courseId: certificate.courseId,
