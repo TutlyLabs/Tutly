@@ -64,6 +64,8 @@ export const paperInputSchema = z.object({
   watch: watchSchema,
   needs: needsSchema,
   only: z.array(usernameSchema).max(2_000).optional(),
+  /** When a draft is meant to open. Students hear of it once it is planned. */
+  wantedAt: isoTime.optional(),
 });
 
 const storedPaperSchema = paperInputSchema.extend({

@@ -52,6 +52,7 @@ export interface OpenPaper {
     leaving: boolean;
     fullScreen: boolean;
     noPaste: boolean;
+    oneDevice: boolean;
   };
   messages: { at: string; text: string }[];
 }
@@ -78,6 +79,7 @@ const watchFor = ({ paper }: Test, username: string) => ({
   leaving: paper.watch.leaving && !paper.needs[username]?.ignoreLeaving,
   fullScreen: paper.watch.fullScreen,
   noPaste: paper.watch.noPaste,
+  oneDevice: paper.watch.oneDevice,
 });
 
 /**

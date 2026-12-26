@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Exercise, type ExerciseEvent } from "@/components/exercise/Exercise";
+import { useKeyboardRoom } from "@/hooks/use-keyboard-room";
 import { useIsMobile } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@tutly/ui/sheet";
@@ -49,7 +50,12 @@ export interface WritingPaper extends OpenPaper {
   title: string;
   parts: (string | null)[];
   questions: ShownQuestion[];
-  watch: { leaving: boolean; fullScreen: boolean; noPaste: boolean };
+  watch: {
+    leaving: boolean;
+    fullScreen: boolean;
+    noPaste: boolean;
+    oneDevice: boolean;
+  };
   /** When it was opened first, which can be before this page. */
   startedAt: Date;
 }
@@ -352,30 +358,14 @@ function CodeRow({
   );
 }
 
-function NeedsComputer({ where, title }: { where: string; title: string }) {
-  return (
-    <>
-      <p className="text-muted-foreground text-[0.90625rem]">{where}</p>
-      <h1 className="mt-2 text-xl font-semibold tracking-[-0.025em]">
-        {title}
-      </h1>
-      <section className="bg-panel rounded-panel mt-6 flex items-start gap-3.5 px-4 py-4.5">
-        <span className="bg-track grid size-11 shrink-0 place-items-center rounded-full">
-          <Monitor className="size-5" aria-hidden />
-        </span>
-        <div>
-          <h2 className="text-lg leading-tight font-[650] tracking-[-0.025em]">
-            This one needs a computer
-          </h2>
-          <p className="text-muted-foreground mt-0.75">
-            Open the test there, it goes on where you are. All other questions
-            work here.
-          </p>
-        </div>
-      </section>
-    </>
-  );
-}
+const EasierOnComputer = ({ oneDevice }: { oneDevice: boolean }) => (
+  <p className="text-muted-foreground text-small flex gap-2">
+    <Monitor className="mt-0.5 size-4 shrink-0" aria-hidden />
+    {oneDevice
+      ? "Easier on a computer. To change, ask whoever runs the test."
+      : "Easier on a computer. The test goes on there where you are."}
+  </p>
+);
 
 /** Writing a test: one question, the list, and one line at the top. */
 export function WriteTest({
@@ -437,6 +427,7 @@ function Writing({
   const isLater = state.later.includes(here);
   const isCode = question.kind === "EXERCISE";
   const isPhone = useIsMobile();
+  const keyboardRoom = useKeyboardRoom();
   // The exercise reads the clock of the device, which may be wrong.
   const [ahead] = useState(() => Date.now() - paper.now.getTime());
   const deviceEnd = useMemo(
@@ -585,6 +576,14 @@ function Writing({
   const list = (
     <Spots spots={spots} parts={paper.parts} here={here} onOpen={open} />
   );
+  const steps = {
+    isFirst: here === 1,
+    isLast: here === questions.length,
+    isLater,
+    onBack: () => open(here - 1),
+    onLater: forLater,
+    onNext: goNext,
+  };
   const onExercise = (event: ExerciseEvent) => {
     if (event.kind === "saved") answer("saved");
     if (event.kind === "saved" || event.kind === "notSaved")
@@ -598,8 +597,14 @@ function Writing({
       tabIndex={-1}
       className={cn(
         "flex min-h-full flex-col outline-none",
-        isCode && !isPhone && "h-full",
+        isCode && "h-full",
       )}
+      // The signs of the code then stand right above the keyboard.
+      style={
+        isCode && keyboardRoom
+          ? { height: keyboardRoom, minHeight: 0 }
+          : undefined
+      }
       onCopy={copied}
       onCut={copied}
       onPasteCapture={(event) =>
@@ -631,15 +636,19 @@ function Writing({
       ) : (
         strip
       )}
-      {isCode && !isPhone ? (
+      {isCode ? (
         <>
-          <CodeRow
-            spots={spots}
-            here={here}
-            isLater={isLater}
-            onOpen={open}
-            onLater={forLater}
-          />
+          {isPhone ? (
+            <div aria-hidden className="h-3 shrink-0" />
+          ) : (
+            <CodeRow
+              spots={spots}
+              here={here}
+              isLater={isLater}
+              onOpen={open}
+              onLater={forLater}
+            />
+          )}
           <div className="min-h-0 flex-1">
             <Exercise
               key={question.exerciseId}
@@ -648,41 +657,30 @@ function Writing({
               endsAt={deviceEnd}
               noPaste={watch.noPaste}
               intro={
-                <p className="text-muted-foreground mt-2 mb-1.5 text-[0.90625rem]">
-                  {where}
-                </p>
+                <>
+                  {isPhone && <EasierOnComputer oneDevice={watch.oneDevice} />}
+                  <p className="text-muted-foreground mt-2 mb-1.5 text-[0.90625rem]">
+                    {where}
+                  </p>
+                </>
               }
               onEvent={onExercise}
             />
           </div>
+          {isPhone && !keyboardRoom && <Steps {...steps} inFlow />}
         </>
       ) : (
         <div className="mx-auto w-full max-w-297 items-start gap-14 px-4 pt-6 pb-28 md:grid md:grid-cols-[minmax(0,1fr)_18.25rem] md:px-7 md:py-10">
           <div className="min-w-0 md:max-w-180">
             <article key={here}>
-              {isCode ? (
-                <NeedsComputer where={where} title={question.text} />
-              ) : (
-                <>
-                  <p className="text-muted-foreground text-[0.90625rem]">
-                    {where}
-                  </p>
-                  <AnswerFields
-                    question={question}
-                    given={state.answers[here] ?? null}
-                    onChange={answer}
-                  />
-                </>
-              )}
+              <p className="text-muted-foreground text-[0.90625rem]">{where}</p>
+              <AnswerFields
+                question={question}
+                given={state.answers[here] ?? null}
+                onChange={answer}
+              />
             </article>
-            <Steps
-              isFirst={here === 1}
-              isLast={here === questions.length}
-              isLater={isLater}
-              onBack={() => open(here - 1)}
-              onLater={forLater}
-              onNext={goNext}
-            />
+            {!keyboardRoom && <Steps {...steps} />}
           </div>
           <aside
             aria-label="All questions"
@@ -745,6 +743,7 @@ function Steps({
   isFirst,
   isLast,
   isLater,
+  inFlow = false,
   onBack,
   onLater,
   onNext,
@@ -752,12 +751,19 @@ function Steps({
   isFirst: boolean;
   isLast: boolean;
   isLater: boolean;
+  /** Below something that scrolls by itself, instead of over the page. */
+  inFlow?: boolean;
   onBack: () => void;
   onLater: () => void;
   onNext: () => void;
 }) {
   return (
-    <footer className="bg-background border-line z-10 flex items-center justify-between max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:px-4 max-md:pt-2.5 max-md:pb-[calc(env(safe-area-inset-bottom)+1.25rem)] md:mt-9 [&_button]:h-12 md:[&_button]:h-11.5">
+    <footer
+      className={cn(
+        "bg-background border-line z-10 flex shrink-0 items-center justify-between max-md:border-t max-md:px-4 max-md:pt-2.5 max-md:pb-[calc(env(safe-area-inset-bottom)+1.25rem)] md:mt-9 [&_button]:h-12 md:[&_button]:h-11.5",
+        !inFlow && "max-md:fixed max-md:inset-x-0 max-md:bottom-0",
+      )}
+    >
       <Button
         variant="secondary"
         disabled={isFirst}

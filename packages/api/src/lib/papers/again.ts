@@ -33,7 +33,12 @@ export async function tryTest(
     questions: showQuestions(paper, drawn, questions, exercises),
     answers: {},
     later: [],
-    watch: { leaving: false, fullScreen: false, noPaste: paper.watch.noPaste },
+    watch: {
+      leaving: false,
+      fullScreen: false,
+      noPaste: paper.watch.noPaste,
+      oneDevice: paper.watch.oneDevice,
+    },
     messages: [],
   };
 }

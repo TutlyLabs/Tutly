@@ -261,8 +261,6 @@ function Rule({
 /** Only what is switched on, each with what it means. */
 function rulesOf(front: Front) {
   const { hasMinus, hasCode, watch } = front;
-  const elsewhere =
-    "If yours stops, your teacher lets you go on with another one.";
   return [
     { icon: <Clock />, ...timeRule(front) },
     hasMinus
@@ -282,16 +280,16 @@ function rulesOf(front: Front) {
             icon: <Smartphone />,
             title: "One device",
             text: hasCode
-              ? `Questions with code need a computer. ${elsewhere}`
-              : elsewhere,
+              ? "Code is easier on a computer, so start there if you have one. To change later, ask whoever runs the test."
+              : "If yours stops, whoever runs the test lets you go on with another one.",
           },
         ]
       : hasCode
         ? [
             {
               icon: <Monitor />,
-              title: "Questions with code need a computer",
-              text: "All others work on a phone too, and you can change the device.",
+              title: "Code is easier on a computer",
+              text: "You can start here and go on there.",
             },
           ]
         : []),
