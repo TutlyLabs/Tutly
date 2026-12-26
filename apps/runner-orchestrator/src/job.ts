@@ -1,8 +1,7 @@
+import { runBrowser } from "./browser-runner.js";
 import { claimRun, postResults } from "./callback.js";
-import { runnerMode } from "./env.js";
 import { logger } from "./logger.js";
 import { requeueOrFail } from "./recovery.js";
-import { runTests } from "./runner.js";
 import { assembleWorkspace, cleanupWorkspace } from "./sandbox.js";
 
 /** Resolves to a reason when the run could not be graded. */
@@ -10,7 +9,6 @@ export async function processJob(
   testRunId: string,
 ): Promise<string | undefined> {
   const log = logger.child({ testRunId });
-  const mode = runnerMode;
   let cwd: string | undefined;
 
   try {
@@ -30,11 +28,11 @@ export async function processJob(
     });
     cwd = workspace.cwd;
 
-    log.info(`running ${mode} tests`);
-    const outcome = await runTests(workspace);
+    log.info("running tests");
+    const outcome = await runBrowser(workspace.cwd);
 
     if (outcome.kind === "spawn-failed") {
-      log.error({ error: outcome.error }, `${mode} spawn failed`);
+      log.error({ error: outcome.error }, "spawn failed");
       await postResults({
         testRunId,
         status: "ERROR",
@@ -44,7 +42,7 @@ export async function processJob(
     }
 
     if (outcome.kind === "timeout") {
-      log.warn(`${mode} run timed out`);
+      log.warn("run timed out");
       await postResults({
         testRunId,
         status: "ERROR",
@@ -54,7 +52,7 @@ export async function processJob(
     }
 
     if (outcome.kind === "oom") {
-      log.warn(`${mode} run hit memory cap`);
+      log.warn("run hit memory cap");
       await postResults({
         testRunId,
         status: "ERROR",
@@ -70,7 +68,7 @@ export async function processJob(
         passed: report.results.filter((r) => r.passed).length,
         status: report.status,
       },
-      `${mode} run complete`,
+      "run complete",
     );
 
     const delivered = await postResults({

@@ -13,7 +13,7 @@ import {
 
 import { dashboardHtml, getDashboardState } from "./dashboard.js";
 import { db } from "./db.js";
-import { env, runnerImage, runnerMode } from "./env.js";
+import { env } from "./env.js";
 import { logger } from "./logger.js";
 import { drainQueue, enqueue, getQueueSnapshot, isDraining } from "./queue.js";
 import { requeueOrFail, sweepQueued } from "./recovery.js";
@@ -28,8 +28,8 @@ import { withCallerTrace } from "@tutly/telemetry/job";
 
 function pullRunnerImage(): Promise<void> {
   return new Promise((resolve) => {
-    logger.info(`pulling ${runnerMode} image`);
-    const child = spawn("docker", ["pull", runnerImage()], {
+    logger.info("pulling browser image");
+    const child = spawn("docker", ["pull", env.BROWSER_IMAGE], {
       stdio: "pipe",
     });
     let stderr = "";
@@ -38,11 +38,11 @@ function pullRunnerImage(): Promise<void> {
     });
     child.on("exit", (code) => {
       if (code === 0) {
-        logger.info(`${runnerMode} image pull complete`);
+        logger.info("browser image pull complete");
       } else {
         logger.warn(
           { exitCode: code, stderr: stderr.slice(-400) },
-          `${runnerMode} image pull failed; falling back to local cache`,
+          "browser image pull failed; falling back to local cache",
         );
       }
       resolve();
@@ -141,7 +141,7 @@ app.get("/health", async (_req, res) => {
   const ok = await workDirHealthy();
   res
     .status(ok ? 200 : 503)
-    .json({ ok, mode: runnerMode, ...getQueueSnapshot() });
+    .json({ ok, mode: env.RUNNER_MODE, ...getQueueSnapshot() });
 });
 
 app.post("/enqueue", checkSecret, (req, res) => {
