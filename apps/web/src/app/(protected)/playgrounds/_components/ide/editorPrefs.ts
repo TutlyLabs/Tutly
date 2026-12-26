@@ -64,11 +64,10 @@ export const DEFAULT_PREFS: EditorPrefs = {
   mouseWheelZoom: true,
 };
 
-/** As on a phone: nothing blinks in more colours than the language has. */
+/** As on a phone. */
 const NEW_LOOK: Partial<EditorPrefs> = {
   fontSize: 14,
   fontLigatures: false,
-  bracketPairColorization: false,
 };
 
 const startingPrefs = (): EditorPrefs =>

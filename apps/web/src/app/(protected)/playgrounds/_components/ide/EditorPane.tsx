@@ -25,6 +25,7 @@ import {
   PlainContext,
 } from "./ideOptions";
 import { buildTutlyTheme } from "./monacoTheme";
+import { colourLikeThePhone } from "./plainTokens";
 
 import { cn } from "@tutly/utils";
 
@@ -424,6 +425,7 @@ function MonacoCanvas({ tab }: { tab: Tab }) {
   const beforeMount = useCallback(
     (m: any) => {
       defineThemes(m, isPlain);
+      if (isPlain) colourLikeThePhone(m);
 
       const ts = m.languages.typescript;
       if (ts) {

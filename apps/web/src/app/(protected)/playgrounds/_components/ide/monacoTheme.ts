@@ -88,7 +88,8 @@ function plainRules(fg: string): monaco.editor.ITokenThemeRule[] {
     { token: "number", foreground: number },
     { token: "attribute.name", foreground: call },
     { token: "string.key", foreground: call },
-    { token: "type", foreground: call },
+    { token: "attribute.value.hex", foreground: number },
+    { token: "attribute.value.css", foreground: fg.replace("#", "") },
   ];
 }
 
@@ -165,12 +166,12 @@ export function buildTutlyTheme(
       "editor.findMatchHighlightBackground": blendHex(bg, primary, 0.18),
       "editorBracketMatch.background": blendHex(bg, primary, 0.2),
       "editorBracketMatch.border": primary,
-      "editorBracketHighlight.foreground1": "#e6c07b",
-      "editorBracketHighlight.foreground2": "#56b6c2",
-      "editorBracketHighlight.foreground3": "#c678dd",
-      "editorBracketHighlight.foreground4": "#98c379",
-      "editorBracketHighlight.foreground5": "#61afef",
-      "editorBracketHighlight.foreground6": "#e06c75",
+      "editorBracketHighlight.foreground1": isPlain ? fg : "#e6c07b",
+      "editorBracketHighlight.foreground2": isPlain ? fg : "#56b6c2",
+      "editorBracketHighlight.foreground3": isPlain ? fg : "#c678dd",
+      "editorBracketHighlight.foreground4": isPlain ? fg : "#98c379",
+      "editorBracketHighlight.foreground5": isPlain ? fg : "#61afef",
+      "editorBracketHighlight.foreground6": isPlain ? fg : "#e06c75",
       "editorGutter.background": bg,
       "editorWhitespace.foreground": border,
       "editorWidget.background": muted,

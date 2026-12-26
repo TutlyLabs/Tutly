@@ -6,12 +6,20 @@ import {
   useSandpack,
 } from "@codesandbox/sandpack-react";
 import { Maximize, Minimize, RotateCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { buildStaticPage } from "@/lib/static-page";
 import { cn } from "@tutly/utils";
 
 import IconButton from "./IconButton";
+import { PlainContext } from "./ideOptions";
 import {
   CLOSED_PREVIEW_SANDBOX,
   STATIC_PREVIEW_SANDBOX,
@@ -141,6 +149,7 @@ export default function PreviewPane({
   const [reloadToken, setReloadToken] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const { dispatch } = useSandpack();
+  const isPlain = useContext(PlainContext);
 
   const isStatic = template === "static";
 
@@ -196,7 +205,7 @@ export default function PreviewPane({
           <div className="flex items-center gap-1.5">
             <span className="look:hidden h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]" />
             <span className="look:text-small look:font-medium look:tracking-normal look:normal-case text-muted-foreground text-[10px] font-bold tracking-[0.16em] uppercase">
-              Preview
+              {isPlain ? "Result" : "Preview"}
             </span>
             {fullscreen && (
               <span className="text-muted-foreground/70 ml-1 text-[10px]">
@@ -205,11 +214,20 @@ export default function PreviewPane({
             )}
           </div>
           <div className="flex items-center gap-0.5">
-            <IconButton tooltip="Reload Preview" onClick={handleReload}>
+            <IconButton
+              tooltip={isPlain ? "Start again" : "Reload Preview"}
+              onClick={handleReload}
+            >
               <RotateCw className="h-3.5 w-3.5" />
             </IconButton>
             <IconButton
-              tooltip={fullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen"}
+              tooltip={
+                fullscreen
+                  ? "Exit Fullscreen (Esc)"
+                  : isPlain
+                    ? "Whole screen"
+                    : "Fullscreen"
+              }
               onClick={() => setFullscreen((v) => !v)}
             >
               {fullscreen ? (

@@ -205,15 +205,17 @@ export default function SettingsPanel() {
               setEditorPrefs({ indentGuides: !prefs.indentGuides })
             }
           />
-          <Toggle
-            label="Bracket pair colorization"
-            value={prefs.bracketPairColorization}
-            onChange={() =>
-              setEditorPrefs({
-                bracketPairColorization: !prefs.bracketPairColorization,
-              })
-            }
-          />
+          {!isPlain && (
+            <Toggle
+              label="Bracket pair colorization"
+              value={prefs.bracketPairColorization}
+              onChange={() =>
+                setEditorPrefs({
+                  bracketPairColorization: !prefs.bracketPairColorization,
+                })
+              }
+            />
+          )}
           <Row label="Render whitespace">
             <select
               value={prefs.renderWhitespace}
@@ -362,7 +364,7 @@ function Section({
 }) {
   return (
     <div className="space-y-2">
-      <div className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
+      <div className="look:text-small look:tracking-normal look:normal-case text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
         {title}
       </div>
       <div className="space-y-1.5">{children}</div>
