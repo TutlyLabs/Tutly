@@ -4,6 +4,7 @@ import type { KnownPerson } from "./check-list";
 import { checkRows } from "./check-list";
 
 const row = (username: string, name = "Ananya Rao", email = "") => ({
+  row: 1,
   username,
   name,
   email,
@@ -17,9 +18,10 @@ const tara: KnownPerson = {
   isHere: true,
 };
 const words = (rows: ReturnType<typeof row>[], known = [tara]) =>
-  checkRows(rows, known).map((one) =>
-    one.kind === "problem" ? one.text : one.kind,
-  );
+  checkRows(
+    rows.map((one, index) => ({ ...one, row: index + 2 })),
+    known,
+  ).map((one) => (one.kind === "problem" ? one.text : one.kind));
 
 it("takes new people, with or without an email address", () => {
   expect(words([row("26BSN001"), row("26bsn002", "Kabir", "k@x.edu")])).toEqual(
@@ -33,7 +35,7 @@ it("recognises somebody who is there already", () => {
       row("26bsn018", "Singh, Tara"),
       row("26BSN018 ", "T.", "Tara@college.edu"),
     ]),
-  ).toEqual(["known", "The same roll number is in row 1"]);
+  ).toEqual(["known", "The same roll number is in row 2"]);
   expect(words([row("26BSN018", "")])).toEqual(["known"]);
 });
 
@@ -73,7 +75,7 @@ it("names what is missing or wrong in a row", () => {
     "joseph@college is not an email address",
     "A roll number has 3 to 30 letters, digits or dashes",
     "new",
-    "The same email address is in row 5",
+    "The same email address is in row 6",
     "This row is empty",
   ]);
 });

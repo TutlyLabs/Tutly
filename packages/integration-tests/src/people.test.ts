@@ -168,10 +168,11 @@ describe("a list of people", () => {
   it("is checked first, then added all at once", async () => {
     const [a, b] = [`n${uid()}`.slice(0, 20), `m${uid()}`.slice(0, 20)];
     const rows = [
-      { username: a, name: "Divya Pillai", email: "" },
-      { username: b, name: "Nikhil P", email: `${b}@College.edu` },
+      { row: 2, username: a, name: "Divya Pillai", email: "" },
+      { row: 3, username: b, name: "Nikhil P", email: `${b}@College.edu` },
     ];
     const known = {
+      row: 4,
       username: room.student.username.toLowerCase(),
       name: "",
       email: "",
@@ -201,8 +202,8 @@ describe("a list of people", () => {
 
   it("adds nobody when one of them exists by now", async () => {
     const rows = [
-      { username: `q${uid()}`.slice(0, 20), name: "New", email: "" },
-      { username: room.student.username, name: "Old", email: "" },
+      { row: 2, username: `q${uid()}`.slice(0, 20), name: "New", email: "" },
+      { row: 3, username: room.student.username, name: "Old", email: "" },
     ];
     await expectError(instructor.create({ role: "STUDENT", rows }), "CONFLICT");
     expect((await instructor.everybody({})).counts.all).toBe(6);

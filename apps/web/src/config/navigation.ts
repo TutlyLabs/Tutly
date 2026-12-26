@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
   BookOpen,
   Bookmark,
   Building2,
@@ -183,11 +182,8 @@ const STAFF_NAV: GatedGroup[] = [
     title: "People",
     folded: true,
     links: [
-      link("Users", "/tutor/manage-users", UsersRound, {
-        all: [{ user: ["list"] }],
-      }),
-      link("Activity", "/tutor/activity", Activity, {
-        all: [{ user: ["list"] }],
+      link("Everybody", "/tutor/manage-users", UsersRound, {
+        all: [{ user: ["create"] }],
       }),
       link("API keys", "/tutor/api-keys", KeyRound, {
         all: [{ apiKey: ["list"] }],

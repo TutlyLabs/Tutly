@@ -53,20 +53,20 @@ export function checkRows(
     ),
   );
   const firstRow = new Map<string, number>();
-  const seenBefore = (key: string, index: number) => {
+  const seenBefore = (key: string, row: number) => {
     const first = firstRow.get(key);
-    if (first === undefined) firstRow.set(key, index);
+    if (first === undefined) firstRow.set(key, row);
     return first;
   };
 
-  return rows.map((row, index): Checked => {
+  return rows.map((row): Checked => {
     const username = normalizeUsername(row.username);
     const email = emailOf(row);
     if (!username && !row.name && !email) return problem("This row is empty");
     if (!username) return problem("No roll number");
-    const twice = seenBefore(`number ${username}`, index);
+    const twice = seenBefore(`number ${username}`, row.row);
     if (twice !== undefined)
-      return problem(`The same roll number is in row ${twice + 1}`);
+      return problem(`The same roll number is in row ${twice}`);
 
     const holder = byUsername.get(username);
     if (holder) {
@@ -88,9 +88,9 @@ export function checkRows(
     if (!email) return { kind: "new" };
     if (!z.email().safeParse(email).success)
       return problem(`${row.email} is not an email address`);
-    const sameEmail = seenBefore(`email ${email}`, index);
+    const sameEmail = seenBefore(`email ${email}`, row.row);
     if (sameEmail !== undefined)
-      return problem(`The same email address is in row ${sameEmail + 1}`);
+      return problem(`The same email address is in row ${sameEmail}`);
     const owner = byEmail.get(email);
     if (!owner) return { kind: "new" };
     return problem(

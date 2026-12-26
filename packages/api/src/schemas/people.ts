@@ -97,6 +97,8 @@ export const savePersonSchema = z.object({
 
 /** One row of a list as somebody typed it, so nothing in it is certain. */
 export const listedPersonSchema = z.object({
+  /** Its place in the list, for messages about it. */
+  row: count.min(1),
   username: z.string().trim().max(200),
   name: z.string().trim().max(200),
   email: z.string().trim().max(300),
