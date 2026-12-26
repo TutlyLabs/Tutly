@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
+import { AddTodoProvider } from "@/components/plan/AddTodo";
 import {
   activeLink,
   getNavigation,
@@ -13,6 +14,7 @@ import {
   type NavFlags,
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
+import { PlannerProvider } from "@/lib/planner/PlannerProvider";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
@@ -32,10 +34,17 @@ export interface ShellProps extends Omit<NavFlags, "schedule" | "code"> {
 }
 
 export function Shell(props: ShellProps) {
-  return (
+  const { user, impersonating } = props;
+  const frame = (
     <HeadingProvider>
       <Frame {...props} />
     </HeadingProvider>
+  );
+  if (user.role !== "STUDENT" || impersonating) return frame;
+  return (
+    <PlannerProvider key={user.id} userId={user.id}>
+      <AddTodoProvider>{frame}</AddTodoProvider>
+    </PlannerProvider>
   );
 }
 

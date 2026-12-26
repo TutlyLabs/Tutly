@@ -1,0 +1,136 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+
+import { useAuthSession } from "@/components/auth/ProtectedShell";
+import type { RowContext } from "@/components/plan/EntryRow";
+import { entriesOf, laterOf } from "@/lib/planner/entries";
+import { useCourseWork, useNow, usePlan } from "@/lib/planner/PlannerProvider";
+import { LoadError } from "@tutly/ui/empty-state";
+import { TabRow } from "@tutly/ui/tab-row";
+import { cn } from "@tutly/utils";
+
+import { LaterView } from "./LaterView";
+import { OfflineNote, OnlyYou } from "./Notes";
+import type { Opened } from "./OpenEntry";
+import { OpenEntry } from "./OpenEntry";
+import { SidePanels } from "./SidePanels";
+import { TodayPageSkeleton } from "./TodayPageSkeleton";
+import { TodayView } from "./TodayView";
+import { useLeaving } from "./use-list";
+import { useWeek, WeekNav, WeekView } from "./WeekView";
+
+const VIEWS = ["today", "week", "later"] as const;
+type View = (typeof VIEWS)[number];
+
+/** The view stands in the address, so that "back" returns to it. */
+function useView() {
+  const asked = useSearchParams().get("view");
+  const [view, setView] = useState<View>(
+    VIEWS.find((name) => name === asked) ?? "today",
+  );
+  return [
+    view,
+    (next: View) => {
+      setView(next);
+      const query = next === "today" ? "" : `?view=${next}`;
+      window.history.replaceState(null, "", window.location.pathname + query);
+    },
+  ] as const;
+}
+
+/** The home of a student: what the courses ask for, and own todos. */
+export default function TodayPage() {
+  const { user } = useAuthSession();
+  const [view, setView] = useView();
+  const now = useNow();
+  const { todos, isReady, isOffline } = usePlan();
+  const { work, isFailed, retry } = useCourseWork();
+  const { leaving, toggle } = useLeaving();
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const week = useWeek(now);
+
+  const entries = useMemo(
+    () => entriesOf(todos, work?.items ?? []),
+    [todos, work],
+  );
+  const courses = new Set(work?.items.map(({ course }) => course.id));
+  const context: RowContext = {
+    now,
+    toggle,
+    showCourse: courses.size > 1,
+    isBack: work?.isBack,
+  };
+  const isWaiting = !isOffline && (!isReady || (!work && !isFailed));
+  // One's own rows are there at once, the rest follows.
+  if (isWaiting && todos.length === 0) return <TodayPageSkeleton />;
+  const later = laterOf(entries).length;
+
+  return (
+    <div className="mx-auto max-w-[73.5rem]">
+      <div
+        className={cn(
+          view !== "week" &&
+            "grid grid-cols-[minmax(0,1fr)] gap-x-10 lg:grid-cols-[minmax(0,1fr)_19.5rem]",
+        )}
+      >
+        <div className="min-w-0">
+          <div className="mb-4.5 flex items-center justify-between gap-4 max-md:mb-0">
+            <TabRow
+              label="Which todos"
+              tabs={[
+                { name: "today", label: "Today" },
+                { name: "week", label: "Week" },
+                { name: "later", label: "Later", count: later || undefined },
+              ]}
+              value={view}
+              onChange={setView}
+            />
+            {view === "week" && <WeekNav week={week} />}
+          </div>
+          {isOffline && view === "week" && <OfflineNote />}
+          {view === "today" && (
+            <TodayView
+              entries={entries}
+              work={work}
+              context={context}
+              leaving={leaving}
+              hasPicture={!!user?.image}
+              isWaiting={isWaiting}
+              isOffline={isOffline}
+            />
+          )}
+          {view === "week" && (
+            <WeekView
+              week={week}
+              entries={entries}
+              work={work}
+              context={context}
+              onOpen={setOpened}
+            />
+          )}
+          {view === "later" && (
+            <LaterView
+              entries={entries}
+              context={context}
+              leaving={leaving}
+              isOffline={isOffline}
+            />
+          )}
+          {isFailed && !work && !isOffline && (
+            <LoadError onRetry={retry} className="mt-6" />
+          )}
+          <OnlyYou />
+        </div>
+        {view !== "week" && <SidePanels work={work} />}
+      </div>
+      <OpenEntry
+        opened={opened}
+        entries={entries}
+        toggle={toggle}
+        onClose={() => setOpened(null)}
+      />
+    </div>
+  );
+}

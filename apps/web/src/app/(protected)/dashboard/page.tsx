@@ -8,11 +8,13 @@ import { useAuthSession } from "@/components/auth/ProtectedShell";
 import { PullToRefresh } from "@/components/native/PullToRefresh";
 import type { SessionUser } from "@/lib/auth";
 import { useCan } from "@/lib/permissions/client";
+import { useHasPlan } from "@/lib/planner/PlannerProvider";
 import { useLook } from "@/lib/use-look";
 
 import Dashboard from "./_components/dashboard";
 import { StaffHomeSkeleton } from "./_components/home/StaffHomeSkeleton";
 import { StudentHomeSkeleton } from "./_components/home/StudentHomeSkeleton";
+import { TodayPageSkeleton } from "./_components/today/TodayPageSkeleton";
 
 const InstructorHome = dynamic(
   () => import("./_components/home/InstructorHome"),
@@ -26,8 +28,17 @@ const StudentHome = dynamic(() => import("./_components/home/StudentHome"), {
   loading: () => <StudentHomeSkeleton />,
 });
 
+const TodayPage = dynamic(() => import("./_components/today/TodayPage"), {
+  loading: () => <TodayPageSkeleton />,
+});
+
+/** The plan of a student is private, so staff see the course instead. */
+function HomeOfStudent() {
+  return useHasPlan() ? <TodayPage /> : <StudentHome />;
+}
+
 const NEW_HOMES: Partial<Record<SessionUser["role"], React.ComponentType>> = {
-  STUDENT: StudentHome,
+  STUDENT: HomeOfStudent,
   MENTOR: MentorHome,
   INSTRUCTOR: InstructorHome,
 };

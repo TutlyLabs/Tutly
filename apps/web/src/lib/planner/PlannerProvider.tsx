@@ -85,6 +85,9 @@ export function PlannerProvider({
   );
 }
 
+/** Only a student who is signed in themselves has one. */
+export const useHasPlan = () => useContext(PlannerContext) !== null;
+
 function usePlanner(): Planner {
   const planner = useContext(PlannerContext);
   if (!planner) throw new Error("usePlan needs a PlannerProvider");
@@ -98,18 +101,23 @@ export function usePlan(): Plan & { change: (changes: Change[]) => void } {
 }
 
 /** What the courses ask for, also without a connection. */
-export function useCourseWork(): CourseWork | undefined {
+export function useCourseWork(): {
+  work: CourseWork | undefined;
+  isFailed: boolean;
+  retry: () => void;
+} {
   const { storage } = usePlanner();
-  const { data, dataUpdatedAt } = api.planner.courseWork.useQuery(undefined, {
-    initialData: storage.readWork,
-    initialDataUpdatedAt: 0,
-    staleTime: 60_000,
-    refetchOnWindowFocus: true,
-  });
+  const { data, dataUpdatedAt, isError, refetch } =
+    api.planner.courseWork.useQuery(undefined, {
+      initialData: storage.readWork,
+      initialDataUpdatedAt: 0,
+      staleTime: 60_000,
+      refetchOnWindowFocus: true,
+    });
   useEffect(() => {
     if (data && dataUpdatedAt > 0) storage.writeWork(data);
   }, [data, dataUpdatedAt, storage]);
-  return data;
+  return { work: data, isFailed: isError, retry: () => void refetch() };
 }
 
 /** The time now, renewed each minute and when the page is looked at again. */
