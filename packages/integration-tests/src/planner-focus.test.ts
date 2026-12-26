@@ -1,3 +1,4 @@
+import type { Task } from "@/lib/focus/timer";
 import type { Changes, FocusSession } from "@/lib/planner/types";
 import { settlePlan } from "@/lib/focus/settle-plan";
 import { end, pause, start, timerOf } from "@/lib/focus/timer";
@@ -18,7 +19,7 @@ import { as } from "./harness/session";
 
 const TODAY = "2026-12-16";
 const MINUTE = 60_000;
-const TASK = { forId: "todo", title: "DBMS record", trackerId: null };
+const TASK: Task = { forId: "todo", title: "DBMS record", trackerId: null };
 
 let room: Classroom;
 let student: TestUser;

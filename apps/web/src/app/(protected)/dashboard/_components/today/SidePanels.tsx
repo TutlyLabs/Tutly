@@ -34,6 +34,7 @@ export function SidePanels({
       <ThisWeek
         explain={work?.isNew ?? false}
         codes={menu?.usesCode ?? false}
+        hasCourse={menu?.hasCourse}
       />
       <StartPanel />
       {lists.length > 0 ? (

@@ -77,7 +77,7 @@ export function FocusEngine() {
 
   // Asked again each second, because the timer moves each second.
   const isQuiet = !isRunning || sound === null || isOtherSoundOn();
-  const end = isRunning && timer.until ? timer.until.getTime() - offset : null;
+  const end = isRunning && timer?.until ? timer.until.getTime() - offset : null;
   useEffect(() => {
     setSound(
       isQuiet || !sound ? null : { name: sound, volume },

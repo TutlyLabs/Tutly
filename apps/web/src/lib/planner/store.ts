@@ -1,5 +1,5 @@
 import type { Unsent } from "./outbox";
-import type { PlannerStorage } from "./storage";
+import type { Known, PlannerStorage } from "./storage";
 import type {
   Change,
   Changes,
@@ -37,8 +37,10 @@ export interface Plan extends Lists {
   offset: number;
 }
 
-type KnownRows = { [K in Kind]: ReadonlyMap<string, Rows[K]> };
-type UnsentRows = { [K in Kind]: ReadonlyMap<string, Unsent<K>> };
+/** Inside, all rows are treated alike. */
+type AnyRow = Rows[Kind];
+type KnownRows = Record<Kind, ReadonlyMap<string, AnyRow>>;
+type UnsentRows = Record<Kind, ReadonlyMap<string, Unsent>>;
 
 /** The answer of the server when it did get the request. */
 const codeOf = (error: unknown): string | undefined => {
@@ -79,14 +81,15 @@ export function createPlannerStore(
     if (!stored) return null;
     cursor = stored.cursor;
     offset = stored.offset ?? 0;
-    return forKinds<KnownRows>((kind) => byId<Rows[typeof kind]>(stored[kind]));
+    return forKinds((kind) => byId<AnyRow>(stored[kind]));
   };
-  const readUnsent = () => forKinds<UnsentRows>(storage.readUnsent);
+  const readUnsent = (): UnsentRows =>
+    forKinds((kind) => storage.readUnsent(kind));
 
   let cursor: string | null = null;
   let offset = 0;
   const stored = readKnown();
-  let known = stored ?? forKinds<KnownRows>(() => new Map());
+  let known: KnownRows = stored ?? forKinds(() => new Map());
   let unsent = readUnsent();
   let state = {
     isReady: stored !== null,
@@ -96,19 +99,19 @@ export function createPlannerStore(
   };
 
   const listeners = new Set<() => void>();
-  const view = <K extends Kind>(kind: K) =>
-    withUnsent(kind, known[kind], unsent[kind]);
+  const view = (kind: Kind) =>
+    withUnsent<Kind>(kind, known[kind], unsent[kind]);
   const count = () => KINDS.reduce((sum, kind) => sum + unsent[kind].size, 0);
   let plan: Plan = {
     ...state,
-    ...forKinds<Lists>(view),
+    ...(forKinds(view) as Lists),
     unsent: count(),
   };
   /** Lists that did not change stay the same object, for the pages. */
   const publish = (changed: readonly Kind[]) => {
-    const lists = forKinds<Lists>((kind) =>
+    const lists = forKinds((kind): readonly AnyRow[] =>
       changed.includes(kind) ? view(kind) : plan[kind],
-    );
+    ) as Lists;
     plan = { ...plan, ...state, ...lists, unsent: count() };
     listeners.forEach((listener) => listener());
   };
@@ -151,9 +154,8 @@ export function createPlannerStore(
     const answer = await send({ cursor, sentAt, ...changes } as SyncRequest);
     offset = offsetOf(answer.now, sentAt, Date.now());
     const { isAll } = answer;
-    const news: { [K in Kind]: Rows[K][] } = answer;
-    known = forKinds<KnownRows>((kind) =>
-      withAnswer(known[kind], news[kind], isAll),
+    known = forKinds((kind) =>
+      withAnswer<Kind>(known[kind], answer[kind], isAll),
     );
     cursor = answer.cursor;
     const changed = KINDS.filter(
@@ -167,9 +169,7 @@ export function createPlannerStore(
       storage.writeKnown({
         cursor,
         offset,
-        ...forKinds<{ [K in Kind]: Rows[K][] }>((kind) => [
-          ...known[kind].values(),
-        ]),
+        ...(forKinds((kind) => [...known[kind].values()]) as Pick<Known, Kind>),
       });
     }
     for (const { kind, id, unsent: sent } of batch) {
@@ -234,18 +234,17 @@ export function createPlannerStore(
     return running;
   }
 
-  function changeKind<K extends Kind>(
-    kind: K,
-    changes: readonly Change<K>[],
+  function changeKind(
+    kind: Kind,
+    changes: readonly Change<Kind>[],
     now: number,
   ) {
     for (const change of changes) {
       const { id } = change;
-      const waits: ReadonlyMap<string, Unsent<K>> = unsent[kind];
       // Another tab may have changed the same row.
-      const before = storage.readUnsentOf(kind, id) ?? waits.get(id);
+      const before = storage.readUnsentOf(kind, id) ?? unsent[kind].get(id);
       refused.delete(nameOf({ kind, id }));
-      setUnsent(kind, id, addChange(before, change, now) as Unsent);
+      setUnsent(kind, id, addChange<Kind>(before, change, now));
     }
   }
 
@@ -261,7 +260,7 @@ export function createPlannerStore(
       const changed = KINDS.filter((kind) => changes[kind]?.length);
       if (changed.length === 0) return;
       const now = Date.now();
-      forKinds((kind) => changeKind(kind, changes[kind] ?? [], now));
+      for (const kind of changed) changeKind(kind, changes[kind] ?? [], now);
       publish(changed);
       schedule(SEND_AFTER_MS);
     },

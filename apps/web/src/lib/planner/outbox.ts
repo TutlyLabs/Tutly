@@ -15,9 +15,11 @@ export const KINDS = [
 ] as const satisfies Kind[];
 
 /** Something for each kind of row. */
-export const forKinds = <T extends Record<Kind, unknown>>(
-  make: <K extends Kind>(kind: K) => T[K],
-): T => Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as T;
+export const forKinds = <T>(make: (kind: Kind) => T) =>
+  Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as Record<
+    Kind,
+    T
+  >;
 
 /** The fields of a row that the server has not seen. */
 const EMPTY: { [K in Kind]: Fields<K> } = {
