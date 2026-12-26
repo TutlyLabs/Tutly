@@ -39,7 +39,7 @@ function StudentRow({
         onClick={onOpen}
         className="flex min-w-0 cursor-pointer items-center gap-3 text-left leading-[1.3] after:absolute after:inset-0"
       >
-        <PersonAvatar accountId={username} src={image} size={36} />
+        <PersonAvatar accountId={row.id} src={image} size={36} />
         <span className="min-w-0">
           <span
             className={cn(

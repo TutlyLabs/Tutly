@@ -76,6 +76,7 @@ function lateOf(sitting?: Sitting): ResultRow["late"] {
 }
 
 export interface ResultRow {
+  id: string;
   username: string;
   name: string;
   image: string | null;
@@ -188,6 +189,7 @@ export async function testResults(
       select: {
         user: {
           select: {
+            id: true,
             username: true,
             name: true,
             image: true,

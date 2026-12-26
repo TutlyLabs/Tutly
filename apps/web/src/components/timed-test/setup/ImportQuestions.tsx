@@ -383,14 +383,7 @@ export function ImportQuestions({
                     </span>
                   }
                   title={plainText(question!.content.text)}
-                  facts={
-                    <>
-                      {KIND_WORDS[question!.content.kind]}
-                      {notes.map((note) => (
-                        <span key={note}>{note}</span>
-                      ))}
-                    </>
-                  }
+                  facts={[KIND_WORDS[question!.content.kind], ...notes]}
                 >
                   {known.has(print) && (
                     <span className="bg-soft shrink-0 rounded-lg px-2.5 py-1 text-[0.84375rem] font-medium">

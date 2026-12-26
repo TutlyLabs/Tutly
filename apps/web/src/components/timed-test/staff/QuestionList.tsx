@@ -85,14 +85,12 @@ function QuestionRow({
           {plainText(text)}
         </button>
       }
-      facts={
-        <>
-          {KIND_WORDS[kind]}
-          {topic && <span>{capital(topic)}</span>}
-          {tests > 0 ? `In ${plural(tests, "test")}` : "Never used"}
-          {!isMine && author && <span>{author}</span>}
-        </>
-      }
+      facts={[
+        KIND_WORDS[kind],
+        topic && capital(topic),
+        tests > 0 ? `In ${plural(tests, "test")}` : "Never used",
+        !isMine && author,
+      ].filter(Boolean)}
     >
       <span className="text-muted-foreground text-[0.90625rem] tabular-nums">
         {formatMark(points)}

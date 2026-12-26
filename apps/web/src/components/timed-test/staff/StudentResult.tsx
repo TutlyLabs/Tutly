@@ -311,11 +311,7 @@ export function StudentResult({
   return (
     <>
       <header className="mb-6.5 flex items-center gap-4">
-        <PersonAvatar
-          accountId={student.username}
-          src={student.image}
-          size={56}
-        />
+        <PersonAvatar accountId={student.id} src={student.image} size={56} />
         <div className="min-w-0">
           <h1 className="text-title truncate">{student.name}</h1>
           <Parts className="text-muted-foreground">

@@ -11,6 +11,7 @@ import {
 } from "./room";
 
 const row = (username: string, more: Partial<RoomRow> = {}): RoomRow => ({
+  id: username,
   username,
   rollNumber: username.toUpperCase(),
   name: `Student ${username}`,

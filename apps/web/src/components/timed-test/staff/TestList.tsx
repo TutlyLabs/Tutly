@@ -122,18 +122,12 @@ function TestRow({
         </RowMark>
       }
       title={title}
-      facts={
-        <>
-          {hasCourses && <span>{course.title}</span>}
-          {plural(questions, "question")}
-          {marks > 0 && (
-            <span>
-              {formatMark(marks)} {marks === 100 ? "mark" : "marks"}
-            </span>
-          )}
-          {stage === "draft" && !test.closesAt && "No date yet"}
-        </>
-      }
+      facts={[
+        hasCourses && course.title,
+        plural(questions, "question"),
+        marks > 0 && `${formatMark(marks)} ${marks === 100 ? "mark" : "marks"}`,
+        stage === "draft" && !test.closesAt && "No date yet",
+      ].filter(Boolean)}
     >
       <div className="flex items-center justify-between gap-4.5 max-md:w-full max-md:pl-13">
         <p className="min-w-37.5 leading-[1.4] md:text-right">

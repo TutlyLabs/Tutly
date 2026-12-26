@@ -57,7 +57,7 @@ const COLUMNS =
 function Person({ row }: { row: RoomRow }) {
   return (
     <span className="flex min-w-0 items-center gap-3 text-left leading-[1.3]">
-      <PersonAvatar accountId={row.username} src={row.image} size={36} />
+      <PersonAvatar accountId={row.id} src={row.image} size={36} />
       <span className="min-w-0">
         <span className="block truncate text-[0.9375rem] font-semibold tracking-[-0.01em]">
           {row.name}
@@ -639,11 +639,7 @@ function Side({
                 key={row.username}
                 className="flex items-center gap-3 py-2 leading-[1.35]"
               >
-                <PersonAvatar
-                  accountId={row.username}
-                  src={row.image}
-                  size={36}
-                />
+                <PersonAvatar accountId={row.id} src={row.image} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[0.9375rem] font-semibold">
                     {row.name}

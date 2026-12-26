@@ -125,7 +125,7 @@ export function RulesForm({
                     })
                   }
                 >
-                  It closes on another day
+                  Close it on another day
                 </SectionAction>
               )
             }

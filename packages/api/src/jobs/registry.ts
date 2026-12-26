@@ -16,6 +16,7 @@ import { sendPushes } from "./send-pushes";
 import { sweepNotifications } from "./sweep-notifications";
 import { tellLate } from "./tell-late";
 import { tellMarks } from "./tell-marks";
+import { tellTest } from "./tell-test";
 import { writeToStudents } from "./write-to-students";
 
 /** Every job a worker can run. Add new ones here, repeating ones included. */
@@ -36,6 +37,7 @@ export const jobs = [
   sendPushes,
   sweepNotifications,
   tellLate,
+  tellTest,
   tellMarks,
   writeToStudents,
 ] as unknown as readonly JobDefinition[];
