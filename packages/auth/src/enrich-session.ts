@@ -85,10 +85,18 @@ export async function enrichSession({
       .catch((error: unknown) => onError?.(error));
   }
 
+  // Computed once here, where every session path passes, so one check caps a
+  // temporary-password session everywhere.
+  const passwordState = !prismaUser.oneTimePasswordUntil
+    ? "ok"
+    : prismaUser.oneTimePasswordUntil <= now
+      ? "expired"
+      : "temporary";
+
   const safeUser: SessionUser & {
     oneTimePassword?: string;
     sessions?: unknown;
-  } = { ...prismaUser };
+  } = { ...prismaUser, passwordState };
   delete safeUser.oneTimePassword;
   delete safeUser.sessions;
 
