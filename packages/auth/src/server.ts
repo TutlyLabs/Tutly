@@ -91,6 +91,9 @@ const MCP_CONSENT_PAGE = "/oauth/consent";
 const canManageOAuthClients = (user?: Record<string, unknown>) =>
   hasPermission(user?.role as Role | undefined, { apiKey: ["create"] });
 
+/** What another service gave us is used on the server and nowhere else. */
+const SERVER_ONLY_PATHS = ["/get-access-token", "/refresh-token"];
+
 const PASSWORD_SIGN_IN_PATHS = new Set(["/sign-in/email", "/sign-in/username"]);
 
 const NATIVE_TRUSTED_ORIGINS = [
@@ -254,7 +257,11 @@ export function createServerAuth(opts: CreateServerAuthOptions) {
         return hideTokenFromBrowser(result, Boolean(ctx.request));
       }),
     ],
-    disabledPaths: [...DISABLED_ADMIN_PATHS, ...(opts.mcp ? ["/token"] : [])],
+    disabledPaths: [
+      ...DISABLED_ADMIN_PATHS,
+      ...SERVER_ONLY_PATHS,
+      ...(opts.mcp ? ["/token"] : []),
+    ],
     databaseHooks: {
       session: {
         create: {
