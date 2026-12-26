@@ -1,7 +1,7 @@
-const PAGES: Record<string, (id: string) => string> = {
-  course: (id) => `/courses/detail?id=${id}`,
-  assignment: (id) => `/assignments/detail?id=${id}`,
-  person: (username) => `/u/${username}`,
+const PAGES = {
+  course: "/courses/detail?id=",
+  assignment: "/assignments/detail?id=",
+  person: "/u/",
 };
 
 /** Every text in the results, however deep it stands. */
@@ -21,11 +21,7 @@ export function linkNames(answer: string, results: unknown) {
   const known = textsIn(results);
   return answer.replace(
     /\[([^\]]+)\]\((course|assignment|person):([^)\s]+)\)/g,
-    (_, name: string, kind: string, id: string) => {
-      const page = PAGES[kind];
-      return page && known.has(id)
-        ? `[${name}](${page(encodeURIComponent(id))})`
-        : name;
-    },
+    (_, name: string, kind: keyof typeof PAGES, id: string) =>
+      known.has(id) ? `[${name}](${PAGES[kind]}${encodeURIComponent(id)})` : name,
   );
 }
