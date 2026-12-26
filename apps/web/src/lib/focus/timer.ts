@@ -302,13 +302,14 @@ export function sumSince(
   sessions: readonly FocusSession[],
   from: DayKey,
   now: Date,
+  until: DayKey = dayKeyOf(now),
 ): { minutes: number; days: number } {
   const days = new Set<DayKey>();
   let minutes = 0;
   for (const session of sessions.filter(isStarted)) {
     const day = dayKeyOf(session.startedAt);
     const worked = isOver(session, now) ? minutesOf(session.lengthSec) : 0;
-    if (day < from || worked === 0) continue;
+    if (day < from || day > until || worked === 0) continue;
     minutes += worked;
     days.add(day);
   }

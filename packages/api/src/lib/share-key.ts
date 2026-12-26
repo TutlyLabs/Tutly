@@ -47,6 +47,8 @@ export const SENDER = {
   profile: { select: { dateOfBirth: true } },
 } as const;
 
+export const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+
 /** Anybody can open a link: a first name, or initials below 18. */
 export const senderOf = (
   {
@@ -57,4 +59,4 @@ export const senderOf = (
 ) =>
   isUnder18(profile?.dateOfBirth ?? null, now)
     ? initialsOf(name)
-    : (name.trim().split(/\s+/)[0] ?? "");
+    : firstNameOf(name);
