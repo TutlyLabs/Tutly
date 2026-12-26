@@ -8,13 +8,20 @@ import {
 
 import { PanelLink } from "@/components/learn/PanelLink";
 import { WeekDays } from "@/components/streak/WeekDays";
+import { howToTick } from "@/components/streak/words";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
 import { Facts, OutOf, Panel } from "@tutly/ui/panel";
 import { Skeleton } from "@tutly/ui/skeleton";
 
 /** The days of this week on which the student did something. */
-export function ThisWeek({ explain }: { explain: boolean }) {
+export function ThisWeek({
+  explain,
+  codes,
+}: {
+  explain: boolean;
+  codes: boolean;
+}) {
   const { data, isError } = api.home.week.useQuery();
   if (isError) return null;
   if (!data) return <Skeleton className="rounded-panel h-33" />;
@@ -23,7 +30,7 @@ export function ThisWeek({ explain }: { explain: boolean }) {
       <WeekDays days={data} />
       {explain && (
         <p className="text-muted-foreground text-small mt-3">
-          Watch a class or hand something in, and the day gets a tick.
+          {howToTick(codes)}
         </p>
       )}
     </Panel>

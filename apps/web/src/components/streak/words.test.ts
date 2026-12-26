@@ -23,11 +23,19 @@ const week = (
 const say = (
   marks: string,
   target: number,
-  { today = "2026-12-17", pace = target, bestRun = 31, hasClasses = true } = {},
+  {
+    today = "2026-12-17",
+    pace = target,
+    bestRun = 31,
+    hasClasses = true,
+    hasEasyThing = true,
+    codes = true,
+  } = {},
 ) => {
   const { fact, next } = weekLine(
     { pace: pace as 3, bestRun, week: week(marks, target, hasClasses) },
     today,
+    { hasEasyThing, codes },
   );
   return [fact, next].filter(Boolean).join(" ");
 };
@@ -57,7 +65,15 @@ describe("the line about the week", () => {
 
   it("begins with an invitation", () => {
     expect(say(".......", 3, { bestRun: 0 })).toBe(
-      "Learn something today and it gets its first tick.",
+      "Start with this and today gets its first tick.",
+    );
+    const without = { bestRun: 0, hasEasyThing: false };
+    expect(say(".......", 3, without)).toBe(
+      "Run a test or hand something in, and the day gets a tick.",
+    );
+    // A test is an exam to whoever learns law or nursing.
+    expect(say(".......", 3, { ...without, codes: false })).toBe(
+      "Write notes or hand something in, and the day gets a tick.",
     );
   });
 
