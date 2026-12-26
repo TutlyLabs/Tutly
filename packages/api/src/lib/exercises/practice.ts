@@ -136,17 +136,9 @@ export async function readPractice(db: Db, viewer: Viewer) {
 }
 export type Practice = Awaited<ReturnType<typeof readPractice>>;
 
-/** Whether the menu needs a link to it. */
-export async function hasPractice(db: Db, viewer: Viewer): Promise<boolean> {
-  const mine = isStudent(viewer)
-    ? { enrolledUsers: { some: { username: viewer.username } } }
-    : {
-        OR: [
-          { createdById: viewer.id },
-          { courseAdmins: { some: { id: viewer.id } } },
-          { enrolledUsers: { some: { mentorUsername: viewer.username } } },
-        ],
-      };
+/** Whether the menu of a student needs a link to it. */
+export async function hasPractice(db: Db, username: string): Promise<boolean> {
+  const mine = { enrolledUsers: { some: { username } } };
   const found = await db.assignmentConfig.findFirst({
     where: {
       exercise: { path: ["isPractice"], equals: true },

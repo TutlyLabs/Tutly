@@ -2,6 +2,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Plus } from "lucide-react";
 
+import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { SearchBox } from "@/components/teach/SearchBox";
 import { plural } from "@/lib/plural";
 import { capital, dayName } from "@/lib/when";
@@ -38,13 +39,21 @@ const NEW = "/exercises/edit?practice=1";
 const hrefOf = (id: string, isStudent: boolean) =>
   `/exercises/${isStudent ? "solve" : "results"}?id=${id}`;
 
-export default function PracticePage({
-  isStudent,
-  mayWrite,
-}: {
+interface Props {
   isStudent: boolean;
   mayWrite: boolean;
-}) {
+}
+
+export default function PracticePage(props: Props) {
+  return (
+    <>
+      <PhoneTitle>Exercises</PhoneTitle>
+      <Content {...props} />
+    </>
+  );
+}
+
+function Content({ isStudent, mayWrite }: Props) {
   const { data, isError, refetch } = api.exercises.practice.useQuery();
   if (!data)
     return isError ? (
@@ -87,11 +96,7 @@ function List({
   data: { exercises, courses },
   isStudent,
   mayWrite,
-}: {
-  data: Practice;
-  isStudent: boolean;
-  mayWrite: boolean;
-}) {
+}: Props & { data: Practice }) {
   const [level, setLevel] = useState<LevelTab>("ALL");
   const [text, setText] = useState("");
   const [courseId, setCourseId] = useState(ALL_COURSES);
@@ -201,7 +206,7 @@ function List({
         {isStudent ? (
           <Progressed exercises={inCourse} levels={levels} next={next} />
         ) : (
-          <ForStaff exercises={inCourse} levels={levels} mayWrite={mayWrite} />
+          <ForStaff exercises={inCourse} mayWrite={mayWrite} />
         )}
       </div>
     </div>
@@ -322,7 +327,7 @@ function Row({
           {!isStudent
             ? tried === 0
               ? "Nobody has tried it yet"
-              : `${solved} of ${tried} have solved it`
+              : `${solved} of ${tried} who tried it ${tried === 1 ? "has" : "have"} solved it`
             : !isSolved &&
               (passed !== null
                 ? `${passed} of ${total} tests pass`
@@ -404,25 +409,18 @@ function Progressed({
 
 function ForStaff({
   exercises,
-  levels,
   mayWrite,
 }: {
   exercises: Exercise[];
-  levels: ReturnType<typeof byLevel>;
   mayWrite: boolean;
 }) {
   const topics = topicsOf(exercises).filter(({ name }) => name !== null);
   return (
-    <Panel title={plural(exercises.length, "exercise")}>
-      <Facts
-        items={[
-          { name: "Topics", value: topics.length },
-          ...levels.map(({ level, total }) => ({
-            name: LEVELS[level],
-            value: total,
-          })),
-        ]}
-      />
+    <Panel>
+      <p className="text-section">
+        {plural(exercises.length, "exercise")}
+        {topics.length > 0 && ` in ${plural(topics.length, "topic")}`}
+      </p>
       {mayWrite && (
         <Button asChild className="mt-3.5 w-full">
           <Link href={NEW}>
