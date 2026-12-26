@@ -54,6 +54,7 @@ const ABOUT_OTHER_THINGS = new Set([
   "rooms.get",
   "rooms.invite",
   "rooms.messages",
+  "rooms.met",
 ]);
 
 /** The ids of a course, a class and a video, by the names they are asked with. */
