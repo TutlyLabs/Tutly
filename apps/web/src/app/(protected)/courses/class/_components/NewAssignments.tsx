@@ -33,6 +33,8 @@ import { indiaDay } from "@/lib/due-date";
 import { api } from "@/trpc/react";
 import { DueDateChoices } from "./DueDateChoices";
 
+type AssignmentType = Exclude<attachmentType, "TEST">;
+
 const formSchema = z.object({
   title: z.string().min(1, {
     message: "Title is required",
@@ -63,9 +65,18 @@ export interface NewAttachmentPageProps {
   courseId?: string;
   classId?: string;
   isEditing?: boolean;
-  attachment?: Omit<
+  attachment?: Pick<
     Attachment,
-    "gitTemplateRepo" | "hiddenTestFiles" | "sandboxTemplate" | "testNames"
+    | "id"
+    | "title"
+    | "link"
+    | "attachmentType"
+    | "submissionMode"
+    | "classId"
+    | "details"
+    | "detailsJson"
+    | "dueDate"
+    | "maxSubmissions"
   >;
   onCancel?: () => void;
   onComplete?: () => void;
@@ -140,7 +151,7 @@ const NewAttachmentPage = ({
           title: values.title,
           classId: classIdValue,
           link: values.link,
-          attachmentType: values.attachmentType as attachmentType,
+          attachmentType: values.attachmentType as AssignmentType,
           submissionMode: values.submissionMode as submissionMode,
           details: undefined,
           detailsJson: values.detailsJson,
@@ -157,7 +168,7 @@ const NewAttachmentPage = ({
           title: values.title,
           classId: classIdValue,
           link: values.link,
-          attachmentType: values.attachmentType as attachmentType,
+          attachmentType: values.attachmentType as AssignmentType,
           submissionMode: values.submissionMode as submissionMode,
           details: undefined,
           detailsJson: values.detailsJson,

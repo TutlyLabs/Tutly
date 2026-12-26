@@ -309,7 +309,7 @@ describe("drawing a paper", () => {
         questionsOf(1, question),
         seeded(seed),
       );
-      expect(first?.order?.at(-1)).toBe("o3");
+      expect(first?.order?.slice(-1)).toEqual(["o3"]);
       const [letters] = drawPaper(
         paperOf(1),
         questionsOf(1, choice(["a", "b", "Both A and B"], [2])),
