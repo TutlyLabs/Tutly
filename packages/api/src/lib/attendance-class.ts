@@ -7,7 +7,7 @@ import type { AttendanceClass } from "../schemas/attendance";
 import type { RosterInput, RosterScope, RosterSort } from "./attendance";
 import { getRosterPage } from "./attendance";
 import { attendanceHistory, IS_EARLY } from "./attendance-history";
-import { classNumbers } from "./class-numbers";
+import { numbersOf } from "./class-numbers";
 import { withLock } from "./idempotency";
 import { hasRecording } from "./recording";
 
@@ -45,8 +45,8 @@ export async function attendanceClass(
   db: Db,
   scope: RosterScope,
 ): Promise<AttendanceClass> {
-  const { classId } = scope;
-  const [cls, [counts], [place], ordered] = await Promise.all([
+  const { classId, courseId } = scope;
+  const [cls, [counts], [place], numbers] = await Promise.all([
     db.class.findUniqueOrThrow({
       where: { id: classId },
       select: {
@@ -107,16 +107,13 @@ export async function attendanceClass(
       from "Class" k
       left join "User" u on u.username = k."attendanceReport"->>'by'
       where k.id = ${classId}`,
-    db.$queryRaw<{ id: string; courseId: string; title: string }[]>`
-      select id, "courseId", title from "Class"
-      where "courseId" = ${scope.courseId}
-      order by coalesce("startTime", "createdAt"), id`,
+    numbersOf(db, courseId),
   ]);
   const { isTaken, at, presentFrom, openNames, username } = place!;
   return {
     id: cls.id,
     title: cls.title,
-    number: classNumbers(ordered).get(classId) ?? null,
+    number: numbers.get(classId) ?? null,
     heldAt: cls.startTime ?? cls.createdAt,
     hasTime: cls.classType === "LIVE" && cls.startTime !== null,
     course: cls.course!,

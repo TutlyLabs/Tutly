@@ -14,7 +14,7 @@ import { SubjectLogo } from "./SubjectLogo";
 export interface CourseScope {
   id: string;
   title: string;
-  /** What stands below the title: students, or how many batches. */
+  /** What stands below the title: students, batches or the instructor. */
   detail: string;
   courseIds: string[];
 }
@@ -109,9 +109,11 @@ export function CoursePicker({
                 <DropdownMenuRadioItem key={id} value={id}>
                   <span className="min-w-0">
                     <span className="block truncate">{title}</span>
-                    <span className="text-muted-foreground block text-[0.8125rem]">
-                      {detail}
-                    </span>
+                    {detail && (
+                      <span className="text-muted-foreground block text-[0.8125rem]">
+                        {detail}
+                      </span>
+                    )}
                   </span>
                 </DropdownMenuRadioItem>
               ))}
