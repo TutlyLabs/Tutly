@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
+import { useNewBadges } from "@/components/badges/use-new-badges";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { LayoutContent } from "@/components/LayoutContent";
 import {
@@ -53,6 +54,7 @@ function Frame({
   const [search, setSearch] = useState<"never" | "open" | "closed">("never");
 
   const isStudent = user.role === "STUDENT";
+  useNewBadges({ isStudent });
   const { data: menu } = api.menu.student.useQuery(undefined, {
     enabled: isStudent,
     staleTime: 60_000,

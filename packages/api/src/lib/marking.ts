@@ -390,24 +390,26 @@ export function saveMark(
   db: Db,
   viewer: Viewer,
   submission: { id: string; attachmentId: string },
-  { score, words }: SaveMark,
+  { score: wanted, words }: SaveMark,
   now = new Date(),
 ) {
   const submissionId = submission.id;
   return withLock(db, ["points", submissionId], async (tx) => {
-    const category = "OTHER" as const;
-    const before = await tx.point.findUnique({
-      where: { submissionId_category: { submissionId, category } },
-      select: { score: true },
+    // Older marks have points in several categories. Together they are the mark.
+    const own = { submissionId, category: { not: "TESTS" as const } };
+    const { _sum } = await tx.point.aggregate({
+      where: own,
+      _sum: { score: true },
     });
-    if (score === null) {
-      await tx.point.deleteMany({ where: { submissionId, category } });
-    } else {
-      await tx.point.upsert({
-        where: { submissionId_category: { submissionId, category } },
-        create: { submissionId, category, score },
-        update: { score },
-      });
+    const before = _sum.score;
+    const score = wanted === undefined ? before : wanted;
+    if (wanted !== undefined) {
+      await tx.point.deleteMany({ where: own });
+      if (wanted !== null) {
+        await tx.point.create({
+          data: { submissionId, category: "OTHER", score: wanted },
+        });
+      }
     }
     const feedback = words || null;
     const review = {
@@ -429,7 +431,7 @@ export function saveMark(
       where: { id: submissionId },
       data: { overallFeedback: feedback },
     });
-    const isNew = score !== null && score !== before?.score;
+    const isNew = score !== null && score !== before;
     if (isNew) {
       await tx.events.create({
         data: {
@@ -439,6 +441,6 @@ export function saveMark(
         },
       });
     }
-    return { isNew };
+    return { isNew, score };
   });
 }

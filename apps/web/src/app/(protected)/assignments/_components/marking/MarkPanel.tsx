@@ -25,22 +25,30 @@ export interface Draft {
   words: string;
 }
 
+/** "8 of 10". Older marks can be higher, with a limit nobody stored. */
+export const markWords = (score: number) =>
+  score > MOST ? String(score) : `${score} of ${MOST}`;
+
+export interface MarkPanelProps {
+  item: QueueItem;
+  draft: Draft;
+  sentences: readonly string[];
+  onChange: (draft: Draft) => void;
+  onSave: () => void;
+  canSave: boolean;
+  /** Somebody else still waits for a mark. */
+  hasNext: boolean;
+}
+
 export function MarkPanel({
   item,
   draft,
   sentences,
   onChange,
   onSave,
+  canSave,
   hasNext,
-}: {
-  item: QueueItem;
-  draft: Draft;
-  sentences: readonly string[];
-  onChange: (draft: Draft) => void;
-  onSave: () => void;
-  /** Somebody else still waits for a mark. */
-  hasNext: boolean;
-}) {
+}: MarkPanelProps) {
   const field = useId();
   const { person, handedInAt, tests, byTests, attempt, attempts } = item;
   const { score, words } = draft;
@@ -48,12 +56,8 @@ export function MarkPanel({
   const quick = (sentences.length > 0 ? sentences : FIRST_SENTENCES).filter(
     (sentence) => !words.includes(sentence),
   );
-  const isSame = score === item.own && words.trim() === item.words.trim();
   return (
-    <aside
-      aria-label="Mark"
-      className="bg-panel rounded-panel flex min-h-0 flex-col overflow-y-auto px-5 py-4.5 max-md:mx-3 max-md:mt-3 max-md:p-4"
-    >
+    <>
       <header className="flex items-center gap-3 leading-[1.35]">
         <PersonAvatar accountId={person.id} src={person.image} size={44} />
         <div className="min-w-0">
@@ -98,11 +102,7 @@ export function MarkPanel({
           className="flex items-baseline justify-between text-[0.96875rem] font-semibold"
         >
           Your mark
-          {score !== null && (
-            <span>
-              {score} of {MOST}
-            </span>
-          )}
+          {score !== null && <span>{markWords(score)}</span>}
         </h3>
         <div
           role="group"
@@ -148,7 +148,7 @@ export function MarkPanel({
           onChange={(event) =>
             onChange({ ...draft, words: event.target.value })
           }
-          className="bg-background dark:bg-raised focus-visible:ring-ring mt-2.5 block field-sizing-content max-h-60 min-h-22 w-full resize-none rounded-xl px-3.5 py-2.75 text-base leading-normal outline-none focus-visible:ring-2 md:text-[0.90625rem]"
+          className="bg-background dark:bg-raised max-md:bg-track dark:max-md:bg-track focus-visible:ring-ring mt-2.5 block field-sizing-content max-h-60 min-h-22 w-full resize-none rounded-xl px-3.5 py-2.75 text-base leading-normal outline-none focus-visible:ring-2 md:text-[0.90625rem]"
         />
         {quick.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -172,7 +172,7 @@ export function MarkPanel({
       </section>
 
       <footer className="mt-auto grid gap-2.5 pt-4">
-        {byTests?.maxScore && score !== null && (
+        {byTests?.maxScore && score !== null && score <= MOST && (
           <p className="text-muted-foreground flex items-baseline justify-between">
             Together
             <b className="text-foreground text-[1.375rem] font-[650] tracking-[-0.03em]">
@@ -183,7 +183,7 @@ export function MarkPanel({
         <Button
           size="lg"
           className="w-full"
-          disabled={isSame || (score === null && item.own === null)}
+          disabled={!canSave}
           onClick={onSave}
         >
           {hasNext ? "Save, next student" : "Save"}
@@ -192,7 +192,7 @@ export function MarkPanel({
           Keys 0 to 9 give the mark, Ctrl Enter saves
         </p>
       </footer>
-    </aside>
+    </>
   );
 }
 
