@@ -20,6 +20,10 @@
       "types": "./src/jobs/enqueue.ts",
       "default": "./src/jobs/enqueue.ts"
     },
+    "./jobs/forget-reported-messages": {
+      "types": "./src/jobs/forget-reported-messages.ts",
+      "default": "./src/jobs/forget-reported-messages.ts"
+    },
     "./jobs/read-skills": {
       "types": "./src/jobs/read-skills.ts",
       "default": "./src/jobs/read-skills.ts"

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Megaphone, Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { CircleAlert, Megaphone, Plus, Search } from "lucide-react";
 
 import { Button } from "@tutly/ui/button";
 import { NOTICES, NOTICES_NAME } from "@/components/college-notices/words";
+import { REPORTED_HREF } from "@/components/message-reports/words";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { RowMark } from "@tutly/ui/row";
 import { cn } from "@tutly/utils";
@@ -66,6 +68,16 @@ export function ChatList({
             className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent outline-none! max-md:text-base"
           />
         </label>
+      )}
+      {list.openReports > 0 && (
+        <Link
+          href={REPORTED_HREF}
+          className="bg-soft hover:bg-track mb-3 flex shrink-0 items-center gap-2.5 rounded-2xl px-4 py-3 text-[0.90625rem] transition-colors duration-150"
+        >
+          <CircleAlert className="size-4.75 shrink-0" aria-hidden />
+          <span className="flex-1 font-[550]">Reported messages</span>
+          <span className="text-muted-foreground">{list.openReports} open</span>
+        </Link>
       )}
       <ul className="min-h-0 flex-1 md:-mx-0.5 md:overflow-y-auto md:px-0.5 md:py-0.5">
         {before.map(toRow)}

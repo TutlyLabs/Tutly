@@ -19,6 +19,7 @@ import {
   countUnreadNotices,
   noticesInList,
 } from "../lib/college-notices/notices";
+import { countOpenReports, deletedByCollege } from "../lib/message-reports";
 import {
   idempotencyKeySchema,
   idempotentId,
@@ -67,18 +68,28 @@ interface StoredMessage {
   deletedAt: Date | null;
 }
 
-/** Everybody sees that a message was deleted, and nobody what it said. */
-const hideDeleted = <
-  T extends StoredMessage & { replyTo: StoredMessage | null },
->(
-  message: T,
-): T => ({
-  ...message,
-  ...(message.deletedAt && { content: "", metadata: null }),
-  ...(message.replyTo?.deletedAt && {
-    replyTo: { ...message.replyTo, content: "Deleted message", metadata: null },
-  }),
-});
+/**
+ * Everybody sees that a message was deleted, and nobody what it said. Only the
+ * writer reads that it was the college.
+ */
+const hideDeleted =
+  (viewerId: string) =>
+  <
+    T extends StoredMessage & {
+      senderId: string;
+      replyTo: StoredMessage | null;
+    },
+  >(
+    message: T,
+  ) => ({
+    ...message,
+    byCollege:
+      message.senderId === viewerId && deletedByCollege(message.metadata),
+    ...(message.deletedAt && { content: "", metadata: null }),
+    ...(message.replyTo?.deletedAt && {
+      replyTo: { ...message.replyTo, content: "Deleted message", metadata: null },
+    }),
+  });
 
 const SENDER = {
   id: true,
@@ -111,9 +122,10 @@ export const chatRouter = createTRPCRouter({
   /** The chats, the latest first, and mentors nobody has written to yet. */
   list: permissionProcedure("chat", "list").query(async ({ ctx }) => {
     const { user } = ctx.session;
-    const [chats, notices] = await Promise.all([
+    const [chats, notices, openReports] = await Promise.all([
       chatsOf(ctx.db, user),
       noticesInList(ctx.db, user),
+      countOpenReports(ctx.db, user),
     ]);
     const written = new Set(
       chats.flatMap(({ kind, person }) =>
@@ -124,7 +136,7 @@ export const chatRouter = createTRPCRouter({
       user.role === "STUDENT"
         ? await mentorsToWrite(ctx.db, user, written)
         : [];
-    return { chats, mentors, notices };
+    return { chats, mentors, notices, openReports };
   }),
 
   /** Messages of one chat with these words, the latest first. */
@@ -323,7 +335,10 @@ export const chatRouter = createTRPCRouter({
         nextCursor = messages.pop()!.id;
       }
 
-      return { messages: messages.reverse().map(hideDeleted), nextCursor };
+      return {
+        messages: messages.reverse().map(hideDeleted(userId)),
+        nextCursor,
+      };
     }),
 
   // Poll for new messages since a timestamp
@@ -358,7 +373,7 @@ export const chatRouter = createTRPCRouter({
           },
         },
       });
-      return messages.reverse().map(hideDeleted);
+      return messages.reverse().map(hideDeleted(userId));
     }),
 
   // Send a message
@@ -435,7 +450,7 @@ export const chatRouter = createTRPCRouter({
         });
       } catch (error) {
         if (!id || !isUniqueViolation(error)) throw error;
-        return hideDeleted(
+        return hideDeleted(userId)(
           await ctx.db.message.findUniqueOrThrow({ where: { id }, include }),
         );
       }
@@ -452,7 +467,7 @@ export const chatRouter = createTRPCRouter({
         { key: message.id },
       );
 
-      return hideDeleted(message);
+      return hideDeleted(userId)(message);
     }),
 
   // Delete own message (soft)
