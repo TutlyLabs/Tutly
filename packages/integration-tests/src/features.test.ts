@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "@tutly/db";
+import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
 import type { Classroom } from "./harness/factories";
 import type { Api } from "./harness/session";
@@ -82,7 +83,10 @@ describe("switching a feature on", () => {
       (await instructor.features.ofCourse({ courseId })).map(
         ({ feature, isOn }) => `${feature.split(".")[1]} ${isOn}`,
       );
-    await db.featureFlag.deleteMany({ where: { key: { in: [...all] } } });
+    // Files that ran before may have released any of them.
+    await db.featureFlag.deleteMany({
+      where: { key: { in: [...ENGAGEMENT_FEATURES] } },
+    });
     await superAdmin.features.release({ feature, enabled: true });
     // The league is there, but not the points it needs.
     await expect(set("engagement.league", true)).rejects.toMatchObject({
