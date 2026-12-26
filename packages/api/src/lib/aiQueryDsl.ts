@@ -92,7 +92,7 @@ const MODELS: Record<AllowedModel, ModelDef> = {
       response: { model: "response", list: true },
       Attendence: { model: "attendance", list: true },
     },
-    defaultSelect: ["id", "name", "username", "email", "role"],
+    defaultSelect: ["id", "name", "username", "role"],
     tenancy: (organizationId) => ({ organizationId }),
   },
   course: {

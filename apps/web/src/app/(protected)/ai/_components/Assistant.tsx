@@ -3,18 +3,17 @@
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, ChevronRight } from "lucide-react";
 
+import { useHeading } from "@/components/shell/heading";
+import type { AssistantModel } from "@/lib/assistant-model";
+import { assistantModel, modelToUse } from "@/lib/assistant-model";
+import { profilePath } from "@/lib/profile-path";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
-import { EmptyPage } from "@tutly/ui/empty-page";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@tutly/ui/select";
+import { EmptyState } from "@tutly/ui/empty-state";
+
+import { cn } from "@tutly/utils";
 
 import type { Exchange } from "./history";
 import { contextOf, foundWords, problemOf } from "./history";
@@ -30,41 +29,41 @@ const QUESTIONS = [
   "How many hand-ins has the newest assignment?",
 ];
 const NO_KEY = "No Gemini API key";
-const USUAL_MODEL = "flash";
 
 /** Questions in plain words about the own courses. It only reads. */
 export function Assistant() {
+  useHeading("Assistant");
   const models = api.aiQuery.getAvailableModels.useQuery(undefined, {
     staleTime: Infinity,
   });
-  if (models.data?.error?.includes(NO_KEY)) {
-    return (
-      <EmptyPage
-        thing="speech"
-        title="Connect your key first"
-        action={
-          <Button asChild>
-            <Link href="/integrations">Open integrations</Link>
-          </Button>
-        }
-      >
-        The assistant answers with the Gemini key of your own account.
-      </EmptyPage>
-    );
-  }
-  return <Conversation models={models.data?.models ?? []} />;
+  return (
+    <div className="mx-auto h-full max-w-[73.5rem]">
+      <h1 className="text-title mb-3 md:sr-only">Assistant</h1>
+      {models.data?.error?.includes(NO_KEY) ? (
+        <NoKey />
+      ) : (
+        <Conversation models={models.data?.models ?? []} />
+      )}
+    </div>
+  );
 }
 
-function Conversation({
-  models,
-}: {
-  models: { name: string; displayName: string }[];
-}) {
+const NoKey = () => (
+  <EmptyState
+    thing="speech"
+    title="The assistant needs a key first"
+    action={
+      <Button asChild>
+        <Link href="/integrations">Open integrations</Link>
+      </Button>
+    }
+  >
+    It answers questions about your courses with a Gemini key of your own.
+  </EmptyState>
+);
+
+function Conversation({ models }: { models: AssistantModel[] }) {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const model =
-    chosen ??
-    (models.find(({ name }) => name.includes(USUAL_MODEL)) ?? models[0])?.name;
   const { mutateAsync, isPending } =
     api.aiQuery.executeAIQueryCombined.useMutation({
       // It is said in the conversation.
@@ -80,7 +79,7 @@ function Conversation({
       const result = await mutateAsync({
         userQuery: question,
         previousContext: contextOf(before) || undefined,
-        selectedModel: model,
+        selectedModel: modelToUse(models, assistantModel.get())?.name,
       });
       const query = result.query ?? null;
       if (!result.ok) {
@@ -100,8 +99,7 @@ function Conversation({
 
   return (
     // As high as the window. Only the answers scroll.
-    <div className="mx-auto -mb-10 flex h-[calc(100%+2.5rem)] max-w-[73.5rem] flex-col max-md:-mb-4 max-md:h-[calc(100%+1rem)] lg:pr-[23rem]">
-      <h1 className="sr-only">Assistant</h1>
+    <div className="-mb-10 flex h-[calc(100%+2.5rem)] flex-col max-md:-mb-4 max-md:h-[calc(100%-1.75rem)] lg:pr-[23rem]">
       {/* Turned around, so it starts at the end and stays there. */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain">
         <div className="flex grow flex-col gap-8 pt-1 pb-6">
@@ -113,31 +111,16 @@ function Conversation({
               key={exchange.id}
               exchange={exchange}
               onRetry={() => void ask(exchange.question, exchange.id)}
+              onAsk={(question) => void ask(question)}
             />
           ))}
         </div>
       </div>
       <AskField isBusy={isPending} onAsk={(question) => void ask(question)} />
-      <div className="text-muted-foreground flex min-h-10 items-center justify-between gap-3 px-1.5 text-[0.8125rem]">
-        <p>It can be wrong. Check numbers that matter.</p>
-        {models.length > 1 && model && (
-          <Select value={model} onValueChange={setChosen}>
-            <SelectTrigger
-              aria-label="Model"
-              className="h-8 w-auto max-w-44 shrink-0 gap-1.5 border-0 bg-transparent px-2 text-[0.8125rem]"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {models.map(({ name, displayName }) => (
-                <SelectItem key={name} value={name}>
-                  {displayName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </div>
+      <p className="text-muted-foreground px-1.5 pt-2.5 pb-1 text-[0.8125rem] text-balance">
+        Your question and what it finds go to Google, with your key. It can be
+        wrong, check numbers that matter.
+      </p>
     </div>
   );
 }
@@ -166,19 +149,33 @@ function Start({ onAsk }: { onAsk: (question: string) => void }) {
         Students, assignments and marks. The assistant only reads and never
         changes anything.
       </p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {QUESTIONS.map((question) => (
-          <Button
-            key={question}
-            variant="secondary"
-            size="sm"
-            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal"
-            onClick={() => onAsk(question)}
-          >
-            {question}
-          </Button>
-        ))}
-      </div>
+      <Questions onAsk={onAsk} className="mt-5 justify-center" />
+    </div>
+  );
+}
+
+function Questions({
+  onAsk,
+  count = QUESTIONS.length,
+  className,
+}: {
+  onAsk: (question: string) => void;
+  count?: number;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-wrap gap-2", className)}>
+      {QUESTIONS.slice(0, count).map((question) => (
+        <Button
+          key={question}
+          variant="secondary"
+          size="sm"
+          className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal"
+          onClick={() => onAsk(question)}
+        >
+          {question}
+        </Button>
+      ))}
     </div>
   );
 }
@@ -186,9 +183,11 @@ function Start({ onAsk }: { onAsk: (question: string) => void }) {
 function ExchangeView({
   exchange: { question, answer, query, found, error },
   onRetry,
+  onAsk,
 }: {
   exchange: Exchange;
   onRetry: () => void;
+  onAsk: (question: string) => void;
 }) {
   return (
     <section aria-label={question} className="flex flex-col gap-3">
@@ -197,30 +196,40 @@ function ExchangeView({
       </p>
       <div aria-live="polite" className="min-w-0">
         {error ? (
-          <p role="alert">
-            {error.words}{" "}
-            {error.canRetry && (
-              <button
-                type="button"
-                onClick={onRetry}
-                className="cursor-pointer font-semibold underline-offset-3 hover:underline"
-              >
-                Try again
-              </button>
+          <div role="alert">
+            <p>
+              {error.words}{" "}
+              {error.canRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="cursor-pointer font-semibold underline-offset-3 hover:underline"
+                >
+                  Try again
+                </button>
+              )}
+            </p>
+            {!error.canRetry && (
+              <Questions onAsk={onAsk} count={3} className="mt-3" />
             )}
-          </p>
+          </div>
         ) : answer === null ? (
           <Waiting />
         ) : (
           <MarkdownPreview
-            content={answer}
+            content={withProfiles(answer)}
+            isAnswer
             fontSize="text-base"
             className={ANSWER}
           />
         )}
         {query && (answer ?? error) && (
-          <details className="text-muted-foreground mt-3 text-[0.84375rem]">
-            <summary className="hover:text-foreground w-fit cursor-pointer font-medium">
+          <details className="group text-muted-foreground mt-3 text-[0.84375rem]">
+            <summary className="hover:text-foreground flex w-fit cursor-pointer list-none items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
+              <ChevronRight
+                className="size-4 transition-transform duration-150 group-open:rotate-90"
+                aria-hidden
+              />
               How this was found
               {found !== null && `, ${foundWords(found)}`}
             </summary>
@@ -234,9 +243,16 @@ function ExchangeView({
   );
 }
 
+/** The phone app shows a profile at an address of its own. */
+const withProfiles = (answer: string) =>
+  answer.replace(
+    /\]\(\/u\/([^)]+)\)/g,
+    (_, username: string) => `](${profilePath(decodeURIComponent(username))})`,
+  );
+
 /** Tables like everywhere else: lines between the rows, and no boxes. */
 const ANSWER =
-  "overflow-x-auto [&_.wmde-markdown_table]:rounded-none! [&_.wmde-markdown_table]:border-0! [&_.wmde-markdown_td]:border-0! [&_.wmde-markdown_td]:border-t! [&_.wmde-markdown_td]:border-line! [&_.wmde-markdown_td]:py-2.5! [&_.wmde-markdown_td]:pr-8! [&_.wmde-markdown_td]:pl-0! [&_.wmde-markdown_th]:border-0! [&_.wmde-markdown_th]:pr-8! [&_.wmde-markdown_th]:pl-0! [&_.wmde-markdown_th]:text-left! [&_.wmde-markdown_th]:text-muted-foreground! [&_.wmde-markdown_th]:font-medium! [&_.wmde-markdown_tr]:border-0! [&_.wmde-markdown_tr]:bg-transparent!";
+  "overflow-x-auto [&_.wmde-markdown_table]:rounded-none! [&_.wmde-markdown_table]:border-0! [&_.wmde-markdown_td]:border-0! [&_.wmde-markdown_td]:border-t! [&_.wmde-markdown_td]:border-line! [&_.wmde-markdown_td]:py-2.5! [&_.wmde-markdown_td]:pr-8! [&_.wmde-markdown_td]:pl-0! [&_.wmde-markdown_th]:border-0! [&_.wmde-markdown_th]:pr-8! [&_.wmde-markdown_th]:pl-0! [&_.wmde-markdown_th:not([style])]:text-left! [&_.wmde-markdown_table]:w-auto! [&_.wmde-markdown_a]:font-medium! [&_.wmde-markdown_a]:text-foreground! [&_.wmde-markdown_a]:underline! [&_.wmde-markdown_a]:underline-offset-3! [&_.wmde-markdown_th]:text-muted-foreground! [&_.wmde-markdown_th]:font-medium! [&_.wmde-markdown_tr]:border-0! [&_.wmde-markdown_tr]:bg-transparent!";
 
 function Waiting() {
   return (

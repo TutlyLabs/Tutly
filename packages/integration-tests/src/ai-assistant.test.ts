@@ -72,6 +72,20 @@ describe("the AI assistant", () => {
     }
   });
 
+  it("links only what it has found, and asks the model at its full address", async () => {
+    await saveKey();
+    const { course, student } = room;
+    const calls = answers(
+      { model: "course", operation: "findMany", select: ["id", "title"] },
+      `[Web](course:${course.id}), [Other](course:${elsewhere.course.id}), [A](person:${student.username})`,
+    );
+    expect(await ask("Which courses are there?")).toMatchObject({
+      ok: true,
+      response: `[Web](/courses/detail?id=${course.id}), Other, A`,
+    });
+    expect(calls[0]?.url).toContain("/models/gemini-2.0-flash:generateContent");
+  });
+
   it("keeps to its organisation when the plan names another one", async () => {
     await saveKey();
     answers(
