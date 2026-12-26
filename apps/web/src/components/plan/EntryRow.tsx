@@ -30,7 +30,14 @@ import { singular, stepWords } from "@/components/track/words";
 import { trackerHref } from "@/lib/planner/hrefs";
 import { dayKeyOf } from "@tutly/utils/engagement";
 
-import { actionOf, factsOf, hrefOf, shareOf, titleOf } from "./facts";
+import {
+  actionOf,
+  factsOf,
+  hrefOf,
+  shareOf,
+  stepsDone,
+  titleOf,
+} from "./facts";
 import { MovePopover } from "./MoveMenu";
 import { Tick } from "./Tick";
 import { dropEntry } from "./use-drag";
@@ -149,9 +156,10 @@ export function EntryRow({
   const isRunning = running?.forId === id && !isDone;
   const facts = isRunning
     ? [
-        ...factsOf(entry, now, { short: true }),
+        entry.steps.length > 0 &&
+          `${stepsDone(entry)} of ${entry.steps.length}`,
         `Running since ${timeOfDay(running.startedAt)}`,
-      ]
+      ].filter(Boolean)
     : (onward?.facts ?? factsOf(entry, now, { showCourse }));
   const when = isDone
     ? timeOfDay(doneAt)
@@ -319,7 +327,7 @@ export function EntryRow({
             work={work}
             title={title}
             now={now}
-            isPrimary={isPrimary}
+            isPrimary={isPrimary && !running}
           />
         )}
         {tracked && !isDone && !entry.isAhead && (

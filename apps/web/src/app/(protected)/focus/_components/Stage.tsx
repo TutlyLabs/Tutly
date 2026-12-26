@@ -15,11 +15,15 @@ import { useFocusActions } from "@/lib/focus/use-focus";
 import type { Entry } from "@/lib/planner/entries";
 import { timeOfDay } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
+import { cn } from "@tutly/utils";
 
 const never = () => () => undefined;
 /** What this browser can do, without a difference to what the server sent. */
 const useCan = (check: () => boolean) =>
   useSyncExternalStore(never, check, () => false);
+
+const BUTTONS =
+  "flex gap-2 max-md:w-full *:data-[slot=button]:h-11 max-md:*:data-[slot=button]:h-12 max-md:*:data-[slot=button]:flex-1 max-md:*:data-[slot=button]:px-2";
 
 const TOOL =
   "text-muted-foreground hover:text-foreground grid size-9.5 cursor-pointer place-items-center rounded-full [&_svg]:size-4.75";
@@ -93,7 +97,7 @@ function useStage(timer: Timer, next: Entry | undefined, onOther: () => void) {
       title: doneWords(timer),
       text: questionWords(subject),
       small: phase === "REST" ? "break" : "the break is over",
-      buttons: <AnswerButtons subject={subject} className="contents" />,
+      buttons: <AnswerButtons subject={subject} className={BUTTONS} />,
     };
   }
   if (phase === "REST") {
@@ -152,6 +156,7 @@ export function Stage({
   return (
     <section
       ref={stage}
+      data-slot="panel"
       aria-label="Timer"
       className="bg-panel rounded-panel relative flex flex-col items-center justify-center px-6 py-8 text-center max-md:rounded-none max-md:bg-transparent max-md:px-0 max-md:pt-2 max-md:pb-0 md:min-h-130"
     >
@@ -172,9 +177,7 @@ export function Stage({
         </h1>
         {text && <p className="text-muted-foreground mt-0.5">{text}</p>}
       </div>
-      <div className="mt-5.5 flex justify-center gap-2 *:h-11 max-md:w-full max-md:*:h-12 max-md:*:flex-1 max-md:*:px-2">
-        {buttons}
-      </div>
+      <div className={cn("mt-5.5 justify-center", BUTTONS)}>{buttons}</div>
     </section>
   );
 }
