@@ -121,3 +121,19 @@ describe("whether code is of use to a student", () => {
     expect(await codes()).toBe(true);
   });
 });
+
+it("has the marks that staff chose, of courses the student can see", async () => {
+  const image = "/figures/subjects/music.svg";
+  const choose = (data: { image: string | null; isPublished?: boolean }) =>
+    db.course.update({ where: { id: room.course.id }, data });
+  const marks = () => student.menu.marks();
+
+  // Older courses hold the address of any picture.
+  await choose({ image: "https://example.test/a.png" });
+  expect(await marks()).toEqual([]);
+  await choose({ image });
+  expect(await marks()).toEqual([{ title: room.course.title, image }]);
+  expect(await (await as(room.outsider)).menu.marks()).toEqual([]);
+  await choose({ image, isPublished: false });
+  expect(await marks()).toEqual([]);
+});

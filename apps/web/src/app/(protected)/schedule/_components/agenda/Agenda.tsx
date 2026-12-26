@@ -49,7 +49,15 @@ function AgendaRows({
 }
 
 /** Everything ahead, day by day. */
-export function ComingUp({ from, ...props }: AgendaProps & { from: Date }) {
+export function ComingUp({
+  from,
+  onAddHoliday,
+  ...props
+}: AgendaProps & {
+  from: Date;
+  /** Only for those who may. */
+  onAddHoliday?: () => void;
+}) {
   const [isLong, setLong] = useState(false);
   const { items } = props;
   const now = useNow();
@@ -60,11 +68,16 @@ export function ComingUp({ from, ...props }: AgendaProps & { from: Date }) {
       title="Coming up"
       className="mt-7"
       aside={
-        items.length > 0 && (
-          <SectionAction onClick={() => void saveCalendar(items)}>
-            Add to calendar
-          </SectionAction>
-        )
+        <span className="flex gap-5">
+          {onAddHoliday && (
+            <SectionAction onClick={onAddHoliday}>Add a holiday</SectionAction>
+          )}
+          {items.length > 0 && (
+            <SectionAction onClick={() => void saveCalendar(items)}>
+              Add to calendar
+            </SectionAction>
+          )}
+        </span>
       }
     >
       {items.length === 0 ? (

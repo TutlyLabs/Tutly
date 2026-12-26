@@ -7,6 +7,7 @@ import type { StudentHome, Week } from "../../schemas/home";
 import type { Learner } from "./own-course";
 import { usesCode } from "../coding";
 import { activeDaysOf } from "../engagement/activity";
+import { isCountedVideo } from "../engagement/counted-video";
 import { averageMark } from "../student-work";
 import { chooseCourse, latestTests, readCourse } from "./own-course";
 
@@ -72,6 +73,7 @@ export async function studentHome(
       tag: item.tag,
       isLive: item.live,
       hasRecording: item.hasVideo,
+      countsForDay: item.hasVideo && isCountedVideo(item.videoType),
     })),
     todo: toDo.map((item) => ({
       id: item.id,

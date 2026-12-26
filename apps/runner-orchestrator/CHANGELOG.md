@@ -1,5 +1,15 @@
 # runner-orchestrator
 
+## 0.5.0
+
+### Minor Changes
+
+- [#377](https://github.com/TutlyLabs/Tutly/pull/377) [`856beac`](https://github.com/TutlyLabs/Tutly/commit/856beac33407cccb9bd1731a3f23430395f6ed7d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - A new version of the runner can be compared with the one before: `src/compare.ts` runs the newest hand-ins again and shows where the results differ, how long they take and how much memory they need. It changes nothing.
+
+- [#355](https://github.com/TutlyLabs/Tutly/pull/355) [`42b5510`](https://github.com/TutlyLabs/Tutly/commit/42b5510ba34c1d971e9db3d69200f71fd601e99d) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - The runner only has its browser mode now. Jest mode, which was off by default, is gone together with its image and settings. With any other `RUNNER_MODE` the runner stops at the start and says why.
+
+- [#366](https://github.com/TutlyLabs/Tutly/pull/366) [`3011024`](https://github.com/TutlyLabs/Tutly/commit/3011024e69c6052169c3b4999003c915515beea8) Thanks [@UdaySagar-Git](https://github.com/UdaySagar-Git)! - Test results are collected on a page of its own, which the code of a submission cannot reach. They count only when they come from the test tools, and only test files get those tools. A project that is not complete is now reported at once instead of after 45 seconds.
+
 ## 0.4.3
 
 ### Patch Changes

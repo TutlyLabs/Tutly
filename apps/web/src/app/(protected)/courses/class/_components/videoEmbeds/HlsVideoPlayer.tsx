@@ -224,7 +224,7 @@ export default function HlsVideoPlayer({
               href="/tutor/video-runs"
               className="text-foreground bg-card hover:bg-accent inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium shadow-sm transition-colors"
             >
-              Open in Video Runs →
+              Open in Uploaded videos →
             </Link>
           ) : (
             <span className="text-muted-foreground text-[11px]">

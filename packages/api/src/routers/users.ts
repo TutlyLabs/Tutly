@@ -1,9 +1,9 @@
-import { randomInt } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import type { Prisma, Role } from "@tutly/db/browser";
 import { hashPassword, verifyPassword } from "@tutly/auth/password";
+import { createLogger } from "@tutly/logger";
 
 import { requireCourseReadAccess } from "../lib/authorization";
 import { getProfilePage } from "../lib/profile/page";
@@ -13,6 +13,7 @@ import {
   deleteUnusedAccount,
   requireManageableUser,
   saveCredentialPassword,
+  setTemporaryPassword,
   storingIdentity,
   userTableFilters,
   userTableSort,
@@ -47,31 +48,6 @@ function assertCanAssignRole(actorRole: string, requested: string) {
 }
 
 const newPasswordSchema = z.string().min(8).max(128);
-
-export const generateRandomPassword = (length = 8) => {
-  const lowercase = "abcdefghijklmnopqrstuvwxyz";
-  const uppercase = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const numbers = "0123456789";
-  const symbols = "!@#$%^&*()_+-=[]{}|;:,.<>?";
-
-  let password = "";
-  password += lowercase[randomInt(lowercase.length)];
-  password += uppercase[randomInt(uppercase.length)];
-  password += numbers[randomInt(numbers.length)];
-  password += symbols[randomInt(symbols.length)];
-
-  const allChars = lowercase + uppercase + numbers + symbols;
-  for (let i = password.length; i < length; i++) {
-    password += allChars[randomInt(allChars.length)];
-  }
-
-  const arr = password.split("");
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [arr[i], arr[j]] = [arr[j]!, arr[i]!];
-  }
-  return arr.join("");
-};
 
 // Safe user schema - only expose non-sensitive fields
 const safeUserSchema = z.object({
@@ -118,6 +94,8 @@ function lastSeenFilters(filters: string[] = []) {
 }
 
 const onlineSince = () => new Date(Date.now() - 2 * 60 * 1000);
+
+const logger = createLogger("api:users");
 
 export const usersRouter = createTRPCRouter({
   hasCredentialAccount: protectedProcedure.query(async ({ ctx }) => {
@@ -263,11 +241,11 @@ export const usersRouter = createTRPCRouter({
         name: z.string(),
         username: z.string(),
         email: z.string(),
-        password: z.string().min(6).max(128),
+        password: z.string().min(6).max(128).optional(),
         role: assignableRoleSchema,
       }),
     )
-    .output(safeUserSchema)
+    .output(safeUserSchema.extend({ oneTimePassword: z.string().optional() }))
     .mutation(async ({ ctx, input }) => {
       assertCanAssignRole(ctx.session.user.role, input.role);
       if (!ctx.session.user.organization) {
@@ -289,22 +267,26 @@ export const usersRouter = createTRPCRouter({
             organization: {
               connect: { id: ctx.session.user.organization?.id },
             },
-            oneTimePassword: generateRandomPassword(8),
           },
         });
 
-        const hashedPassword = await hashPassword(input.password);
+        // No password given: mint a temporary one and show it once. The plain
+        // text is returned here and never stored by us.
+        let oneTimePassword: string | undefined;
+        if (input.password) {
+          await saveCredentialPassword(
+            tx,
+            createdUser.id,
+            await hashPassword(input.password),
+          );
+        } else {
+          oneTimePassword = await setTemporaryPassword(tx, createdUser.id);
+        }
 
-        await tx.account.create({
-          data: {
-            accountId: createdUser.id,
-            userId: createdUser.id,
-            providerId: "credential",
-            password: hashedPassword,
-          },
-        });
-
-        return createdUser;
+        return {
+          ...createdUser,
+          ...(oneTimePassword ? { oneTimePassword } : {}),
+        };
       });
       return storingIdentity(creation);
     }),
@@ -433,7 +415,6 @@ export const usersRouter = createTRPCRouter({
                   connect: { id: ctx.session.user.organization?.id },
                 },
                 role: userData.role as Role,
-                oneTimePassword: generateRandomPassword(8),
               },
             });
 
@@ -568,6 +549,118 @@ export const usersRouter = createTRPCRouter({
       });
 
       return { message: "Password changed successfully" };
+    }),
+
+  // The one call a temporary-password session may make (see the tRPC gate).
+  setInitialPassword: protectedProcedure
+    .input(z.object({ newPassword: newPasswordSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const user = ctx.session.user;
+      if (user.passwordState !== "temporary") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message:
+            user.passwordState === "expired"
+              ? "This one-time password has expired. Ask your college for a new one."
+              : "There is no temporary password to replace.",
+        });
+      }
+
+      const account = await ctx.db.account.findFirst({
+        where: { userId: user.id, providerId: "credential" },
+        select: { id: true, password: true },
+      });
+      if (
+        account?.password &&
+        (await verifyPassword({
+          password: input.newPassword,
+          hash: account.password,
+        }))
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Choose a password different from the first one.",
+        });
+      }
+
+      await saveCredentialPassword(
+        ctx.db,
+        user.id,
+        await hashPassword(input.newPassword),
+      );
+      await ctx.db.user.update({
+        where: { id: user.id },
+        data: { oneTimePasswordUntil: null },
+      });
+      // Ends every session, including this one; the person signs in afresh.
+      await ctx.db.session.deleteMany({ where: { userId: user.id } });
+
+      return { ok: true };
+    }),
+
+  // Mints fresh one-time passwords for accounts that cannot sign in yet. Returns
+  // each plaintext once for the slip, and a reason for every account left
+  // untouched; nothing is stored or logged in the clear.
+  issueOneTimePasswords: staffProcedure
+    .input(z.object({ userIds: z.array(z.string()).min(1).max(1000) }))
+    .mutation(async ({ ctx, input }) => {
+      const users = await ctx.db.user.findMany({
+        where: {
+          id: { in: input.userIds },
+          organizationId: ctx.session.user.organization?.id,
+        },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          disabledAt: true,
+          oneTimePasswordUntil: true,
+        },
+      });
+      const accounts = await ctx.db.account.findMany({
+        where: { userId: { in: users.map((user) => user.id) } },
+        select: { userId: true, providerId: true },
+      });
+      const providersByUser = new Map<string, Set<string>>();
+      for (const account of accounts) {
+        const providers = providersByUser.get(account.userId) ?? new Set();
+        providers.add(account.providerId);
+        providersByUser.set(account.userId, providers);
+      }
+
+      type Person = { name: string; username: string };
+      const issued: (Person & { oneTimePassword: string })[] = [];
+      const skipped: (Person & {
+        reason: "disabled" | "social" | "own-password";
+      })[] = [];
+
+      for (const user of users) {
+        const person = { name: user.name, username: user.username };
+        const providers = providersByUser.get(user.id) ?? new Set<string>();
+        // An own password, another service's sign-in, or a disabled account is
+        // never touched, even inside a whole-list select.
+        if (user.disabledAt) {
+          skipped.push({ ...person, reason: "disabled" });
+        } else if (providers.has("google") || providers.has("github")) {
+          skipped.push({ ...person, reason: "social" });
+        } else if (providers.has("credential") && !user.oneTimePasswordUntil) {
+          skipped.push({ ...person, reason: "own-password" });
+        } else {
+          const oneTimePassword = await setTemporaryPassword(ctx.db, user.id);
+          issued.push({ ...person, oneTimePassword });
+        }
+      }
+
+      logger.info(
+        {
+          actorId: ctx.session.user.id,
+          issued: issued.map((person) => person.username),
+          skipped: skipped.length,
+        },
+        "issued one-time passwords",
+      );
+
+      return { issued, skipped };
     }),
 
   getUserProfile: protectedProcedure.query(async ({ ctx }) => {

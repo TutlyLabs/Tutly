@@ -145,11 +145,13 @@ export function useMessages(chat: Chat, me: SessionUser) {
     loadOlder: async () => {
       if (!history.isFetchingNextPage) await history.fetchNextPage();
     },
-    refresh: () => {
-      void utils.chat.getMessages.invalidate({ groupId });
-      void utils.chat.getNewMessages.invalidate({ groupId });
+    refresh: async () => {
       void utils.chat.getPinnedMessages.invalidate({ groupId });
       void utils.chat.list.invalidate();
+      await Promise.all([
+        utils.chat.getMessages.invalidate({ groupId }),
+        utils.chat.getNewMessages.invalidate({ groupId }),
+      ]);
     },
     send: (message: NewMessage) =>
       void post({ ...message, key: randomKey(), hasFailed: false }),

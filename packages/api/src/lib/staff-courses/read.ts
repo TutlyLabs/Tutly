@@ -94,7 +94,7 @@ export async function staffCoursePage(
   };
 }
 
-async function mentorsOf(db: Db, courseId: string) {
+export async function mentorsOf(db: Db, courseId: string) {
   const rows = await db.$queryRaw<
     {
       id: string;

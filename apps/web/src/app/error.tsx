@@ -1,33 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import Link from "next/link";
 
-import { isLoadError } from "@/lib/load-with-retry";
+import {
+  AlonePage,
+  BrokenPage,
+  type PageCrash,
+  useCrash,
+} from "@/components/states/BrokenPage";
+import { useLook } from "@/lib/use-look";
 
-const RELOADED_AT = "tutly-reloaded-at";
-
-/** After a release, an open page asks for files that are gone. */
-function reloadOnce() {
-  const last = Number(sessionStorage.getItem(RELOADED_AT));
-  if (!navigator.onLine || Date.now() - last < 60_000) return;
-  sessionStorage.setItem(RELOADED_AT, String(Date.now()));
-  window.location.reload();
-}
-
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    console.error(error);
-    if (isLoadError(error)) reloadOnce();
-  }, [error]);
-
+export default function GlobalError(crash: PageCrash) {
+  const { error } = crash;
+  const retry = useCrash(crash);
+  if (useLook() === "new") {
+    return (
+      <AlonePage>
+        <BrokenPage error={error} onRetry={retry} />
+      </AlonePage>
+    );
+  }
   return (
     <div className="bg-background flex min-h-screen flex-col items-center justify-center px-6 py-12">
       <div className="bg-destructive/10 text-destructive mb-5 flex h-16 w-16 items-center justify-center rounded-2xl">
@@ -37,8 +30,7 @@ export default function GlobalError({
         Something went wrong
       </h1>
       <p className="text-muted-foreground mt-2 max-w-md text-center text-sm sm:text-base">
-        We hit an unexpected error. The team has been notified — try again or
-        return home.
+        We hit an unexpected error. Try again or return home.
       </p>
       {error.digest && (
         <p className="text-muted-foreground/70 mt-2 font-mono text-[11px]">
@@ -48,9 +40,7 @@ export default function GlobalError({
       <div className="mt-6 flex items-center gap-3">
         <button
           type="button"
-          onClick={() =>
-            isLoadError(error) ? window.location.reload() : reset()
-          }
+          onClick={retry}
           className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md px-5 text-sm font-medium transition-colors"
         >
           <RefreshCw className="h-4 w-4" />

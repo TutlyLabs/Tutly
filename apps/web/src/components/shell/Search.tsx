@@ -11,7 +11,7 @@ import { profilePath } from "@/lib/profile-path";
 import { capital, dayName } from "@/lib/when";
 import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/react";
-import { useDebounce } from "@tutly/hooks";
+import { useDebounce, useIsMobile } from "@tutly/hooks";
 import { Button } from "@tutly/ui/button";
 import {
   Command,
@@ -29,6 +29,12 @@ import { classTitle } from "@tutly/utils/titles";
 
 type Found = RouterOutputs["search"]["find"];
 
+const NOTHING: Found = {
+  courses: [],
+  classes: [],
+  assignments: [],
+  people: [],
+};
 const PAGES_SHOWN = 4;
 const MARK =
   "size-9 group-data-[selected=true]/item:bg-raised dark:bg-track dark:group-data-[selected=true]/item:bg-track";
@@ -77,11 +83,21 @@ function SearchWindow({
   );
   const found = isEnough(typed) ? data : undefined;
   const isWaiting = isEnough(typed) && (typed !== query || isFetching);
+  const isPhone = useIsMobile();
+  const again = api.search.toFindAgain.useQuery();
+  const start = typed ? undefined : again.data;
+  const hasStart =
+    !!start && start.classes.length + start.assignments.length > 0;
+  // The menu stands beside the window, except on a phone.
+  const showsMenu = isPhone || (!hasStart && !again.isLoading);
   const pages = typed
     ? findPages(everything, typed).slice(0, PAGES_SHOWN)
-    : findPages(menu);
+    : showsMenu
+      ? findPages(menu)
+      : [];
   const isEmpty =
     pages.length === 0 &&
+    !hasStart &&
     (!found || Object.values(found).every((rows) => rows.length === 0));
   const go = (href: string) => {
     onClose();
@@ -98,9 +114,7 @@ function SearchWindow({
         value={text}
         onValueChange={setText}
         maxLength={100}
-        placeholder={
-          isStaff ? "Class, assignment, person or page" : "Class, work or page"
-        }
+        placeholder={isStaff ? "Student, class or page" : "Class, work or page"}
         // Below 16 px a phone zooms in.
         className="h-14 text-base"
       />
@@ -113,6 +127,13 @@ function SearchWindow({
         <X className="size-4.75" aria-hidden />
       </button>
       <CommandList className="max-h-[min(30rem,62dvh)] p-2">
+        {start && (
+          <Things
+            found={{ ...NOTHING, ...start }}
+            titles={{ classes: "Opened last", assignments: "To hand in" }}
+            onOpen={go}
+          />
+        )}
         <Group title="Pages">
           {pages.map(({ title, url, icon: Icon }) => (
             <Item
@@ -129,8 +150,8 @@ function SearchWindow({
           ))}
         </Group>
         {found && <Things found={found} onOpen={go} />}
-        {isEmpty && isWaiting && !isError && <Waiting />}
-        {isEmpty && !isWaiting && !isError && (
+        {isEmpty && (isWaiting || !typed) && !isError && <Waiting />}
+        {isEmpty && typed && !isWaiting && !isError && (
           <p className="text-muted-foreground px-4 py-10 text-center">
             <b className="text-foreground text-item block">
               Nothing found for “{typed}”
@@ -159,9 +180,11 @@ function SearchWindow({
 
 function Things({
   found: { courses, classes, assignments, people },
+  titles = { classes: "Classes", assignments: "Assignments" },
   onOpen,
 }: {
   found: Found;
+  titles?: { classes: string; assignments: string };
   onOpen: (href: string) => void;
 }) {
   const inCourses = new Set(
@@ -170,50 +193,6 @@ function Things({
   const isMixed = inCourses.size > 1;
   return (
     <>
-      <Group title="Courses">
-        {courses.map(({ id, title }) => (
-          <Item
-            key={id}
-            href={`/courses/detail?id=${id}`}
-            onOpen={onOpen}
-            lead={<SubjectLogo course={title} size={36} />}
-            title={title}
-          />
-        ))}
-      </Group>
-      <Group title="Classes">
-        {classes.map(({ id, title, number, heldAt, courseId, courseTitle }) => (
-          <Item
-            key={id}
-            href={classHref(courseId, id)}
-            onOpen={onOpen}
-            lead={
-              <RowMark className={MARK}>{number ?? <CalendarDays />}</RowMark>
-            }
-            title={classTitle(title)}
-            facts={[capital(dayName(heldAt)), isMixed && courseTitle]}
-          />
-        ))}
-      </Group>
-      <Group title="Assignments">
-        {assignments.map(({ id, title, classNumber, courseTitle }) => (
-          <Item
-            key={id}
-            href={`/assignments/detail?id=${id}`}
-            onOpen={onOpen}
-            lead={
-              <RowMark className={MARK}>
-                <ClipboardList />
-              </RowMark>
-            }
-            title={title}
-            facts={[
-              classNumber !== null && `Class ${classNumber}`,
-              isMixed && courseTitle,
-            ]}
-          />
-        ))}
-      </Group>
       <Group title="People">
         {people.map(({ person, courseId }) => (
           <Item
@@ -233,6 +212,50 @@ function Things({
             }
             title={person.name}
             facts={[person.username, !courseId && "Mentor"]}
+          />
+        ))}
+      </Group>
+      <Group title="Courses">
+        {courses.map(({ id, title }) => (
+          <Item
+            key={id}
+            href={`/courses/detail?id=${id}`}
+            onOpen={onOpen}
+            lead={<SubjectLogo course={title} size={36} />}
+            title={title}
+          />
+        ))}
+      </Group>
+      <Group title={titles.classes}>
+        {classes.map(({ id, title, number, heldAt, courseId, courseTitle }) => (
+          <Item
+            key={id}
+            href={classHref(courseId, id)}
+            onOpen={onOpen}
+            lead={
+              <RowMark className={MARK}>{number ?? <CalendarDays />}</RowMark>
+            }
+            title={classTitle(title)}
+            facts={[capital(dayName(heldAt)), isMixed && courseTitle]}
+          />
+        ))}
+      </Group>
+      <Group title={titles.assignments}>
+        {assignments.map(({ id, title, classNumber, courseTitle }) => (
+          <Item
+            key={id}
+            href={`/assignments/detail?id=${id}`}
+            onOpen={onOpen}
+            lead={
+              <RowMark className={MARK}>
+                <ClipboardList />
+              </RowMark>
+            }
+            title={title}
+            facts={[
+              classNumber !== null && `Class ${classNumber}`,
+              isMixed && courseTitle,
+            ]}
           />
         ))}
       </Group>

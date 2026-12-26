@@ -1,6 +1,8 @@
+import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 
 import type { Db } from "@tutly/db";
+import { hashPassword } from "@tutly/auth/password";
 import {
   findUsernamesIgnoringCase,
   normalizeUsername,
@@ -90,7 +92,8 @@ interface AccountIdentity {
   /** Set when the account already exists. */
   id?: string;
   username: string;
-  email: string;
+  /** Not everybody has one. */
+  email: string | null;
 }
 
 const repeated = (values: string[]) => [
@@ -110,7 +113,7 @@ function named(label: string, values: string[]) {
  */
 export async function claimIdentities(db: Db, rows: AccountIdentity[]) {
   const usernames = rows.map((row) => normalizeUsername(row.username));
-  const emails = rows.map((row) => row.email);
+  const emails = rows.flatMap((row) => row.email ?? []);
   const [usernameHolders, emailHolders] = await Promise.all([
     findUsernamesIgnoringCase(db, usernames),
     db.user.findMany({
@@ -126,13 +129,12 @@ export async function claimIdentities(db: Db, rows: AccountIdentity[]) {
         holder.id !== rows[index]?.id,
     ),
   );
-  const takenEmails = rows
-    .filter((row) =>
-      emailHolders.some(
-        (holder) => holder.email === row.email && holder.id !== row.id,
-      ),
-    )
-    .map((row) => row.email);
+  const takenEmails = rows.flatMap(({ id, email }) =>
+    email &&
+    emailHolders.some((holder) => holder.email === email && holder.id !== id)
+      ? email
+      : [],
+  );
 
   const problems = [
     named("Listed more than once", [
@@ -182,6 +184,52 @@ export async function saveCredentialPassword(
   await db.account.create({
     data: { accountId: userId, userId, providerId: "credential", password },
   });
+}
+
+export const TEMPORARY_PASSWORD_DAYS = 30;
+
+// No 0/O/1/l/I, so it reads back the same however it is passed on.
+const TEMPORARY_PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+
+/**
+ * A short password a person can read out, from a cryptographic source. Two
+ * groups of five with a dash (`k7mf2-xqr9t`); the dash is part of it, so what is
+ * printed is what is typed.
+ */
+export function generateTemporaryPassword(): string {
+  const group = () => {
+    let out = "";
+    for (let i = 0; i < 5; i++) {
+      out +=
+        TEMPORARY_PASSWORD_ALPHABET[
+          randomInt(TEMPORARY_PASSWORD_ALPHABET.length)
+        ];
+    }
+    return out;
+  };
+  return `${group()}-${group()}`;
+}
+
+/**
+ * Gives a user a fresh temporary password: stores only its hash as the
+ * credential and stamps the expiry. Returns the plaintext once — the caller
+ * hands it to the person, and it is never stored in the clear.
+ */
+export async function setTemporaryPassword(
+  db: Pick<Db, "account" | "user">,
+  userId: string,
+): Promise<string> {
+  const password = generateTemporaryPassword();
+  await saveCredentialPassword(db, userId, await hashPassword(password));
+  await db.user.update({
+    where: { id: userId },
+    data: {
+      oneTimePasswordUntil: new Date(
+        Date.now() + TEMPORARY_PASSWORD_DAYS * 86_400_000,
+      ),
+    },
+  });
+  return password;
 }
 
 const TEXT_COLUMNS = new Set(["name", "username", "email"]);

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 
 import { Button } from "@tutly/ui/button";
+import { NoticesFace } from "@/components/college-notices/NoticesFace";
+import { NOTICES, NOTICES_NAME } from "@/components/college-notices/words";
 import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { cn } from "@tutly/utils";
 
@@ -36,6 +38,17 @@ export function ChatList({
   const fits = (name: string) => name.toLowerCase().includes(words);
   const chats = list.chats.filter((chat) => fits(chatName(chat)));
   const mentors = list.mentors.filter(({ name }) => fits(name));
+  const notices = fits(NOTICES_NAME) ? list.notices : null;
+  const [before, after] = aroundNotices(chats, notices?.last?.at);
+  const toRow = (chat: Chat) => (
+    <ChatRow
+      key={chat.id}
+      chat={chat}
+      myId={myId}
+      isActive={chat.id === activeId}
+      onOpen={() => onOpen(chat.id)}
+    />
+  );
   return (
     <section
       aria-label="Chats"
@@ -55,15 +68,19 @@ export function ChatList({
         </label>
       )}
       <ul className="min-h-0 flex-1 md:-mx-0.5 md:overflow-y-auto md:px-0.5 md:py-0.5">
-        {chats.map((chat) => (
-          <ChatRow
-            key={chat.id}
-            chat={chat}
-            myId={myId}
-            isActive={chat.id === activeId}
-            onOpen={() => onOpen(chat.id)}
+        {before.map(toRow)}
+        {notices && (
+          <Item
+            face={<NoticesFace />}
+            name={NOTICES_NAME}
+            text={notices.last?.title ?? "No notices yet"}
+            time={notices.last?.at}
+            unread={notices.unread}
+            isActive={activeId === NOTICES}
+            onOpen={() => onOpen(NOTICES)}
           />
-        ))}
+        )}
+        {after.map(toRow)}
         {mentors.map((mentor) => (
           <Item
             key={mentor.id}
@@ -79,7 +96,7 @@ export function ChatList({
             onOpen={() => onWrite(mentor)}
           />
         ))}
-        {chats.length + mentors.length === 0 && (
+        {chats.length + mentors.length === 0 && !notices && (
           <li className="text-muted-foreground px-3 py-2">
             No chat with this name.
           </li>
@@ -95,6 +112,13 @@ export function ChatList({
       </Button>
     </section>
   );
+}
+
+/** The notices stand among the chats, by their latest one. */
+function aroundNotices(chats: Chat[], at: Date | undefined) {
+  const isOlder = ({ last }: Chat) => !at || !last || last.at < at;
+  const place = at ? chats.findIndex(isOlder) : -1;
+  return place < 0 ? [chats, []] : [chats.slice(0, place), chats.slice(place)];
 }
 
 function ChatRow({
@@ -153,26 +177,25 @@ function Item({
       >
         {face}
         <span className="min-w-0 flex-1 leading-[1.4]">
-          <span className="flex items-center gap-2.5">
-            <span
-              className={cn(
-                "text-item min-w-0 flex-1 truncate",
-                unread > 0 ? "font-[650]" : "font-[550]",
-              )}
-            >
-              {name}
-            </span>
-            {time && (
-              <time
-                dateTime={time.toISOString()}
-                className="text-muted-foreground shrink-0 text-[0.78125rem]"
-              >
-                {chatTime(time)}
-              </time>
+          <span
+            className={cn(
+              "text-item block truncate",
+              unread > 0 ? "font-[650]" : "font-[550]",
             )}
+          >
+            {name}
           </span>
           <span className="flex min-h-5.25 items-center gap-2.5">
             <span className="text-muted-foreground text-small min-w-0 flex-1 truncate">
+              {/* First, so that it is never cut off. */}
+              {time && (
+                <>
+                  <time dateTime={time.toISOString()}>{chatTime(time)}</time>
+                  <span className="mx-1.5" aria-hidden>
+                    ·
+                  </span>
+                </>
+              )}
               {text}
             </span>
             {unread > 0 && (
