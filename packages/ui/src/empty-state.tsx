@@ -10,6 +10,7 @@ export { EmptyPage } from "./empty-page";
 export type EmptyThing =
   | "books"
   | "calendar"
+  | "cup"
   | "hourglass"
   | "memo"
   | "party"

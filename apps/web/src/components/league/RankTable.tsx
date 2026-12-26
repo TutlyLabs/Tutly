@@ -24,7 +24,6 @@ export function RankTable<T extends Ranked>({
   cut,
   detail,
   action,
-  unit = "points",
 }: {
   people: readonly T[];
   /** After how many places, and what it says. */
@@ -32,7 +31,6 @@ export function RankTable<T extends Ranked>({
   /** The second line, for example who is behind a nickname. */
   detail?: (person: T) => React.ReactNode;
   action?: (person: T) => React.ReactNode;
-  unit?: string;
 }) {
   const last = cut
     ? people.filter((person) => person.place <= cut.after).slice(-1)[0]
@@ -78,7 +76,7 @@ export function RankTable<T extends Ranked>({
               </div>
               <span className="font-semibold tabular-nums">
                 {person.points}
-                <span className="sr-only"> {unit}</span>
+                <span className="sr-only"> points</span>
               </span>
               {action?.(person)}
             </div>

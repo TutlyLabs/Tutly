@@ -19,25 +19,20 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 import { Skeleton } from "@tutly/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { toast } from "@tutly/ui/toast";
 import { addDays, weekKeyOf } from "@tutly/utils/engagement";
 
 import { CourseSwitches } from "./CourseSwitches";
-import { CourseMarks, NoCourse, useCourse } from "./MarksRanking";
 import { RankTable } from "./RankTable";
 import { TakePoints } from "./TakePoints";
+import { NoCourse, useCourse } from "./use-course";
 import { pointsText } from "./words";
 
 type BoardRow = RouterOutputs["league"]["courseTop"][number];
 type Unusual = RouterOutputs["league"]["audit"][number];
 
-/** The week and the marks where the League is on, and always the switches. */
-export function StaffLeague({
-  user,
-}: {
-  user: { username: string; role: string };
-}) {
+/** The points where the League is on, and always the switches. */
+export function StaffLeague({ user }: { user: { role: string } }) {
   const { isPending, hasIn } = useFeatures();
   const filters = api.leaderboard.getFilters.useQuery();
   const { course, picker } = useCourse(filters.data);
@@ -52,36 +47,9 @@ export function StaffLeague({
     <div className="max-w-[52rem]">
       <PhoneTitle>League</PhoneTitle>
       {picker}
-      {hasIn(courseId, "engagement.league") ? (
-        <Tabs defaultValue="points">
-          <TabsList className="mb-5">
-            <TabsTrigger value="points">Points</TabsTrigger>
-            <TabsTrigger value="marks">Marks</TabsTrigger>
-          </TabsList>
-          <TabsContent value="points">
-            {isMentor ? (
-              <OwnGroup courseId={courseId} />
-            ) : (
-              <>
-                <WholeCourse courseId={courseId} />
-                <WorthALook courseId={courseId} />
-              </>
-            )}
-          </TabsContent>
-          <TabsContent value="marks">
-            <CourseMarks
-              // Another course has other mentors and begins on its first page.
-              key={courseId}
-              courseId={courseId}
-              mentors={filters.data.mentors}
-              username={user.username}
-              isMentor={isMentor}
-            />
-          </TabsContent>
-        </Tabs>
-      ) : (
+      {!hasIn(courseId, "engagement.league") ? (
         <EmptyState
-          thing="hourglass"
+          thing="cup"
           title="The League is off in this course"
           action={
             <Button variant="secondary" asChild>
@@ -91,6 +59,13 @@ export function StaffLeague({
         >
           Students see no ranking. You compare marks in Reports.
         </EmptyState>
+      ) : isMentor ? (
+        <OwnGroup courseId={courseId} />
+      ) : (
+        <>
+          <WholeCourse courseId={courseId} />
+          <WorthALook courseId={courseId} />
+        </>
       )}
       {!isMentor && <CourseSwitches courseId={courseId} />}
     </div>
@@ -170,7 +145,7 @@ function Board({
         detail={(row) => {
           const isNickname = row.student?.name !== row.name;
           const open = row.classOpenPoints
-            ? `${pointsText(row.classOpenPoints)} from open classes`
+            ? `${pointsText(row.classOpenPoints)} from opening classes`
             : null;
           const text = [isNickname && row.student?.name, open]
             .filter(Boolean)
@@ -233,7 +208,7 @@ function Board({
 
 const REASONS: Record<Unusual["reasons"][number], string> = {
   SUDDEN_JUMP: "Far more than in the weeks before",
-  MOSTLY_CLASS_OPEN: "Mostly from open classes",
+  MOSTLY_CLASS_OPEN: "Mostly from opening classes",
 };
 
 /** Weeks that stand out. Nothing happens by itself. */
