@@ -176,6 +176,16 @@ describe("mistakes in our words", () => {
       "It divides by zero.",
     );
     expect(crashWords("c", { ...crash, exitCode: 3 })).toContain("number 3");
+    const said = { ...crash, stderr: "here\n" };
+    expect(crashWords("c", { ...said, exitCode: 139 })).toContain("memory");
+    expect(crashWords("cpp", { ...said, exitCode: 134 })).toBe("here.");
+  });
+
+  it("knows the semicolon that is missing one line above", () => {
+    const message = "expected ',' or ';' before 'printf'";
+    expect(explain("c", message)).toMatchObject({
+      short: "A semicolon is missing before this",
+    });
   });
 });
 

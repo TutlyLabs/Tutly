@@ -55,14 +55,6 @@ function howItEnded(
   return outOfMemory?.test(stderr) ? "TOO_MUCH_MEMORY" : "CRASHED";
 }
 
-const SIGNALS: Record<number, string> = {
-  4: "Illegal instruction",
-  6: "Aborted",
-  7: "Bus error: memory was used that does not belong to the program",
-  8: "Division by zero",
-  11: "Segmentation fault: memory was used that does not belong to the program",
-};
-
 const measured = ({ cpuMs, memoryKb }: ProgramResult) => ({
   timeMs: cpuMs,
   memoryKb,
@@ -73,10 +65,12 @@ function failure(
   toolchain: Toolchain,
   { exitCode, signal, stderr }: ProgramResult,
 ) {
-  const said = withoutPaths(stderr).trim() || SIGNALS[signal] || "";
+  const said = withoutPaths(stderr).trim();
+  // As a shell counts: 139 when the system ended it for using foreign memory.
+  const code = signal ? 128 + signal : exitCode;
   return {
     ...(said && { stderr: cut(said, SHOWN_ERROR).text }),
-    ...(exitCode > 0 && { exitCode }),
+    ...(code > 0 && { exitCode: code }),
     place: placeIn(toolchain, language, stderr),
   };
 }

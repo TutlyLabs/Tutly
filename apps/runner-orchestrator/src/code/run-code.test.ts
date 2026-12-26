@@ -92,7 +92,7 @@ int main() { puts("7"); }`,
     broken: ["int main() {\n  int a = ;\n  return a;\n}", 2],
     crash: [
       "int main() { volatile int *p = 0; return *p; }",
-      { stderr: expect.stringContaining("Segmentation fault") },
+      { exitCode: 139 },
     ],
     endless: "int main() { for (;;); }",
     greedy: `#include <stdlib.h>
