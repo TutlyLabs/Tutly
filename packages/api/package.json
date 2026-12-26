@@ -32,6 +32,10 @@
       "types": "./src/jobs/send-email.ts",
       "default": "./src/jobs/send-email.ts"
     },
+    "./jobs/tell-marks": {
+      "types": "./src/jobs/tell-marks.ts",
+      "default": "./src/jobs/tell-marks.ts"
+    },
     "./jobs/start": {
       "types": "./src/jobs/start.ts",
       "default": "./src/jobs/start.ts"

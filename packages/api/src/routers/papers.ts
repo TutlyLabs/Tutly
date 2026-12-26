@@ -2,6 +2,15 @@ import { z } from "zod";
 
 import { endTest, giveTime, letIn, tellEverybody } from "../lib/papers/act";
 import { testFront } from "../lib/papers/front";
+import { releaseResults } from "../lib/papers/release";
+import {
+  answersToRead,
+  countAgain,
+  giveMarks,
+  myResult,
+  studentTest,
+  testResults,
+} from "../lib/papers/results";
 import { lookIntoRoom, studentRecord } from "../lib/papers/room";
 import { deleteTest, getTest, saveTest } from "../lib/papers/setup";
 import { enterTest, saveWork } from "../lib/papers/write";
@@ -76,6 +85,45 @@ export const papersRouter = createTRPCRouter({
   tell: mentorProcedure
     .input(testIdInput.extend({ text: z.string().trim().min(1).max(500) }))
     .mutation(({ ctx, input }) => tellEverybody(ctx, input)),
+
+  /** Marks of everybody in roll-number order, and how each question went. */
+  results: mentorProcedure
+    .input(testIdInput)
+    .query(({ ctx, input }) => testResults(ctx, input.testId)),
+
+  studentTest: mentorProcedure
+    .input(oneStudent)
+    .query(({ ctx, input }) => studentTest(ctx, input)),
+
+  answersToRead: mentorProcedure
+    .input(testIdInput.extend({ item: idSchema }))
+    .query(({ ctx, input }) => answersToRead(ctx, input)),
+
+  /** In hundredths of a mark, `null` takes them back. */
+  giveMarks: mentorProcedure
+    .input(
+      testIdInput.extend({
+        sittingId: idSchema,
+        number: z.number().int().min(1),
+        points: z.number().int().min(0).nullable(),
+        note: z.string().trim().max(1_000).optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) => giveMarks(ctx, input)),
+
+  /** After the right answer of a question was corrected. */
+  countAgain: permissionProcedure("assignment", "evaluate")
+    .input(testIdInput)
+    .mutation(({ ctx, input }) => countAgain(ctx, input.testId)),
+
+  release: permissionProcedure("assignment", "evaluate")
+    .input(testIdInput.extend({ marks: z.boolean(), answers: z.boolean() }))
+    .mutation(({ ctx, input }) => releaseResults(ctx, input)),
+
+  /** For a student: `null` until the marks are released. */
+  myResult: protectedProcedure
+    .input(testIdInput)
+    .query(({ ctx, input }) => myResult(ctx, input.testId)),
 
   /** For a student: the rules before the start, and what happened afterwards. */
   front: protectedProcedure
