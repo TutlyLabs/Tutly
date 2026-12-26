@@ -142,14 +142,17 @@ function TrackerRow({
   const isTicked = kind === "DAILY" && isDoneOn(tracked, today);
   return (
     <Row
-      className="max-md:grid max-md:grid-cols-[2.5rem_minmax(0,1fr)_auto] max-md:gap-x-3"
+      className="max-md:grid max-md:grid-cols-[2.5rem_minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1"
       lead={
         <RowMark>
           <Icon aria-hidden />
         </RowMark>
       }
       title={
-        <Link href={trackerHref(id)} className="rounded-md hover:underline">
+        <Link
+          href={trackerHref(id)}
+          className="rounded-md hover:underline max-md:line-clamp-2 max-md:whitespace-normal"
+        >
           {title}
         </Link>
       }

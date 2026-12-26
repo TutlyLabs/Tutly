@@ -18,7 +18,7 @@ const Chapters = () => (
 );
 const Count = () => (
   <span className="flex items-center gap-3.5">
-    <Ring isOn={false} share={0.5} className="size-13" />
+    <Ring isOn={false} share={0.5} className="*:first:stroke-track size-13" />
     <span className="leading-tight">
       <b className="block text-base font-semibold">1 of 2</b>
       <span className="text-muted-foreground text-small">today</span>

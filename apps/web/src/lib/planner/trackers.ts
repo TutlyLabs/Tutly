@@ -122,9 +122,10 @@ export interface Forecast {
   others: { perDay: number; day: DayKey }[];
 }
 
-const finishDay = (left: number, perDay: number, today: DayKey) => {
+/** `last` is the last day that is over: today only once something was done. */
+export const finishDay = (left: number, perDay: number, last: DayKey) => {
   const days = Math.ceil(left / perDay);
-  return days <= FURTHEST_DAYS ? addDays(today, days) : null;
+  return days <= FURTHEST_DAYS ? addDays(last, days) : null;
 };
 
 function paceOf({ tracker, days }: Tracked, today: DayKey): number | null {
@@ -146,16 +147,17 @@ export function forecastOf(tracked: Tracked, today: DayKey): Forecast | null {
   const rate = pace ?? perDay;
   const days = until ? daysBetween(today, until) : 0;
   const first = perDay ?? 1;
+  const last = tracked.days.has(today) ? today : addDays(today, -1);
   return {
     left,
-    day: rate ? finishDay(left, rate, today) : null,
+    day: rate ? finishDay(left, rate, last) : null,
     perWeek: pace && Math.max(1, Math.round(pace * 7)),
     exam:
       until && days > 0
         ? { day: until, days, perDay: Math.ceil(left / days) }
         : null,
     others: [first, first + 1].flatMap((count) => {
-      const day = finishDay(left, count, today);
+      const day = finishDay(left, count, last);
       return day ? [{ perDay: count, day }] : [];
     }),
   };

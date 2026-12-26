@@ -109,7 +109,7 @@ function TodayPanel({ tracked, today }: { tracked: Tracked; today: DayKey }) {
       <Ring
         isOn={isDone}
         share={isDone ? 0 : amount / goal}
-        className="size-16"
+        className="*:first:stroke-track size-16"
       />
       <div className="min-w-0 flex-1">
         <p className="text-section">

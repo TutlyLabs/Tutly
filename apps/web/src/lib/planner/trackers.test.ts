@@ -140,6 +140,14 @@ describe("the forecast", () => {
     expect(forecastOf(trackOne(open), TODAY)?.day).toBeNull();
   });
 
+  it("counts today while nothing was done today", () => {
+    const plan = tracker({ items: itemsOf(4), perDay: 2 });
+    const dayAfter = (...ticks: TrackerEntry[]) =>
+      forecastOf(trackOne(plan, ticks), TODAY)?.day;
+    expect(dayAfter()).toBe("2026-12-25");
+    expect(dayAfter(tickOf(plan, 1), tickOf(plan, 2))).toBe("2026-12-25");
+  });
+
   it("does not punish somebody who has just begun", () => {
     const fresh = tracker({
       items: itemsOf(100),

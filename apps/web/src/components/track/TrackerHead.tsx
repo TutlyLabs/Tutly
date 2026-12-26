@@ -27,7 +27,9 @@ export function TrackerHead({
         <Parts className="text-muted-foreground mt-0.75">{facts}</Parts>
       </div>
       {children && (
-        <div className="flex items-center gap-2 max-md:w-full">{children}</div>
+        <div className="flex items-center gap-2 max-md:not-has-[>:only-child]:w-full">
+          {children}
+        </div>
       )}
     </header>
   );

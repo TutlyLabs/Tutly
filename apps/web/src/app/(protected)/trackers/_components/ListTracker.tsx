@@ -108,9 +108,9 @@ export function ListTracker({ tracked, now }: { tracked: Tracked; now: Date }) {
         )}
       </div>
       <aside className="flex flex-col gap-4 max-lg:contents">
-        <ForecastPanel tracked={tracked} now={now} />
+        {next !== null && <ForecastPanel tracked={tracked} now={now} />}
         <Panel className="max-lg:order-3 max-lg:mt-7">
-          <MonthPager tracked={tracked} today={today} />
+          <MonthPager tracked={tracked} today={today} hasCount />
         </Panel>
       </aside>
     </div>

@@ -15,8 +15,8 @@ export function sideOf({ tracker, days }: Tracked, day: DayKey): number {
   const amount = days.get(day) ?? 0;
   if (amount === 0) return 0;
   if (tracker.kind === "DAILY") return 100;
-  const most = (goalOf(tracker) ?? 2) * 1.6;
-  return Math.round(38 + 62 * Math.min(1, amount / most));
+  const most = (goalOf(tracker) ?? 1) * 2;
+  return Math.round(28 + 48 * Math.min(1, amount / most));
 }
 
 const Fill = ({ side }: { side: number }) =>
@@ -71,6 +71,7 @@ export function MonthSquares({
   month,
   today,
   aside,
+  hasCount,
   onToggle,
 }: {
   tracked: Tracked;
@@ -78,11 +79,14 @@ export function MonthSquares({
   month: DayKey;
   today: DayKey;
   aside?: React.ReactNode;
+  /** "18 days in December" below the squares. */
+  hasCount?: boolean;
   onToggle?: (day: DayKey) => void;
 }) {
   const last = lastOf(month);
   const days: DayKey[] = [];
   for (let day = month; day <= last; day = addDays(day, 1)) days.push(day);
+  const activeDays = days.filter((day) => tracked.days.has(day)).length;
   return (
     <div>
       <div className="mb-2.5 flex h-7 items-center justify-between">
@@ -138,6 +142,11 @@ export function MonthSquares({
           );
         })}
       </ol>
+      {hasCount && activeDays > 0 && (
+        <p className="text-muted-foreground text-small mt-2.5">
+          {countWords(activeDays, "days")} in {monthWords(month)}
+        </p>
+      )}
     </div>
   );
 }

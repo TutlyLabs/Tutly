@@ -227,14 +227,16 @@ function Form({ known, asked }: { known?: Tracker; asked?: Kind }) {
           <div className="grid gap-6 md:grid-cols-2">
             <div>
               <p className="mb-2 font-semibold">How many a day</p>
-              <Stepper
-                label="How many a day"
-                value={perDay}
-                min={isList ? 0 : 1}
-                max={isList ? 50 : 1440}
-                step={!isList && perDay >= 10 ? 5 : 1}
-                onChange={(next) => set({ perDay: next })}
-              />
+              <div className="w-fit">
+                <Stepper
+                  label="How many a day"
+                  value={perDay}
+                  min={isList ? 0 : 1}
+                  max={isList ? 50 : 1440}
+                  step={!isList && perDay >= 10 ? 5 : 1}
+                  onChange={(next) => set({ perDay: next })}
+                />
+              </div>
               {isList && perDay === 0 && (
                 <p className="text-muted-foreground text-small mt-1.5">
                   As it comes. It is not on your daily list then.
@@ -388,6 +390,10 @@ function Summary({
   const [tracked] = trackedOf([preview], known ? entries : []);
   const forecast = tracked && forecastOf(tracked, today);
   const { items, unit, perDay, until } = preview;
+  // What is planned here, not how fast it went so far.
+  const end = perDay
+    ? forecast?.others.find((other) => other.perDay === perDay)?.day
+    : forecast?.day;
   const groups = new Set(items.map(({ group }) => group)).size;
   const dateOf = (day: DayKey) =>
     dayMonthWords(new Date(`${day}T12:00:00+05:30`));
@@ -408,8 +414,8 @@ function Summary({
               ? [
                   { name: cased(unit || "topics"), value: items.length },
                   ...(groups > 1 ? [{ name: "Parts", value: groups }] : []),
-                  ...(forecast?.day && items.length > 0
-                    ? [{ name: "Done on", value: dateOf(forecast.day) }]
+                  ...(end && items.length > 0
+                    ? [{ name: "Done on", value: dateOf(end) }]
                     : []),
                 ]
               : fields.kind === "AMOUNT"

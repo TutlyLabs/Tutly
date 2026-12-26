@@ -5,6 +5,7 @@ import { useState } from "react";
 import { instantOf } from "@/components/plan/words";
 import { useNow } from "@/lib/planner/use-now";
 import type { Group } from "@/lib/planner/trackers";
+import { finishDay } from "@/lib/planner/trackers";
 import type { SharedTracker, TrackerItem } from "@/lib/planner/types";
 import { dayMonthWords } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
@@ -120,7 +121,7 @@ function UsePanel({
   const isList = kind === "LIST";
   const [count, setCount] = useState(perDay ?? 1);
   const today = dayKeyOf(now);
-  const end = isList && addDays(today, Math.ceil(items.length / count));
+  const end = isList && finishDay(items.length, count, addDays(today, -1));
   return (
     <aside
       data-slot="panel"
@@ -131,15 +132,17 @@ function UsePanel({
           <h2 className="font-semibold tracking-[-0.015em] max-lg:sr-only">
             How {isList ? "many" : "much"} a day?
           </h2>
-          <Stepper
-            label={`How ${isList ? "many" : "much"} a day`}
-            value={count}
-            min={1}
-            max={isList ? 50 : 1440}
-            step={!isList && count >= 10 ? 5 : 1}
-            unit={isList ? "a day" : unit === "minutes" ? "min" : unit}
-            onChange={setCount}
-          />
+          <div className="max-lg:max-w-60 max-lg:flex-1">
+            <Stepper
+              label={`How ${isList ? "many" : "much"} a day`}
+              value={count}
+              min={1}
+              max={isList ? 50 : 1440}
+              step={!isList && count >= 10 ? 5 : 1}
+              unit={isList ? "a day" : unit === "minutes" ? "min" : unit}
+              onChange={setCount}
+            />
+          </div>
           {end && (
             <p className="leading-tight max-lg:text-right lg:flex lg:items-baseline lg:justify-between">
               <span className="text-muted-foreground text-small max-lg:block">
