@@ -1,12 +1,20 @@
 name: Deploy Runner Orchestrator to Production
 
 # Builds orchestrator + browser-runner images from the same tag so they stay in sync.
+# Building and deploying are two runs: the new images are compared in between,
+# see docs/deploys.md.
 
 on:
   push:
     tags:
       - "runner-orchestrator@*"
   workflow_dispatch:
+    inputs:
+      step:
+        description: "Build the images, or deploy the ones built last."
+        type: choice
+        options: [build, deploy]
+        default: build
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -18,6 +26,7 @@ permissions:
 jobs:
   build:
     name: Build and push Runner Orchestrator images
+    if: inputs.step != 'deploy'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -64,6 +73,7 @@ jobs:
   # Only stored. A server has a language once its image is pulled there by hand.
   languages:
     name: Build and push the image for ${{ matrix.image }}
+    if: inputs.step != 'deploy'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -89,7 +99,7 @@ jobs:
 
   deploy:
     name: Deploy Runner Orchestrator to Production
-    needs: build
+    if: inputs.step == 'deploy'
     runs-on: ubuntu-latest
     environment:
       name: production
