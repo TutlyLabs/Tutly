@@ -66,6 +66,15 @@ async function findPerson(ctx: TRPCContext, address: string) {
   });
 }
 
+/** Instructors and admins of the person's own college, not the mentor. */
+export const canTakeDown = (
+  { session }: TRPCContext,
+  viewer: Viewer,
+  { organizationId }: Pick<Person, "organizationId">,
+) =>
+  viewer === "STAFF" &&
+  Boolean(session?.user && isStaffOfOrganization(session.user, organizationId));
+
 async function viewerOf(ctx: TRPCContext, person: Person): Promise<Viewer> {
   const viewer = ctx.session?.user;
   if (!viewer) return "ANYONE";
@@ -252,7 +261,7 @@ async function buildPage(
     await Promise.all([
       shows.has("certificates") ? getCertificates(ctx.db, person.id) : [],
       shows.has("projects")
-        ? getWork(ctx.db, person, { isSelf: viewer === "SELF", showsCollege })
+        ? getWork(ctx.db, person, { viewer, showsCollege })
         : [],
       person.role === "STUDENT"
         ? getProof(ctx.db, person, { isSelf: viewer === "SELF", shows })
@@ -276,6 +285,7 @@ async function buildPage(
     handle: person.profile?.handle ?? null,
     username: isClose ? person.username : null,
     isSelf: viewer === "SELF",
+    canTakeDown: canTakeDown(ctx, viewer, person),
     name: person.name,
     image: person.image,
     role: person.role,

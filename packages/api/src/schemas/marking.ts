@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { submissionMode } from "@tutly/db/browser";
+
 import { refSchema } from "./classroom";
 import { idSchema, paginationSchema } from "./common";
 import { personSchema } from "./home";
@@ -79,7 +81,7 @@ export const markingQueueSchema = z.object({
   work: workRefSchema.extend({
     details: z.string().nullable(),
     detailsJson: z.unknown(),
-    mode: z.string(),
+    mode: z.enum(submissionMode),
     hasProject: z.boolean(),
   }),
   items: z.array(
@@ -105,8 +107,8 @@ export const markingQueueSchema = z.object({
 
 export const saveMarkSchema = z.object({
   submissionId: idSchema,
-  /** `null` takes the mark back. */
-  score: z.number().int().min(0).max(MOST_POINTS).nullable(),
+  /** `null` takes the mark back, without a score it stays as it is. */
+  score: z.number().int().min(0).max(MOST_POINTS).nullish(),
   words: z.string().trim().max(4000),
 });
 

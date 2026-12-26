@@ -15,8 +15,9 @@ import type { HandIn, WorkItem } from "../lib/profile/work";
 import type { SandpackTemplate } from "../lib/template-policy";
 import type { TRPCContext } from "../trpc";
 import { getPlatformScores } from "../lib/coding-platforms";
-import { withLock } from "../lib/idempotency";
-import { openProfile, textOrNull } from "../lib/profile/page";
+import { idempotentId, withLock } from "../lib/idempotency";
+import { toMessage } from "../lib/notifications/message";
+import { canTakeDown, openProfile, textOrNull } from "../lib/profile/page";
 import {
   projectOf,
   projectProblem,
@@ -47,6 +48,7 @@ const id = z.string().max(40);
 const title = z.string().trim().min(1).max(WORK_LIMITS.title);
 const sentence = z.string().trim().max(WORK_LIMITS.sentence);
 const learned = z.string().trim().max(WORK_LIMITS.learned);
+const writtenText = z.string().trim().min(1).max(WORK_LIMITS.text);
 const link = z.url({ protocol: /^https?$/ }).max(2048);
 
 function refuse(message: string): never {
@@ -103,8 +105,11 @@ function requireSound(project: Project) {
 }
 
 /** Changes the list as it is now, so two open tabs do not undo each other. */
-function changeWork(ctx: Ctx, change: (items: WorkItem[]) => WorkItem[]) {
-  const userId = ctx.session.user.id;
+function changeWork(
+  ctx: Pick<Ctx, "db">,
+  userId: string,
+  change: (items: WorkItem[]) => WorkItem[],
+) {
   return withLock(ctx.db, ["profile-work", userId], async (tx) => {
     const profile = await tx.profile.findUnique({
       where: { userId },
@@ -121,8 +126,16 @@ function changeWork(ctx: Ctx, change: (items: WorkItem[]) => WorkItem[]) {
   });
 }
 
-async function changeItem(ctx: Ctx, workId: string, change: Partial<WorkItem>) {
-  await changeWork(ctx, (items) => {
+const saveProject = (ctx: Ctx, workId: string, project: Project) =>
+  writeWork(ctx.session.user.id, workId, JSON.stringify(requireSound(project)));
+
+async function changeItem(
+  ctx: Ctx,
+  workId: string,
+  change: Partial<WorkItem>,
+  userId = ctx.session.user.id,
+) {
+  await changeWork(ctx, userId, (items) => {
     if (!items.some((item) => item.id === workId)) notFound();
     return items.map((item) =>
       item.id === workId ? { ...item, ...change } : item,
@@ -141,13 +154,14 @@ async function myItem(ctx: Ctx, workId: string): Promise<WorkItem> {
 
 /**
  * A hand-in, the files of a playground, a picture, PDF or video the owner has
- * uploaded, or something that lives elsewhere.
+ * uploaded, something that lives elsewhere, or a text.
  */
 const sourceSchema = z.union([
   z.object({ submissionId: z.string() }),
   z.object({ project: projectSchema }),
   z.object({ fileId: z.string() }),
   z.object({ link }),
+  z.object({ text: writtenText }),
 ]);
 
 async function requireShowableFile(ctx: Ctx, fileId: string) {
@@ -172,7 +186,7 @@ export const portfolioRouter = createTRPCRouter({
     return getWork(
       ctx.db,
       { id: userId, username, profile },
-      { isSelf: true, showsCollege: true },
+      { viewer: "SELF", showsCollege: true },
     );
   }),
 
@@ -239,8 +253,11 @@ export const portfolioRouter = createTRPCRouter({
               ? (handIn?.submissionLink ?? null)
               : null,
         fileId: "fileId" in source ? source.fileId : null,
+        text: "text" in source ? source.text : null,
+        template: null,
         picture: null,
         showsFeedback: false,
+        takenDown: null,
       };
       const project =
         "project" in source
@@ -249,10 +266,11 @@ export const portfolioRouter = createTRPCRouter({
             ? await projectOfHandIn(ctx, handIn)
             : null;
       if (project) {
-        await writeWork(userId, item.id, JSON.stringify(requireSound(project)));
+        item.template = project.template;
+        await saveProject(ctx, item.id, project);
       }
       try {
-        await changeWork(ctx, (items) => {
+        await changeWork(ctx, ctx.session.user.id, (items) => {
           if (items.length >= WORK_LIMITS.items)
             refuse(`You can show up to ${WORK_LIMITS.items} projects`);
           if (
@@ -277,11 +295,15 @@ export const portfolioRouter = createTRPCRouter({
         sentence: sentence.optional(),
         learned: learned.optional(),
         codeLink: link.nullable().optional(),
+        /** Only for work that is a text. */
+        text: writtenText.optional(),
         /** Shows what the mentor wrote, once the mentor agrees as well. */
         showsFeedback: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input: { id: workId, ...change } }) => {
+      if (change.text && !(await myItem(ctx, workId)).text)
+        refuse("This work is not a text");
       const given = Object.fromEntries(
         Object.entries(change).filter(([, value]) => value !== undefined),
       );
@@ -293,17 +315,14 @@ export const portfolioRouter = createTRPCRouter({
     .input(z.object({ id, project: projectSchema.optional() }))
     .mutation(async ({ ctx, input }) => {
       const item = await myItem(ctx, input.id);
-      if (item.link || item.fileId)
+      if (item.link || item.fileId || item.text)
         refuse("This work is opened, it has no code to replace");
       const project = item.submissionId
         ? await projectOfHandIn(ctx, await myHandIn(ctx, item.submissionId))
         : input.project;
       if (!project) refuse("Send the files of the project");
-      await writeWork(
-        ctx.session.user.id,
-        item.id,
-        JSON.stringify(requireSound(project)),
-      );
+      await saveProject(ctx, item.id, project);
+      await changeItem(ctx, item.id, { template: project.template });
     }),
 
   setPicture: protectedProcedure
@@ -332,7 +351,7 @@ export const portfolioRouter = createTRPCRouter({
   arrange: protectedProcedure
     .input(z.object({ ids: z.array(id).max(WORK_LIMITS.items) }))
     .mutation(async ({ ctx, input: { ids } }) => {
-      await changeWork(ctx, (items) => {
+      await changeWork(ctx, ctx.session.user.id, (items) => {
         const ordered = ids.flatMap(
           (each) => items.find((item) => item.id === each) ?? [],
         );
@@ -346,11 +365,11 @@ export const portfolioRouter = createTRPCRouter({
     .input(z.object({ id }))
     .mutation(async ({ ctx, input }) => {
       const item = await myItem(ctx, input.id);
-      await changeWork(ctx, (items) =>
+      await changeWork(ctx, ctx.session.user.id, (items) =>
         items.filter((other) => other.id !== item.id),
       );
       await Promise.allSettled([
-        item.link || item.fileId
+        item.link || item.fileId || item.text
           ? null
           : deleteWork(ctx.session.user.id, item.id),
         item.picture && deletePicture(item.picture),
@@ -388,12 +407,75 @@ export const portfolioRouter = createTRPCRouter({
       if (!open?.shows.has("projects")) notFound();
       const { person, viewer } = open;
       const work = await getWork(ctx.db, person, {
-        isSelf: viewer === "SELF",
+        viewer,
         showsCollege: false,
       });
       const item = work.find((each) => each.id === input.id);
       if (item?.kind !== "RUN") notFound();
       const project = await readWork(person.id, item.id).catch(notFound);
       return projectSchema.parse(JSON.parse(project));
+    }),
+
+  /**
+   * Hides a piece of work from everyone but its owner and staff. The owner
+   * reads the reason. `null` shows it again.
+   */
+  setTakenDown: protectedProcedure
+    .input(
+      z.object({
+        address: z.string().max(200),
+        id,
+        reason: z.string().trim().min(3).max(WORK_LIMITS.reason).nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input: { address, id: workId, reason } }) => {
+      const open = await openProfile(ctx, address);
+      if (!open || !canTakeDown(ctx, open.viewer, open.person)) notFound();
+      const takenDown = reason
+        ? { at: new Date().toISOString(), reason }
+        : null;
+      await changeItem(ctx, workId, { takenDown }, open.person.id);
+    }),
+
+  /** A visitor found something that should not be there. Staff look at it. */
+  report: publicProcedure
+    .input(z.object({ address: z.string().max(200), id }))
+    .mutation(async ({ ctx, input }) => {
+      const open = await openProfile(ctx, input.address);
+      const work = open?.shows.has("projects")
+        ? parseWork(open.person.profile?.work)
+        : [];
+      const item = work.find((each) => each.id === input.id);
+      if (!open || !item) notFound();
+      const { person } = open;
+      if (!person.organizationId) return;
+
+      const staff = await ctx.db.user.findMany({
+        where: {
+          organizationId: person.organizationId,
+          role: { in: ["INSTRUCTOR", "ADMIN"] },
+          disabledAt: null,
+        },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+        take: 20,
+      });
+      const day = new Date().toISOString().slice(0, 10);
+      const address = person.profile?.handle ?? person.username;
+      await ctx.db.notification.createMany({
+        data: staff.map(({ id: userId }) => ({
+          // However often it is reported, staff hear of it once a day.
+          id: idempotentId(userId, "portfolio:report", `${item.id}:${day}`),
+          intendedForId: userId,
+          eventType: "CUSTOM_MESSAGE" as const,
+          mediumSent: "NOTIFICATION" as const,
+          message: toMessage(
+            "Work was reported",
+            `Please look at "${item.title}" by ${person.name}`,
+          ),
+          customLink: `/u/${address}`,
+        })),
+        skipDuplicates: true,
+      });
     }),
 });

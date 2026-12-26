@@ -198,6 +198,30 @@ describe("copying assignments into another course", () => {
     ).toBe(1);
   });
 
+  it("brings a coding exercise with its solution and tests", async () => {
+    const { id } = await instructor.exercises.save({
+      courseId: room.course.id,
+      title: "Add the numbers",
+      exercise: {
+        kind: "PROGRAM",
+        languages: ["python"],
+        solution: { language: "python", code: "print(3)" },
+      },
+      tests: [{ input: "1 2", expected: "3", isHidden: true, points: 2 }],
+    });
+    await instructor.attachments.copyAssignments(
+      copyOf([{ id, classId: classes[1]!.id }]),
+    );
+    const [copy] = await inBatch();
+    const [original, copied] = await Promise.all(
+      [id, copy!.id].map((exerciseId) =>
+        instructor.exercises.forEditing({ id: exerciseId }),
+      ),
+    );
+    expect(copied?.exercise).toEqual(original?.exercise);
+    expect(copied?.tests).toMatchObject([{ input: "1 2", isHidden: true }]);
+  });
+
   it("goes into several courses at once, in the order of the originals", async () => {
     const third = await createCourse(room.instructor);
     const second = await createAssignment(room.cls, {

@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import type { Db } from "@tutly/db";
 import { Prisma } from "@tutly/db/client";
 import { copySandpackTemplates, hasTemplate } from "@tutly/storage";
+import { findSameWork, plainTitle } from "@tutly/utils/same-work";
 
 import type {
   CopiedAssignment,
@@ -16,6 +17,7 @@ import {
   requireCourseManageAccess,
   requireUser,
 } from "./authorization";
+import { classNumbers } from "./class-numbers";
 import { ASSIGNMENT_DRAFT } from "./drafts";
 import { idempotentId, withLock } from "./idempotency";
 import { locatorFrom } from "./storage-locator";
@@ -97,62 +99,23 @@ interface NumberedClass {
   id: string;
   title: string;
   courseId: string;
-  number: number;
-}
-
-const numberedClasses = (db: Reader, courseIds: string[]) =>
-  db.$queryRaw<NumberedClass[]>`
-    select id, title, "courseId", (row_number() over (
-      partition by "courseId" order by coalesce("startTime", "createdAt"), id
-    ))::int as number
-    from "Class" where "courseId" = any(${courseIds}::text[])
-    order by "courseId", number`;
-
-export interface PlacedAssignment {
-  id: string;
-  title: string;
-  /** The number of its class. */
   number: number | null;
 }
 
-const plain = (title: string) =>
-  title.trim().replace(/\s+/g, " ").toLowerCase();
-
-/**
- * Which assignment of the other course is the same one: the same title in the
- * class with the same number, or else a title that is there only once. Each one
- * counts for a single source, so two with the same title stay two.
- */
-export function findSameAssignments(
-  sources: readonly PlacedAssignment[],
-  existing: readonly PlacedAssignment[],
-): Map<string, PlacedAssignment> {
-  const same = new Map<string, PlacedAssignment>();
-  const left = new Set(existing);
-  const match = (
-    source: PlacedAssignment,
-    isThere: (other: PlacedAssignment) => boolean,
-  ) => {
-    const found = [...left].find(
-      (other) => plain(other.title) === plain(source.title) && isThere(other),
-    );
-    if (!found) return;
-    same.set(source.id, found);
-    left.delete(found);
-  };
-
-  for (const source of sources) {
-    match(source, ({ number }) => number === source.number);
-  }
-  for (const source of sources) {
-    const namesakes = sources.filter(
-      ({ title }) => plain(title) === plain(source.title),
-    );
-    if (!same.has(source.id) && namesakes.length === 1) {
-      match(source, () => true);
-    }
-  }
-  return same;
+/** The classes of each course, the first first. */
+async function numberedClasses(
+  db: Reader,
+  courseIds: string[],
+): Promise<NumberedClass[]> {
+  const classes = await db.$queryRaw<Omit<NumberedClass, "number">[]>`
+    select id, title, "courseId" from "Class"
+    where "courseId" = any(${courseIds}::text[])
+    order by "courseId", coalesce("startTime", "createdAt"), id`;
+  const numbers = classNumbers(classes);
+  return classes.map((cls) => ({
+    ...cls,
+    number: numbers.get(cls.id) ?? null,
+  }));
 }
 
 const STARTER = {
@@ -212,6 +175,9 @@ export async function copyOptions(
   const classOf = new Map(
     classes.map(({ id, title, number }) => [id, { id, title, number }]),
   );
+  const order = new Map(classes.map(({ id }, position) => [id, position]));
+  const positionOf = ({ class: cls }: CopyOptions["assignments"][number]) =>
+    cls ? order.get(cls.id)! : -1;
   const placeOf = (classId: string | null) =>
     (classId && classOf.get(classId)) || null;
   const placed = <T extends { classId: string | null }>(assignment: T) => ({
@@ -225,7 +191,7 @@ export async function copyOptions(
     return {
       courseId,
       classes: classes.filter((cls) => cls.courseId === courseId),
-      same: findSameAssignments(sources.map(placed), there.map(placed)),
+      same: findSameWork(sources.map(placed), there.map(placed)),
     };
   });
   const classIdOf = new Map(existing.map(({ id, classId }) => [id, classId]));
@@ -252,7 +218,9 @@ export async function copyOptions(
           return {
             courseId,
             suggestedClassId:
-              choices.find(({ number }) => number === cls?.number)?.id ?? null,
+              (cls?.number &&
+                choices.find(({ number }) => number === cls.number)?.id) ||
+              null,
             alreadyThere: there
               ? {
                   id: there.id,
@@ -270,9 +238,7 @@ export async function copyOptions(
       ...refOf(course),
       classes: targets[position]!.classes.map(({ id }) => classOf.get(id)!),
     })),
-    assignments: assignments.sort(
-      (a, b) => (b.class?.number ?? 0) - (a.class?.number ?? 0),
-    ),
+    assignments: assignments.sort((a, b) => positionOf(b) - positionOf(a)),
   };
 }
 
@@ -340,7 +306,7 @@ async function requireFreePlaces(
     }
     const isTaken = existing.some(
       (other) =>
-        plain(other.title) === plain(title) &&
+        plainTitle(other.title) === plainTitle(title) &&
         other.classId === classId &&
         (classId !== null || other.courseId === courseId),
     );
@@ -412,9 +378,9 @@ export async function copyAssignments(
       assignmentId: { in: copies.map(({ sourceId }) => sourceId) },
     };
     const [configs, testCases, artifacts] = await Promise.all([
-      // With the exercise, which holds the solution and is left out elsewhere.
       tx.assignmentConfig.findMany({
         where: ofSources,
+        // Left out by default, because it holds the solution.
         omit: { exercise: false },
       }),
       tx.assignmentTestCase.findMany({ where: ofSources }),

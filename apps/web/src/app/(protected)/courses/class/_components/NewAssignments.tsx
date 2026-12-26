@@ -34,6 +34,10 @@ import { indiaDay } from "@/lib/due-date";
 import { api } from "@/trpc/react";
 import { DueDateChoices } from "./DueDateChoices";
 
+// Tests and coding exercises are made on pages of their own.
+type AssignmentType = Exclude<attachmentType, "TEST">;
+type AssignmentMode = Exclude<submissionMode, "CODE">;
+
 const formSchema = z.object({
   title: z.string().min(1, {
     message: "Title is required",
@@ -151,8 +155,8 @@ const NewAttachmentPage = ({
           title: values.title,
           classId: classIdValue,
           link: values.link,
-          attachmentType: values.attachmentType as attachmentType,
-          submissionMode: values.submissionMode as submissionMode,
+          attachmentType: values.attachmentType as AssignmentType,
+          submissionMode: values.submissionMode as AssignmentMode,
           details: undefined,
           detailsJson: values.detailsJson,
           dueDate: dueDate,
@@ -168,8 +172,8 @@ const NewAttachmentPage = ({
           title: values.title,
           classId: classIdValue,
           link: values.link,
-          attachmentType: values.attachmentType as attachmentType,
-          submissionMode: values.submissionMode as submissionMode,
+          attachmentType: values.attachmentType as AssignmentType,
+          submissionMode: values.submissionMode as AssignmentMode,
           details: undefined,
           detailsJson: values.detailsJson,
           dueDate: dueDate,
@@ -275,6 +279,30 @@ const NewAttachmentPage = ({
       toast.failed("save the assignment");
     }
   };
+  if (attachment?.submissionMode === "CODE") {
+    return (
+      <div className="space-y-4">
+        <p>
+          &ldquo;{attachment.title}&rdquo; is a coding exercise. It is edited on
+          its own page.
+        </p>
+        <div className="flex gap-2">
+          <Button asChild>
+            <Link href={`/exercises/edit?id=${attachment.id}`}>
+              Edit the exercise
+            </Link>
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={onCancel ?? (() => router.back())}
+          >
+            Close
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">

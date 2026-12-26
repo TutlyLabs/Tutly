@@ -38,10 +38,12 @@ export async function loadExercise(db: Reader, id: string) {
       },
     },
   });
-  const exercise = exerciseSchema.safeParse(row?.workspaceConfig?.exercise);
-  if (!row || !exercise.success) throw notFound();
+  if (!row) throw notFound();
+  const { workspaceConfig, testCases, maxSubmissions, ...about } = row;
+  const exercise = exerciseSchema.safeParse(workspaceConfig?.exercise);
+  if (!exercise.success) throw notFound();
 
-  const tests = row.testCases
+  const tests = testCases
     .flatMap(({ metadata, ...test }) => {
       const stored = storedTestSchema.safeParse(metadata);
       return stored.success ? [{ ...test, ...stored.data }] : [];
@@ -57,7 +59,6 @@ export async function loadExercise(db: Reader, id: string) {
         hint,
       }),
     );
-  const { workspaceConfig: _, testCases: __, maxSubmissions, ...about } = row;
   return {
     ...about,
     maxAttempts: maxSubmissions,
@@ -145,16 +146,14 @@ export async function copyExercise(
   /** Where the copy belongs. */
   target: Partial<Prisma.AttachmentUncheckedCreateInput>,
 ): Promise<{ id: string }> {
-  const {
-    id: _,
-    tests,
-    exercise,
-    maxAttempts,
-    ...about
-  } = await loadExercise(tx, exerciseId);
+  const { tests, exercise, maxAttempts, ...about } = await loadExercise(
+    tx,
+    exerciseId,
+  );
   const copy = await tx.attachment.create({
     data: {
       ...about,
+      id: undefined,
       detailsJson: about.detailsJson ?? Prisma.DbNull,
       maxSubmissions: maxAttempts,
       attachmentType: "ASSIGNMENT",
