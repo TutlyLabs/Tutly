@@ -174,9 +174,9 @@ export default function StaffClass({
           details={details.data}
           editHref={editHref}
         />
+        {canManage && isReady && <OpenForAll link={video.videoLink} />}
         <div className="order-4 max-md:mx-4 lg:order-none lg:col-span-2 lg:grid lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:gap-12">
           <div className="min-w-0">
-            {canManage && isReady && <OpenForAll link={video.videoLink} />}
             {!canManage && <Chapters video={video} />}
             <Questions
               classId={classId}
@@ -192,7 +192,7 @@ export default function StaffClass({
             <Numbers
               courseId={courseId}
               item={item}
-              details={details.data}
+              video={video}
               results={results}
             />
           </aside>
@@ -326,7 +326,8 @@ function OpenForAll({ link: written }: { link: string | null }) {
   return (
     <Panel
       role="status"
-      className="mt-9 flex items-start gap-3.5 max-sm:flex-wrap"
+      // Students cannot watch: on a phone too it comes before everything else.
+      className="order-2 flex items-start gap-3.5 max-md:mx-4 max-md:mb-4.5 max-sm:flex-wrap lg:order-none lg:col-span-2 lg:mt-1.5"
     >
       <span className="bg-track rounded-box grid size-11 shrink-0 place-items-center [&_svg]:size-5">
         {problem.mark}
@@ -360,21 +361,18 @@ const SOURCES = {
 function Numbers({
   courseId,
   item,
-  details: { video, attachments },
+  video,
   results,
 }: {
   courseId: string;
   item: ClassItem;
-  details: ClassDetails;
+  video: ClassDetails["video"];
   results: Results | undefined;
 }) {
   const known = usePlayerState((state) => Math.round(state.lengthSec));
   const length = known || video.duration;
   const isComing = item.heldAt > new Date();
   const canManage = results?.canManage ?? false;
-  const work = results?.work ?? [];
-  const titleOf = (id: string) =>
-    attachments.find((one) => one.id === id)?.title ?? "Handed in";
   const link = "underline-offset-4 hover:underline";
 
   const recording = item.hasRecording
@@ -408,14 +406,6 @@ function Numbers({
             value: isComing ? "After the class" : recording,
           },
           ...(isComing ? [] : [{ name: "Attendance", value: attendance }]),
-          ...work.map(({ id, handedIn }) => ({
-            name: work.length === 1 ? "Handed in" : titleOf(id),
-            value: (
-              <Link href={`/assignments/detail?id=${id}`} className={link}>
-                <OutOf value={handedIn} of={results?.students ?? 0} />
-              </Link>
-            ),
-          })),
         ]}
       />
     </Panel>
