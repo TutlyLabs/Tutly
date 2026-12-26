@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import type { Db } from "@tutly/db";
+import { titleOfCode } from "@tutly/utils/title-of-code";
 
 import { assignmentTexts, recordWriting } from "./engagement/writing";
 
@@ -12,6 +13,7 @@ export const DRAFT_LIMITS = {
   files: 100,
   pathLength: 200,
   bytes: 256 * 1024,
+  /** Of free practice. For assignments there are only as many as those. */
   perStudent: 200,
   /** Shorter than any useful autosave, long enough to stop a runaway tab. */
   minSecondsBetween: 2,
@@ -77,6 +79,7 @@ export async function saveDraft(
     savedAt: row.updatedAt,
   });
 
+  const title = assignment ? null : titleOfCode(files);
   const before = stored ? (stored.files as DraftFiles) : null;
   if (stored && before && isSame(before, files)) {
     return {
@@ -100,13 +103,18 @@ export async function saveDraft(
   if (stored) {
     const { count } = await db.playgroundDraft.updateMany({
       where: { userId: user.id, key, version: stored.version },
-      data: { files, version: { increment: 1 } },
+      data: { files, title, version: { increment: 1 } },
     });
     if (count === 0) return outdated((await load()) ?? stored);
   } else {
-    const drafts = await db.playgroundDraft.count({
-      where: { userId: user.id },
-    });
+    const drafts = assignment
+      ? 0
+      : await db.playgroundDraft.count({
+          where: {
+            userId: user.id,
+            NOT: { key: { startsWith: ASSIGNMENT_DRAFT } },
+          },
+        });
     if (drafts >= DRAFT_LIMITS.perStudent) {
       throw new TRPCError({
         code: "PRECONDITION_FAILED",
@@ -114,7 +122,7 @@ export async function saveDraft(
       });
     }
     const { count } = await db.playgroundDraft.createMany({
-      data: { userId: user.id, key, files },
+      data: { userId: user.id, key, title, files },
       skipDuplicates: true,
     });
     const winner = await load();

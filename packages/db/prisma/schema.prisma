@@ -140,6 +140,8 @@ model User {
   notificationsOff NotificationEvent[] @default([])
   /// Events that are shown in the app but stay off the phone.
   phoneOff         NotificationEvent[] @default([])
+  /// The phone of this person may ring at night as well.
+  quietHoursOff    Boolean             @default(false)
   bookMarks           BookMarks[]
   notes               Notes[]
 
@@ -1673,9 +1675,12 @@ model LeagueMember {
 model PlaygroundDraft {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // "assignment:<id>", or "free:<template>" for practice without a course.
+  // "assignment:<id>", or "free:<template>" and "free:<template>:<name>" for
+  // practice without a course.
   key    String
 
+  // What the page calls itself, so that a list needs no files.
+  title     String?
   files     Json
   // Goes up with every change, so an old tab cannot overwrite newer work.
   version   Int      @default(1)

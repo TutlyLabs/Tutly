@@ -136,10 +136,6 @@ const LEARNER_NAV: GatedGroup[] = [
         none: STAFF,
       }),
       CODING_PROFILES,
-      link("Statistics", "/statistics", ChartColumn, {
-        all: [{ statistics: ["read"] }],
-        none: STAFF,
-      }),
     ],
   },
   {
