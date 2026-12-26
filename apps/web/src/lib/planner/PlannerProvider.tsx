@@ -100,6 +100,9 @@ export function usePlan(): Plan & { change: (changes: Changes) => void } {
   return useMemo(() => ({ ...plan, change: store.change }), [plan, store]);
 }
 
+/** To read the plan of a later moment, after `sync`. */
+export const usePlanStore = (): PlannerStore => usePlanner().store;
+
 /** What the courses ask for, also without a connection. */
 export function useCourseWork(): {
   work: CourseWork | undefined;

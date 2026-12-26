@@ -8,7 +8,7 @@ export interface ActiveDay {
   day: DayKey;
   /** What made it active. */
   kinds: PointEventKind[];
-  /** Whether study rests on own writing and not only on an open class. */
+  /** Whether study rests on own writing, not on an open class or a timer. */
   hasProvenStudy: boolean;
 }
 
@@ -56,10 +56,12 @@ export const activeDaysOf = (
       and r."triggeredByUserId" = student.id
       and r.status in ('PASSED', 'FAILED')
     union
-    select 'STUDY', "writtenSec" >= ${POINT_LIMITS.studyProofSec}, day
+    select 'STUDY', "writtenSec" >= ${POINT_LIMITS.studyProofSec}
+        and "writtenSec" + "openSec" >= ${POINT_LIMITS.studyActiveSec}, day
     from "StudyDay"
     where "userId" = ${userId}
-      and "writtenSec" + "openSec" >= ${POINT_LIMITS.studyActiveSec}
+      and "writtenSec" + greatest("openSec", "focusSec")
+        >= ${POINT_LIMITS.studyActiveSec}
   )
   select day, array_agg(kind order by kind) as kinds,
     bool_or(proven) as "hasProvenStudy"

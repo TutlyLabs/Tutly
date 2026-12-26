@@ -12,7 +12,7 @@ import type { CourseWork, Kind, SyncAnswer } from "./types";
 const PREFIX = "tutly:plan:";
 
 /** What the server knows, up to `cursor`. */
-export type Known = Omit<SyncAnswer, "isAll">;
+export type Known = Omit<SyncAnswer, "isAll" | "now"> & { offset?: number };
 
 const deviceStorage = () => localStorage;
 

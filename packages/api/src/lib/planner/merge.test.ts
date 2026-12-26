@@ -62,6 +62,13 @@ describe("merging changes of several devices", () => {
 describe("the clock of a device", () => {
   it("is corrected by what it says now", () => {
     const hour = 60 * 60_000;
+    const end = new Date(NOW.getTime() + hour);
+    const [set, at] = [{ doneAt: end }, { doneAt: NOW.getTime() }];
+    const merge = (isExact: boolean) =>
+      mergeChange(todoTable.empty, null, { set, at }, clock, isExact);
+    expect(merge(false)?.fields.doneAt).toEqual(NOW);
+    expect(merge(true)?.fields.doneAt).toEqual(end);
+
     const slow = clockOf(NOW.getTime() - hour, NOW);
     expect(slow.correct(ago(60) - hour)).toEqual(new Date(ago(60)));
     const fast = clockOf(NOW.getTime() + hour, NOW);

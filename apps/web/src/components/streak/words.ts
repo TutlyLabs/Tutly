@@ -36,8 +36,11 @@ function holidayText(days: Week["days"], pace: number, target: number) {
 }
 
 /** How a day gets its tick. A "test" means an exam to whoever does not code. */
-export const howToTick = (codes: boolean) =>
-  `${codes ? "Run a test" : "Write notes"} or hand something in, and the day gets a tick.`;
+export const howToTick = (codes: boolean, hasCourse = true) =>
+  // Without a course there is nothing to hand in.
+  !hasCourse
+    ? "Ten minutes with the focus timer, and the day gets a tick."
+    : `${codes ? "Run a test" : "Write notes"} or hand something in, and the day gets a tick.`;
 
 /**
  * What is there and what comes next, never what could be lost. `fact` stands in

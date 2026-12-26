@@ -43,6 +43,8 @@ export const clockOf = (at: Date) =>
 /** After the todos, which the student puts in an order. */
 const TRACKERS_FROM = 1_000_000;
 
+export const trackerKey = (id: string) => `tracker:${id}`;
+
 /** Trackers come each day until they end. */
 function dailyOf(tracked: readonly Tracked[], today: DayKey): Entry[] {
   return tracked
@@ -53,7 +55,7 @@ function dailyOf(tracked: readonly Tracked[], today: DayKey): Entry[] {
         .filter(({ day, amount }) => day === today && amount > 0)
         .reduce((time, entry) => Math.max(time, entry.createdAt.getTime()), 0);
       return {
-        id: `tracker:${item.tracker.id}`,
+        id: trackerKey(item.tracker.id),
         todo: null,
         work: null,
         tracked: item,

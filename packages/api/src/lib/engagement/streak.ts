@@ -232,6 +232,7 @@ export async function loadStreak(
           day: true,
           writtenSec: true,
           openSec: true,
+          focusSec: true,
         },
       }),
       db.class.findFirst({
@@ -252,8 +253,8 @@ export async function loadStreak(
   });
   const days = week.days.map((day) => {
     const row = stored.find((one) => one.day === day.day);
-    const { writtenSec = 0, openSec = 0 } = row ?? {};
-    const study = { writtenSec, openSec };
+    const { writtenSec = 0, openSec = 0, focusSec = 0 } = row ?? {};
+    const study = { writtenSec, openSec, focusSec };
     return {
       ...day,
       because: active.find((one) => one.day === day.day)?.kinds ?? [],

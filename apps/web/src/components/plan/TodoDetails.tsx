@@ -2,6 +2,8 @@
 
 import { CalendarDays, ChevronUp, Trash2 } from "lucide-react";
 
+import { FocusButton, FocusTime } from "@/components/focus/FocusButton";
+import { taskOf } from "@/lib/focus/task";
 import type { Entry } from "@/lib/planner/entries";
 import type { Todo } from "@/lib/planner/types";
 import { Button } from "@tutly/ui/button";
@@ -109,6 +111,17 @@ function Body(props: DetailsProps & { closeIcon?: boolean }) {
         {parts.note("mt-2.5 text-[0.90625rem] leading-normal")}
         <div className="mt-3.5 mb-0.5 flex flex-wrap gap-2">
           <TodoChips entry={entry} todo={todo} onMoved={onClose} />
+          {!entry.doneAt && (
+            <span className="ml-auto flex items-center gap-3">
+              <FocusTime forId={todo.id} />
+              <FocusButton
+                task={taskOf(entry, todo.title)}
+                minutes={todo.minutes}
+                size="sm"
+                variant="secondary"
+              />
+            </span>
+          )}
         </div>
       </div>
     </>
@@ -185,14 +198,17 @@ export function TodoSheet({
           <TodoChips entry={entry} todo={todo} onMoved={onClose} />
         </div>
         {!entry.doneAt && (
-          <Button
-            variant="secondary"
-            className="mt-5 h-12 w-full"
-            onClick={onMove}
-          >
-            <CalendarDays />
-            Move
-          </Button>
+          <div className="mt-5 flex gap-2 *:h-12 *:flex-1">
+            <Button variant="secondary" onClick={onMove}>
+              <CalendarDays />
+              Move
+            </Button>
+            <FocusButton
+              task={taskOf(entry, todo.title)}
+              minutes={todo.minutes}
+              onStart={onClose}
+            />
+          </div>
         )}
       </SheetContent>
     </Sheet>

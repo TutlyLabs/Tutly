@@ -8,7 +8,7 @@ import type { NewRow, Row, Table } from "./tables";
 import { PLAN_LIMITS } from "../../schemas/planner";
 import { withLock } from "../idempotency";
 import { clockOf, mergeChange } from "./merge";
-import { entryTable, todoTable, trackerTable } from "./tables";
+import { entryTable, sessionTable, todoTable, trackerTable } from "./tables";
 
 /** Several changes of one row in a request become one. */
 async function applyChanges<F extends object>(
@@ -27,7 +27,13 @@ async function applyChanges<F extends object>(
   const changed = new Set<string>();
   for (const change of changes) {
     const before = known.get(change.id) ?? null;
-    const merged = mergeChange(table.empty, before, change, clock);
+    const merged = mergeChange(
+      table.empty,
+      before,
+      change,
+      clock,
+      table.isExact,
+    );
     if (!merged) continue;
     known.set(change.id, merged);
     changed.add(change.id);
@@ -61,6 +67,7 @@ async function lastRevision(tx: Transaction, userId: string): Promise<number> {
       (select max(revision) from "Todo" where "userId" = ${userId}),
       (select max(revision) from "Tracker" where "userId" = ${userId}),
       (select max(revision) from "TrackerEntry" where "userId" = ${userId}),
+      (select max(revision) from "FocusSession" where "userId" = ${userId}),
       0
     )::int as last`;
   return row?.last ?? 0;
@@ -73,7 +80,7 @@ const forDevice = <F extends object>(rows: Row<F>[]) =>
 export function syncPlan(
   db: Db,
   userId: string,
-  { cursor, sentAt, todos, trackers, entries }: SyncInput,
+  { cursor, sentAt, todos, trackers, entries, sessions }: SyncInput,
   now = new Date(),
 ) {
   return withLock(db, ["planner", userId], async (tx) => {
@@ -84,6 +91,7 @@ export function syncPlan(
       await applyChanges(tx, todoTable, userId, todos, next, clock),
       await applyChanges(tx, trackerTable, userId, trackers, next, clock),
       await applyChanges(tx, entryTable, userId, entries, next, clock),
+      await applyChanges(tx, sessionTable, userId, sessions, next, clock),
     ].includes(true);
     const revision = isChanged ? next : last;
 
@@ -94,10 +102,12 @@ export function syncPlan(
       isAll ? table.all(tx, userId, now) : table.newer(tx, userId, since);
     return {
       cursor: `${revision}.${dayKeyOf(now)}`,
+      now,
       isAll,
       todos: forDevice(await read(todoTable)),
       trackers: forDevice(await read(trackerTable)),
       entries: forDevice(await read(entryTable)),
+      sessions: forDevice(await read(sessionTable)),
     };
   });
 }

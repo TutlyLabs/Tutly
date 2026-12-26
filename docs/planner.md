@@ -5,8 +5,8 @@ What students plan for themselves.
 ## Who sees it
 
 Only the owner. `routers/planner.ts` refuses an admin who is signed in as the
-student, API keys and connected apps. Do not read `Todo`, `Tracker` or
-`TrackerEntry` in any other router, report, search or job, not even as a number.
+student, API keys and connected apps. Do not read `Todo`, `Tracker`,
+`TrackerEntry` or `FocusSession` in any other router, report, search or job, not even as a number.
 The only exception is `planner.shared`: the list of a tracker behind a link, with a
 first name and without anything that was done.
 
@@ -45,10 +45,29 @@ What was done are rows of `TrackerEntry`, never a number that is counted up. So 
 devices and the timer can add at once. A tick has the id `<tracker>:<item>`, a yes
 `<tracker>:<day>`, and everything else an id of its own.
 
-Todos, trackers and entries go through the same sync (`lib/planner/tables.ts`).
+Todos, trackers, entries and focus sessions go through the same sync (`lib/planner/tables.ts`).
 
 A shared tracker is copied when somebody takes it. Later changes do not reach the
 copy.
+
+## Focus
+
+A `FocusSession` is a start, an end and a length. What is on the screen follows from
+these and the time now (`lib/focus/timer.ts` of the web app), so a reload, another
+tab and another device show the same timer, also without a connection.
+
+- There is one timer: the last session that was started and is not closed. Starting
+  another one ends it.
+- A pause moves `endsAt`. `lengthSec` is the work without pauses, and the minutes
+  that count.
+- The break begins by itself, the next session never does.
+- `settle` runs whenever something ends, on every device, after asking the server for
+  news: another device may have ended the session earlier. It adds the minutes to the
+  tracker as an entry with the id `<tracker>:focus:<session>`, so they count once.
+- `planner.focusOpen` is called once a minute while a page is in view. The server
+  measures the time between two calls. See "Study" in `engagement.md`.
+- Sounds are calculated in a worker (`lib/focus/sounds.ts`). They are the same on
+  every device, and nothing has to be downloaded or licensed.
 
 ## Course work
 

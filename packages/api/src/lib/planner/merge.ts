@@ -41,6 +41,8 @@ export function mergeChange<F extends object>(
   stored: Merged<F> | null,
   { set, at }: Pick<Change<F>, "set" | "at">,
   clock: Clock,
+  /** The device has corrected its times itself, and some lie ahead. */
+  isExact = false,
 ): Merged<F> | null {
   const fields = { ...empty, ...stored?.fields };
   const stamps: Stamps<F> = { ...stored?.stamps };
@@ -50,7 +52,8 @@ export function mergeChange<F extends object>(
     if (value === undefined) continue;
     if (value instanceof Date) {
       // Counted from the day the server heard of it, see `forgetDeleted`.
-      value = name === "deletedAt" ? clock.now : clock.correct(value);
+      if (name === "deletedAt") value = clock.now;
+      else if (!isExact) value = clock.correct(value);
     }
     const stamp = clock.correct(at[name]).getTime();
     const known = stamps[name] ?? -1;

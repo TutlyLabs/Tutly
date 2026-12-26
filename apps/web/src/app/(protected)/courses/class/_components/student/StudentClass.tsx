@@ -12,6 +12,7 @@ import {
   type Outline,
   type OutlineClass,
 } from "@/components/learn/ClassRow";
+import { StudentFocusButton } from "@/components/focus/FocusButton";
 import { Questions, useQuestions } from "@/components/learn/Questions";
 import { Chapters, ChapterSheet } from "@/components/player/Chapters";
 import type { EndOfClass } from "@/components/player/ClassPlayer";
@@ -277,6 +278,15 @@ function Title({
             <ExternalLink className="size-4.75" aria-hidden />
           </a>
         )}
+        <StudentFocusButton
+          task={{
+            forId: `class:${details.id}`,
+            title: classTitle(details.title),
+            trackerId: null,
+          }}
+          variant="secondary"
+          icon="timer"
+        />
         <BookmarkButton user={user} classId={details.id} courseId={course.id} />
       </div>
     </header>
