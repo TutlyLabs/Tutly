@@ -1,4 +1,3 @@
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import type { ActionsOf, Resource } from "@tutly/auth/permissions";
@@ -6,6 +5,7 @@ import { recogniseLink } from "@tutly/utils/video-link";
 
 import {
   requireClassManageAccess,
+  requireClassReadAccess,
   requireCourseReadAccess,
 } from "../lib/authorization";
 import { changeChapters } from "../lib/classroom/chapters";
@@ -27,15 +27,11 @@ const inClass = <R extends Resource>(resource: R, action: ActionsOf<R>) =>
   permissionProcedure(resource, action)
     .input(z.object({ classId: classIdSchema }))
     .use(async ({ ctx, input, next }) => {
-      const cls = await ctx.db.class.findUnique({
-        where: { id: input.classId },
-        select: { courseId: true, videoId: true },
-      });
-      if (!cls?.courseId) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Class not found" });
-      }
-      await requireCourseReadAccess(ctx, cls.courseId);
-      return next({ ctx: { courseId: cls.courseId, videoId: cls.videoId } });
+      const { courseId, videoId } = await requireClassReadAccess(
+        ctx,
+        input.classId,
+      );
+      return next({ ctx: { courseId, videoId } });
     });
 
 const inCourse = <R extends Resource>(resource: R, action: ActionsOf<R>) =>
@@ -50,11 +46,7 @@ const inCourse = <R extends Resource>(resource: R, action: ActionsOf<R>) =>
 const ofStaff = permissionProcedure("class", "update")
   .input(z.object({ classId: classIdSchema }))
   .use(async ({ ctx, input, next }) => {
-    await requireClassManageAccess(ctx, input.classId);
-    const { videoId } = await ctx.db.class.findUniqueOrThrow({
-      where: { id: input.classId },
-      select: { videoId: true },
-    });
+    const { videoId } = await requireClassManageAccess(ctx, input.classId);
     return next({ ctx: { videoId } });
   });
 

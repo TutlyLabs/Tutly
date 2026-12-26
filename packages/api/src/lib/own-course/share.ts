@@ -2,7 +2,7 @@ import type { Db } from "@tutly/db";
 
 import type { SharedCourse } from "../../schemas/own-course";
 import { playbackOf } from "../classroom/video";
-import { firstNameOf, keepNewKey } from "../share-key";
+import { keepNewKey, SENDER, senderOf } from "../share-key";
 import { notFound, ownCourse } from "./owner";
 import { IN_ORDER } from "./read";
 import { createOwnCourse } from "./write";
@@ -35,7 +35,7 @@ async function behind(db: Db, key: string) {
       title: true,
       madeBy: true,
       perWeek: true,
-      createdBy: { select: { name: true, disabledAt: true } },
+      createdBy: { select: SENDER },
       classes: {
         orderBy: IN_ORDER,
         select: {
@@ -62,7 +62,7 @@ export async function sharedCourse(db: Db, key: string): Promise<SharedCourse> {
   const { createdBy, classes, ...course } = await behind(db, key);
   return {
     ...course,
-    sharedBy: firstNameOf(createdBy.name),
+    sharedBy: senderOf(createdBy),
     classes: classes.map(({ title, video }) => ({
       title,
       lengthSec: video.duration,

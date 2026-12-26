@@ -109,7 +109,7 @@ describe("an own course", () => {
     const learner = room.outsider;
     const api = await as(learner);
     const { classes } = await make({}, api);
-    const [{ id: classId }] = classes as [{ id: string }];
+    const classId = classes[0]!.id;
     const { video } = await api.classPage.get({ classId });
     await api.classPage.open({ classId });
     await api.videos.saveProgress({
@@ -291,6 +291,9 @@ describe("the daily list", () => {
       (await api.planner.courseWork()).items
         .filter(({ course }) => course.id === courseId)
         .map(({ classNumber, doneAt }) => [classNumber, doneAt !== null]);
+    expect((await api.planner.courseWork()).items).toContainEqual(
+      expect.objectContaining({ title: "About tables", isOwn: true }),
+    );
     expect(await own()).toEqual([[1, false]]);
     await api.classPage.setDone({ classId: classes[0]!.id, done: true });
     expect(await own()).toEqual([[1, true]]);

@@ -57,6 +57,7 @@ export async function ownCourseWork(
             title: item.title,
             classNumber: item.number,
             course,
+            isOwn: true,
             heldAt: null,
             endsAt: null,
             due: null,

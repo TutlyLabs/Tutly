@@ -1,6 +1,8 @@
 import { randomInt } from "node:crypto";
 
+import { initialsOf } from "./certificates";
 import { isUniqueViolation } from "./idempotency";
+import { isUnder18 } from "./profile/audience";
 
 /** Without letters and digits that look alike. */
 const LETTERS = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -38,5 +40,21 @@ export async function keepNewKey(
   }
 }
 
-/** All that a link says about the person who shared it. */
-export const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+/** What is read of the person who shares something. */
+export const SENDER = {
+  name: true,
+  disabledAt: true,
+  profile: { select: { dateOfBirth: true } },
+} as const;
+
+/** Anybody can open a link: a first name, or initials below 18. */
+export const senderOf = (
+  {
+    name,
+    profile,
+  }: { name: string; profile: { dateOfBirth: Date | null } | null },
+  now = new Date(),
+) =>
+  isUnder18(profile?.dateOfBirth ?? null, now)
+    ? initialsOf(name)
+    : (name.trim().split(/\s+/)[0] ?? "");

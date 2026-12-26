@@ -194,11 +194,8 @@ export const videosRouter = createTRPCRouter({
       const video = await ctx.db.video.findUnique({
         where: { id: input.videoId },
       });
-      if (!video) {
+      if (video?.uploadedById !== ctx.session.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
-      }
-      if (video.uploadedById !== ctx.session.user.id) {
-        throw new TRPCError({ code: "FORBIDDEN" });
       }
       if (!video.rawObjectKey) {
         throw new TRPCError({
@@ -302,7 +299,7 @@ export const videosRouter = createTRPCRouter({
         },
       });
       if (!video) {
-        throw new TRPCError({ code: "NOT_FOUND" });
+        throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
       }
 
       const { uploadedById, class: videoClasses, ...rest } = video;
@@ -337,7 +334,7 @@ export const videosRouter = createTRPCRouter({
       }
 
       if (!allowed) {
-        throw new TRPCError({ code: "FORBIDDEN" });
+        throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
       }
 
       // Strip internal fields from the wire response.
@@ -486,7 +483,7 @@ export const videosRouter = createTRPCRouter({
         where: { id: input.videoId },
         include: { class: { select: { id: true } } },
       });
-      if (!video) return { success: true };
+      if (!video?.uploadedById) return { success: true };
       if (video.uploadedById !== ctx.session.user.id) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
@@ -600,9 +597,8 @@ export const videosRouter = createTRPCRouter({
         where: { id: input.videoId },
         select: { uploadedById: true, rawObjectKey: true },
       });
-      if (!video) throw new TRPCError({ code: "NOT_FOUND" });
-      if (video.uploadedById !== user.id) {
-        throw new TRPCError({ code: "FORBIDDEN" });
+      if (video?.uploadedById !== user.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
       }
       if (!video.rawObjectKey) {
         throw new TRPCError({
@@ -648,9 +644,8 @@ export const videosRouter = createTRPCRouter({
         where: { id: input.videoId },
         select: { uploadedById: true, rawObjectKey: true },
       });
-      if (!video) throw new TRPCError({ code: "NOT_FOUND" });
-      if (video.uploadedById !== user.id) {
-        throw new TRPCError({ code: "FORBIDDEN" });
+      if (video?.uploadedById !== user.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
       }
       if (!video.rawObjectKey) {
         throw new TRPCError({ code: "BAD_REQUEST" });
@@ -695,9 +690,8 @@ export const videosRouter = createTRPCRouter({
         where: { id: input.videoId },
         select: { uploadedById: true, rawObjectKey: true },
       });
-      if (!video) throw new TRPCError({ code: "NOT_FOUND" });
-      if (video.uploadedById !== user.id) {
-        throw new TRPCError({ code: "FORBIDDEN" });
+      if (video?.uploadedById !== user.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Video not found" });
       }
       if (!video.rawObjectKey) {
         throw new TRPCError({ code: "BAD_REQUEST" });
@@ -735,7 +729,7 @@ export const videosRouter = createTRPCRouter({
         where: { id: input.videoId },
         select: { uploadedById: true, rawObjectKey: true },
       });
-      if (!video) return { success: true };
+      if (!video?.uploadedById) return { success: true };
       if (video.uploadedById !== user.id) {
         throw new TRPCError({ code: "FORBIDDEN" });
       }

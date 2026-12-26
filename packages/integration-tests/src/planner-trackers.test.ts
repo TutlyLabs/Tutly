@@ -169,6 +169,25 @@ describe("a tracker behind a link", () => {
     expect(await share()).toEqual({ key });
   });
 
+  it("shows only initials of somebody under 18", async () => {
+    const { key } = await share();
+    const born = (year: number) =>
+      db.profile.upsert({
+        where: { userId: student.id },
+        create: { userId: student.id, dateOfBirth: new Date(`${year}-01-01`) },
+        update: { dateOfBirth: new Date(`${year}-01-01`) },
+      });
+    const { name } = await db.user.findUniqueOrThrow({
+      where: { id: student.id },
+    });
+    await born(new Date().getFullYear() - 14);
+    const { sharedBy } = await visit(key);
+    expect(sharedBy).toMatch(/^A\.( [A-Z]\.)?$/);
+    expect(name).not.toContain(sharedBy);
+    await born(new Date().getFullYear() - 20);
+    expect(await visit(key)).toMatchObject({ sharedBy: "Ananya" });
+  });
+
   it("ends when it is switched off, deleted, or its owner is gone", async () => {
     const { planner } = await as(student);
     const { key } = await share();

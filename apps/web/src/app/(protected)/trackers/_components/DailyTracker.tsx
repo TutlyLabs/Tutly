@@ -24,7 +24,7 @@ import type { Tracked } from "@/lib/planner/trackers";
 import { goalOf } from "@/lib/planner/trackers";
 import { dayMonthWords } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
-import { Facts, OutOf, Panel } from "@tutly/ui/panel";
+import { Facts, Panel } from "@tutly/ui/panel";
 import { Popover, PopoverContent, PopoverTrigger } from "@tutly/ui/popover";
 import { Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
@@ -290,12 +290,7 @@ function Sums({ tracked, today }: { tracked: Tracked; today: DayKey }) {
       <Panel title={monthWords(month)}>
         <Facts
           items={[
-            {
-              name: "Days",
-              value: (
-                <OutOf value={inMonth.length} of={Number(today.slice(8))} />
-              ),
-            },
+            { name: "Days", value: inMonth.length },
             ...(isYesNo || inMonth.length === 0
               ? []
               : [
