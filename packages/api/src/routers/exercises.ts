@@ -4,6 +4,9 @@ import { z } from "zod";
 import type { InstalledLanguage } from "@tutly/utils/code-run";
 
 import type { TRPCContext } from "../trpc";
+import { enqueueAndForget } from "../jobs/enqueue";
+import { runExerciseAgain } from "../jobs/run-exercise-again";
+import { writeToStudents } from "../jobs/write-to-students";
 import {
   requireAssignmentManageAccess,
   requireClassManageAccess,
@@ -13,7 +16,19 @@ import { draftFilesSchema, saveDraft } from "../lib/drafts";
 import { recordAct } from "../lib/engagement/record-act";
 import { openExercise, requireTimeLeft } from "../lib/exercises/access";
 import { buildRun } from "../lib/exercises/build-run";
-import { HAND_IN, handIn } from "../lib/exercises/hand-in";
+import { handIn } from "../lib/exercises/hand-in";
+import { handInsOf } from "../lib/exercises/hand-ins-of";
+import {
+  howItWent,
+  openResults,
+  readSimilar,
+} from "../lib/exercises/how-it-went";
+import {
+  countOutdated,
+  readRecheck,
+  setRunAgain,
+} from "../lib/exercises/recheck";
+import { HAND_IN } from "../lib/exercises/results";
 import {
   draftKey,
   readSavedCode,
@@ -250,6 +265,66 @@ export const exercisesRouter = createTRPCRouter({
       ]);
       const shown = isTeacher && !isOwn ? "all" : access.results;
       return { ...showHandIn(run, exercise, shown), ahead };
+    }),
+
+  /** Every student with their result, and what most fail at. */
+  howItWent: protectedProcedure
+    .input(byId)
+    .query(async ({ ctx, input: { id } }) => {
+      const access = await openResults(ctx, id);
+      return howItWent(ctx.db, await loadExercise(ctx.db, id), access);
+    }),
+
+  /** Hand-ins that are more alike than chance explains. */
+  similar: protectedProcedure
+    .input(byId)
+    .query(async ({ ctx, input: { id } }) => {
+      const { scope } = await openResults(ctx, id);
+      return readSimilar(ctx.db, await loadExercise(ctx.db, id), scope);
+    }),
+
+  /** Everything one student has handed in, and every test with its input. */
+  handInsOf: protectedProcedure
+    .input(byId.extend({ username: z.string() }))
+    .query(async ({ ctx, input: { id, username } }) => {
+      const { scope } = await openResults(ctx, id);
+      const exercise = await loadExercise(ctx.db, id);
+      return handInsOf(ctx.db, exercise, { ...scope, username });
+    }),
+
+  /** After tests have changed. The new points replace the ones of before. */
+  runAgain: protectedProcedure
+    .input(byId)
+    .mutation(async ({ ctx, input: { id } }) => {
+      await requireAssignmentManageAccess(ctx, id);
+      const recheck = await readRecheck(ctx.db, id);
+      const { count } = await countOutdated(ctx.db, id, recheck);
+      if (count === 0 || recheck.runAgainAt) return { count };
+      const startedAt = new Date();
+      await setRunAgain(ctx.db, id, startedAt);
+      await enqueueAndForget(runExerciseAgain, {
+        exerciseId: id,
+        startedAt: startedAt.toISOString(),
+        look: 1,
+      });
+      return { count };
+    }),
+
+  /** One message each to everybody who has handed in nothing yet. */
+  writeToMissing: protectedProcedure
+    .input(
+      byId.extend({
+        text: z.string().trim().min(1).max(4000),
+        idempotencyKey: idempotencyKeySchema.unwrap(),
+      }),
+    )
+    .mutation(async ({ ctx, input: { id, text, idempotencyKey: key } }) => {
+      const { user, scope } = await openResults(ctx, id);
+      await enqueueAndForget(
+        writeToStudents,
+        { ...scope, exerciseId: id, senderId: user.id, text, key },
+        { key: JSON.stringify([user.id, key]) },
+      );
     }),
 
   /** With the solution and every test, for whoever may change it. */

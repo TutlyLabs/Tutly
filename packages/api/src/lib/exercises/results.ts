@@ -6,6 +6,9 @@ import type { ShownResults } from "./access";
 import type { StoredTest } from "./store";
 import { languageSchema } from "../../schemas/exercise";
 
+/** `trigger` of a run that a student handed in. */
+export const HAND_IN = "hand-in";
+
 const placeSchema = z.object({ line: z.number(), column: z.number() });
 
 const outcomeSchema = z.enum([

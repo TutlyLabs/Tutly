@@ -9,7 +9,10 @@ import type {
   SaveExercise,
 } from "../../schemas/exercise";
 import type { Transaction } from "../idempotency";
+import type { Recheck } from "./recheck";
 import { exerciseSchema, storedTestSchema } from "../../schemas/exercise";
+import { changesResults, readRecheck } from "./recheck";
+import { HAND_IN } from "./results";
 
 type Reader = Pick<Db, "attachment"> | Transaction;
 
@@ -120,24 +123,50 @@ export async function saveExercise(
     attachmentType: "ASSIGNMENT" as const,
     submissionMode: "CODE" as const,
   };
+  const recheck = id ? await recheckAfter(tx, id, { exercise, tests }) : null;
   const saved = id
     ? await tx.attachment.update({ where: { id }, data })
     : await tx.attachment.create({ data });
-  await writeConfig(tx, saved.id, exercise);
+  await writeConfig(tx, saved.id, exercise, recheck);
   await saveTests(tx, saved.id, tests);
   return saved;
 }
 
-const writeConfig = (
+/** Older hand-ins keep their points until somebody runs them again. */
+async function recheckAfter(
+  tx: Transaction,
+  id: string,
+  changed: Pick<SaveExercise, "exercise" | "tests">,
+): Promise<Recheck> {
+  const [before, recheck, handIns] = await Promise.all([
+    loadExercise(tx, id),
+    readRecheck(tx, id),
+    tx.submissionTestRun.count({
+      where: { assignmentId: id, trigger: HAND_IN },
+    }),
+  ]);
+  return handIns > 0 && changesResults(before, changed)
+    ? { testsChangedAt: new Date(), runAgainAt: null }
+    : recheck;
+}
+
+function writeConfig(
   tx: Transaction,
   assignmentId: string,
   exercise: Exercise,
-) =>
-  tx.assignmentConfig.upsert({
+  recheck: Recheck | null = null,
+) {
+  const stored = {
+    ...exercise,
+    testsChangedAt: recheck?.testsChangedAt?.toISOString() ?? null,
+    runAgainAt: recheck?.runAgainAt?.toISOString() ?? null,
+  };
+  return tx.assignmentConfig.upsert({
     where: { assignmentId },
-    create: { assignmentId, exercise },
-    update: { exercise },
+    create: { assignmentId, exercise: stored },
+    update: { exercise: stored },
   });
+}
 
 /** Text, tests, limits, starter code and solution, without any hand-in. */
 export async function copyExercise(

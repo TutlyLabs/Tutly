@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ChartNoAxesColumn,
   Check,
   ChevronLeft,
   CloudOff,
@@ -130,12 +131,20 @@ export default function SolvePage({ id }: { id: string }) {
           )}
         </span>
         {exercise?.canEdit && (
-          <Button asChild variant="secondary" className={SMALL_ON_PHONE}>
-            <Link href={`/exercises/edit?id=${id}`}>
-              <Pencil className="size-4.25" />
-              <span className="max-md:sr-only">Edit</span>
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="secondary" className={SMALL_ON_PHONE}>
+              <Link href={`/exercises/results?id=${id}`}>
+                <ChartNoAxesColumn className="size-4.25" />
+                <span className="max-md:sr-only">How it went</span>
+              </Link>
+            </Button>
+            <Button asChild variant="secondary" className={SMALL_ON_PHONE}>
+              <Link href={`/exercises/edit?id=${id}`}>
+                <Pencil className="size-4.25" />
+                <span className="max-md:sr-only">Edit</span>
+              </Link>
+            </Button>
+          </>
         )}
         {around?.chatId && !exercise?.canEdit && (
           <Button asChild variant="secondary" className={SMALL_ON_PHONE}>
