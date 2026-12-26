@@ -4,6 +4,7 @@ import { dayKeyOf, startOfDay } from "@tutly/utils/engagement";
 import { countWithoutAttendance } from "../lib/attendance-overview";
 import { usesCode } from "../lib/coding";
 import { countToMark } from "../lib/marking";
+import { seenBy } from "../lib/seen-courses";
 import {
   createTRPCRouter,
   permissionProcedure,
@@ -21,6 +22,19 @@ export const menuRouter = createTRPCRouter({
       ]);
       return { toMark, withoutAttendance };
     },
+  ),
+
+  /**
+   * The marks that staff chose for courses. By title, because that is what
+   * every list of courses has.
+   */
+  marks: protectedProcedure.query(({ ctx }) =>
+    ctx.db.course.findMany({
+      where: {
+        AND: [seenBy(ctx.session.user), { image: { startsWith: "/figures/" } }],
+      },
+      select: { title: true, image: true },
+    }),
   ),
 
   /** What the menu of a student shows besides its links. */

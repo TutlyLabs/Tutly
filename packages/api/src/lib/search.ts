@@ -6,26 +6,15 @@ import { classTitle } from "@tutly/utils/titles";
 import type { Found } from "../schemas/search";
 import { classNumbers } from "./class-numbers";
 import { PERSON } from "./home/own-course";
+import { seenBy } from "./seen-courses";
 
 type Viewer = Pick<SessionUser, "id" | "username" | "role">;
 
 const SHOWN = 5;
 
-const coursesOf = (db: Db, { id, username, role }: Viewer) =>
+const coursesOf = (db: Db, viewer: Viewer) =>
   db.course.findMany({
-    where:
-      role === "STUDENT"
-        ? { isPublished: true, enrolledUsers: { some: { username } } }
-        : {
-            // Mentors see a course from the day it opens, as in the list.
-            ...(role === "MENTOR" && { isPublished: true }),
-            OR: [
-              { createdById: id },
-              { courseAdmins: { some: { id } } },
-              { enrolledUsers: { some: { username } } },
-              { enrolledUsers: { some: { mentorUsername: username } } },
-            ],
-          },
+    where: seenBy(viewer),
     select: { id: true, title: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
