@@ -93,7 +93,7 @@ export function ShareLink({
         {label}
       </Button>
       <Dialog open={isOpen} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="grid-cols-[minmax(0,1fr)]">
           <DialogHeader>
             <DialogTitle>{heading}</DialogTitle>
             <DialogDescription className="text-base">

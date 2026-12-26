@@ -278,7 +278,7 @@ export default function NewCourse() {
             missing={missing}
             isBusy={make.isPending}
             action="Make the course"
-            note="Only you see it. You can share it later."
+            note="Only you see it. The lengths show once a class was played."
           />
         </aside>
       )}
