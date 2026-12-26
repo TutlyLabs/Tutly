@@ -22,7 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { toast } from "@tutly/ui/toast";
 import { addDays, weekKeyOf } from "@tutly/utils/engagement";
 
-import { CourseMarks, useCourse } from "./MarksRanking";
+import { CourseSwitches } from "./CourseSwitches";
+import { CourseMarks, NoCourse, useCourse } from "./MarksRanking";
 import { RankTable } from "./RankTable";
 import { TakePoints } from "./TakePoints";
 import { pointsText } from "./words";
@@ -36,57 +37,72 @@ export function StaffLeague({
 }: {
   user: { username: string; role: string };
 }) {
-  const { isPending, has } = useFeatures();
+  const { isPending, has, hasIn } = useFeatures();
+  const filters = api.leaderboard.getFilters.useQuery();
+  const { course, picker } = useCourse(filters.data);
+  if (filters.isError)
+    return <LoadError onRetry={() => void filters.refetch()} />;
+  if (isPending || !filters.data)
+    return <Skeleton className="rounded-panel h-80 max-w-[52rem]" />;
+  if (!course) return <NoCourse />;
+  const { id: courseId } = course;
   const isMentor = user.role === "MENTOR";
-  const marks = <CourseMarks username={user.username} isMentor={isMentor} />;
-  if (isPending) return <Skeleton className="rounded-panel h-80" />;
+  const marks = (
+    <CourseMarks
+      // Another course has other mentors and begins on its first page.
+      key={courseId}
+      courseId={courseId}
+      mentors={filters.data.mentors}
+      username={user.username}
+      isMentor={isMentor}
+    />
+  );
   return (
     <div className="max-w-[52rem]">
       <PhoneTitle>
         {has("engagement.league") ? "League" : "Leaderboard"}
       </PhoneTitle>
-      {has("engagement.points") ? (
+      {picker}
+      {hasIn(courseId, "engagement.points") ? (
         <Tabs defaultValue="points">
           <TabsList className="mb-5">
             <TabsTrigger value="points">Points</TabsTrigger>
             <TabsTrigger value="marks">Marks</TabsTrigger>
           </TabsList>
           <TabsContent value="points">
-            <Points isMentor={isMentor} />
+            <Points courseId={courseId} isMentor={isMentor} />
           </TabsContent>
           <TabsContent value="marks">{marks}</TabsContent>
         </Tabs>
       ) : (
         marks
       )}
+      {!isMentor && <CourseSwitches courseId={courseId} />}
     </div>
   );
 }
 
-function Points({ isMentor }: { isMentor: boolean }) {
+function Points({
+  courseId,
+  isMentor,
+}: {
+  courseId: string;
+  isMentor: boolean;
+}) {
   const { hasIn } = useFeatures();
-  const filters = api.leaderboard.getFilters.useQuery();
-  const { course, picker } = useCourse(filters.data);
-  if (filters.isError)
-    return <LoadError onRetry={() => void filters.refetch()} />;
-  if (!filters.data) return <Skeleton className="rounded-panel h-80" />;
-  if (!course) return null;
-  const isOn = hasIn(course.id, "engagement.league");
+  const isOn = hasIn(courseId, "engagement.league");
   return (
     <>
-      {picker}
       {!isOn ? (
         <EmptyState thing="hourglass" title="The League is off in this course">
           Students earn points for their level, and nobody is compared.
         </EmptyState>
       ) : isMentor ? (
-        <OwnGroup courseId={course.id} />
+        <OwnGroup courseId={courseId} />
       ) : (
-        <WholeCourse courseId={course.id} />
+        <WholeCourse courseId={courseId} />
       )}
-      {!isMentor && hasIn(course.id, "engagement.league") && (
-        <WorthALook courseId={course.id} />
-      )}
+      {!isMentor && isOn && <WorthALook courseId={courseId} />}
     </>
   );
 }

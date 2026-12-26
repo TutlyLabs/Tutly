@@ -40,35 +40,31 @@ const EVERYONE = "all";
 export function CourseMarks({
   username,
   isMentor,
+  courseId,
+  mentors: all,
 }: {
   username: string;
   isMentor: boolean;
+  courseId: string;
+  mentors: Filters["mentors"];
 }) {
-  const filters = api.leaderboard.getFilters.useQuery();
-  const { course, picker } = useCourse(filters.data);
   const [mentor, setMentor] = useState(EVERYONE);
   const [page, setPage] = useState(1);
   const ranking = api.leaderboard.getCourseRanking.useQuery(
     {
-      courseId: course?.id ?? "",
+      courseId,
       mentorUsername: mentor === EVERYONE ? undefined : mentor,
       page,
       limit: PAGE,
     },
-    { enabled: !!course, placeholderData: keepPreviousData },
+    { placeholderData: keepPreviousData },
   );
-  if (filters.isError || ranking.isError)
-    return <LoadError onRetry={() => void filters.refetch()} />;
-  if (filters.data && !course) return <NoCourse />;
+  if (ranking.isError)
+    return <LoadError onRetry={() => void ranking.refetch()} />;
   // Someone who mentors in several courses is listed once for each.
-  const mentors = [
-    ...new Map(
-      (filters.data?.mentors ?? []).map((one) => [one.username, one]),
-    ).values(),
-  ];
+  const mentors = [...new Map(all.map((one) => [one.username, one])).values()];
   return (
     <div>
-      {picker}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground">
           {isMentor
@@ -195,7 +191,7 @@ function Marks({
   );
 }
 
-const NoCourse = () => (
+export const NoCourse = () => (
   <EmptyState thing="books" title="No course yet">
     Rankings show here as soon as there is one.
   </EmptyState>
