@@ -873,7 +873,11 @@ describe("leagues against a real database", () => {
     const input = { courseId: world.courseId, weekKey: MONDAY };
     const found = await as(world.instructor, "INSTRUCTOR").audit(input);
     expect(found).toMatchObject([
-      { student: { name: "Student 1" }, points: 90, reasons: ["SUDDEN_JUMP"] },
+      {
+        student: { id: jump!.id, name: "Student 1" },
+        points: 90,
+        reasons: ["SUDDEN_JUMP"],
+      },
       {
         student: { name: "Student 3" },
         points: 14,

@@ -248,7 +248,7 @@ function WorthALook({ courseId }: { courseId: string }) {
             key={`${when} ${student.username}`}
             lead={
               <PersonAvatar
-                accountId={student.username}
+                accountId={student.id}
                 src={student.image}
                 size={40}
               />

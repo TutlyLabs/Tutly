@@ -20,7 +20,6 @@ import {
   NotebookPen,
   Plug,
   Sparkles,
-  SquareTerminal,
   Trophy,
   UsersRound,
 } from "lucide-react";
@@ -98,14 +97,8 @@ const DOWNLOADS: GatedLink = {
   phoneOnly: true,
 };
 
-const CODING_PROFILES = link(
-  "Coding profiles",
-  "/coding-platforms/leaderboard",
-  SquareTerminal,
-  { all: [{ codingProfile: ["list"] }], none: STAFF },
-);
-/** Only for students who learn to code. The pages stay open for everybody. */
-const ABOUT_CODE: GatedLink[] = [PLAYGROUNDS, CODING_PROFILES];
+/** Only for students who learn to code. The page stays open for everybody. */
+const ABOUT_CODE: GatedLink[] = [PLAYGROUNDS];
 
 const LEARNER_NAV: GatedGroup[] = [
   {
@@ -129,7 +122,6 @@ const LEARNER_NAV: GatedGroup[] = [
         all: [{ leaderboard: ["read"] }],
         none: STAFF,
       }),
-      CODING_PROFILES,
     ],
   },
   {
@@ -305,7 +297,6 @@ export function activeLink(
 
 const OUTSIDE_THE_MENU: Record<string, string> = {
   "/change-password": "Password",
-  "/coding-platforms": "Coding profiles",
   "/vscode": "Editor",
 };
 

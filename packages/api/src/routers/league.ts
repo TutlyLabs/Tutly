@@ -184,7 +184,7 @@ export const leagueRouter = createTRPCRouter({
     .output(
       z.array(
         z.object({
-          student: personSchema,
+          student: personSchema.extend({ id: z.string() }),
           points: z.number().int(),
           classOpenPoints: z.number().int(),
           reasons: z.array(z.enum(["SUDDEN_JUMP", "MOSTLY_CLASS_OPEN"])),

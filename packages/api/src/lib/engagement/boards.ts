@@ -260,6 +260,7 @@ const OPEN_POINTS = 6;
 export async function auditWeek(db: Db, courseId: string, week: WeekKey) {
   const rows = await db.$queryRaw<
     {
+      id: string;
       username: string;
       name: string;
       image: string | null;
@@ -281,7 +282,7 @@ export async function auditWeek(db: Db, courseId: string, week: WeekKey) {
         and day between ${addDays(week, -7 * AUDIT_WEEKS)} and ${addDays(week, 6)}
       group by 1
     )
-    select u.username, u.name, u.image, earned.points,
+    select u.id, u.username, u.name, u.image, earned.points,
       earned."classOpenPoints", earned.usual
     from earned join "User" u on u.id = earned."userId" and u.role = 'STUDENT'
     where (earned.usual > 0 and earned.points >= ${JUMP_POINTS}
@@ -289,21 +290,19 @@ export async function auditWeek(db: Db, courseId: string, week: WeekKey) {
       or (earned."classOpenPoints" >= ${OPEN_POINTS}
         and earned."classOpenPoints" * 2 >= earned.points)
     order by earned.points desc, u.name`;
-  return rows.map(
-    ({ username, name, image, points, classOpenPoints, usual }) => {
-      const isJump =
-        usual > 0 && points >= JUMP_POINTS && points >= JUMP_FACTOR * usual;
-      const isMostlyOpen =
-        classOpenPoints >= OPEN_POINTS && classOpenPoints * 2 >= points;
-      return {
-        student: { username, name, image },
-        points,
-        classOpenPoints,
-        reasons: [
-          ...(isJump ? (["SUDDEN_JUMP"] as const) : []),
-          ...(isMostlyOpen ? (["MOSTLY_CLASS_OPEN"] as const) : []),
-        ],
-      };
-    },
-  );
+  return rows.map(({ points, classOpenPoints, usual, ...student }) => {
+    const isJump =
+      usual > 0 && points >= JUMP_POINTS && points >= JUMP_FACTOR * usual;
+    const isMostlyOpen =
+      classOpenPoints >= OPEN_POINTS && classOpenPoints * 2 >= points;
+    return {
+      student,
+      points,
+      classOpenPoints,
+      reasons: [
+        ...(isJump ? (["SUDDEN_JUMP"] as const) : []),
+        ...(isMostlyOpen ? (["MOSTLY_CLASS_OPEN"] as const) : []),
+      ],
+    };
+  });
 }

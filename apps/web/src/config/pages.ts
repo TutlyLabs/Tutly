@@ -17,7 +17,6 @@ const WORDS: Partial<Record<string, string>> = {
   "/assignments": "homework tasks work marks",
   "/playgrounds": "code editor practice",
   "/leaderboard": "ranking points league",
-  "/coding-platforms/leaderboard": "leetcode codechef codeforces hackerrank",
   "/community": "chat messages questions doubts",
   "/bookmarks": "saved",
   "/drive": "files storage uploads",
@@ -27,7 +26,8 @@ const WORDS: Partial<Record<string, string>> = {
   "/tutor/leaderboard": "ranking points league",
   "/tutor/manage-users": "students mentors users enrol",
   "/notifications": "bell alerts settings",
-  "/profile": "account settings photo portfolio",
+  "/profile":
+    "account settings photo portfolio coding leetcode codechef codeforces hackerrank",
   "/change-password": "security sign in",
 };
 

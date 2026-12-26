@@ -6,8 +6,13 @@ import type { Role } from "@tutly/db/browser";
 import { activeLink, getNavigation, getTabs, pageTitle } from "./navigation";
 import { getDefaultSidebarItems } from "./sidebar";
 
-/** Their addresses lead to "Reports", for students to the course. */
-const MOVED = ["/tutor/glimpse", "/tutor/statistics", "/statistics"];
+/** Their addresses lead to "Reports", the course and the own profile. */
+const MOVED = [
+  "/tutor/glimpse",
+  "/tutor/statistics",
+  "/statistics",
+  "/coding-platforms/leaderboard",
+];
 
 /** Every page today's menu leads to. Notifications open from the bell. */
 const reachable = (role: Role) =>
@@ -39,12 +44,7 @@ describe("getNavigation", () => {
     const links = getNavigation("STUDENT", { code: false });
     expect(
       links.flatMap((group) => group.links).map((link) => link.url),
-    ).toEqual(
-      urls("STUDENT").filter(
-        (url) =>
-          !["/playgrounds", "/coding-platforms/leaderboard"].includes(url),
-      ),
-    );
+    ).toEqual(urls("STUDENT").filter((url) => url !== "/playgrounds"));
   });
 
   it("says League where one is switched on", () => {
@@ -105,7 +105,6 @@ describe("pageTitle", () => {
   it.each([
     ["/courses", { title: "Courses" }],
     ["/courses/detail", { title: "Courses", back: "/courses" }],
-    ["/coding-platforms/leaderboard", { title: "Coding profiles" }],
     ["/change-password", { title: "Password" }],
     ["/profile", { title: "Profile" }],
   ])("names %s", (pathname, expected) => {
