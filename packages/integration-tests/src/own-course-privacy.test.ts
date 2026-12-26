@@ -1,17 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import {
-  compileQuery,
-  queryDslSchema,
-  runCompiledQuery,
-} from "@tutly/api/lib/aiQueryDsl";
 import { db } from "@tutly/db";
 import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
 import type { Classroom } from "./harness/factories";
 import type { Answer, Known, Procedure } from "./harness/procedures";
 import type { Api } from "./harness/session";
+import { askEverything } from "./harness/assistant";
 import { createWorld } from "./harness/engagement";
 import {
   createClass,
@@ -70,7 +66,6 @@ const LISTS = ["courseIds", "intoCourseIds", "classIds"];
 const queries = procedures.filter(({ type }) => type === "query");
 const TITLE = "Zither from the beginning";
 const DEPARTMENT = "Physics";
-const PRIVATE = "Only for myself";
 const NEW_WITH_EVERY_CALL =
   /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\dT[\d:.]+Z/g;
 
@@ -158,11 +153,11 @@ const inputsOf = (procedure: Procedure) => {
 type Walk = Map<string, Answer>;
 
 /** The answers of every query to every person, by "person procedure number". */
-async function walk(): Promise<Walk> {
+async function walk(through = queries): Promise<Walk> {
   const answers: Walk = new Map();
   await Promise.all(
     Object.entries(apis).map(async ([name, api]) => {
-      for (const procedure of queries)
+      for (const procedure of through)
         for (const [index, input] of inputsOf(procedure).entries())
           answers.set(
             `${name} ${procedure.path} ${index}`,
@@ -211,15 +206,24 @@ async function makePersonal() {
   return { courseId: id, classId, videoId };
 }
 
+/** The same words for both; a new row has its own id and time. */
+const told = (answer: Answer) =>
+  JSON.stringify(answer).replace(NEW_WITH_EVERY_CALL, "NEW");
+
+/** A course of the college with the same things in it. */
+async function makeControl() {
+  const course = await createCourse(room.instructor, { title: TITLE });
+  const cls = await createClass(course, { title: TITLE });
+  await enroll(room.student, course, room.mentor);
+  await enroll(room.classmate, course, room.mentor);
+  return { courseId: course.id, classId: cls.id };
+}
+
 describe("a personal course", () => {
   it("changes nothing that anybody else can see", async () => {
     const empty = await walk();
 
-    // The control: a course of the college with the same things in it.
-    const course = await createCourse(room.instructor, { title: TITLE });
-    await createClass(course, { title: TITLE });
-    await enroll(room.student, course, room.mentor);
-    await enroll(room.classmate, course, room.mentor);
+    await makeControl();
     const first = await walk();
     expect(changed(empty, empty, first).length).toBeGreaterThan(30);
 
@@ -239,49 +243,75 @@ describe("a personal course", () => {
   }, 180_000);
 
   it("is in no answer of the assistant of the college", async () => {
-    const organizationId = room.organization.id;
-    const ask = async (query: unknown) =>
-      runCompiledQuery(
-        db,
-        compileQuery(queryDslSchema.parse(query), organizationId),
-      );
-    const username = room.student.username;
-    const hasOne = (mode: "some" | "every" | "none") => ({
-      model: "user",
-      operation: "count",
-      where: {
-        conditions: [{ field: "username", op: "equals", value: username }],
-        relationConditions: [
-          {
-            relation: "course",
-            mode,
-            conditions: [{ field: "title", op: "equals", value: PRIVATE }],
-          },
-        ],
-      },
-    });
-    const questions = [
-      ...["course", "class"].flatMap((model) =>
-        ["findMany", "count"].map((operation) => ({ model, operation })),
-      ),
-      {
-        model: "user",
-        operation: "findMany",
-        include: [{ relation: "course" }],
-        countRelations: ["course"],
-      },
-      hasOne("some"),
-      hasOne("every"),
-      hasOne("none"),
-    ];
-    const before = await Promise.all(questions.map(ask));
-    const { courseId } = await makePersonal();
-    await db.course.update({
-      where: { id: courseId },
-      data: { title: PRIVATE },
-    });
-    expect(await Promise.all(questions.map(ask))).toEqual(before);
-  });
+    const ask = () => askEverything(room.organization.id);
+    const empty = await ask();
+    await makeControl();
+    const first = await ask();
+    // The control: the same course would be seen in each of these ways.
+    expect(changed(empty, empty, first)).toEqual(
+      expect.arrayContaining([
+        "course itself",
+        "class itself",
+        "user course",
+        "course classes",
+        "class course",
+        "enrolledUsers course",
+      ]),
+    );
+    const second = await ask();
+    await makePersonal();
+    expect(changed(first, second, await ask())).toEqual([]);
+  }, 180_000);
+
+  it("is in no answer of a tool for programs, whatever it is asked with", async () => {
+    const tools = procedures.filter(({ path }) => path.startsWith("agent."));
+    const lists = tools.filter(
+      (tool) =>
+        tool.type === "query" && !asksFor(tool, [...IDS, "assignmentId"]),
+    );
+    const empty = await walk(lists);
+    const control = await makeControl();
+    const first = await walk(lists);
+    const noticed = changed(empty, empty, first).map(
+      (one) => one.split(" ")[1],
+    );
+    expect(new Set(noticed)).toEqual(new Set(lists.map(({ path }) => path)));
+    const second = await walk(lists);
+    const personal = await makePersonal();
+    expect(changed(first, second, await walk(lists))).toEqual([]);
+
+    // Each write only says what it would do.
+    const none = { courseId: randomUUID(), classId: randomUUID() };
+    const known = { dryRun: true, title: TITLE };
+    const unnoticed: string[] = [];
+    const tellsApart: string[] = [];
+    for (const tool of tools.filter((one) =>
+      asksFor(one, ["courseId", "classId"]),
+    )) {
+      let isNoticed = false;
+      for (const [name, api] of Object.entries(apis)) {
+        const [own, nothing, real] = await Promise.all(
+          [personal, none, control].map(async ({ courseId, classId }) =>
+            told(
+              await call(
+                api,
+                tool,
+                inputFor(tool, { ...known, courseId, classId }),
+              ),
+            ),
+          ),
+        );
+        if (own !== nothing)
+          tellsApart.push(`${name} ${tool.path} ${own} / ${nothing}`);
+        isNoticed ||= real !== nothing;
+      }
+      if (!isNoticed) unnoticed.push(tool.path);
+    }
+    expect(unnoticed, "the walk has to see a course of the college").toEqual(
+      [],
+    );
+    expect(tellsApart).toEqual([]);
+  }, 180_000);
 
   it("does not exist for anybody who knows its ids", async () => {
     const { courseId, classId, videoId } = await makePersonal();
@@ -299,10 +329,6 @@ describe("a personal course", () => {
       intoCourseIds: [ids.courseId],
       classIds: [ids.classId],
     });
-    /** The same words for both; a new row has its own id and time. */
-    const told = (answer: Answer) =>
-      JSON.stringify(answer).replace(NEW_WITH_EVERY_CALL, "NEW");
-
     const asked = procedures.filter((one) => asksFor(one, [...IDS, ...LISTS]));
     const tellsApart = await Promise.all(
       Object.entries(apis).map(async ([name, api]) => {

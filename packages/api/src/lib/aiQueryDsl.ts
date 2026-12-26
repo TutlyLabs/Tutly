@@ -315,6 +315,11 @@ export const ALLOWED_MODELS = Object.keys(MODELS) as [
 
 const modelDef = (model: AllowedModel): ModelDef => MODELS[model];
 
+/** Everything that can be asked for, so that a test can walk through it. */
+export const VOCABULARY: Readonly<
+  Record<AllowedModel, Pick<ModelDef, "fields" | "relations">>
+> = MODELS;
+
 // ─── DSL schema ───────────────────────────────────────────────────────────────
 
 export const MAX_TAKE = 100;
