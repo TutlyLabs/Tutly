@@ -1,4 +1,3 @@
-import type { AllowedModel } from "@tutly/api/lib/aiQueryDsl";
 import {
   ALLOWED_MODELS,
   compileQuery,
@@ -25,7 +24,7 @@ function questions(): [string, Record<string, unknown>][] {
       { model, operation: "aggregate", aggregate: { count: true } },
     ];
     const related = Object.entries(relations).flatMap(([relation, to]) => {
-      const { fields: found } = VOCABULARY[to.model as AllowedModel];
+      const { fields: found } = VOCABULARY[to.model];
       const conditions = [
         [],
         "title" in found

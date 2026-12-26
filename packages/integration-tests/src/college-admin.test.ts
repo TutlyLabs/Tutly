@@ -28,7 +28,7 @@ beforeAll(async () => {
     createUser(await createOrganization(), { role: "ADMIN" }),
   ]);
   [instructor, admin, otherAdmin] = await Promise.all(
-    [room.instructor, runs, elsewhere].map(as),
+    [room.instructor, runs, elsewhere].map((user) => as(user)),
   );
 });
 
