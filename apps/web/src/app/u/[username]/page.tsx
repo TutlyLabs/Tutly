@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { cache } from "react";
-import { api } from "@/trpc/server";
-import { ProfileViewClient } from "@/components/profile/ProfileViewClient";
+import { Portfolio } from "@/components/portfolio/Portfolio";
+import { PrivateProfile } from "@/components/portfolio/PrivateProfile";
+import { PublicFrame } from "@/components/portfolio/PublicFrame";
+import { PublicProfile } from "@/components/portfolio/PublicProfile";
 
-const getPage = cache(async (username: string) => {
-  const page = await api.users.getPublicProfile({ username }).catch(() => null);
-  return page && !("isPrivate" in page) ? page : null;
-});
+import { getPage } from "./get-page";
 
 export async function generateMetadata({
   params,
@@ -62,5 +60,11 @@ export default async function PublicProfilePage({
   const { username } = await params;
   const page = await getPage(username);
   if (page?.handle && page.handle !== username) redirect(`/u/${page.handle}`);
-  return <ProfileViewClient username={username} />;
+  return (
+    <PublicProfile address={username}>
+      <PublicFrame>
+        {page ? <Portfolio page={page} /> : <PrivateProfile />}
+      </PublicFrame>
+    </PublicProfile>
+  );
 }

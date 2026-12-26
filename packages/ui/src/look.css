@@ -660,3 +660,8 @@
   --color-prettylights-syntax-string: #a5d6ff;
   --color-prettylights-syntax-variable: #ffa657;
 }
+
+/* People who learn to write code have to see every sign they type. */
+[data-look="new"] :is(pre, code, kbd, samp, .font-mono) {
+  font-variant-ligatures: none;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { driveEmbed, recogniseLink } from "./video-link";
+import { driveEmbed, isSameVideo, recogniseLink } from "./video-link";
 
 const ID = "dQw4w9WgXcQ";
 const FILE = "1AbCdEfGhIjKlMnOpQr";
@@ -91,6 +91,21 @@ describe("a pasted link", () => {
   ])("is nothing: %j", (text) => {
     expect(recogniseLink(text)).toBeNull();
   });
+});
+
+it.each([
+  [`https://youtu.be/${ID}?t=5`, `https://www.youtube.com/watch?v=${ID}`, true],
+  [
+    `https://drive.google.com/file/d/${FILE}/view?usp=sharing`,
+    `https://drive.google.com/open?id=${FILE}`,
+    true,
+  ],
+  [`https://youtu.be/${ID}`, `https://youtu.be/${ID.slice(1)}x`, false],
+  [`https://youtu.be/${ID}`, null, false],
+  [null, "", true],
+  ["https://zoom.us/rec/share/a", "https://zoom.us/rec/share/b", false],
+])("knows whether two links are one video: %s, %s", (a, b, expected) => {
+  expect(isSameVideo(a, b)).toBe(expected);
 });
 
 it("starts Drive's player at a second and keeps the key of an old file", () => {
