@@ -9,12 +9,14 @@ import {
   writeWork,
 } from "@tutly/storage";
 
+import type { PlatformScore } from "../lib/coding-platforms";
 import type { Project } from "../lib/profile/project";
 import type { HandIn, WorkItem } from "../lib/profile/work";
 import type { SandpackTemplate } from "../lib/template-policy";
 import type { TRPCContext } from "../trpc";
+import { getPlatformScores } from "../lib/coding-platforms";
 import { withLock } from "../lib/idempotency";
-import { openProfile } from "../lib/profile/page";
+import { openProfile, textOrNull } from "../lib/profile/page";
 import {
   projectOf,
   projectProblem,
@@ -353,6 +355,29 @@ export const portfolioRouter = createTRPCRouter({
           : deleteWork(ctx.session.user.id, item.id),
         item.picture && deletePicture(item.picture),
       ]);
+    }),
+
+  /** What a person has done on coding sites. Asked for on its own: the sites are slow. */
+  coding: publicProcedure
+    .input(z.object({ address: z.string().max(200) }))
+    .query(async ({ ctx, input }) => {
+      const open = await openProfile(ctx, input.address);
+      if (!open?.shows.has("links")) return [];
+      const handles = Object.entries(
+        (open.person.profile?.professionalProfiles ?? {}) as object,
+      ).filter((pair): pair is [string, string] =>
+        Boolean(textOrNull(pair[1])),
+      );
+      const scores = await getPlatformScores(Object.fromEntries(handles));
+      return handles.map(([platform, handle]) => {
+        const score = scores[platform] as PlatformScore | null | undefined;
+        return {
+          platform,
+          handle,
+          solved: score?.problemCount || null,
+          rating: score?.currentRating || null,
+        };
+      });
     }),
 
   /** The code of one project, for whoever may see it on the profile. */
