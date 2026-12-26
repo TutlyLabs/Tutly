@@ -9,7 +9,6 @@ import { OfflineNote, OnlyYou } from "@/components/plan/Notes";
 import { entriesOf, laterOf } from "@/lib/planner/entries";
 import { useCourseWork, usePlan } from "@/lib/planner/PlannerProvider";
 import { useNow } from "@/lib/planner/use-now";
-import { sharedHref } from "@/lib/planner/hrefs";
 import { takeInvite } from "@/lib/planner/invite";
 import { trackedOf } from "@/lib/planner/trackers";
 import { LoadError } from "@tutly/ui/empty-state";
@@ -50,8 +49,8 @@ function useView() {
 function useInvite() {
   const router = useRouter();
   useEffect(() => {
-    const key = takeInvite();
-    if (key) router.replace(sharedHref(key));
+    const href = takeInvite();
+    if (href) router.replace(href);
   }, [router]);
 }
 

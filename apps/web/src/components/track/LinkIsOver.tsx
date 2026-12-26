@@ -1,11 +1,7 @@
-import { EmptyState } from "@tutly/ui/empty-state";
+import { EmptyPage } from "@tutly/ui/empty-page";
 
 export const LinkIsOver = () => (
-  <EmptyState
-    className="mx-auto max-w-3xl"
-    thing="memo"
-    title="This link no longer works"
-  >
+  <EmptyPage thing="memo" title="This link no longer works">
     Ask the person who sent it for a new one.
-  </EmptyState>
+  </EmptyPage>
 );

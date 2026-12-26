@@ -8,6 +8,7 @@ import {
   PageHeaderSkeleton,
 } from "@/components/loader/Skeletons";
 import { PullToRefresh } from "@/components/native/PullToRefresh";
+import { useHasPlan } from "@/lib/planner/PlannerProvider";
 import { api } from "@/trpc/react";
 import { useLook } from "@/lib/use-look";
 
@@ -20,6 +21,10 @@ const StudentCourse = dynamic(
   { loading: () => <CourseSkeleton /> },
 );
 
+const MyCourses = dynamic(() => import("./_components/student/MyCourses"), {
+  loading: () => <CourseSkeleton />,
+});
+
 const StaffCourses = dynamic(() => import("./_components/staff/StaffCourses"), {
   loading: () => <CourseSkeleton />,
 });
@@ -27,9 +32,11 @@ const StaffCourses = dynamic(() => import("./_components/staff/StaffCourses"), {
 export default function CoursesPage() {
   const { user } = useAuthSession();
   const look = useLook();
+  const hasPlan = useHasPlan();
   if (look === "new" && user && user.role !== "STUDENT") {
     return <StaffCourses />;
   }
+  if (look === "new" && hasPlan) return <MyCourses />;
   return <EnrolledCourses />;
 }
 

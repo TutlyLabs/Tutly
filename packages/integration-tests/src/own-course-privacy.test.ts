@@ -86,7 +86,7 @@ beforeAll(async () => {
     await Promise.all(
       Object.entries(people).map(async ([name, user]) => [
         name,
-        await as(user),
+        await as(user, { isUnlimited: true }),
       ]),
     ),
   ) as Record<string, Api>;
