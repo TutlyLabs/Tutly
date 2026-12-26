@@ -7,6 +7,7 @@ import { Flag, Plus } from "lucide-react";
 import { useAuthSession } from "@/components/auth/ProtectedShell";
 import type { Reported } from "@/components/rooms/Report";
 import { ReportFromRoom } from "@/components/rooms/Report";
+import { PhoneTitle } from "@/components/shell/PhoneTitle";
 import { useNow } from "@/lib/planner/use-now";
 import { roomHref } from "@/lib/rooms/hrefs";
 import { firstName, hereWords, meetWords } from "@/lib/rooms/words";
@@ -53,6 +54,7 @@ export default function RoomsPage() {
   const own = rooms.filter((room) => !isAsked(room));
   return (
     <div className="mx-auto max-w-[73.5rem]">
+      <PhoneTitle>Rooms</PhoneTitle>
       {rooms.length === 0 ? (
         <NoRoom
           meId={user?.id}
@@ -61,15 +63,6 @@ export default function RoomsPage() {
         />
       ) : (
         <>
-          {asked.length > 0 && (
-            <Section title="Invitations" className="mt-0 mb-8">
-              <Rows>
-                {asked.map((room) => (
-                  <Invitation key={room.id} room={room} now={now} />
-                ))}
-              </Rows>
-            </Section>
-          )}
           <Section
             title="Your rooms"
             className="mt-0"
@@ -90,6 +83,15 @@ export default function RoomsPage() {
               ))}
             </Rows>
           </Section>
+          {asked.length > 0 && (
+            <Section title="Invitations">
+              <Rows>
+                {asked.map((room) => (
+                  <Invitation key={room.id} room={room} now={now} />
+                ))}
+              </Rows>
+            </Section>
+          )}
         </>
       )}
       {past.length > 0 && (

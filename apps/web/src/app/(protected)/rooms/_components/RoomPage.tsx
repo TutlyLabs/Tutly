@@ -47,6 +47,7 @@ import { firstName, togetherWords } from "@/lib/rooms/words";
 import { timeOfDay } from "@/lib/when";
 import { api } from "@/trpc/react";
 import { Button } from "@tutly/ui/button";
+import type { RoomPhase } from "@tutly/utils/rooms";
 import {
   Dialog,
   DialogContent,
@@ -192,8 +193,9 @@ function Gone({ roomId }: { roomId: string }) {
 function seatsOf(
   room: OpenRoom,
   meId: string,
-  isRunning: boolean,
+  phase: RoomPhase,
 ): SeatAtTable[] {
+  const isRunning = phase === "RUNS";
   const isAhead = room.startsAt !== null && !isRunning;
   const shown = room.people.filter(
     ({ id, seat, coming }) =>
@@ -203,7 +205,8 @@ function seatsOf(
     const { id, name, image, seat, doing, coming } = person;
     const isYou = id === meId;
     const isIn = isYou || seat !== "AWAY";
-    const waits = isRunning ? "Working" : "Here";
+    const waits =
+      phase === "RUNS" ? "Working" : phase === "WAITING" ? "Waiting" : "Here";
     return {
       id,
       name,
@@ -214,8 +217,8 @@ function seatsOf(
     };
   });
   seats.sort((a, b) => Number(b.isYou) - Number(a.isYou));
-  // Up to four seats, and nobody sits alone.
-  const isFree = isRunning ? seats.length < 2 : seats.length < 4;
+  // Before the first round up to four seats. Later nobody sits alone.
+  const isFree = seats.length < (phase === "WAITING" ? 4 : 2);
   if (isFree && room.people.length < MOST_PEOPLE)
     seats.splice(Math.ceil((seats.length + 1) / 2), 0, {
       id: null,
@@ -296,7 +299,7 @@ function Room({ room }: { room: OpenRoom }) {
   };
 
   const FOOT =
-    "max-md:bg-soft max-md:h-11.5 max-md:flex-auto max-md:px-2 max-md:text-sm";
+    "max-md:bg-soft max-md:h-11.5 max-md:flex-auto max-md:gap-1.5 max-md:px-1.5! max-md:text-sm";
   const restsUntil =
     room.timer && phase === "REST"
       ? new Date(room.timer.endsAt.getTime() + room.timer.restSec * 1000)
@@ -307,9 +310,9 @@ function Room({ room }: { room: OpenRoom }) {
         <p
           role="status"
           data-offline-note
-          className="text-muted-foreground text-small mb-3 flex items-center gap-1.75"
+          className="text-muted-foreground text-small mb-3 flex items-start gap-1.75"
         >
-          <CloudOff className="size-4" aria-hidden />
+          <CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden />
           No connection. Your timer goes on, and you hear from the others when
           you are back.
         </p>
@@ -320,13 +323,13 @@ function Room({ room }: { room: OpenRoom }) {
           className="md:bg-panel rounded-panel flex flex-col md:min-h-160 md:p-4"
         >
           <Table
-            seats={seatsOf(room, meId, isRunning)}
+            seats={seatsOf(room, meId, phase)}
             onFree={() => setInviting(true)}
             menuOf={menuOf}
           >
             <RoundClock room={room} minutes={minutes} />
           </Table>
-          <footer className="flex justify-center gap-2 max-md:mt-2">
+          <footer className="flex justify-center gap-2 max-md:mt-2 max-md:gap-1.5">
             <Button
               variant="secondary"
               className={FOOT}

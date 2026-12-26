@@ -17,6 +17,9 @@ import { Parts } from "@tutly/ui/parts";
 import { dayKeyOf } from "@tutly/utils/engagement";
 import { readLine } from "@tutly/utils/planner";
 
+/** More of them only when asked for. */
+const SHOWN = 4;
+
 export const HEADING = "text-base font-semibold tracking-[-0.015em]";
 
 /** Asked first, because the friends see the name of it. */
@@ -32,7 +35,10 @@ function Ask({
   const { entries } = useEntries(dayKeyOf(now));
   const { add } = usePlanActions();
   const [text, setText] = useState("");
-  const choices = choicesOf(todayOf(entries, now).open, entries);
+  const [isAll, setAll] = useState(false);
+  const all = choicesOf(todayOf(entries, now).open, entries);
+  // One more takes no more place than the words for it.
+  const choices = isAll || all.length <= SHOWN + 1 ? all : all.slice(0, SHOWN);
   return (
     <>
       <h2 className={HEADING}>What are you working on?</h2>
@@ -60,6 +66,15 @@ function Ask({
           );
         })}
       </ul>
+      {choices.length < all.length && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="text-muted-foreground hover:text-foreground text-small cursor-pointer self-start py-1.5 font-medium"
+        >
+          {all.length - choices.length} more
+        </button>
+      )}
       <form
         className="bg-track mt-2 flex h-11 items-center gap-2 rounded-(--field-radius) pr-1.5 pl-3"
         onSubmit={(event) => {

@@ -20,7 +20,7 @@ export function SeatForYou({ linkKey }: { linkKey: string }) {
   if (isPending || isIn) return null;
   return (
     <div className="mx-auto grid max-w-115 justify-items-center pt-3.5 text-center">
-      <Table isSmall seats={[{ id: "you", name: "Your seat", state: "PALE" }]}>
+      <Table isSmall seats={[{ id: "you", label: "Your seat", state: "PALE" }]}>
         <span className="sr-only">A table with a seat for you</span>
       </Table>
       <h1 className="mt-2.5 text-[1.625rem] leading-[1.2] font-[650] tracking-[-0.035em]">

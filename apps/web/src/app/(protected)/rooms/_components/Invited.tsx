@@ -65,7 +65,7 @@ export default function Invited() {
   const seats: SeatAtTable[] = [
     {
       id: user?.id ?? "me",
-      name: "Your seat",
+      label: "Your seat",
       image: user?.image,
       state: isComing ? "IN" : "PALE",
     },

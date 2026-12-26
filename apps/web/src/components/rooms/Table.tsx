@@ -12,6 +12,8 @@ export interface SeatAtTable {
   name?: string;
   image?: string | null;
   isYou?: boolean;
+  /** Instead of the first name. */
+  label?: string;
   what?: string | null;
   /** `PALE` until they come. */
   state: "IN" | "BREAK" | "PALE";
@@ -92,7 +94,7 @@ export function Table({
 }
 
 function Place({
-  seat: { id, name = "", image, isYou, what, state },
+  seat: { id, name = "", image, isYou, label: own, what, state },
   isUp,
   isMany,
   isWide,
@@ -111,7 +113,8 @@ function Place({
   menuOf?: (id: string, face: React.ReactNode) => React.ReactNode;
   style: React.CSSProperties;
 }) {
-  const label = id === null ? "Invite" : isYou ? "You" : firstName(name);
+  const label =
+    own ?? (id === null ? "Invite" : isYou ? "You" : firstName(name));
   const face = id !== null && (
     <PersonAvatar
       accountId={id}
