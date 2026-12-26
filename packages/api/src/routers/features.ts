@@ -1,11 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
+import { COURSE_SWITCHES, ENGAGEMENT_FEATURES } from "@tutly/utils/engagement";
 
 import { requireCourseManageAccess } from "../lib/authorization";
 import { featuresOfMyCourses } from "../lib/engagement/features";
 import { recordAct } from "../lib/engagement/record-act";
+import { releasedSwitches, switchFeature } from "../lib/engagement/switches";
 import { courseIdSchema } from "../schemas/common";
 import {
   createTRPCRouter,
@@ -20,9 +21,39 @@ export const featuresRouter = createTRPCRouter({
     featuresOfMyCourses(ctx),
   ),
 
+  /** Whether anything has been released that the caller could switch. */
+  canSwitch: permissionProcedure("featureFlag", "update").query(
+    async ({ ctx }) => (await releasedSwitches(ctx.db)).length > 0,
+  ),
+
+  /** The switches of one course, for its staff. Only what has been released. */
+  ofCourse: permissionProcedure("featureFlag", "update")
+    .input(z.object({ courseId: courseIdSchema }))
+    .output(
+      z.array(
+        z.object({
+          feature: z.enum(COURSE_SWITCHES),
+          isOn: z.boolean(),
+          /** On for the whole college, so it cannot be switched here. */
+          isForCollege: z.boolean(),
+        }),
+      ),
+    )
+    .query(async ({ ctx, input: { courseId } }) => {
+      await requireCourseManageAccess(ctx, courseId);
+      const { organizationId } = ctx.session.user;
+      const released = await releasedSwitches(ctx.db);
+      return released.map(({ feature, flag }) => {
+        const isForCollege =
+          !!organizationId && flag.organizationIds.includes(organizationId);
+        const isOn = isForCollege || flag.courseIds.includes(courseId);
+        return { feature, isOn, isForCollege };
+      });
+    }),
+
   /**
    * Switches a released feature for one course, or without `courseId` for the
-   * caller's organisation.
+   * caller's organisation. What it cannot do without goes along.
    */
   set: permissionProcedure("featureFlag", "update")
     .input(
@@ -38,29 +69,20 @@ export const featuresRouter = createTRPCRouter({
       else if (role === "INSTRUCTOR" || !organizationId)
         throw new TRPCError({ code: "FORBIDDEN" });
 
-      // One statement each, so two people switching at once both count.
-      const id = courseId ?? organizationId;
-      const updated = courseId
-        ? await ctx.db.$executeRaw`
-            update "FeatureFlag" set "updatedAt" = now(), "courseIds" =
-              case when ${on} then array_append(array_remove("courseIds", ${id}), ${id})
-                else array_remove("courseIds", ${id}) end
-            where key = ${feature}`
-        : await ctx.db.$executeRaw`
-            update "FeatureFlag" set "updatedAt" = now(), "organizationIds" =
-              case when ${on} then array_append(array_remove("organizationIds", ${id}), ${id})
-                else array_remove("organizationIds", ${id}) end
-            where key = ${feature}`;
-      if (updated === 0) {
+      const place = courseId
+        ? { courseId }
+        : { organizationId: organizationId! };
+      const started = await switchFeature(ctx.db, feature, on, place);
+      if (started === null) {
         throw new TRPCError({
           code: "NOT_FOUND",
           message: "This feature has not been released",
         });
       }
-      if (on) {
+      for (const one of started) {
         recordAct(ctx.db, {
           type: "feature.switchedOn",
-          feature,
+          feature: one,
           courseId: courseId ?? null,
           organizationId: courseId ? null : organizationId,
         });

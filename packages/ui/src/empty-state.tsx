@@ -8,6 +8,7 @@ export { LoadError } from "./load-error";
 export type EmptyThing =
   | "books"
   | "calendar"
+  | "cup"
   | "hourglass"
   | "memo"
   | "party"

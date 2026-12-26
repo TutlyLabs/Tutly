@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Ellipsis } from "lucide-react";
 
 import { PhoneTitle } from "@/components/shell/PhoneTitle";
@@ -18,76 +19,56 @@ import { PersonAvatar } from "@tutly/ui/person-avatar";
 import { Row, Rows } from "@tutly/ui/row";
 import { Section } from "@tutly/ui/section";
 import { Skeleton } from "@tutly/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@tutly/ui/tabs";
 import { toast } from "@tutly/ui/toast";
 import { addDays, weekKeyOf } from "@tutly/utils/engagement";
 
-import { CourseMarks, useCourse } from "./MarksRanking";
+import { CourseSwitches } from "./CourseSwitches";
 import { RankTable } from "./RankTable";
 import { TakePoints } from "./TakePoints";
+import { NoCourse, useCourse } from "./use-course";
 import { pointsText } from "./words";
 
 type BoardRow = RouterOutputs["league"]["courseTop"][number];
 type Unusual = RouterOutputs["league"]["audit"][number];
 
-/** Points where they are switched on, and always the marks. */
-export function StaffLeague({
-  user,
-}: {
-  user: { username: string; role: string };
-}) {
-  const { isPending, has } = useFeatures();
-  const isMentor = user.role === "MENTOR";
-  const marks = <CourseMarks username={user.username} isMentor={isMentor} />;
-  if (isPending) return <Skeleton className="rounded-panel h-80" />;
-  return (
-    <div className="max-w-[52rem]">
-      <PhoneTitle>
-        {has("engagement.league") ? "League" : "Leaderboard"}
-      </PhoneTitle>
-      {has("engagement.points") ? (
-        <Tabs defaultValue="points">
-          <TabsList className="mb-5">
-            <TabsTrigger value="points">Points</TabsTrigger>
-            <TabsTrigger value="marks">Marks</TabsTrigger>
-          </TabsList>
-          <TabsContent value="points">
-            <Points isMentor={isMentor} />
-          </TabsContent>
-          <TabsContent value="marks">{marks}</TabsContent>
-        </Tabs>
-      ) : (
-        marks
-      )}
-    </div>
-  );
-}
-
-function Points({ isMentor }: { isMentor: boolean }) {
-  const { hasIn } = useFeatures();
+/** The points where the League is on, and always the switches. */
+export function StaffLeague({ user }: { user: { role: string } }) {
+  const { isPending, hasIn } = useFeatures();
   const filters = api.leaderboard.getFilters.useQuery();
   const { course, picker } = useCourse(filters.data);
   if (filters.isError)
     return <LoadError onRetry={() => void filters.refetch()} />;
-  if (!filters.data) return <Skeleton className="rounded-panel h-80" />;
-  if (!course) return null;
-  const isOn = hasIn(course.id, "engagement.league");
+  if (isPending || !filters.data)
+    return <Skeleton className="rounded-panel h-80 max-w-[52rem]" />;
+  if (!course) return <NoCourse />;
+  const { id: courseId } = course;
+  const isMentor = user.role === "MENTOR";
   return (
-    <>
+    <div className="max-w-[52rem]">
+      <PhoneTitle>League</PhoneTitle>
       {picker}
-      {!isOn ? (
-        <EmptyState thing="hourglass" title="The League is off in this course">
-          Students earn points for their level, and nobody is compared.
+      {!hasIn(courseId, "engagement.league") ? (
+        <EmptyState
+          thing="cup"
+          title="The League is off in this course"
+          action={
+            <Button variant="secondary" asChild>
+              <Link href="/tutor/report">Open Reports</Link>
+            </Button>
+          }
+        >
+          Students see no ranking. You compare marks in Reports.
         </EmptyState>
       ) : isMentor ? (
-        <OwnGroup courseId={course.id} />
+        <OwnGroup courseId={courseId} />
       ) : (
-        <WholeCourse courseId={course.id} />
+        <>
+          <WholeCourse courseId={courseId} />
+          <WorthALook courseId={courseId} />
+        </>
       )}
-      {!isMentor && hasIn(course.id, "engagement.league") && (
-        <WorthALook courseId={course.id} />
-      )}
-    </>
+      {!isMentor && <CourseSwitches courseId={courseId} />}
+    </div>
   );
 }
 
@@ -164,7 +145,7 @@ function Board({
         detail={(row) => {
           const isNickname = row.student?.name !== row.name;
           const open = row.classOpenPoints
-            ? `${pointsText(row.classOpenPoints)} from open classes`
+            ? `${pointsText(row.classOpenPoints)} from opening classes`
             : null;
           const text = [isNickname && row.student?.name, open]
             .filter(Boolean)
@@ -227,7 +208,7 @@ function Board({
 
 const REASONS: Record<Unusual["reasons"][number], string> = {
   SUDDEN_JUMP: "Far more than in the weeks before",
-  MOSTLY_CLASS_OPEN: "Mostly from open classes",
+  MOSTLY_CLASS_OPEN: "Mostly from opening classes",
 };
 
 /** Weeks that stand out. Nothing happens by itself. */
