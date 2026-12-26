@@ -7,7 +7,8 @@ import type { StoredPaper } from "../../schemas/papers";
 import type { Sitting, SittingMarks, Work } from "./sitting";
 import { readPaper } from "../../schemas/papers";
 import { loadWithAnswers } from "./questions";
-import { sqlJson, sqlTime, withEntries } from "./sitting";
+import { entryOf, sqlJson, sqlTime, withEntries } from "./sitting";
+import { publishTotals } from "./totals";
 
 export function countMarks(
   { drawn, byHand = {} }: Pick<Sitting, "drawn" | "byHand">,
@@ -43,21 +44,26 @@ export async function markSittings(db: Db, ids: string[]): Promise<void> {
         id: true,
         data: true,
         sitting: true,
+        attachmentId: true,
         assignment: { select: { paper: true } },
       },
     });
-    const sittings = rows.flatMap(({ id, data, sitting, assignment }) =>
-      sitting
-        ? [
-            {
-              id,
-              answers: (data as Partial<Work> | null)?.answers ?? {},
-              sitting: sitting as unknown as Sitting,
-              severalRight: readPaper(assignment.paper).severalRight,
-            },
-          ]
-        : [],
-    );
+    const papers = new Map<string, StoredPaper>();
+    const sittings = rows.flatMap((row) => {
+      const { id, data, sitting, attachmentId: testId, assignment } = row;
+      if (!sitting) return [];
+      const paper = papers.get(testId) ?? readPaper(assignment.paper);
+      papers.set(testId, paper);
+      return [
+        {
+          id,
+          testId,
+          answers: (data as Partial<Work> | null)?.answers ?? {},
+          sitting: sitting as unknown as Sitting,
+          severalRight: paper.severalRight,
+        },
+      ];
+    });
     const asked = sittings.flatMap(({ sitting }) =>
       sitting.drawn.flatMap((item) => item.question ?? []),
     );
@@ -74,6 +80,15 @@ export async function markSittings(db: Db, ids: string[]): Promise<void> {
       set sitting = s.sitting || jsonb_build_object('marks', m.marks)
       from jsonb_to_recordset(${sqlJson(marked)}) as m(id text, marks jsonb)
       where s.id = m.id`;
+    for (const [testId, { marksShownAt }] of papers) {
+      const own = sittings.filter((sitting) => sitting.testId === testId);
+      if (marksShownAt)
+        await publishTotals(
+          db,
+          testId,
+          own.map(({ id }) => id),
+        );
+    }
   }
 }
 
@@ -96,7 +111,7 @@ export async function closeOverdue(
   const closed = await db.$queryRaw<{ id: string }[]>`
     update submission s
     set status = 'SUBMITTED', "submissionDate" = s."editTime",
-      sitting = ${withEntries([{ at: now.toISOString(), kind: "timeOver" }])}
+      sitting = ${withEntries([entryOf(now, "timeOver")])}
     from "Attachment" a
     where a.id = s."attachmentId" and a."attachmentType" = 'TEST' and ${scope}
       and s.status = 'IN_PROGRESS' and s.sitting is not null

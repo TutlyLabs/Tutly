@@ -84,6 +84,7 @@ create one file with `defineJob(...)`, add it to `registry.ts`, and start it wit
 | `engagement.count-past`       | Counts what students earned before points were switched on                               |
 | `engagement.daily`            | Closes league weeks, repairs lost acts, deletes old drafts                               |
 | `papers.close`                | Hands in for students whose time in a test is over, every minute                         |
+| `papers.tell-marks`           | Tells everybody who wrote a test that the marks are out                                  |
 | `assignments.read-test-names` | Reads the names of visible tests from templates saved before they were kept, every night |
 
 - **Where jobs run.** Every web server process also runs a worker, so there is
