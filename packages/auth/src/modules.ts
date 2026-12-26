@@ -1,0 +1,33 @@
+/**
+ * College feature switches. Each module is something a college can turn on or
+ * off. The switch is stored in `Organization.modules`, a JSON map of module
+ * name to a boolean. A module missing from the map takes its default below, so
+ * an empty map means every module is at its default.
+ */
+export const MODULE_DEFAULTS = {
+  /** AI assistant. Off until a college opts in, since questions carry names, emails and marks to a third party. */
+  assistant: false,
+  /** Course-outcomes tab in Reports. */
+  course_outcomes: false,
+} as const;
+
+export type ModuleName = keyof typeof MODULE_DEFAULTS;
+
+/**
+ * Whether a college has the given module on. Reads the switch from the
+ * organization that already rides on the session, falling back to the module's
+ * default. Pure, so both the server (to gate a procedure) and the client (to
+ * show or hide a menu entry) read the one answer. Never trust the client copy
+ * for access: the procedure must call this too.
+ */
+export function moduleEnabled(
+  organization: { modules?: unknown } | null | undefined,
+  module: ModuleName,
+): boolean {
+  const map =
+    organization && typeof organization.modules === "object"
+      ? (organization.modules as Record<string, unknown>)
+      : null;
+  const value = map?.[module];
+  return typeof value === "boolean" ? value : MODULE_DEFAULTS[module];
+}
