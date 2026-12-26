@@ -40,7 +40,7 @@ export function NavRow({
         (compact ? (
           <span className="bg-foreground absolute top-2 right-2 size-1.5 rounded-full" />
         ) : (
-          <span className="text-muted-foreground ml-auto text-[0.8125rem] font-normal tabular-nums">
+          <span className="text-muted-foreground ml-auto text-[0.8125rem] font-normal">
             <span className="sr-only">, </span>
             {count > 99 ? "99+" : count}
             <span className="sr-only"> open</span>
