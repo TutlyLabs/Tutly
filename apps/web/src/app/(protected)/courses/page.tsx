@@ -20,7 +20,20 @@ const StudentCourse = dynamic(
   { loading: () => <CourseSkeleton /> },
 );
 
+const StaffCourses = dynamic(() => import("./_components/staff/StaffCourses"), {
+  loading: () => <CourseSkeleton />,
+});
+
 export default function CoursesPage() {
+  const { user } = useAuthSession();
+  const look = useLook();
+  if (look === "new" && user && user.role !== "STUDENT") {
+    return <StaffCourses />;
+  }
+  return <EnrolledCourses />;
+}
+
+function EnrolledCourses() {
   const { user } = useAuthSession();
   const q = api.courses.getEnrolledCourses.useQuery();
 
