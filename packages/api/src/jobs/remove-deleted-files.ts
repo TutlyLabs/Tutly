@@ -37,7 +37,7 @@ const columnsWithText = (db: Db) =>
       and c.data_type in ('text', 'character varying', 'json', 'jsonb', 'ARRAY')
     group by c.table_name`;
 
-const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
+const quoted = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
 /** Which of the ids still stand anywhere: in a note, a message, a page. */
 async function findUsed(db: Db, ids: string[]) {
@@ -79,7 +79,7 @@ export async function removeDeletedFiles(
       take: AT_ONCE,
     });
     if (files.length === 0) break;
-    after = files.at(-1)!.id;
+    after = files[files.length - 1]!.id;
     const used = await findUsed(
       db,
       files.flatMap(({ id, internalName }) => [

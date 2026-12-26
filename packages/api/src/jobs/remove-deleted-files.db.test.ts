@@ -20,7 +20,7 @@ describe.skipIf(!url && !process.env.CI)("files that were deleted", () => {
   let db: Db;
   let owner: string;
   let staff: string;
-  const remove = vi.fn((_key: string) => Promise.resolve());
+  const remove = vi.fn<(key: string) => Promise<void>>(() => Promise.resolve());
 
   const addFile = (name: string, change: object = {}) =>
     db.file.create({
