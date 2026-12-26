@@ -1,47 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { keepSessionOffline } from "./offline-session";
+import type { SessionState } from "./offline-session";
+import { recallSession, rememberSession } from "./offline-session";
 
 const NOW = Date.parse("2026-12-26T12:00:00Z");
 const DAY = 24 * 60 * 60_000;
 
-type Store = Parameters<typeof keepSessionOffline>[0];
-type State = ReturnType<Store["get"]>;
-
-function createStore() {
-  let state: State = { data: null, error: null, isPending: true };
-  const listeners = new Set<(state: State) => void>();
-  return {
-    get: () => state,
-    set(next: State) {
-      state = next;
-      listeners.forEach((listener) => listener(next));
-    },
-    listen(listener: (state: State) => void) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  };
-}
-
-const session = (more = {}): NonNullable<State["data"]> => ({
+const session = (more = {}) => ({
   user: { name: "Ananya" },
   session: { expiresAt: new Date(NOW + 7 * DAY), ...more },
 });
-const answer = (data: State["data"], error: State["error"] = null): State => ({
-  data,
-  error,
-  isPending: false,
-});
-const NO_CONNECTION = Object.assign(new TypeError("Failed to fetch"));
+const state = (
+  data: ReturnType<typeof session> | null,
+  error: SessionState["error"] = null,
+) => ({ data, error, isPending: false });
 
-/** The app is opened again, and this is what the server says. */
-const openWith = (state: State, at = NOW) => {
-  const store = createStore();
-  keepSessionOffline(store, () => at);
-  store.set(state);
-  return store.get().data;
-};
+const NO_CONNECTION: SessionState["error"] = new TypeError("Failed to fetch");
+const offline = (now = NOW) => recallSession(state(null, NO_CONNECTION), now);
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -54,28 +29,39 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it("goes on with the last person when the server cannot be reached", () => {
-  expect(openWith(answer(null, NO_CONNECTION))).toBeNull();
-  openWith(answer(session()));
-  expect(openWith(answer(null, NO_CONNECTION))).toEqual(session());
-  expect(openWith(answer(null, { status: 503 }))).toEqual(session());
+  expect(offline()).toBeNull();
+  rememberSession(state(session()));
+  expect(offline()).toEqual(session());
+  expect(recallSession(state(null, { status: 503 }), NOW)).toEqual(session());
+  // A failure forgets nothing.
+  rememberSession(state(null, NO_CONNECTION));
+  expect(offline()).toEqual(session());
+});
+
+it("waits for the server while it may still answer", () => {
+  rememberSession(state(session()));
+  const waiting = { data: null, error: null, isPending: true };
+  rememberSession(waiting);
+  expect(recallSession(waiting, NOW)).toBeNull();
+  expect(offline()).toEqual(session());
 });
 
 it("believes the server when it says no", () => {
-  openWith(answer(session()));
-  expect(openWith(answer(null, { status: 401 }))).toBeNull();
-  expect(openWith(answer(null, { status: 429 }))).toBeNull();
+  rememberSession(state(session()));
+  expect(recallSession(state(null, { status: 401 }), NOW)).toBeNull();
+  expect(recallSession(state(null, { status: 429 }), NOW)).toBeNull();
   // Signed out, here or on another device.
-  expect(openWith(answer(null))).toBeNull();
-  expect(openWith(answer(null, NO_CONNECTION))).toBeNull();
+  expect(recallSession(state(null), NOW)).toBeNull();
+  rememberSession(state(null));
+  expect(offline()).toBeNull();
 });
 
 it("ends with the session", () => {
-  openWith(answer(session()));
-  const later = NOW + 8 * DAY;
-  expect(openWith(answer(null, NO_CONNECTION), later)).toBeNull();
+  rememberSession(state(session()));
+  expect(offline(NOW + 8 * DAY)).toBeNull();
 });
 
 it("does not keep a session of staff who are signed in as somebody", () => {
-  openWith(answer(session({ impersonatedBy: "staff" })));
-  expect(openWith(answer(null, NO_CONNECTION))).toBeNull();
+  rememberSession(state(session({ impersonatedBy: "staff" })));
+  expect(offline()).toBeNull();
 });
