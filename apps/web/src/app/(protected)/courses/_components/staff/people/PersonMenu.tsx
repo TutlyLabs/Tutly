@@ -125,7 +125,7 @@ export function RemoveDialog({
                   Remove
                 </Button>
               )}
-              <Button autoFocus variant="secondary" onClick={onClose}>
+              <Button data-first-focus variant="secondary" onClick={onClose}>
                 {canGo(leaving) ? "Keep" : "Close"}
               </Button>
             </div>
