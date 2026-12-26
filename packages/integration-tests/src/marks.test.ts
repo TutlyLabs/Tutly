@@ -125,6 +125,77 @@ describe("the marks book", () => {
     expect((await instructor.book({ courseId })).columns).toEqual([]);
   });
 
+  it("changes nothing while a stored column cannot be read", async () => {
+    const { id: columnId } = await instructor.saveColumn({
+      courseId,
+      ...midTerm,
+    });
+    await instructor.set({
+      courseId,
+      columnId,
+      marks: [{ username: room.student.username, score: 24 }],
+    });
+    const broken = [
+      { id: columnId, ...midTerm },
+      { id: "viva", outOf: "ten" },
+    ];
+    await db.course.update({
+      where: { id: courseId },
+      data: { markColumns: broken },
+    });
+    await expectError(
+      instructor.saveColumn({ courseId, ...midTerm, name: "Viva" }),
+      "PRECONDITION_FAILED",
+    );
+    await expectError(
+      instructor.deleteColumn({ courseId, columnId }),
+      "PRECONDITION_FAILED",
+    );
+    expect(
+      await db.course.findUnique({
+        where: { id: courseId },
+        select: { markColumns: true, typedMarks: { select: { score: true } } },
+      }),
+    ).toEqual({ markColumns: broken, typedMarks: [{ score: 24 }] });
+  });
+
+  it("never sends the columns with a course", async () => {
+    await instructor.saveColumn({ courseId, ...midTerm, name: "Secret viva" });
+    for (const user of [room.student, room.instructor]) {
+      const api = await as(user);
+      const answers = JSON.stringify(
+        await Promise.all([
+          api.courses.getEnrolledCourses(),
+          api.classes.getClassesByCourseId({ courseId }),
+        ]),
+      );
+      expect(answers).toContain(courseId);
+      expect(answers).not.toContain("markColumns");
+      expect(answers).not.toContain("Secret viva");
+    }
+  });
+
+  it("keeps an account with typed marks, and says so", async () => {
+    const { id: columnId } = await instructor.saveColumn({
+      courseId,
+      ...midTerm,
+    });
+    await instructor.set({
+      courseId,
+      columnId,
+      marks: [{ username: room.classmate.username, score: 24 }],
+    });
+    await db.enrolledUsers.deleteMany({
+      where: { username: room.classmate.username },
+    });
+    await expect(
+      (await as(room.instructor)).users.deleteUser({ id: room.classmate.id }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringContaining("1 typed mark") as string,
+    });
+  });
+
   it("shows a student only the own marks, once the column is open", async () => {
     const { id: columnId } = await instructor.saveColumn({
       courseId,

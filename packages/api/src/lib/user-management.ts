@@ -61,6 +61,7 @@ export async function deleteUnusedAccount(db: Db, userId: string) {
             Attendence: true,
             messagesSent: true,
             uploadedFiles: true,
+            typedMarks: true,
           },
         },
       },
@@ -74,6 +75,7 @@ export async function deleteUnusedAccount(db: Db, userId: string) {
     counted(records.Attendence, "attendance record"),
     counted(records.messagesSent, "chat message"),
     counted(records.uploadedFiles, "uploaded file"),
+    counted(records.typedMarks, "typed mark"),
   );
 
   try {
