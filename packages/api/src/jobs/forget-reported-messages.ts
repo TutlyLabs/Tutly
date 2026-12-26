@@ -8,7 +8,10 @@ import { defineJob } from "./define";
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const AT_ONCE = 200;
 
-/** Words and files of a message are gone for good some time after the college deleted it. */
+/**
+ * Words and files of a message are gone for good some time after the college
+ * deleted it, and what a report from a room kept, whatever was decided.
+ */
 export const forgetReportedMessages = defineJob({
   name: "message-reports.forget",
   lane: "bulk",
@@ -16,16 +19,21 @@ export const forgetReportedMessages = defineJob({
   repeat: { pattern: "40 3 * * *", timezone: "Asia/Kolkata" },
 
   async run(_input, { db }): Promise<{ forgotten: number }> {
+    const decidedAt = { lt: new Date(Date.now() - KEPT_DAYS * DAY_MS) };
     const messages = await db.message.findMany({
       where: {
         content: { not: "" },
-        deletedAt: { not: null },
-        reports: {
-          some: {
-            decision: "DELETED",
-            decidedAt: { lt: new Date(Date.now() - KEPT_DAYS * DAY_MS) },
+        OR: [
+          {
+            deletedAt: { not: null },
+            reports: { some: { decision: "DELETED", decidedAt } },
           },
-        },
+          {
+            type: "ACTIVITY",
+            group: { type: "ROOM" },
+            reports: { some: { decidedAt }, none: { decidedAt: null } },
+          },
+        ],
       },
       select: { id: true, type: true, content: true, senderId: true },
       take: AT_ONCE,
@@ -49,7 +57,13 @@ export const forgetReportedMessages = defineJob({
       }
       await db.message.update({
         where: { id },
-        data: { content: "", metadata: { deletedByCollege: true } },
+        data: {
+          content: "",
+          metadata:
+            type === "ACTIVITY"
+              ? { reportedPerson: true }
+              : { deletedByCollege: true },
+        },
       });
     }
     return { forgotten: messages.length };

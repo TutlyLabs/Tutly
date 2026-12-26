@@ -107,6 +107,7 @@ export const session = (more: Partial<FocusSession> = {}): FocusSession => ({
   forId: "todo",
   title: "DBMS record",
   trackerId: null,
+  roomId: null,
   startedAt: NOW,
   endsAt: new Date(NOW.getTime() + 25 * 60_000),
   lengthSec: 25 * 60,

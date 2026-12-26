@@ -3,14 +3,17 @@ import { z } from "zod";
 
 import type { TRPCContext } from "../trpc";
 import { requireUser } from "../lib/authorization";
-import { idempotentId } from "../lib/idempotency";
-import { judgesOf, mayJudge, readReports } from "../lib/message-reports";
+import {
+  REPORT_EVENT as EVENT,
+  fileReport,
+  judgesOf,
+  mayJudge,
+  readReports,
+  REPORTED_HREF,
+} from "../lib/message-reports";
 import { toMessage } from "../lib/notifications/message";
 import { idSchema } from "../schemas/common";
 import { createTRPCRouter, permissionProcedure } from "../trpc";
-
-const EVENT = "CUSTOM_MESSAGE" as const;
-const REPORTED_HREF = "/community/reported";
 
 /** What somebody else wrote in a chat this person is in. */
 async function requireReportable(ctx: TRPCContext, messageId: string) {
@@ -63,43 +66,7 @@ export const messageReportsRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input: { messageId, reason } }) => {
       const { user, message } = await requireReportable(ctx, messageId);
-      const { organizationId } = user;
-      const { count } = await ctx.db.messageReport.createMany({
-        data: {
-          messageId,
-          organizationId,
-          reporterId: user.id,
-          reason: reason || null,
-        },
-        skipDuplicates: true,
-      });
-      if (count === 0) return { isNew: false };
-
-      const [{ people }, decided] = await Promise.all([
-        judgesOf(ctx.db, organizationId, message.senderId),
-        ctx.db.messageReport.count({
-          where: { messageId, decidedAt: { not: null } },
-        }),
-      ]);
-      await ctx.db.notification.createMany({
-        data: people
-          .filter(({ id }) => id !== user.id)
-          .map(({ id }) => ({
-            // More reports of the same message are one notification.
-            id: idempotentId(id, "message-report", `${messageId}:${decided}`),
-            intendedForId: id,
-            eventType: EVENT,
-            mediumSent: "NOTIFICATION" as const,
-            message: toMessage(
-              "Somebody reported a message",
-              "Have a look and decide what happens with it.",
-            ),
-            customLink: REPORTED_HREF,
-            causedObjects: { reportedMessageId: messageId },
-          })),
-        skipDuplicates: true,
-      });
-      return { isNew: true };
+      return fileReport(ctx.db, user, message, reason);
     }),
 
   list: reading
@@ -157,7 +124,12 @@ export const messageReportsRouter = createTRPCRouter({
         });
         const message = await tx.message.findUniqueOrThrow({
           where: { id: messageId },
-          select: { groupId: true, metadata: true, deletedAt: true },
+          select: {
+            groupId: true,
+            metadata: true,
+            deletedAt: true,
+            group: { select: { type: true } },
+          },
         });
         if (decision === "DELETED") {
           await tx.message.update({
@@ -195,7 +167,10 @@ export const messageReportsRouter = createTRPCRouter({
                       "The college looked at the message you reported",
                       "They found nothing wrong with it, so it stays.",
                     ),
-              customLink: `/community?g=${message.groupId}`,
+              customLink:
+                message.group.type === "ROOM"
+                  ? `/rooms/room?id=${message.groupId}`
+                  : `/community?g=${message.groupId}`,
               causedObjects: { reportedMessageId: messageId },
             })),
         });

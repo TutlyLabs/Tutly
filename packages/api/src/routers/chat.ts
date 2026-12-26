@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Prisma } from "@tutly/db/client";
+
 import type { TRPCContext } from "../trpc";
 import { enqueueAndForget } from "../jobs/enqueue";
 import { notifyChatMessage } from "../jobs/notify-chat-message";
@@ -105,11 +107,13 @@ const SENDER = {
 } as const;
 const MAX_FOUND = 30;
 
-/** Notices are read in `collegeNotices`, which knows whom each one is for. */
-const NOT_NOTICES = { type: { not: "COLLEGE" } } as const;
+/** Notices are read in `collegeNotices`, and rooms have `rooms`. */
+const IS_CHAT = {
+  type: { notIn: ["COLLEGE", "ROOM"] },
+} satisfies Prisma.ChatGroupWhereInput;
 const inChat = (groupId: string, userId: string) => ({
   groupId_userId: { groupId, userId },
-  group: NOT_NOTICES,
+  group: IS_CHAT,
 });
 
 /** Membership is the only key to a chat, also for staff. */
@@ -174,7 +178,7 @@ export const chatRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const memberships = await ctx.db.groupMember.findMany({
-        where: { userId, group: NOT_NOTICES },
+        where: { userId, group: IS_CHAT },
         include: {
           group: {
             include: {
@@ -495,7 +499,7 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const msg = await ctx.db.message.findUnique({
-        where: { id: input.messageId },
+        where: { id: input.messageId, group: IS_CHAT },
       });
       if (!msg) throw new TRPCError({ code: "NOT_FOUND" });
 
@@ -540,7 +544,7 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const message = await ctx.db.message.findUnique({
-        where: { id: input.messageId },
+        where: { id: input.messageId, group: IS_CHAT },
         include: { group: true },
       });
       if (!message) throw new TRPCError({ code: "NOT_FOUND" });
@@ -604,7 +608,7 @@ export const chatRouter = createTRPCRouter({
       const userId = ctx.session.user.id;
 
       const message = await ctx.db.message.findUnique({
-        where: { id: input.messageId },
+        where: { id: input.messageId, group: IS_CHAT },
         select: { groupId: true },
       });
       if (!message) throw new TRPCError({ code: "NOT_FOUND" });
@@ -800,7 +804,7 @@ export const chatRouter = createTRPCRouter({
     const [[row], notices] = await Promise.all([
       ctx.db.$queryRaw<Array<{ count: number }>>`
         select count(*)::int as count from "GroupMember" gm
-        join "ChatGroup" g on g.id = gm."groupId" and g.type <> 'COLLEGE'
+        join "ChatGroup" g on g.id = gm."groupId" and g.type not in ('COLLEGE', 'ROOM')
         where gm."userId" = ${userId} and exists (
           select 1 from "Message" m
           where m."groupId" = gm."groupId" and m."deletedAt" is null
@@ -972,7 +976,7 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const group = await ctx.db.chatGroup.findUnique({
-        where: { id: input.groupId },
+        where: { id: input.groupId, ...IS_CHAT },
         select: { type: true },
       });
       if (!group) throw new TRPCError({ code: "NOT_FOUND" });
@@ -1006,7 +1010,7 @@ export const chatRouter = createTRPCRouter({
 
       const [group, requester] = await Promise.all([
         ctx.db.chatGroup.findUnique({
-          where: { id: input.groupId },
+          where: { id: input.groupId, ...IS_CHAT },
           select: { type: true },
         }),
         ctx.db.groupMember.findUnique({ where: inChat(input.groupId, userId) }),
