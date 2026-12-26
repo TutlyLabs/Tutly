@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@tutly/ui/dropdown-menu";
-import { EmptyPage } from "@tutly/ui/empty-state";
+import { EmptyState } from "@tutly/ui/empty-state";
 import { toast } from "@tutly/ui/toast";
 import { dayKeyOf } from "@tutly/utils/engagement";
 
@@ -39,7 +39,8 @@ export default function TrackerPage() {
   const tracker = trackers.find((item) => item.id === id);
   if (!tracker) {
     return isReady ? (
-      <EmptyPage
+      <EmptyState
+        className="mx-auto max-w-3xl"
         thing="memo"
         title="This tracker is not here"
         action={
@@ -49,7 +50,7 @@ export default function TrackerPage() {
         }
       >
         It was deleted, or it belongs to somebody else.
-      </EmptyPage>
+      </EmptyState>
     ) : (
       <CourseSkeleton />
     );
