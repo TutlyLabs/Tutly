@@ -85,13 +85,23 @@ describe("the daily list of a student", () => {
       await page.getByRole("button", { name: "Open DBMS record" }).waitFor();
       await page.getByText("1 today").waitFor();
 
+      // Once the page is kept, it opens without a connection as well.
+      const isKept = () =>
+        page.evaluate(async () => !!(await caches.match("/dashboard")));
+      await expect.poll(isKept, { timeout: 30_000 }).toBe(true);
+      await page.context().setOffline(true);
+      await page.reload();
+      await page.getByRole("button", { name: "Open DBMS record" }).waitFor();
+      await page.context().setOffline(false);
+      await page.getByText("No connection.").waitFor({ state: "hidden" });
+
       await page
         .getByRole("button", { name: `Account of ${room.student.name}` })
         .click();
       await page.getByRole("menuitem", { name: "Log out" }).click();
       await page.waitForURL("**/sign-in**");
       const left = await page.evaluate(() =>
-        Object.keys(localStorage).filter((key) => key.includes("plan")),
+        Object.keys(localStorage).filter((key) => /plan|session/.test(key)),
       );
       expect(left).toEqual([]);
     });

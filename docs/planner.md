@@ -59,3 +59,12 @@ changes. Both are plain functions without a clock of their own.
 
 A repeat has one open todo at a time. Ticking it makes the next one, with an id that
 every device makes the same (`<id>~<day>`), so ticking on two devices makes one.
+
+## Opening it without a connection
+
+In a browser, `public/offline-home.js` keeps the page of `/dashboard` and its files.
+It is registered for this address only, asks the network first, and holds nothing
+personal. After a change of its rules, count `CACHE` up.
+
+Who is signed in is remembered by `lib/auth/offline-session.ts` and only used while the
+server cannot be reached. A "no" from the server always counts.
