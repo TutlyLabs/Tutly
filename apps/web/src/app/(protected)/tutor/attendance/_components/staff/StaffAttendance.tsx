@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@tutly/ui/toast";
 
 import { useHeading } from "@/components/shell/heading";
-import { dayName } from "@/lib/when";
+import { onDay } from "@/lib/when";
 import { Button } from "@tutly/ui/button";
+import { EmptyPage } from "@tutly/ui/empty-page";
 import { LoadError } from "@tutly/ui/empty-state";
 import { Section, SectionAction } from "@tutly/ui/section";
 import {
@@ -192,7 +193,7 @@ export function StaffAttendance({
                 title={classTitle(single.title)}
                 onFiles={(files) => add(files, single.id)}
               >
-                It was {dayWords(single)} and has no attendance yet. Add the
+                It was {onDay(single.heldAt)} and has no attendance yet. Add the
                 report of the meeting, the rest takes a minute.
               </DropReports>
             ) : missing.length > 0 ? (
@@ -279,38 +280,24 @@ export function StaffAttendance({
   );
 }
 
-function dayWords({ heldAt }: ClassOverview) {
-  const day = dayName(heldAt);
-  return /^\d/.test(day) ? `on ${day}` : day;
-}
-
-export function NoClassYet({ canAdd }: { canAdd: boolean }) {
-  return (
-    <section
-      data-slot="panel"
-      className="bg-panel rounded-panel mx-auto grid min-h-110 max-w-[73.5rem] content-center justify-items-center px-6 py-10 text-center"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/figures/things/calendar.webp"
-        alt=""
-        width={112}
-        height={112}
-      />
-      <h2 className="text-title mt-4.5">No class yet</h2>
-      <p className="text-muted-foreground mt-1.5 max-w-100 text-base">
-        {canAdd
-          ? "After your first class you add the report of the meeting here. Tutly finds your students in it."
-          : "After the first class you see here which of your students were there."}
-      </p>
-      {canAdd && (
-        <Button asChild className="mt-5.5">
+export const NoClassYet = ({ canAdd }: { canAdd: boolean }) => (
+  <EmptyPage
+    thing="calendar"
+    title="No class yet"
+    className="mx-auto max-w-[73.5rem]"
+    action={
+      canAdd && (
+        <Button asChild>
           <Link href="/courses">Go to your courses</Link>
         </Button>
-      )}
-    </section>
-  );
-}
+      )
+    }
+  >
+    {canAdd
+      ? "After your first class you add the report of the meeting here. Tutly finds your students in it."
+      : "After the first class you see here which of your students were there."}
+  </EmptyPage>
+);
 
 export const OverviewError = ({ onRetry }: { onRetry: () => void }) => (
   <LoadError onRetry={onRetry} className="mx-auto max-w-[73.5rem]" />
