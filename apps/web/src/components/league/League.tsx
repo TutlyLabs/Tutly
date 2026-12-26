@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { BadgesPanel } from "@/components/badges/BadgesPanel";
 import { api } from "@/trpc/react";
+import { useCodes } from "@/lib/use-codes";
 import { useFeatures } from "@/lib/use-feature";
 import { Button } from "@tutly/ui/button";
 import { LoadError } from "@tutly/ui/empty-state";
@@ -17,8 +18,8 @@ import { LeagueState, Seats } from "./LeagueState";
 import { RankingSettings } from "./RankingSettings";
 import { RankTable } from "./RankTable";
 import {
-  CourseTop,
-  MentorGroups,
+  CoursePanel,
+  OwnGroupPanel,
   PlacePanel,
   PointsPanel,
   WaysPanel,
@@ -37,13 +38,14 @@ import { Winners } from "./Winners";
 /** The week of one student: their league, their points and the weeks before. */
 export function League() {
   const { has, courseIn } = useFeatures();
+  const codes = useCodes();
   const league = api.league.current.useQuery();
   const [dialog, setDialog] = useState<"points" | "name" | null>(null);
   const hasPoints = has("engagement.points");
   const points = api.engagement.points.useQuery(undefined, {
     enabled: hasPoints,
   });
-  const boardCourse = courseIn("engagement.groupBoards");
+  const leagueCourse = courseIn("engagement.league");
 
   if (league.isError)
     return <LoadError onRetry={() => void league.refetch()} />;
@@ -71,6 +73,7 @@ export function League() {
             <Waiting
               league={data}
               bestWeek={points.data?.bestWeek ?? null}
+              codes={codes}
               onShowMe={() => setDialog("name")}
             />
           )}
@@ -78,14 +81,20 @@ export function League() {
         <aside className="flex flex-col gap-4 max-lg:mt-7 lg:row-span-2">
           {isRanked && <PlacePanel standing={data.standing} />}
           {hasPoints && data.points > 0 && (
-            <PointsPanel weekKey={data.weekKey} points={data.points} />
+            <PointsPanel
+              weekKey={data.weekKey}
+              points={data.points}
+              codes={codes}
+            />
           )}
           {points.data && !(isRanked && data.points > 0) && (
-            <WaysPanel ways={points.data.ways} />
+            <WaysPanel ways={points.data.ways} codes={codes} />
           )}
           {has("engagement.badges") && <BadgesPanel />}
-          {boardCourse && <MentorGroups courseId={boardCourse} />}
-          {boardCourse && <CourseTop courseId={boardCourse} />}
+          {leagueCourse && <OwnGroupPanel courseId={leagueCourse} />}
+          {leagueCourse && points.data && (
+            <CoursePanel courseId={leagueCourse} ways={points.data.ways} />
+          )}
           <Button variant="secondary" onClick={() => setDialog("name")}>
             Your name in rankings
           </Button>
@@ -97,6 +106,7 @@ export function League() {
       {dialog === "points" && points.data && (
         <HowPointsWork
           ways={points.data.ways}
+          codes={codes}
           onClose={() => setDialog(null)}
         />
       )}
@@ -152,10 +162,12 @@ function Head({
 function Waiting({
   league,
   bestWeek,
+  codes,
   onShowMe,
 }: {
   league: Exclude<LeagueData, { status: "JOINED" }>;
   bestWeek: { weekKey: string; points: number } | null;
+  codes: boolean;
   onShowMe: () => void;
 }) {
   const tier = league.tier.name;
@@ -182,8 +194,8 @@ function Waiting({
       return (
         <LeagueState tier={tier} title="Your first points take you in">
           <p>
-            Hand in an assignment, or write notes or code for ten minutes. Then
-            you see your league of this week here.
+            Hand in an assignment, or write {codes ? "notes or code" : "notes"}{" "}
+            for ten minutes. Then you see your league of this week here.
           </p>
         </LeagueState>
       );

@@ -15,7 +15,8 @@ import {
   type NavFlags,
 } from "@/config/navigation";
 import type { SessionUser } from "@/lib/auth";
-import { useFeatures } from "@/lib/use-feature";
+import { useLeague } from "@/lib/use-feature";
+import { useLastKnown } from "@/lib/use-last-known";
 import { useLayout } from "@/providers/layout-provider";
 import { api } from "@/trpc/react";
 
@@ -71,7 +72,8 @@ function Frame({
   // Most students learn to code, so these links do not wait for the answer.
   const code = !isStudent || (menu?.usesCode ?? true);
 
-  const league = useFeatures().has("engagement.league");
+  const { isPending, hasPage } = useLeague(user);
+  const league = useLastKnown("menuHasLeague", isPending ? undefined : hasPage);
 
   const groups = useMemo(
     () =>

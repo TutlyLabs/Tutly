@@ -24,6 +24,7 @@ import {
   BADGES,
   badgeSteps,
   earnedText,
+  nextStep,
   openText,
 } from "@tutly/utils/engagement";
 
@@ -186,7 +187,7 @@ function WallItem({
 function Detail({ badge }: { badge: Earned }) {
   const { id, count, at } = badge;
   const steps = badgeSteps(id);
-  const next = steps.find((step) => step > count);
+  const next = nextStep(id, count);
   return (
     <>
       <BadgePicture
@@ -236,7 +237,7 @@ function NextItem({ badge: { id, have, need, course } }: { badge: Open }) {
             </span>
           )}
         </p>
-        <p className="text-muted-foreground text-small truncate">
+        <p className="text-muted-foreground text-small text-pretty">
           {openText(id, { left: need - have, course })}
         </p>
         {have > 0 && (

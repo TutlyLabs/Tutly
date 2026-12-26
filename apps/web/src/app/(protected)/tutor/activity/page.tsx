@@ -3,11 +3,22 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 
+import { Navigate } from "@/components/auth/Navigate";
 import PageLoader from "@/components/loader/PageLoader";
+import { useLook } from "@/lib/use-look";
 import { api } from "@/trpc/react";
 import UserCards from "./_components/UserCards";
 
 export default function ActivityPage() {
+  // Everybody says when somebody was last here.
+  return useLook() === "new" ? (
+    <Navigate to="/tutor/manage-users" />
+  ) : (
+    <Activity />
+  );
+}
+
+function Activity() {
   const sp = useSearchParams();
   const search = sp.get("search") ?? undefined;
   const baseFilter = sp.getAll("filter").flatMap((list) => list.split(","));
