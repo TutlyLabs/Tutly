@@ -106,6 +106,36 @@ describe("choosing work", () => {
     );
   });
 
+  it("starts with hand-ins that have something to show", async () => {
+    const student = await newStudent();
+    const mode = { submissionMode: "HTML_CSS_JS" } as const;
+    const [empty, page, early] = [
+      await handIn(student, mode),
+      await handIn(student, mode),
+      await handIn(student, mode),
+    ];
+    const link = await handIn(student);
+    await writeSubmission(
+      {
+        orgId: room.organization.id,
+        courseId: room.course.id,
+        assignmentId: page.task.id,
+      },
+      page.work.id,
+      { "/index.html": "<h1>Mine</h1>" },
+    );
+    await db.submission.update({
+      where: { id: early.work.id },
+      data: { data: { "/index.html": "<h1>Early</h1>" } },
+    });
+
+    const ids = (await student.api.portfolio.start()).map(
+      ({ submissionId }) => submissionId,
+    );
+    expect(ids).toEqual([early.work.id, page.work.id, link.work.id]);
+    expect(ids).not.toContain(empty.work.id);
+  });
+
   it("belongs to the student who handed it in", async () => {
     const [student, other] = await Promise.all([newStudent(), newStudent()]);
     const { work } = await handIn(student);
