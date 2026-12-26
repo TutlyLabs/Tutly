@@ -125,7 +125,12 @@ export async function saveTest(
     minutes,
   };
   if (!testId) {
-    const paper: StoredPaper = { ...input.paper, messages: [] };
+    const paper: StoredPaper = {
+      ...input.paper,
+      messages: [],
+      corrections: {},
+      checked: [],
+    };
     return ctx.db.attachment.create({
       data: {
         ...data,
@@ -140,11 +145,16 @@ export async function saveTest(
 
   await withLock(ctx.db, ["test", testId], async (tx) => {
     const before = await loadTest(tx, testId);
+    // What has happened since stays, whatever the page of the teacher knows.
+    const { messages, corrections, checked } = before.paper;
+    const { marksShownAt, answersShownAt } = before.paper;
     const paper: StoredPaper = {
       ...input.paper,
-      messages: before.paper.messages,
-      marksShownAt: before.paper.marksShownAt,
-      answersShownAt: before.paper.answersShownAt,
+      messages,
+      corrections,
+      checked,
+      marksShownAt,
+      answersShownAt,
     };
     const started = await tx.submission.count({
       where: { attachmentId: testId },
