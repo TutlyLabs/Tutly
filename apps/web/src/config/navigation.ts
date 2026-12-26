@@ -203,10 +203,10 @@ const CONSOLE_NAV: GatedGroup[] = [
       link("Colleges", "/super-admin/organizations", Building2, {
         all: [{ organization: ["list"] }],
       }),
-      link("Users", "/super-admin/users", UsersRound, {
+      link("People", "/super-admin/users", UsersRound, {
         all: [{ user: ["list"] }],
       }),
-      link("Domains", "/super-admin/domains", Globe, {
+      link("Addresses", "/super-admin/domains", Globe, {
         all: [{ domain: ["list"] }],
       }),
     ],
