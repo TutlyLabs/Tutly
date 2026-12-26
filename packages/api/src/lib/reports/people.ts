@@ -13,7 +13,12 @@ export interface ReportScope {
   username?: string;
 }
 
-const enrolledIn = ({ courseId, mentorUsername, username }: ReportScope) =>
+/** The condition for a row `e` of `EnrolledUsers`. */
+export const enrolledIn = ({
+  courseId,
+  mentorUsername,
+  username,
+}: ReportScope) =>
   Prisma.join(
     [
       Prisma.sql`e."courseId" = ${courseId}`,

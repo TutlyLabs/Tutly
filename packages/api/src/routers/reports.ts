@@ -2,15 +2,18 @@ import { z } from "zod";
 
 import {
   canManageCourse,
+  requireCourseManageAccess,
   requireCourseReadAccess,
   requireUser,
 } from "../lib/authorization";
 import { courseReport, reportStudents } from "../lib/reports/course";
+import { mentorGroup } from "../lib/reports/mentor";
 import { studentsIn } from "../lib/reports/people";
 import { studentReport } from "../lib/reports/student";
 import { courseIdSchema, usernameSchema } from "../schemas/common";
 import {
   courseReportSchema,
+  mentorGroupSchema,
   oneStudentSchema,
   reportFileSchema,
   reportStudentsInput,
@@ -44,6 +47,15 @@ export const reportsRouter = createTRPCRouter({
     const { students } = await studentsIn(ctx.db, ctx.scope, new Date());
     return students;
   }),
+
+  /** Only for those who run the course: it has the number of the mentor. */
+  mentor: permissionProcedure("enrollment", "list")
+    .input(z.object({ courseId: courseIdSchema, username: usernameSchema }))
+    .output(mentorGroupSchema)
+    .query(async ({ ctx, input: { courseId, username } }) => {
+      await requireCourseManageAccess(ctx, courseId);
+      return mentorGroup(ctx.db, { courseId, mentorUsername: username });
+    }),
 
   student: staff
     .input(z.object({ username: usernameSchema }))

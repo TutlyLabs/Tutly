@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { refSchema } from "./classroom";
 import { courseIdSchema, paginationSchema, usernameSchema } from "./common";
-import { personSchema } from "./home";
+import { mentorNeedsSchema, personSchema } from "./home";
 
 const count = z.number().int();
 /** 0 to 100, `null` when there is nothing to divide by. */
@@ -103,6 +103,17 @@ export const oneStudentSchema = reportStudentSchema.extend({
   ),
 });
 
+/** What to write to a mentor about the own group. */
+export const mentorGroupSchema = z.object({
+  needs: mentorNeedsSchema.shape.items,
+  /** Handed in lately and without a mark. */
+  toMark: count,
+  since: z.date().nullable(),
+  /** The old pile. */
+  older: count,
+  mobile: z.string().nullable(),
+});
+
 /** Everybody at once, for a file. */
 export const reportFileSchema = z.array(reportStudentSchema);
 
@@ -110,4 +121,5 @@ export type CourseReport = z.infer<typeof courseReportSchema>;
 export type ReportStudent = z.infer<typeof reportStudentSchema>;
 export type ReportStudents = z.infer<typeof reportStudentsSchema>;
 export type ReportStudentsInput = z.output<typeof reportStudentsInput>;
+export type MentorGroup = z.infer<typeof mentorGroupSchema>;
 export type OneStudent = z.infer<typeof oneStudentSchema>;

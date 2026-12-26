@@ -10,7 +10,7 @@ import type { ReportScope } from "./people";
 import { numbersOf } from "../class-numbers";
 import { unmarkedByMentor } from "../home/people";
 import { averageMark } from "../student-work";
-import { markOf, studentsIn } from "./people";
+import { enrolledIn, markOf, studentsIn } from "./people";
 
 const AWAY_MS = 14 * 24 * 60 * 60_000;
 
@@ -71,14 +71,14 @@ export async function courseReport(
           ({ assignmentId }) => assignmentId === item.id,
         );
         const tested = rows.filter((row) => row.allTestsPassed !== null);
-        const { startTime, createdAt } = item.class ?? item;
         return {
           id: item.id,
           title: item.title,
           classNumber: item.classId
             ? (numbers.get(item.classId) ?? null)
             : null,
-          givenAt: startTime ?? createdAt,
+          givenAt:
+            item.class?.startTime ?? item.class?.createdAt ?? item.createdAt,
           handedIn: rows.length,
           allTestsPassed: share(
             tested.filter((row) => row.allTestsPassed).length,
@@ -98,7 +98,8 @@ export async function courseReport(
               person: mentor!,
               students: group.length,
               inLastClass: share(
-                counted.filter(({ last }) => last.at(-1) === "THERE").length,
+                counted.filter(({ last }) => last[last.length - 1] === "THERE")
+                  .length,
                 counted.length,
               ),
               handedIn: handedInBy(group),
@@ -117,17 +118,13 @@ interface ClassRow {
   present: number;
 }
 
-const classesIn = (
-  db: Db,
-  { courseId, mentorUsername = null }: ReportScope,
-  now: Date,
-) => db.$queryRaw<ClassRow[]>`
+const classesIn = (db: Db, scope: ReportScope, now: Date) => db.$queryRaw<
+  ClassRow[]
+>`
   with students as (
     select distinct e.username from "EnrolledUsers" e
     join "User" u on u.username = e.username and u.role = 'STUDENT'
-    where e."courseId" = ${courseId}
-      and (${mentorUsername}::text is null
-        or e."mentorUsername" = ${mentorUsername})
+    where ${enrolledIn(scope)}
   )
   select k.id, k.title, coalesce(k."startTime", k."createdAt") as "heldAt",
     count(r.id) > 0 as "isTaken",
@@ -135,7 +132,7 @@ const classesIn = (
       where r.attended and r.username in (select username from students)
     ))::int as present
   from "Class" k left join "Attendance" r on r."classId" = k.id
-  where k."courseId" = ${courseId}
+  where k."courseId" = ${scope.courseId}
     and coalesce(k."startTime", k."createdAt") <= ${now}
   group by k.id order by "heldAt", k.id`;
 

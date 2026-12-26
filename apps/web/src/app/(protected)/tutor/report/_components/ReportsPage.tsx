@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Download, Send } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
 
 import { groupCourses } from "@/lib/batches";
 import { useCan } from "@/lib/permissions/client";
@@ -23,6 +22,7 @@ import { toast } from "@tutly/ui/toast";
 import { saveCsv, savePdf } from "./download";
 import type { ReportTab } from "./hrefs";
 import { reportHref } from "./hrefs";
+import { MessageToMentors } from "./MessageToMentors";
 import { Overview } from "./Overview";
 import { ReportSkeleton } from "./ReportSkeleton";
 import { StudentsTable } from "./StudentsTable";
@@ -80,12 +80,11 @@ export function ReportsPage({
           />
           <DownloadMenu course={course} />
           {canManage && tab === "overview" && (
-            <Button asChild size="sm" className="max-md:!basis-full">
-              <Link href="/tutor/glimpse">
-                <Send />
-                Message to mentors
-              </Link>
-            </Button>
+            <MessageToMentors
+              key={course.id}
+              course={course}
+              isOnlyCourse={courses.length === 1}
+            />
           )}
         </div>
       </div>

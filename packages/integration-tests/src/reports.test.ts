@@ -244,3 +244,53 @@ describe("one student", () => {
     });
   });
 });
+
+describe("what to write to a mentor", () => {
+  it("has who needs somebody, the open work and the number", async () => {
+    const { username } = room.otherMentor;
+    await db.user.update({
+      where: { username },
+      data: { mobile: "9000000001" },
+    });
+    const more = await Promise.all(
+      [9, 8, 7].map((days) =>
+        createClass(room.course, { createdAt: daysAgo(days) }),
+      ),
+    );
+    await attend(room.cls, [room.student, room.classmate], []);
+    for (const cls of more) await attend(cls, [room.student], [room.classmate]);
+    await handIn(room.classmateEnrollment, room.assignment, 5);
+    await handIn(room.classmateEnrollment, room.assignment, 40);
+
+    expect(await instructor.mentor({ courseId, username })).toMatchObject({
+      needs: [
+        {
+          person: { id: room.classmate.id },
+          reasons: [{ kind: "MISSED", inARow: 3 }],
+        },
+      ],
+      toMark: 1,
+      since: expect.any(Date) as Date,
+      older: 1,
+      mobile: "9000000001",
+    });
+    const own = { courseId, username: room.mentor.username };
+    expect(await instructor.mentor(own)).toMatchObject({
+      needs: [],
+      toMark: 0,
+      older: 0,
+    });
+  });
+
+  it("is only for those who run the course, about its mentors", async () => {
+    const other = await createClassroom();
+    const { username } = room.mentor;
+    await expectDenied(mentor.mentor({ courseId, username }));
+    await expectDenied(
+      (await as(other.instructor)).reports.mentor({ courseId, username }),
+    );
+    await expectDenied(
+      instructor.mentor({ courseId, username: other.mentor.username }),
+    );
+  });
+});
