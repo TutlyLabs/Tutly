@@ -63,9 +63,7 @@ describe("account management", () => {
         delete: vi.fn().mockResolvedValue(target),
       },
       account: {
-        findFirst: vi.fn().mockResolvedValue({ id: "account-1" }),
-        update: vi.fn(),
-        updateMany: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       session: { deleteMany: vi.fn() },
       submission: { count: vi.fn().mockResolvedValue(0) },
@@ -108,7 +106,7 @@ describe("account management", () => {
       if (expected === "FORBIDDEN") {
         expect(db.user.update).not.toHaveBeenCalled();
         expect(db.user.delete).not.toHaveBeenCalled();
-        expect(db.account.update).not.toHaveBeenCalled();
+        expect(db.account.updateMany).not.toHaveBeenCalled();
       }
     });
   });
