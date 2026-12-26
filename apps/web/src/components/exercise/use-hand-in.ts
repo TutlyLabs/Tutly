@@ -50,7 +50,7 @@ export function useHandIn(exerciseId: string) {
           ...input,
           idempotencyKey: keys.keyFor(input),
         });
-        keys.done(input);
+        keys.done();
         setAttemptId(made.id);
         setFreshId(made.id);
         return made;

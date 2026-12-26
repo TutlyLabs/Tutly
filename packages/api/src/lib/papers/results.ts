@@ -38,7 +38,7 @@ export type RightAnswer = Given | { accepted: string[][] };
 export interface AnsweredQuestion extends ShownQuestion {
   given: Given | null;
   mark: Mark;
-  right: RightAnswer | null;
+  rightAnswer: RightAnswer | null;
   explanation: string | null;
   /** Written by the teacher beside the marks. */
   note: string | null;
@@ -78,7 +78,7 @@ async function answeredQuestions(
       ...shown,
       given: work.answers[shown.number] ?? null,
       mark: sitting.marks?.points[shown.number - 1] ?? null,
-      right: question ? showRight(question, drawn) : null,
+      rightAnswer: question ? showRight(question, drawn) : null,
       explanation: (question && question.answer.explanation) || null,
       note: sitting.byHand?.[shown.number]?.note ?? null,
     };

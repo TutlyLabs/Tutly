@@ -112,13 +112,30 @@ describe("marks and results", () => {
       ({ kind }) => kind === "SINGLE_CHOICE",
     );
     expect(answered).toMatchObject({ mark: 50, explanation: SECRET });
-    expect(answered?.right).toEqual([answered?.options?.indexOf("right")]);
-    expect(answered?.given).toEqual(answered?.right);
+    expect(answered?.rightAnswer).toEqual([
+      answered?.options?.indexOf("right"),
+    ]);
+    expect(answered?.given).toEqual(answered?.rightAnswer);
     expect(JSON.stringify(all)).not.toContain("secret-id");
 
     await release(false, false);
     expect(await student.papers.myResult({ testId })).toBeNull();
     expect(await pointsOf(testId)).toEqual([]);
+  });
+
+  it("shows both sides of a match beside the right pairs", async () => {
+    const testId = await newTest({ kinds: ["match"] });
+    await write(testId, {});
+    await close(testId);
+    await teacher.papers.release({ testId, marks: true, answers: true });
+    const mine = await student.papers.myResult({ testId });
+    const [match] = mine!.questions!;
+    expect([...match!.right!].sort()).toEqual(["eins", "zwei"]);
+    expect(match?.given).toBeNull();
+    const places = match!.rightAnswer as number[];
+    expect(places.map((place) => match!.right![place])).toEqual(
+      match!.left!.map((word) => ({ one: "eins", two: "zwei" })[word]),
+    );
   });
 
   it("waits until every text is read, without showing names", async () => {
@@ -161,7 +178,7 @@ describe("marks and results", () => {
     const mine = await student.papers.myResult({ testId });
     expect(mine?.questions?.find(({ kind }) => kind === "TEXT")).toMatchObject({
       note: "Good",
-      right: SECRET,
+      rightAnswer: SECRET,
     });
   });
 
